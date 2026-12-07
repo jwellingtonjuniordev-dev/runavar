@@ -29,6 +29,7 @@ Amigos na mesma rede usam `http://SEU-IP:7171`. Para a internet sem VPS, veja **
 | Documento | Conteúdo |
 |---|---|
 | [docs/GUIA-DO-JOGADOR.md](docs/GUIA-DO-JOGADOR.md) | Guia rápido para quem está começando a jogar |
+| [docs/ARTE.md](docs/ARTE.md) | Pacote de arte em pixel: o que é usado e como trocar desenhos |
 | [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md) | Como deixar o jogo online de graça, sem VPS (Koyeb + Upstash) ou com VPS |
 | [docs/INSTALADORES.md](docs/INSTALADORES.md) | Como gerar e publicar os instaladores de Windows, macOS e Linux; o aplicativo desktop |
 | [docs/SERVIDOR.md](docs/SERVIDOR.md) | Configuração, administração, API HTTP, segurança, backups |

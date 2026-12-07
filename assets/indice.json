@@ -1,0 +1,304 @@
+{
+ "versao": 1,
+ "linhas": {
+  "S": 0,
+  "O": 2,
+  "N": 4,
+  "L": 6
+ },
+ "personagens": {
+  "arcanista_f": {
+   "arquivo": "personagens/arcanista_f.png",
+   "quadro": 32,
+   "destaque": [
+    "#322547",
+    "#624378",
+    "#a46cba"
+   ]
+  },
+  "arcanista_m": {
+   "arquivo": "personagens/arcanista_m.png",
+   "quadro": 32,
+   "destaque": [
+    "#322547",
+    "#624378",
+    "#a46cba"
+   ]
+  },
+  "batedor_f": {
+   "arquivo": "personagens/batedor_f.png",
+   "quadro": 32,
+   "destaque": [
+    "#3e593c",
+    "#64874b",
+    "#acc26a"
+   ]
+  },
+  "batedor_m": {
+   "arquivo": "personagens/batedor_m.png",
+   "quadro": 32,
+   "destaque": [
+    "#3e593c",
+    "#64874b",
+    "#acc26a"
+   ]
+  },
+  "guardiao_f": {
+   "arquivo": "personagens/guardiao_f.png",
+   "quadro": 32,
+   "destaque": [
+    "#332335",
+    "#68313c",
+    "#a64f4d"
+   ]
+  },
+  "guardiao_m": {
+   "arquivo": "personagens/guardiao_m.png",
+   "quadro": 32,
+   "destaque": [
+    "#332335",
+    "#68313c",
+    "#a64f4d"
+   ]
+  },
+  "ritualista_f": {
+   "arquivo": "personagens/ritualista_f.png",
+   "quadro": 32,
+   "destaque": [
+    "#202d4d",
+    "#3a6283",
+    "#65a5b7"
+   ]
+  },
+  "ritualista_m": {
+   "arquivo": "personagens/ritualista_m.png",
+   "quadro": 32,
+   "destaque": [
+    "#202d4d",
+    "#3a6283",
+    "#65a5b7"
+   ]
+  }
+ },
+ "npcs": {
+  "teodric": {
+   "arquivo": "npcs/teodric.png",
+   "quadro": 32
+  },
+  "mirela": {
+   "arquivo": "npcs/mirela.png",
+   "quadro": 32
+  },
+  "borin": {
+   "arquivo": "npcs/borin.png",
+   "quadro": 32
+  },
+  "yara": {
+   "arquivo": "npcs/yara.png",
+   "quadro": 32
+  },
+  "capitao": {
+   "arquivo": "npcs/ondina.png",
+   "quadro": 32
+  },
+  "caçadora": {
+   "arquivo": "npcs/kaia.png",
+   "quadro": 32
+  },
+  "sentinela": {
+   "arquivo": "npcs/varga.png",
+   "quadro": 32
+  },
+  "oraculo": {
+   "arquivo": "npcs/aldric.png",
+   "quadro": 32
+  },
+  "ermitao": {
+   "arquivo": "npcs/hollis.png",
+   "quadro": 32
+  }
+ },
+ "criaturas": {
+  "rato": {
+   "arquivo": "criaturas/rato.png",
+   "quadro": 32
+  },
+  "lobo": {
+   "arquivo": "criaturas/lobo.png",
+   "quadro": 32
+  },
+  "aranha": {
+   "arquivo": "criaturas/aranha.png",
+   "quadro": 32
+  },
+  "golem_pedra": {
+   "arquivo": "criaturas/golem.png",
+   "quadro": 32
+  },
+  "crocodilo": {
+   "arquivo": "criaturas/crocodilo.png",
+   "quadro": 32
+  },
+  "caranguejo": {
+   "arquivo": "criaturas/caranguejo.png",
+   "quadro": 32
+  },
+  "serpente_marinha": {
+   "arquivo": "criaturas/serpente_marinha.png",
+   "quadro": 32
+  },
+  "escorpiao": {
+   "arquivo": "criaturas/escorpiao.png",
+   "quadro": 32
+  },
+  "mumia": {
+   "arquivo": "criaturas/mumia.png",
+   "quadro": 32
+  },
+  "lobo_gelido": {
+   "arquivo": "criaturas/lobo_gelido.png",
+   "quadro": 32
+  },
+  "espectro": {
+   "arquivo": "criaturas/espectro.png",
+   "quadro": 32
+  },
+  "jaguar": {
+   "arquivo": "criaturas/jaguar.png",
+   "quadro": 32
+  },
+  "cao_infernal": {
+   "arquivo": "criaturas/cao_cinza.png",
+   "quadro": 32
+  },
+  "salamandra": {
+   "arquivo": "criaturas/salamandra.png",
+   "quadro": 32
+  },
+  "aranha_cristal": {
+   "arquivo": "criaturas/aranha_cristal.png",
+   "quadro": 32
+  },
+  "lobo_lunar": {
+   "arquivo": "criaturas/lobo_lunar.png",
+   "quadro": 32
+  },
+  "boss_grakk": {
+   "arquivo": "criaturas/grakk.png",
+   "quadro": 64
+  },
+  "boss_akhet": {
+   "arquivo": "criaturas/akhet.png",
+   "quadro": 64
+  },
+  "boss_hjalmor": {
+   "arquivo": "criaturas/hjalmor.png",
+   "quadro": 64
+  },
+  "boss_ixquema": {
+   "arquivo": "criaturas/ixquema.png",
+   "quadro": 64
+  },
+  "boss_vorrak": {
+   "arquivo": "criaturas/vorrak.png",
+   "quadro": 64
+  },
+  "boss_selenyth": {
+   "arquivo": "criaturas/selenyth.png",
+   "quadro": 64
+  },
+  "boss_morvena": {
+   "arquivo": "criaturas/morvena.png",
+   "quadro": 64
+  },
+  "boss_velthar": {
+   "arquivo": "criaturas/velthar.png",
+   "quadro": 64
+  },
+  "boss_vigia": {
+   "arquivo": "criaturas/vigia.png",
+   "quadro": 64
+  },
+  "boss_nhalzur": {
+   "arquivo": "criaturas/nhalzur.png",
+   "quadro": 64
+  }
+ },
+ "itens": {
+  "frag_ferro": "itens/fragmento_ferro.png",
+  "frag_lodo": "itens/fragmento_lodo.png",
+  "frag_sal": "itens/fragmento_sal.png",
+  "frag_gelo": "itens/fragmento_gelo.png",
+  "frag_selva": "itens/fragmento_selva.png",
+  "frag_chama": "itens/fragmento_chama.png",
+  "frag_lua": "itens/fragmento_lua.png",
+  "coroa_cinza": "itens/coroa_restaurada.png"
+ },
+ "efeitos": {
+  "fire": "efeitos/ignis.png",
+  "energy": "efeitos/fulgor.png",
+  "ice": "efeitos/gelu.png",
+  "heal": "efeitos/cura.png",
+  "hit": "efeitos/impacto.png",
+  "death": "efeitos/eclipse.png",
+  "teleport": "efeitos/renascer.png",
+  "levelup": "efeitos/renascer.png",
+  "puff": "efeitos/cinis.png"
+ },
+ "tilesets": {
+  "vila_brasa": "tilesets/vila.png",
+  "campos_aurora": "tilesets/campos.png",
+  "bosque_sussurrante": "tilesets/bosque.png",
+  "minas_ferro": "tilesets/mina.png",
+  "pantano_morvena": "tilesets/pantano.png",
+  "porto_salgado": "tilesets/porto.png",
+  "costa_naufragios": "tilesets/costa.png",
+  "recifes_coral": "tilesets/recife.png",
+  "oasis_ammar": "tilesets/oasis.png",
+  "tumbas_sal": "tilesets/tumba.png",
+  "picos_gelo": "tilesets/picos.png",
+  "fortaleza_glacial": "tilesets/fortaleza.png",
+  "vale_ventos": "tilesets/vale.png",
+  "cidadela_pedra": "tilesets/cidadela.png",
+  "arena_marcados": "tilesets/arena.png",
+  "selva_ixtal": "tilesets/selva.png",
+  "templo_esmeralda": "tilesets/templo.png",
+  "ermos_cinza": "tilesets/ermos.png",
+  "caldeirao": "tilesets/vulcao.png",
+  "abismo_cristal": "tilesets/abismo.png",
+  "floresta_lunar": "tilesets/lunar.png",
+  "ruinas_aldrath": "tilesets/ruinas.png",
+  "trono_eclipse": "tilesets/trono.png",
+  "covil_morvena": "tilesets/covil.png",
+  "deserto_kahrsun": "tilesets/deserto.png",
+  "catacumbas": "tilesets/cripta.png"
+ },
+ "cenarios": {
+  "vila_brasa": "cenarios/vila.png",
+  "campos_aurora": "cenarios/campos.png",
+  "bosque_sussurrante": "cenarios/bosque.png",
+  "minas_ferro": "cenarios/mina.png",
+  "pantano_morvena": "cenarios/pantano.png",
+  "porto_salgado": "cenarios/porto.png",
+  "costa_naufragios": "cenarios/costa.png",
+  "recifes_coral": "cenarios/recife.png",
+  "oasis_ammar": "cenarios/oasis.png",
+  "tumbas_sal": "cenarios/tumba.png",
+  "picos_gelo": "cenarios/picos.png",
+  "fortaleza_glacial": "cenarios/fortaleza.png",
+  "vale_ventos": "cenarios/vale.png",
+  "cidadela_pedra": "cenarios/cidadela.png",
+  "arena_marcados": "cenarios/arena.png",
+  "selva_ixtal": "cenarios/selva.png",
+  "templo_esmeralda": "cenarios/templo.png",
+  "ermos_cinza": "cenarios/ermos.png",
+  "caldeirao": "cenarios/vulcao.png",
+  "abismo_cristal": "cenarios/abismo.png",
+  "floresta_lunar": "cenarios/lunar.png",
+  "ruinas_aldrath": "cenarios/ruinas.png",
+  "trono_eclipse": "cenarios/trono.png",
+  "covil_morvena": "cenarios/covil.png",
+  "deserto_kahrsun": "cenarios/deserto.png",
+  "catacumbas": "cenarios/cripta.png"
+ }
+}

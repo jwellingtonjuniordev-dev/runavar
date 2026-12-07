@@ -1,0 +1,1123 @@
+{
+  "projeto": "Runavar — A Marca da Cinza",
+  "tile_px": 32,
+  "personagens": [
+    {
+      "arquivo": "personagens/guardiao_m.png",
+      "nome": "Guardião masculino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "guardiao"
+    },
+    {
+      "arquivo": "personagens/guardiao_f.png",
+      "nome": "Guardião feminino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "guardiao"
+    },
+    {
+      "arquivo": "personagens/batedor_m.png",
+      "nome": "Batedor masculino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "batedor"
+    },
+    {
+      "arquivo": "personagens/batedor_f.png",
+      "nome": "Batedor feminino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "batedor"
+    },
+    {
+      "arquivo": "personagens/arcanista_m.png",
+      "nome": "Arcanista masculino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "arcanista"
+    },
+    {
+      "arquivo": "personagens/arcanista_f.png",
+      "nome": "Arcanista feminino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "arcanista"
+    },
+    {
+      "arquivo": "personagens/ritualista_m.png",
+      "nome": "Ritualista masculino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "ritualista"
+    },
+    {
+      "arquivo": "personagens/ritualista_f.png",
+      "nome": "Ritualista feminino",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "ritualista"
+    },
+    {
+      "arquivo": "npcs/teodric.png",
+      "nome": "Ancião Teodric",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "vila"
+    },
+    {
+      "arquivo": "npcs/mirela.png",
+      "nome": "Mirela, a Mercadora",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "vila"
+    },
+    {
+      "arquivo": "npcs/borin.png",
+      "nome": "Borin, o Ferreiro",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "vila"
+    },
+    {
+      "arquivo": "npcs/yara.png",
+      "nome": "Yara das Runas",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "vila"
+    },
+    {
+      "arquivo": "npcs/ondina.png",
+      "nome": "Capitã Ondina",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "porto"
+    },
+    {
+      "arquivo": "npcs/kaia.png",
+      "nome": "Kaia, a Caçadora",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "campos"
+    },
+    {
+      "arquivo": "npcs/hollis.png",
+      "nome": "Ermitão Hollis",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "bosque"
+    },
+    {
+      "arquivo": "npcs/varga.png",
+      "nome": "Sentinela Varga",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "arena"
+    },
+    {
+      "arquivo": "npcs/aldric.png",
+      "nome": "Espírito de Aldric",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "npc",
+      "mapa": "ruinas"
+    }
+  ],
+  "criaturas": [
+    {
+      "arquivo": "criaturas/rato.png",
+      "nome": "Rato",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "campos"
+    },
+    {
+      "arquivo": "criaturas/lobo.png",
+      "nome": "Lobo",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "campos"
+    },
+    {
+      "arquivo": "criaturas/aranha.png",
+      "nome": "Aranha do bosque",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "bosque"
+    },
+    {
+      "arquivo": "criaturas/golem.png",
+      "nome": "Golem de ferro",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "mina"
+    },
+    {
+      "arquivo": "criaturas/crocodilo.png",
+      "nome": "Crocodilo",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "pantano"
+    },
+    {
+      "arquivo": "criaturas/caranguejo.png",
+      "nome": "Caranguejo",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "costa"
+    },
+    {
+      "arquivo": "criaturas/serpente_marinha.png",
+      "nome": "Serpente marinha",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "recife"
+    },
+    {
+      "arquivo": "criaturas/escorpiao.png",
+      "nome": "Escorpião",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "deserto"
+    },
+    {
+      "arquivo": "criaturas/mumia.png",
+      "nome": "Múmia",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "tumba"
+    },
+    {
+      "arquivo": "criaturas/lobo_gelido.png",
+      "nome": "Lobo gélido",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "picos"
+    },
+    {
+      "arquivo": "criaturas/espectro.png",
+      "nome": "Espectro",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "cripta"
+    },
+    {
+      "arquivo": "criaturas/jaguar.png",
+      "nome": "Jaguar",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "selva"
+    },
+    {
+      "arquivo": "criaturas/cao_cinza.png",
+      "nome": "Cão de cinza",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "ermos"
+    },
+    {
+      "arquivo": "criaturas/salamandra.png",
+      "nome": "Salamandra",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "vulcao"
+    },
+    {
+      "arquivo": "criaturas/aranha_cristal.png",
+      "nome": "Aranha de cristal",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "abismo"
+    },
+    {
+      "arquivo": "criaturas/lobo_lunar.png",
+      "nome": "Lobo lunar",
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "ancora_px": [
+        16,
+        27
+      ],
+      "ocupacao_tiles": [
+        1,
+        1
+      ],
+      "tipo": "criatura",
+      "mapa": "lunar"
+    },
+    {
+      "arquivo": "criaturas/grakk.png",
+      "nome": "Grakk, Rei dos Túneis",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "mina"
+    },
+    {
+      "arquivo": "criaturas/akhet.png",
+      "nome": "Akhet, o Rei Salgado",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "tumba"
+    },
+    {
+      "arquivo": "criaturas/hjalmor.png",
+      "nome": "Hjalmor, o Jarl de Gelo",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "fortaleza"
+    },
+    {
+      "arquivo": "criaturas/ixquema.png",
+      "nome": "Ixquema",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "templo"
+    },
+    {
+      "arquivo": "criaturas/vorrak.png",
+      "nome": "Vorrak",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "vulcao"
+    },
+    {
+      "arquivo": "criaturas/selenyth.png",
+      "nome": "Selenyth, a Rainha Pálida",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "lunar"
+    },
+    {
+      "arquivo": "criaturas/morvena.png",
+      "nome": "Morvena, Mãe do Lodo",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "covil"
+    },
+    {
+      "arquivo": "criaturas/velthar.png",
+      "nome": "Lorde Vel’Thar",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "cripta"
+    },
+    {
+      "arquivo": "criaturas/vigia.png",
+      "nome": "Vigia Cristalino",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "abismo"
+    },
+    {
+      "arquivo": "criaturas/nhalzur.png",
+      "nome": "Nhal’Zur, o Devorador do Eclipse",
+      "tamanho_quadro": [
+        64,
+        64
+      ],
+      "ancora_px": [
+        32,
+        53
+      ],
+      "ocupacao_tiles": [
+        2,
+        2
+      ],
+      "tipo": "chefe",
+      "mapa": "trono"
+    }
+  ],
+  "mapas": [
+    {
+      "id": "vila",
+      "nome": "Vila de Brasa",
+      "arquivo": "mapas/vila.tmj",
+      "tileset": "tilesets/vila.png",
+      "previa": "cenarios/vila.png"
+    },
+    {
+      "id": "campos",
+      "nome": "Campos de Aurora",
+      "arquivo": "mapas/campos.tmj",
+      "tileset": "tilesets/campos.png",
+      "previa": "cenarios/campos.png"
+    },
+    {
+      "id": "bosque",
+      "nome": "Bosque Sussurrante",
+      "arquivo": "mapas/bosque.tmj",
+      "tileset": "tilesets/bosque.png",
+      "previa": "cenarios/bosque.png"
+    },
+    {
+      "id": "mina",
+      "nome": "Minas de Ferro Velho",
+      "arquivo": "mapas/mina.tmj",
+      "tileset": "tilesets/mina.png",
+      "previa": "cenarios/mina.png"
+    },
+    {
+      "id": "pantano",
+      "nome": "Pântano de Morvena",
+      "arquivo": "mapas/pantano.tmj",
+      "tileset": "tilesets/pantano.png",
+      "previa": "cenarios/pantano.png"
+    },
+    {
+      "id": "porto",
+      "nome": "Porto Salgado",
+      "arquivo": "mapas/porto.tmj",
+      "tileset": "tilesets/porto.png",
+      "previa": "cenarios/porto.png"
+    },
+    {
+      "id": "costa",
+      "nome": "Costa dos Naufrágios",
+      "arquivo": "mapas/costa.tmj",
+      "tileset": "tilesets/costa.png",
+      "previa": "cenarios/costa.png"
+    },
+    {
+      "id": "recife",
+      "nome": "Recifes de Coral Partido",
+      "arquivo": "mapas/recife.tmj",
+      "tileset": "tilesets/recife.png",
+      "previa": "cenarios/recife.png"
+    },
+    {
+      "id": "deserto",
+      "nome": "Deserto de Kahr’Sun",
+      "arquivo": "mapas/deserto.tmj",
+      "tileset": "tilesets/deserto.png",
+      "previa": "cenarios/deserto.png"
+    },
+    {
+      "id": "oasis",
+      "nome": "Oásis de Ammar",
+      "arquivo": "mapas/oasis.tmj",
+      "tileset": "tilesets/oasis.png",
+      "previa": "cenarios/oasis.png"
+    },
+    {
+      "id": "tumba",
+      "nome": "Tumbas de Sal",
+      "arquivo": "mapas/tumba.tmj",
+      "tileset": "tilesets/tumba.png",
+      "previa": "cenarios/tumba.png"
+    },
+    {
+      "id": "picos",
+      "nome": "Picos de Gelo Eterno",
+      "arquivo": "mapas/picos.tmj",
+      "tileset": "tilesets/picos.png",
+      "previa": "cenarios/picos.png"
+    },
+    {
+      "id": "fortaleza",
+      "nome": "Fortaleza Glacial",
+      "arquivo": "mapas/fortaleza.tmj",
+      "tileset": "tilesets/fortaleza.png",
+      "previa": "cenarios/fortaleza.png"
+    },
+    {
+      "id": "vale",
+      "nome": "Vale dos Ventos",
+      "arquivo": "mapas/vale.tmj",
+      "tileset": "tilesets/vale.png",
+      "previa": "cenarios/vale.png"
+    },
+    {
+      "id": "cidadela",
+      "nome": "Cidadela de Pedra Negra",
+      "arquivo": "mapas/cidadela.tmj",
+      "tileset": "tilesets/cidadela.png",
+      "previa": "cenarios/cidadela.png"
+    },
+    {
+      "id": "arena",
+      "nome": "Arena dos Marcados",
+      "arquivo": "mapas/arena.tmj",
+      "tileset": "tilesets/arena.png",
+      "previa": "cenarios/arena.png"
+    },
+    {
+      "id": "cripta",
+      "nome": "Catacumbas de Vel’Thar",
+      "arquivo": "mapas/cripta.tmj",
+      "tileset": "tilesets/cripta.png",
+      "previa": "cenarios/cripta.png"
+    },
+    {
+      "id": "selva",
+      "nome": "Selva de Ixtal",
+      "arquivo": "mapas/selva.tmj",
+      "tileset": "tilesets/selva.png",
+      "previa": "cenarios/selva.png"
+    },
+    {
+      "id": "templo",
+      "nome": "Templo Esmeralda",
+      "arquivo": "mapas/templo.tmj",
+      "tileset": "tilesets/templo.png",
+      "previa": "cenarios/templo.png"
+    },
+    {
+      "id": "ermos",
+      "nome": "Ermos de Cinza",
+      "arquivo": "mapas/ermos.tmj",
+      "tileset": "tilesets/ermos.png",
+      "previa": "cenarios/ermos.png"
+    },
+    {
+      "id": "vulcao",
+      "nome": "Caldeirão Vulcânico",
+      "arquivo": "mapas/vulcao.tmj",
+      "tileset": "tilesets/vulcao.png",
+      "previa": "cenarios/vulcao.png"
+    },
+    {
+      "id": "abismo",
+      "nome": "Abismo de Cristal",
+      "arquivo": "mapas/abismo.tmj",
+      "tileset": "tilesets/abismo.png",
+      "previa": "cenarios/abismo.png"
+    },
+    {
+      "id": "lunar",
+      "nome": "Floresta Lunar",
+      "arquivo": "mapas/lunar.tmj",
+      "tileset": "tilesets/lunar.png",
+      "previa": "cenarios/lunar.png"
+    },
+    {
+      "id": "ruinas",
+      "nome": "Ruínas de Aldrath",
+      "arquivo": "mapas/ruinas.tmj",
+      "tileset": "tilesets/ruinas.png",
+      "previa": "cenarios/ruinas.png"
+    },
+    {
+      "id": "trono",
+      "nome": "Trono do Eclipse",
+      "arquivo": "mapas/trono.tmj",
+      "tileset": "tilesets/trono.png",
+      "previa": "cenarios/trono.png"
+    },
+    {
+      "id": "covil",
+      "nome": "Covil de Morvena",
+      "arquivo": "mapas/covil.tmj",
+      "tileset": "tilesets/covil.png",
+      "previa": "cenarios/covil.png"
+    }
+  ],
+  "sprites": {
+    "indices": "base zero",
+    "linhas": [
+      "sul",
+      "sudoeste",
+      "oeste",
+      "noroeste",
+      "norte",
+      "nordeste",
+      "leste",
+      "sudeste"
+    ],
+    "colunas": [
+      "parado",
+      "passo_1",
+      "passo_2",
+      "passo_3",
+      "passo_4",
+      "ataque_1",
+      "ataque_2",
+      "ataque_3"
+    ],
+    "animacoes": {
+      "repouso": {
+        "quadros": [
+          0
+        ]
+      },
+      "caminhar": {
+        "quadros": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "fps": 8,
+        "loop": true
+      },
+      "acao": {
+        "quadros": [
+          5,
+          6,
+          7
+        ],
+        "fps": 10,
+        "loop": false
+      }
+    }
+  },
+  "fragmentos": [
+    {
+      "id": "ferro",
+      "chefe": "grakk",
+      "arquivo": "itens/fragmento_ferro.png"
+    },
+    {
+      "id": "sal",
+      "chefe": "akhet",
+      "arquivo": "itens/fragmento_sal.png"
+    },
+    {
+      "id": "gelo",
+      "chefe": "hjalmor",
+      "arquivo": "itens/fragmento_gelo.png"
+    },
+    {
+      "id": "selva",
+      "chefe": "ixquema",
+      "arquivo": "itens/fragmento_selva.png"
+    },
+    {
+      "id": "chama",
+      "chefe": "vorrak",
+      "arquivo": "itens/fragmento_chama.png"
+    },
+    {
+      "id": "lua",
+      "chefe": "selenyth",
+      "arquivo": "itens/fragmento_lua.png"
+    },
+    {
+      "id": "lodo",
+      "chefe": "morvena",
+      "arquivo": "itens/fragmento_lodo.png"
+    }
+  ],
+  "efeitos": [
+    {
+      "arquivo": "efeitos/ignis.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    },
+    {
+      "arquivo": "efeitos/fulgor.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    },
+    {
+      "arquivo": "efeitos/gelu.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    },
+    {
+      "arquivo": "efeitos/cura.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    },
+    {
+      "arquivo": "efeitos/impacto.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    },
+    {
+      "arquivo": "efeitos/eclipse.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    },
+    {
+      "arquivo": "efeitos/renascer.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    },
+    {
+      "arquivo": "efeitos/cinis.png",
+      "quadros": 6,
+      "tamanho_quadro": [
+        32,
+        32
+      ],
+      "fps": 12
+    }
+  ],
+  "arte_conceitual": [
+    "conceitos/minas_de_ferro_velho.png",
+    "conceitos/bosque_sussurrante.png",
+    "conceitos/vila_de_brasa_e_ruinas_de_aldrath.png"
+  ]
+}

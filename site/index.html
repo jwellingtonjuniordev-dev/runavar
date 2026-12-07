@@ -17,6 +17,7 @@ h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0 0 .5em;text-w
 a{color:#8a3d0e}
 canvas.px{image-rendering:pixelated}
 .guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0;list-style:none;counter-reset:g}.guide li{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:12px 14px;counter-increment:g}.guide li b{display:block;font-family:Cinzel,serif;color:#5a2a0a;margin-bottom:4px}.guide li b::before{content:counter(g) ". "}
+.map img.cen{width:100%;aspect-ratio:18/14;object-fit:cover;display:block;border-radius:4px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Lora:wght@400;600&display=swap">
 </head>
@@ -221,7 +222,7 @@ function vocUI() {
   for (const v of Object.keys(RV.VOCATIONS)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'voc'; b.setAttribute('aria-pressed', v === st.voc); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(look(v), 2, 0)); b.append(c, RV.VOCATIONS[v].name); b.onclick = () => { st.voc = v; vocUI(); }; box.appendChild(b); }
   $('vocDesc').textContent = RV.VOCATIONS[st.voc].desc;
   const sx = $('sexes'); sx.innerHTML = ''; for (const [k, n] of [['m', 'Masculino'], ['f', 'Feminino']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', st.outfit.sex === k); b.onclick = () => { st.outfit.sex = k; vocUI(); }; sx.appendChild(b); }
-  const parts = $('parts'); parts.innerHTML = ''; for (const [k, n] of [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
+  const parts = $('parts'); parts.innerHTML = ''; if (RV.ART) st.part = 'body'; for (const [k, n] of (RV.ART ? [['body', 'Capa e detalhes da roupa']] : [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']])) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
   const pal = $('pal'); pal.innerHTML = ''; for (const c of PAL) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'cor ' + c); b.setAttribute('aria-pressed', st.outfit[st.part] === c); b.onclick = () => { st.outfit[st.part] = c; vocUI(); }; pal.appendChild(b); }
 }
 let rot = 2; setInterval(() => { if (SP) { draw($('prev'), SP.creature(look(st.voc), rot, 0)); rot = (rot + 1) % 4; } }, 700);
@@ -234,8 +235,10 @@ function maps() {
   const box = $('maps'); const kind = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
   const pvp = { safe: '<span class="tag safe">Segura</span>', open: '<span class="tag open">Sem lei</span>', arena: '<span class="tag arena">Arena</span>', normal: '' };
   (RV.GUIDE || []).forEach((g) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = g.t; li.append(b, g.d); $('guideList').appendChild(li); });
-  RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const c = document.createElement('canvas'); c.className = 'px'; d.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
-    setTimeout(() => { const m = RV.generateMap(i); c.width = m.w; c.height = m.h; const x = c.getContext('2d'); const img = x.createImageData(m.w, m.h);
+  RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const cen = RV.ART && RV.ART.cenarios && RV.ART.cenarios[def.id];
+    if (cen) { const im = document.createElement('img'); im.className = 'px cen'; im.loading = 'lazy'; im.alt = def.name; im.src = '/arte/' + cen; d.appendChild(im); }
+    const c = document.createElement('canvas'); c.className = 'px'; if (!cen) d.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
+    if (!cen) setTimeout(() => { const m = RV.generateMap(i); c.width = m.w; c.height = m.h; const x = c.getContext('2d'); const img = x.createImageData(m.w, m.h);
       for (let y = 0; y < m.h; y++) for (let xx = 0; xx < m.w; xx++) { const k = (y * m.w + xx) * 4; let col = RV.GROUNDS[m.g(xx, y)].c[0]; const ob = m.o(xx, y); if (ob) { const od = RV.OBJECTS[ob]; if (od.w) col = '#4a4a4a'; else if (od.big) col = '#1e4a1a'; else if (od.b) col = '#4a4636'; if (od.exit) col = '#ffd040'; } const n = parseInt(col.slice(1), 16); img.data[k] = n >> 16; img.data[k + 1] = (n >> 8) & 255; img.data[k + 2] = n & 255; img.data[k + 3] = 255; }
       x.putImageData(img, 0, 0); }, 30 * i); });
 }
@@ -272,7 +275,7 @@ async function loadStatus() {
     fetch('/api/downloads').then((r) => r.json()).then((d) => document.querySelectorAll('.dli').forEach((el) => { const f = d.files[el.dataset.p]; el.textContent = f ? `${f.file} · ${(f.size / 1048576).toFixed(0)} MB` : 'Gerando a versão nova; tente em alguns minutos.'; })).catch(() => {}); if (s.repoUrl) $('repo').innerHTML = `<a href="${esc(s.repoUrl)}">Código-fonte</a>`;
   } catch (e) { $('stOnline').textContent = 'Servidor offline no momento'; }
 }
-if (RV && SP) { try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); }
+if (RV && SP) { SP.setMap('vila_brasa'); try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); if (SP.loadArt) SP.loadArt(() => vocUI()); }
 loadStatus(); loadRank(); setInterval(loadStatus, 30000);
 }
 </script>

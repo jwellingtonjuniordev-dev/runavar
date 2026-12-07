@@ -61,7 +61,7 @@ class LocalNet {
 }
 
 // ------------------------------------------------------------------ mapa e minimapa
-function loadMap(idx) {
+function loadMap(idx) { if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
   S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.path = null;
   buildMiniBase(); const m = S.map; $('mapName').textContent = m.name;
@@ -254,7 +254,7 @@ function render(now) {
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
-      const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const frame = walking ? e.frame || 1 : 0;
+      const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
       const spx = Math.round(rx * T - ox) - 8 - (sz - 32), spy = Math.round(ry * T - oy) - 8 - (sz - 32);
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
       nctx.drawImage(SP.creature(e.look, e.dir & 3, frame), spx, spy);
@@ -538,10 +538,10 @@ function enterGame() {
 // ------------------------------------------------------------------ tela de login
 const PALETTE = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '#f0d0a0', '#e0a060', '#b07040', '#7a4a1a', '#5a3010', '#3a1a08', '#ff8080', '#e03030', '#a01818', '#6a0a0a', '#ffd040', '#e0a020', '#a07010', '#80e080', '#40a040', '#2a6a2a', '#1a4a1a', '#80d0ff', '#4a90e0', '#2a5a9a', '#1a3060', '#c080ff', '#8040c0', '#4a2080', '#ff80d0', '#c04090', '#40e0d0', '#208a80', '#e0e080', '#7a7a30'];
 function loginScreen() {
-  // fundo: a própria Vila de Brasa renderizada
-  try { const m = RV.generateMap(0), bg = $('loginBg'); bg.width = 30 * T; bg.height = 18 * T; const ctx = bg.getContext('2d'); const ox = (m.temple[0] - 12) * T, oy = (m.temple[1] - 6) * T;
+  // fundo: a própria Vila de Brasa renderizada (redesenhado quando a arte termina de carregar)
+  SP.setMap('vila_brasa'); const loginBg = () => {try { const m = RV.generateMap(0), bg = $('loginBg'); bg.width = 30 * T; bg.height = 18 * T; const ctx = bg.getContext('2d'); const ox = (m.temple[0] - 12) * T, oy = (m.temple[1] - 6) * T;
     for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); }
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
   $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
   const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' }, part = 'body';
   const draw = () => {
@@ -552,7 +552,7 @@ function loginScreen() {
     h += `<label>Personagem <input id="lName" maxlength="18" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="40" value="${esc(keepP)}"></label>`;
     if (mode === 'create') { h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
       <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
-      <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:64px;height:64px;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${['head', 'body', 'legs', 'feet'].map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${{ head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' }[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
+      <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:64px;height:64px;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${(RV.ART ? ['body'] : ['head', 'body', 'legs', 'feet']).map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${(RV.ART ? { body: 'Cor da roupa' } : { head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
     b.innerHTML = h; f.innerHTML = '';
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
     if (mode === 'login') { btn('Criar personagem', () => { mode = 'create'; draw(); }); btn('Entrar', () => go(false)); }
@@ -575,5 +575,5 @@ function loginScreen() {
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
 RV._S = S;
-loginScreen();
+loginScreen(); SP.loadArt(() => { S._ptKey = null; if (S.myId) { renderSide(); SP.setMap(RV.MAPS[S.mapIdx].id); } else if (S._loginBg) S._loginBg(); });
 })();

@@ -1,7 +1,7 @@
 {
   "name": "runavar",
   "productName": "Runavar",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Runavar: A Marca da Cinza. MMORPG 2D PvP online.",
   "main": "main.js",
   "homepage": "https://github.com/jwellingtonjuniordev-dev/runavar",
@@ -63,7 +63,22 @@
         "from": "../client",
         "to": "runavar/client",
         "filter": [
-          "sprites.js"
+          "sprites.js",
+          "assets-build.js"
+        ]
+      },
+      {
+        "from": "../assets",
+        "to": "runavar/assets",
+        "filter": [
+          "indice.json",
+          "personagens/**",
+          "npcs/**",
+          "criaturas/**",
+          "itens/**",
+          "efeitos/**",
+          "tilesets/**",
+          "cenarios/**"
         ]
       }
     ],
