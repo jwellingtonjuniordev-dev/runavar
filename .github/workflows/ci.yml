@@ -1,0 +1,34 @@
+# Verificações automáticas a cada push e pull request
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar sintaxe
+        run: for f in shared/*.js client/*.js server/*.js desktop/*.js build.js tools/*.js; do node --check "$f"; done
+      - name: Gerar cliente (dist/index.html)
+        run: node build.js
+      - name: Testes (motor, fuzz, servidor)
+        run: node --test
+      - name: Teste de carga (80 jogadores, 15 s)
+        run: node tools/carga.js 80 15
+      - name: Teste de fumaça do servidor
+        run: |
+          RUNAVAR_DATA=$(mktemp -d) PORT=7171 node server/server.js &
+          sleep 2
+          curl -fsS http://localhost:7171/health
+          curl -fsS http://localhost:7171/ | grep -q "Crie seu Marcado"
+          curl -fsS http://localhost:7171/jogar | grep -q RV_ONLINE
+          kill %1

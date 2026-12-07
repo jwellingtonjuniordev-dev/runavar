@@ -1,0 +1,37 @@
+# Publica a versão atual no seu VPS por SSH.
+# Configure em Settings → Secrets and variables → Actions:
+#   VPS_HOST (IP ou domínio), VPS_USER (ex.: ubuntu), VPS_SSH_KEY (chave privada)
+# O VPS precisa ter sido preparado uma vez com: sudo bash deploy/instalar-servidor.sh
+# Para publicar a cada push na main, crie a variável AUTO_DEPLOY = true.
+name: Publicar no VPS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  publicar:
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar segredos
+        env:
+          H: ${{ secrets.VPS_HOST }}
+        run: '[[ -n "$H" ]] || { echo "Defina os segredos VPS_HOST, VPS_USER e VPS_SSH_KEY"; exit 1; }'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node build.js && node --test
+      - name: Enviar e reiniciar
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && echo "$KEY" > ~/.ssh/id && chmod 600 ~/.ssh/id
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          rsync -az --delete -e "ssh -i ~/.ssh/id" --exclude .git --exclude node_modules --exclude data --exclude desktop ./ "$USER@$HOST:~/runavar/"
+          ssh -i ~/.ssh/id "$USER@$HOST" "cd ~/runavar && sudo bash deploy/atualizar.sh"

@@ -1,0 +1,89 @@
+# Servidor: configuração, administração e API
+
+## Rodar
+
+```bash
+node server/server.js                       # porta 7171, dados em data/players
+PORT=8080 node server/server.js             # outra porta
+RUNAVAR_DATA=/srv/runavar node server/server.js
+RUNAVAR_CONFIG=/etc/runavar/config.json node server/server.js
+DEV=1 node server/server.js                 # reconstrói o cliente a cada acesso (desenvolvimento)
+```
+
+| Variável de ambiente | Padrão | Uso |
+|---|---|---|
+| `PORT` | `7171` | Porta HTTP e WebSocket |
+| `HOST` | `0.0.0.0` | Interface de rede; `127.0.0.1` quando há proxy na frente |
+| `RUNAVAR_DATA` | `data/players` | Pasta dos personagens |
+| `RUNAVAR_CONFIG` | `server/config.json` | Arquivo de configuração |
+| `TRUST_PROXY` | — | `1` para confiar no `X-Forwarded-For` (atrás de Caddy/nginx) |
+| `DEV` | — | `1` para recarregar o cliente e o site a cada acesso |
+
+O servidor também pode ser usado como módulo (é assim que o aplicativo desktop hospeda):
+
+```js
+const { start } = require('./server/server.js');
+const srv = start({ port: 7171, dataDir: '/caminho', configFile: '/caminho/config.json', quiet: true });
+const { port, lan } = await srv.ready;   // lan = IPs da rede local
+await srv.close();                        // salva todos e encerra
+```
+
+## Configuração (`config.json`)
+
+| Chave | Padrão | O que faz |
+|---|---|---|
+| `port` | 7171 | Porta (a variável `PORT` tem prioridade) |
+| `maxPlayers` | 200 | Jogadores conectados ao mesmo tempo |
+| `testCommands` | false | Comandos de teste (`/ir`, `/nivel`, `/ouro`, `/item`, `/curar`, `/limpar`, `/fragmentos`). **Nunca ligue em servidor público.** |
+| `registrations` | true | Permite criar personagens (site e jogo) |
+| `registerPerHour` | 5 | Cadastros por IP por hora |
+| `loginsPerMinute` | 30 | Tentativas de login por IP por minuto |
+| `connectionsPerMinute` | 20 | Conexões WebSocket novas por IP por minuto |
+| `trustProxy` | false | Usar o IP do `X-Forwarded-For` (ligue atrás de proxy) |
+| `expRate`, `lootRate` | 1 | Multiplicadores de experiência e de chance de saque |
+| `pvpMinLevel` | 8 | Nível em que o PvP é liberado |
+| `whiteSkullMs`, `redSkullMs` | 180000, 1800000 | Duração das Marcas Branca e Rubra (ms) |
+| `fragsForRed` | 3 | Mortes injustas em 24 h para a Marca Rubra |
+| `pzLockMs` | 60000 | Bloqueio de zona de proteção e de saída após PvP (ms) |
+| `respawnMs`, `bossRespawnMs` | 60000, 300000 | Renascimento de monstros e chefes (ms) |
+| `downloadsUrl` | Releases do GitHub | Link dos botões de download do site |
+| `repoUrl` | Repositório | Link "Código-fonte" no rodapé do site |
+
+Mudanças na configuração valem após reiniciar o servidor.
+
+## Endereços HTTP
+
+| Método e caminho | Resposta |
+|---|---|
+| `GET /` | Site: cadastro, história, mapas, ranking, downloads |
+| `GET /jogar` | Cliente do jogo (modo online) |
+| `GET /core.js` | Dados, gerador de mapas e sprites (usado pelo site para desenhar) |
+| `GET /status` | `{ ok, version, online, players[], maps, uptime, registrations, downloadsUrl }` |
+| `GET /health` | `{ ok, tickMs }` para monitoramento |
+| `GET /api/ranking?by=level\|pvp` | `{ by, total, top[25] }` com nome, vocação, nível, abates PvP, mortes, visual |
+| `GET /api/check-name?name=` | `{ valid, free }` |
+| `POST /api/register` | Corpo JSON `{ name, pass, voc, outfit: { head, body, legs, feet } }`. Respostas: `201 { ok, name, voc }`, `400 { error }`, `403` (cadastros fechados), `429` (limite por IP) |
+| `GET /ws` (upgrade) | WebSocket do jogo (veja [PROTOCOLO.md](PROTOCOLO.md)) |
+
+## Contas e dados
+
+- Cada personagem é um arquivo `data/players/<nome>.json`. Nome e senha são a conta (um personagem por nome).
+- Senhas são guardadas com **scrypt** e sal aleatório; a comparação é em tempo constante.
+- Gravação atômica (arquivo temporário + renomear), salvamento automático a cada 60 s, ao sair e ao desligar o servidor (Ctrl+C / `systemctl stop`).
+- Para apagar um personagem: remova o arquivo com o personagem offline.
+- Senha esquecida: `node tools/senha.js "Nome" novaSenha` (no VPS: `sudo -u runavar RUNAVAR_DATA=/opt/runavar/data node /opt/runavar/app/tools/senha.js "Nome" novaSenha`).
+
+## Segurança implementada
+
+- O servidor é **autoritativo**: valida velocidade de movimento, alcance de ataque e de uso, posse de itens, vocação e nível, conversa com NPC antes de comprar, quantidades.
+- Nomes de propriedades especiais do JavaScript (`constructor`, `__proto__`…) são recusados em magias, atributos, itens e vocações.
+- Limites por IP (cadastro, login, conexões) e de 60 mensagens por segundo por conexão.
+- Frames WebSocket sem máscara, maiores que 64 KB ou com mais de 64 fragmentos derrubam a conexão. Corpo HTTP limitado a 4 KB.
+- Campo-isca no cadastro do site contra robôs simples.
+- Keep-alive: ping a cada 25 s; conexões sem resposta por 90 s são fechadas (proxies como a Cloudflare cortam WebSockets ociosos).
+
+## Monitoramento
+
+- `journalctl -u runavar -f` mostra entradas, saídas, cadastros e erros.
+- `curl https://SEU-ENDEREÇO/health` retorna o tempo do último ciclo do mundo (`tickMs`); acima de 50 ms o servidor está sobrecarregado.
+- Serviços gratuitos como UptimeRobot podem consultar `/health` a cada 5 minutos e avisar por e-mail.

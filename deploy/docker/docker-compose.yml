@@ -1,0 +1,23 @@
+# Sobe o servidor com HTTPS automático (Caddy). Na raiz do repositório:
+#   DOMINIO=jogo.meusite.com docker compose -f deploy/docker/docker-compose.yml up -d
+# Sem domínio próprio, use <IP-com-hífens>.sslip.io (ex.: 129-146-10-20.sslip.io).
+services:
+  runavar:
+    build: { context: ../.., dockerfile: deploy/docker/Dockerfile }
+    restart: unless-stopped
+    environment:
+      RUNAVAR_CONFIG: /config/config.json
+      TRUST_PROXY: "1"
+    volumes:
+      - runavar-data:/data
+      - ../../server/config.json:/config/config.json:ro
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMINIO:?defina DOMINIO} --to runavar:7171
+    volumes:
+      - caddy-data:/data
+volumes:
+  runavar-data:
+  caddy-data:

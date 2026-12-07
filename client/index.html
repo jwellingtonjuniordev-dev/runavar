@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runavar — A Marca da Cinza</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="login">
+  <canvas id="loginBg"></canvas>
+  <div id="logo">RUNAVAR<small>A Marca da Cinza</small></div>
+  <div id="loginBox" class="tw modal">
+    <div class="tb" id="loginTitle">Entrar no Jogo</div>
+    <div class="mb" id="loginBody"></div>
+    <div class="mf" id="loginFoot"></div>
+  </div>
+  <div class="dim" id="verLine"></div>
+</div>
+
+<div id="game">
+  <div id="left">
+    <div id="viewWrap" class="tw">
+      <canvas id="view"></canvas>
+      <div id="centerMsg"></div>
+      <div id="statusMsg"></div>
+      <div id="tracker" class="tw"></div>
+    </div>
+    <div id="hotbar" class="tw"></div>
+    <div id="console" class="tw">
+      <div id="tabs"></div>
+      <div id="chatlog" class="inset"></div>
+      <div id="chatline"><input id="chatInput" maxlength="200" autocomplete="off" placeholder="Digite para falar. Enter envia. Palavras mágicas lançam magias."><button id="helpBtn">Controles</button></div>
+    </div>
+  </div>
+  <div id="right">
+    <div class="tw" style="padding:3px"><canvas id="mini" width="172" height="112"></canvas><div id="mapName" style="text-align:center;font-size:10px;color:#e0d090;margin-top:2px"></div></div>
+    <div class="tw" style="padding:2px 0">
+      <div class="bar inset" id="hpBar"><div></div><span></span></div>
+      <div class="bar inset" id="mpBar"><div></div><span></span></div>
+      <div class="bar inset" id="xpBar" title="Experiência para o próximo nível"><div></div></div>
+    </div>
+    <div class="tw" id="invWin">
+      <div style="display:flex;gap:4px">
+        <div id="eqGrid"></div>
+        <div id="combat">
+          <button data-mode="0" title="Ofensivo: mais dano, menos defesa">ATQ</button>
+          <button data-mode="1" title="Equilibrado">EQU</button>
+          <button data-mode="2" title="Defensivo: mais bloqueio">DEF</button>
+          <button id="chaseBtn" title="Perseguir o alvo automaticamente">Seguir</button>
+          <button id="secureBtn" title="Modo seguro: impede atacar Marcados inocentes">Seguro</button>
+        </div>
+      </div>
+      <div id="icons"></div>
+      <div id="infoLine"><span id="lvLine"></span><span id="goldLine"></span></div>
+    </div>
+    <div id="btnRow">
+      <button data-w="skills">Habilidades</button><button data-w="battle">Batalha</button><button data-w="bp">Mochila</button>
+      <button data-w="quest">Missões</button><button data-w="spells">Magias</button><button id="optBtn">Opções</button>
+      <button id="loreBtn">Crônica</button><button id="worldBtn">Mundo</button><button id="logoutBtn">Sair</button>
+    </div>
+    <div id="sideWins" style="display:flex;flex-direction:column;gap:4px"></div>
+  </div>
+</div>
+<div id="ctx" class="tw"></div>
+<div id="modalBg"><div class="modal tw" id="modal"><div class="tb" id="mTitle"></div><div class="mb" id="mBody"></div><div class="mf" id="mFoot"></div></div></div>
+<script>/*SCRIPTS*/</script>
+</body>
+</html>

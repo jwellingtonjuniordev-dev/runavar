@@ -1,0 +1,207 @@
+// Testes do motor do jogo (node --test tests/)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { RV, world, player, put, pair, openSpot, clearMonsters } = require('./helpers');
+
+test('mundo tem pelo menos 25 mapas e todos geram de forma determinística', () => {
+  assert.ok(RV.MAPS.length >= 25);
+  const a = RV.generateMap(3), b = RV.generateMap(3);
+  assert.deepEqual(Buffer.from(a.ground), Buffer.from(b.ground));
+  assert.deepEqual(Buffer.from(a.obj), Buffer.from(b.obj));
+});
+
+test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
+  for (let i = 0; i < RV.MAPS.length; i++) {
+    const m = RV.generateMap(i); const [sx, sy] = RV.arrivalTile(m, m.exits[0].x, m.exits[0].y);
+    const seen = new Uint8Array(m.w * m.h); const q = [[sx, sy]]; seen[m.i(sx, sy)] = 1;
+    while (q.length) { const [x, y] = q.pop(); for (let d = 0; d < 8; d++) { const nx = x + RV.DX[d], ny = y + RV.DY[d]; if (!m.inb(nx, ny) || seen[m.i(nx, ny)]) continue; if (m.exitAt(nx, ny)) { seen[m.i(nx, ny)] = 2; continue; } if (!m.walkable(nx, ny)) continue; seen[m.i(nx, ny)] = 1; q.push([nx, ny]); } }
+    const near = (x, y) => [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => seen[m.i(x + dx, y + dy)] === 1);
+    m.exits.forEach((e) => assert.ok(seen[m.i(e.x, e.y)], `${m.id}: saída ${e.side}`));
+    (m.npcs || []).forEach((n) => assert.ok(near(n.x, n.y), `${m.id}: NPC ${n.key}`));
+    m.spawns.filter((s) => s.boss).forEach((s) => assert.ok(seen[m.i(s.x, s.y)], `${m.id}: chefe ${s.m}`));
+    m.chests.forEach((c) => assert.ok(near(c.x, c.y), `${m.id}: baú`));
+    assert.ok(m.walkable(...m.temple), `${m.id}: templo andável`);
+  }
+});
+
+test('cada ligação entre mapas funciona nos dois sentidos', () => {
+  const w = world(); const p = player(w, 'Viajante', { level: 100 }); p.quests.main = 2;
+  for (const [a, as, b, bs] of RV.LINKS) {
+    const ma = w.maps[RV.MAP_INDEX[a]], ex = ma.exits.find((e) => e.side === as);
+    w.place(p, ma.idx, ...RV.arrivalTile(ma, ex.x, ex.y)); w.useExit(p, ex);
+    assert.equal(p.map, RV.MAP_INDEX[b], `${a} -> ${b}`);
+    const mb = w.maps[p.map], back = mb.exits.find((e) => e.side === bs);
+    assert.ok(Math.max(Math.abs(p.x - back.x), Math.abs(p.y - back.y)) <= 2, `chega perto da saída de volta em ${b}`);
+    w.useExit(p, back); assert.equal(p.map, ma.idx, `${b} -> ${a}`);
+  }
+});
+
+test('movimento: parede, ocupado e velocidade são validados pelo servidor', () => {
+  const w = world(); const a = player(w, 'Andarilho'), b = player(w, 'Obstaculo');
+  const mi = RV.MAP_INDEX.campos_aurora; clearMonsters(w, mi); pair(w, a, b, 'campos_aurora');
+  const bx = b.x; w.handle(a, { t: 'move', d: 1, s: 1 }); assert.equal(a.x, bx - 1, 'não entra em tile ocupado');
+  // speed hack: 10 passos de uma vez → só o primeiro vale
+  const sx = a.x; let moved = 0; for (let i = 0; i < 10; i++) { const ox = a.x; w.handle(a, { t: 'move', d: 3, s: 2 + i }); if (a.x !== ox) moved++; }
+  assert.ok(moved <= 1, `andou ${moved} casas no mesmo instante`);
+  w.run(2000); w.handle(a, { t: 'move', d: 3, s: 20 }); assert.ok(a.x <= sx - 1);
+});
+
+test('PvP: zona segura, nível mínimo, modo seguro e Marca Branca', () => {
+  const w = world(); const a = player(w, 'Agressor', { level: 20 }), b = player(w, 'Vitima', { level: 20 }), n = player(w, 'Novato', { level: 3 });
+  pair(w, a, b, 'campos_aurora'); assert.equal(w.canAttack(a, b, true), false, 'Campos é seguro');
+  clearMonsters(w, RV.MAP_INDEX.vale_ventos); pair(w, a, b, 'vale_ventos'); const m = w.maps[a.map]; w.place(n, a.map, ...w.findFree(a.map, a.x, a.y + 1));
+  assert.equal(w.canAttack(a, b, true), false, 'modo seguro bloqueia');
+  a.secure = false; assert.ok(w.canAttack(a, b, true)); assert.equal(w.canAttack(a, n, true), false, 'nível < 8 protegido');
+  w.damage(a, b, 10, 'phys', { pierce: 1 }); assert.equal(w.skullOf(a), 1, 'agressor fica com Marca Branca'); assert.ok(w.canAttack(b, a, true), 'vítima pode revidar com modo seguro');
+  w.damage(b, a, 10, 'phys', { pierce: 1 }); assert.equal(w.skullOf(b), 0, 'quem revida não é marcado'); assert.ok(a.pzLock > w.now);
+});
+
+test('PvP: dano entre jogadores é reduzido a 60%', () => {
+  const w = world(); const a = player(w, 'Bate', { level: 30 }), b = player(w, 'Apanha', { level: 30 }); clearMonsters(w, RV.MAP_INDEX.vale_ventos); pair(w, a, b, 'vale_ventos'); a.secure = false;
+  const before = b.hp; const d = w.damage(a, b, 100, 'fire'); assert.equal(d, 60); assert.equal(b.hp, before - 60);
+});
+
+test('PvP: bloqueio de zona de proteção e de logout após agressão', () => {
+  const w = world(); const a = player(w, 'Fujao', { level: 20 }), b = player(w, 'Alvo', { level: 20 }); clearMonsters(w, RV.MAP_INDEX.vila_brasa);
+  const vila = w.maps[RV.MAP_INDEX.vila_brasa]; const [tx, ty] = vila.temple;
+  // posiciona A na porta do templo (fora da PZ, vizinho de PZ)
+  let door = null; for (let y = 0; y < vila.h && !door; y++) for (let x = 0; x < vila.w; x++) if (RV.OBJECTS[vila.o(x, y)]?.k === 'door' && vila.isPZ(x, y - 1)) { door = [x, y]; break; }
+  assert.ok(door, 'templo tem porta'); w.changeMap(a, vila.idx, door[0], door[1]); w.place(b, vila.idx, ...w.findFree(vila.idx, door[0], door[1] + 2));
+  a.secure = false; w.damage(a, b, 5, 'phys', { pierce: 1 });
+  w.now += 1000; w.handle(a, { t: 'move', d: 0, s: 1 }); assert.equal(a.y, door[1], 'não entra no templo em combate');
+  w.handle(a, { t: 'logout' }); assert.ok(w.ents.has(a.id), 'logout recusado');
+  w.removePlayer(a); assert.ok(w.ents.has(a.id), 'desconectar não tira o corpo do mundo');
+  w.now = a.pzLock + 1; a.nextMove = 0; w.handle(a, { t: 'move', d: 0, s: 2 }); assert.equal(a.y, door[1] - 1, 'entra depois do bloqueio');
+});
+
+test('mortes injustas: 3 em 24h dão Marca Rubra; morte com Marca Rubra perde tudo', () => {
+  const w = world(); const k = player(w, 'Assassino', { level: 40 }); k.secure = false; clearMonsters(w, RV.MAP_INDEX.vale_ventos);
+  for (let i = 0; i < 3; i++) { const v = player(w, 'Inocente' + i, { level: 20 }); pair(w, k, v, 'vale_ventos'); w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.notEqual(v.map, k.map, 'vítima renasceu no templo'); }
+  assert.equal(k.frags.length, 3); assert.equal(w.skullOf(k), 2, 'Marca Rubra');
+  const hunter = player(w, 'Cacador', { level: 40 }); pair(w, hunter, k, 'vale_ventos');
+  assert.ok(w.canAttack(hunter, k, true), 'qualquer um pode atacar quem tem Marca Rubra mesmo com modo seguro');
+  const items = Object.keys(k.eq).length + k.bp.length; const gold = k.gold; const deathMap = k.map, dx = k.x, dy = k.y;
+  w.damage(hunter, k, 99999, 'phys', { pierce: 1 });
+  assert.equal(Object.keys(k.eq).length + k.bp.length, 0, 'perdeu todos os itens'); assert.equal(k.gold, 0);
+  const corpse = w.ground[deathMap].get(dx + ',' + dy).slice(-1)[0]; assert.equal(corpse.items.length, items); assert.equal(corpse.gold, gold);
+  assert.equal(hunter.frags.length, 0, 'matar Marca Rubra não é injusto');
+});
+
+test('morte normal, abençoada e na arena', () => {
+  const w = world(); const k = player(w, 'Matador', { level: 50 }); k.secure = false;
+  const v = player(w, 'Morto', { level: 30 }); clearMonsters(w, RV.MAP_INDEX.vale_ventos); pair(w, k, v, 'vale_ventos');
+  const xp = v.exp; w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.equal(v.exp, xp - Math.floor(xp * 0.1), 'perde 10%');
+  const b = player(w, 'Abencoado', { level: 30 }); b.blessed = true; pair(w, k, b, 'vale_ventos'); const bxp = b.exp, nItems = Object.keys(b.eq).length + b.bp.length;
+  w.damage(k, b, 99999, 'phys', { pierce: 1 }); assert.equal(b.exp, bxp - Math.floor(bxp * 0.05)); assert.equal(Object.keys(b.eq).length + b.bp.length, nItems); assert.equal(b.blessed, false, 'bênção consumida');
+  k.whiteUntil = 0; k.redUntil = 0; const ar = player(w, 'Duelista', { level: 30 }); pair(w, k, ar, 'arena_marcados'); const axp = ar.exp;
+  w.damage(k, ar, 99999, 'phys', { pierce: 1 }); assert.equal(ar.exp, axp); assert.equal(ar.map, RV.MAP_INDEX.arena_marcados); assert.equal(ar.hp, ar.maxHp); assert.equal(w.skullOf(k), 0);
+});
+
+test('Terra sem Lei não dá Marca', () => {
+  const w = world(); const a = player(w, 'Bandoleiro', { level: 60 }), b = player(w, 'Peregrino', { level: 60 }); clearMonsters(w, RV.MAP_INDEX.ruinas_aldrath);
+  pair(w, a, b, 'ruinas_aldrath'); a.secure = false; w.damage(a, b, 99999, 'phys', { pierce: 1 }); assert.equal(w.skullOf(a), 0); assert.equal(a.frags.length, 0);
+});
+
+test('corpo de monstro: dono tem prioridade e saque automático', () => {
+  const w = world(); const a = player(w, 'Dono'), b = player(w, 'Ladrao'); a.autoloot = false;
+  const mi = RV.MAP_INDEX.bosque_sussurrante; const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'bandido' || e.kind === 'mon' && e.map === mi && e.key === 'goblin');
+  w.changeMap(a, mi, ...w.findFree(mi, mon.x + 1, mon.y)); w.changeMap(b, mi, ...w.findFree(mi, mon.x - 1, mon.y));
+  const mx = mon.x, my = mon.y; RV.CONFIG.lootRate = 100; w.damage(a, mon, 99999, 'phys', { pierce: 1 }); RV.CONFIG.lootRate = 1;
+  w.handle(b, { t: 'use', x: mx, y: my }); assert.match(b.last(), /ainda não pode saquear/);
+  w.handle(a, { t: 'use', x: mx, y: my }); assert.equal(a.open.type, 'tile'); const n = a.bp.length; w.handle(a, { t: 'take', i: 0 }); assert.equal(a.bp.length, n + 1);
+  // autoloot
+  const c = player(w, 'Coletor'); c.autoloot = true; const mon2 = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi);
+  w.changeMap(c, mi, ...w.findFree(mi, mon2.x + 1, mon2.y)); const g = c.gold; RV.CONFIG.lootRate = 100; w.damage(c, mon2, 99999, 'phys', { pierce: 1 }); RV.CONFIG.lootRate = 1;
+  assert.ok(c.gold >= g); assert.match(c.logs().join('\n'), /Saque de .*coletado/);
+});
+
+test('saque à distância e item que não existe são recusados', () => {
+  const w = world(); const a = player(w, 'Esperto'); w.handle(a, { t: 'use', x: a.x + 5, y: a.y }); assert.match(a.last(), /mais perto/);
+  w.handle(a, { t: 'take', i: 0 }); w.handle(a, { t: 'useInv', i: 99 }); w.handle(a, { t: 'useEq', slot: 'nada' }); w.handle(a, { t: 'drop', i: -1 });
+});
+
+test('loja: precisa conversar com o NPC, ter ouro e espaço; quantidades são limitadas', () => {
+  const w = world(); const p = player(w, 'Cliente'); const vila = RV.MAP_INDEX.vila_brasa;
+  w.handle(p, { t: 'buy', k: 'pocao_vida', n: 1 }); assert.match(p.last(), /conversando com um mercador/);
+  const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.map === vila && e.key === 'mirela'); w.changeMap(p, vila, ...w.findFree(vila, npc.x, npc.y + 1));
+  w.handle(p, { t: 'say', text: 'oi' }); const g = p.gold; w.handle(p, { t: 'buy', k: 'pocao_vida', n: -50 }); assert.equal(p.gold, g - 45, 'quantidade negativa vira 1');
+  w.handle(p, { t: 'buy', k: 'anel_vigor', n: 1 }); assert.equal(p.gold, g - 45, 'sem ouro não compra');
+  w.handle(p, { t: 'buy', k: 'espada_cinza', n: 1 }); assert.equal(p.gold, g - 45, 'item que a NPC não vende');
+  const before = p.gold; w.handle(p, { t: 'sell', k: 'pao', n: 100 }); assert.equal(p.gold, before, 'Mirela não compra pão');
+  p.bp.push({ k: 'rubi', n: 3 }); w.handle(p, { t: 'sell', k: 'rubi', n: 100 }); assert.equal(p.gold, before + 750, 'vende só o que tem');
+});
+
+test('depósito guarda e devolve itens só quando aberto', () => {
+  const w = world(); const p = player(w, 'Guardador'); const vila = w.maps[RV.MAP_INDEX.vila_brasa];
+  let dep = null; for (let y = 0; y < vila.h && !dep; y++) for (let x = 0; x < vila.w; x++) if (RV.OBJECTS[vila.o(x, y)]?.k === 'depot') { dep = [x, y]; break; }
+  w.handle(p, { t: 'store', i: 0 }); assert.match(p.last(), /Abra um depósito/);
+  w.changeMap(p, vila.idx, dep[0], dep[1] + 1); w.handle(p, { t: 'use', x: dep[0], y: dep[1] }); assert.equal(p.open.type, 'depot');
+  const k = p.bp[0].k; w.handle(p, { t: 'store', i: 0 }); assert.equal(p.depot[0].k, k); w.handle(p, { t: 'take', i: 0 }); assert.equal(p.depot.length, 0); assert.ok(p.bp.some((i) => i.k === k));
+});
+
+test('magias: nível, mana, vocação e exaustão', () => {
+  const w = world(); const p = player(w, 'Mago', { voc: 'arcanista', level: 20 });
+  w.handle(p, { t: 'say', text: 'kor ash' }); assert.match(p.last(), /vocação não domina/);
+  w.handle(p, { t: 'say', text: 'cinis vor' }); assert.match(p.last(), /nível 35/);
+  p.mp = 0; w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /Mana insuficiente/);
+  p.mp = p.maxMp; p.hp = 10; w.handle(p, { t: 'say', text: 'sana' }); assert.ok(p.hp > 10); w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /exausto/);
+});
+
+test('equipamento respeita vocação e nível; poções têm exaustão', () => {
+  const w = world(); const p = player(w, 'Cavaleiro'); p.bp.push({ k: 'varinha_brasa', n: 1 }, { k: 'armadura_draconica', n: 1 });
+  w.handle(p, { t: 'useInv', i: p.bp.findIndex((i) => i.k === 'varinha_brasa') }); assert.match(p.last(), /vocação/);
+  w.handle(p, { t: 'useInv', i: p.bp.findIndex((i) => i.k === 'armadura_draconica') }); assert.match(p.last(), /nível 50/);
+  p.hp = 10; w.handle(p, { t: 'hotkeyItem', k: 'pocao_vida' }); const h = p.hp; assert.ok(h > 10); w.handle(p, { t: 'hotkeyItem', k: 'pocao_vida' }); assert.equal(p.hp, h);
+});
+
+test('missão principal: fragmentos → coroa → Portal Selado', () => {
+  const w = world(); const p = player(w, 'Heroi', { level: 90 }); const vila = RV.MAP_INDEX.vila_brasa;
+  const teo = [...w.ents.values()].find((e) => e.kind === 'npc' && e.map === vila && e.key === 'teodric'); w.changeMap(p, vila, ...w.findFree(vila, teo.x, teo.y + 1));
+  w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'missão' }); assert.equal(p.quests.main, 1);
+  w.handle(p, { t: 'say', text: 'missão' }); assert.match(p.last(), /0 de 7/);
+  RV.FRAGMENTS.forEach((f) => w.addItem(p, f, 1)); w.handle(p, { t: 'say', text: 'missão' }); assert.equal(p.quests.main, 2); assert.ok(p.bp.some((i) => i.k === 'coroa_cinza')); assert.ok(!p.bp.some((i) => i.k.startsWith('frag_')));
+  const ru = w.maps[RV.MAP_INDEX.ruinas_aldrath]; const seal = ru.exits.find((e) => e.sealed);
+  const q = player(w, 'SemCoroa', { level: 90 }); w.changeMap(q, ru.idx, ...w.findFree(ru.idx, seal.x, seal.y + 1)); w.useExit(q, seal); assert.equal(q.map, ru.idx, 'sem coroa não passa');
+  w.changeMap(p, ru.idx, ...w.findFree(ru.idx, seal.x, seal.y + 1)); w.useExit(p, seal); assert.equal(p.map, RV.MAP_INDEX.trono_eclipse);
+});
+
+test('tarefa de caça: atribui, conta e paga uma vez', () => {
+  const w = world(); const p = player(w, 'Cacadora', { level: 5 }); const bos = RV.MAP_INDEX.bosque_sussurrante;
+  const her = [...w.ents.values()].find((e) => e.kind === 'npc' && e.map === bos); w.changeMap(p, bos, ...w.findFree(bos, her.x, her.y + 1));
+  w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'tarefa' }); assert.equal(p.quests.task.m, 'lobo');
+  p.quests.task.p = p.quests.task.n; const g = p.gold; w.handle(p, { t: 'say', text: 'tarefa' }); assert.equal(p.gold, g + 120); assert.equal(p.quests.task, null);
+});
+
+test('pontos de atributo: 2 por nível, só gasta o que tem, Yara redistribui', () => {
+  const w = world(); const p = player(w, 'Atleta'); w.gainExp(p, RV.expForLevel(6)); assert.equal(p.level, 6); assert.equal(p.points, 10);
+  const hp = p.maxHp; w.handle(p, { t: 'attr', k: 'vig' }); assert.equal(p.maxHp, hp + 8); assert.equal(p.points, 9);
+  w.handle(p, { t: 'attr', k: '__proto__' }); w.handle(p, { t: 'attr', k: 'toString' }); assert.equal(p.points, 9);
+  for (let i = 0; i < 20; i++) w.handle(p, { t: 'attr', k: 'esp' }); assert.equal(p.points, 0); assert.equal(p.attrs.esp, 9);
+  const ox = RV.MAP_INDEX.oasis_ammar; const yara = [...w.ents.values()].find((e) => e.kind === 'npc' && e.map === ox && e.key === 'yara');
+  w.changeMap(p, ox, ...w.findFree(ox, yara.x, yara.y + 1)); p.gold = 5000; w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'redistribuir' });
+  assert.equal(p.points, 10); assert.equal(p.gold, 5000 - 600);
+});
+
+test('baú de masmorra dá recompensa uma única vez', () => {
+  const w = world(); const p = player(w, 'Exploradora'); const mi = RV.MAP_INDEX.minas_ferro; const c = w.maps[mi].chests[0]; clearMonsters(w, mi);
+  w.changeMap(p, mi, ...w.findFree(mi, c.x, c.y + 1)); const g = p.gold; w.handle(p, { t: 'use', x: c.x, y: c.y }); assert.equal(p.gold, g + 500); w.handle(p, { t: 'use', x: c.x, y: c.y }); assert.equal(p.gold, g + 500);
+});
+
+test('monstros não entram nem atacam em zona de proteção', () => {
+  const w = world(); const p = player(w, 'Abrigado', { level: 1 }); const vila = w.maps[RV.MAP_INDEX.vila_brasa]; w.changeMap(p, vila.idx, ...vila.temple);
+  const mon = w.spawnMonster(vila.idx, { m: 'lobo', x: vila.temple[0], y: vila.temple[1] + 6 }); w.run(15000);
+  assert.equal(vila.isPZ(mon.x, mon.y), false); assert.equal(p.hp, p.maxHp);
+});
+
+test('nomes de propriedades do JavaScript não são aceitos como magia, atributo ou vocação', () => {
+  const w = world(); const p = player(w, 'Hacker', { level: 10 }); const mp = p.mp, pts = p.points;
+  for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) { w.handle(p, { t: 'say', text: k }); w.handle(p, { t: 'attr', k }); w.handle(p, { t: 'buy', k, n: 1 }); w.handle(p, { t: 'sell', k, n: 1 }); }
+  assert.equal(p.mp, mp); assert.equal(p.points, pts); assert.ok(Number.isFinite(p.hp));
+  const c = RV.newCharacter('Torto', 'constructor'); assert.equal(c.voc, 'guardiao');
+});
+
+test('serialização preserva o personagem', () => {
+  const w = world(); const p = player(w, 'Salvo', { level: 12 }); p.attrs.vig = 3; w.recalc(p); p.gold = 777; p.depot.push({ k: 'rubi', n: 2 });
+  const s = JSON.parse(JSON.stringify(w.serialize(p))); const w2 = world(); const q = w2.addPlayer(s, () => {});
+  assert.equal(q.level, 12); assert.equal(q.gold, 777); assert.equal(q.attrs.vig, 3); assert.equal(q.depot[0].k, 'rubi'); assert.equal(q.maxHp, p.maxHp);
+});

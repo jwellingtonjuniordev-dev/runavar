@@ -1,0 +1,720 @@
+// Motor autoritativo do mundo de Runavar (roda no servidor; também roda no navegador no modo offline)
+(function () {
+const RV = (globalThis.RV = globalThis.RV || {});
+
+RV.CONFIG = {
+  tickMs: 100,
+  pvpMinLevel: 8,            // "Marca dormente": abaixo deste nível ninguém ataca nem é atacado por Marcados
+  whiteSkullMs: 3 * 60e3,    // Marca Branca após agredir um inocente
+  redSkullMs: 30 * 60e3,     // Marca Rubra
+  fragsForRed: 3, fragWindowMs: 24 * 3600e3,
+  pzLockMs: 60e3,            // bloqueio de zona de proteção após combate PvP
+  logoutBlockMs: 60e3,
+  respawnMs: 60e3, bossRespawnMs: 5 * 60e3,
+  lootLockMs: 10e3, corpseMs: 3 * 60e3,
+  expRate: 1, lootRate: 1,
+  attackMs: 2000,
+};
+
+const DX = [0, 1, 0, -1, 1, 1, -1, -1], DY = [-1, 0, 1, 0, -1, 1, 1, -1];
+const FACE = [0, 1, 2, 3, 1, 1, 3, 3];
+RV.DX = DX; RV.DY = DY; RV.FACE = FACE;
+RV.stepTime = (groundSpeed, speed, diag) => Math.max(80, Math.floor((1000 * groundSpeed) / Math.max(40, speed)) * (diag ? 2 : 1));
+const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined); RV.own = own;
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const ELFX = { phys: 'blood', fire: 'fire', ice: 'ice', energy: 'energy', earth: 'poison', poison: 'poison', death: 'death', holy: 'holy' };
+const ELCOL = { phys: '#e02020', fire: '#ff8a20', ice: '#7ad8ff', energy: '#c070ff', earth: '#40d040', poison: '#40d040', death: '#9a3030', holy: '#ffe070' };
+const PROJ_BY_EL = { fire: 'fire', ice: 'ice', energy: 'energy', earth: 'poison', death: 'death', holy: 'holy', phys: 'arrow' };
+const CHEST_LOOT = { minas_ferro: [['escudo_ferro', 1], ['pocao_vida', 10]], tumbas_sal: [['amuleto_brasa', 1], ['pocao_vida_forte', 5]], fortaleza_glacial: [['botas_vento', 1]],
+  catacumbas: [['manto_cinza', 1], ['pocao_mana_forte', 5]], templo_esmeralda: [['cetro_raiz', 1], ['esmeralda', 3]], caldeirao: [['armadura_placas', 1]],
+  abismo_cristal: [['anel_mana', 1], ['ametista', 4]], covil_morvena: [['anel_vigor', 1], ['pocao_mana', 10]] };
+
+RV.ATTRS = {
+  vig: { name: 'Vigor', desc: '+8 de vida máxima' },
+  esp: { name: 'Espírito', desc: '+6 de mana máxima' },
+  forca: { name: 'Força', desc: '+3% de dano corpo a corpo' },
+  des: { name: 'Destreza', desc: '+3% de dano à distância e +0,5% de acerto' },
+  foco: { name: 'Foco', desc: '+3% de dano mágico, varinhas e curas' },
+};
+RV.POINTS_PER_LEVEL = 2;
+const newAttrs = () => ({ vig: 0, esp: 0, forca: 0, des: 0, foco: 0 });
+function newSkills() { return { melee: { lv: 10, t: 0 }, dist: { lv: 10, t: 0 }, shield: { lv: 10, t: 0 } }; }
+
+RV.newCharacter = function (name, voc, outfit) {
+  const v = own(RV.VOCATIONS, voc) ? voc : 'guardiao';
+  const eq = { head: { k: 'elmo_couro', n: 1 }, body: { k: 'armadura_couro', n: 1 }, legs: { k: 'calca_couro', n: 1 }, feet: { k: 'botas_couro', n: 1 }, back: { k: 'mochila', n: 1 } };
+  const bp = [{ k: 'pocao_vida', n: 5 }, { k: 'pao', n: 5 }];
+  if (v === 'guardiao') { eq.rhand = { k: 'espada_curta', n: 1 }; eq.lhand = { k: 'escudo_madeira', n: 1 }; }
+  if (v === 'batedor') { eq.rhand = { k: 'arco', n: 1 }; eq.ammo = { k: 'flecha', n: 100 }; bp.push({ k: 'lanca', n: 1 }); }
+  if (v === 'arcanista') { eq.rhand = { k: 'varinha_brasa', n: 1 }; bp.push({ k: 'pocao_mana', n: 5 }); }
+  if (v === 'ritualista') { eq.rhand = { k: 'cetro_gelo', n: 1 }; bp.push({ k: 'pocao_mana', n: 5 }); }
+  const start = RV.MAP_INDEX.vila_brasa;
+  return { name, voc: v, level: 1, exp: 0, hp: 150, mp: 50, ml: 0, manaSpent: 0, skills: newSkills(), outfit: outfit || { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a' },
+    eq, bp, depot: [], gold: 100, points: 0, attrs: newAttrs(), autoloot: true, map: start, x: -1, y: -1, home: start, quests: { main: 0, frags: {}, task: null, chests: {} },
+    frags: [], whiteUntil: 0, redUntil: 0, blessed: false, kills: 0, deaths: 0, pvpKills: 0, created: Date.now() };
+};
+
+class World {
+  constructor(opts = {}) {
+    this.maps = RV.generateWorld();
+    this.ents = new Map(); this.nextId = 1; this.players = new Map();
+    this.ground = this.maps.map(() => new Map());
+    this.occ = this.maps.map((m) => new Int32Array(m.w * m.h));
+    this.onSave = opts.onSave || (() => {}); this.onLog = opts.onLog || (() => {});
+    this.respawnQ = []; this.now = Date.now();
+    this.maps.forEach((m) => {
+      m.spawns.forEach((s) => this.spawnMonster(m.idx, s));
+      (m.npcs || []).forEach((n) => { const d = RV.NPCS[n.key]; const e = this.addEnt({ kind: 'npc', key: n.key, name: d.name, map: m.idx, x: n.x, y: n.y, dir: 2, hp: 100, maxHp: 100, speed: 0, home: [n.x, n.y] }); });
+    });
+  }
+  // ------------------------------------------------------------ entidades
+  addEnt(e) { e.id = this.nextId++; e.dir = e.dir ?? 2; e.nextMove = 0; e.nextAttack = 0; e.lastStep = 400; e.cond = {}; this.ents.set(e.id, e); this.occ[e.map][this.maps[e.map].i(e.x, e.y)] = e.id; return e; }
+  removeEnt(e) { const m = this.maps[e.map]; const i = m.i(e.x, e.y); if (this.occ[e.map][i] === e.id) this.occ[e.map][i] = 0; this.ents.delete(e.id); }
+  at(mi, x, y) { const m = this.maps[mi]; if (!m.inb(x, y)) return null; const id = this.occ[mi][m.i(x, y)]; return id ? this.ents.get(id) : null; }
+  free(mi, x, y) { return this.maps[mi].walkable(x, y) && !this.at(mi, x, y); }
+  findFree(mi, x, y) { if (this.free(mi, x, y)) return [x, y]; for (let r = 1; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (this.free(mi, x + dx, y + dy) && !this.maps[mi].exitAt(x + dx, y + dy)) return [x + dx, y + dy]; return [x, y]; }
+  place(e, mi, x, y) { const om = this.maps[e.map]; const oi = om.i(e.x, e.y); if (this.occ[e.map][oi] === e.id) this.occ[e.map][oi] = 0; e.map = mi; e.x = x; e.y = y; this.occ[mi][this.maps[mi].i(x, y)] = e.id; }
+  spawnMonster(mi, s) {
+    const d = RV.MONSTERS[s.m]; const [x, y] = this.findFree(mi, s.x, s.y);
+    return this.addEnt({ kind: 'mon', key: s.m, name: d.name, map: mi, x, y, hp: d.hp, maxHp: d.hp, speed: d.speed, spawn: s, dmgBy: new Map(), summoned: s.summon });
+  }
+  // ------------------------------------------------------------ jogadores
+  addPlayer(save, send) {
+    const m = this.maps[save.map] ? save.map : RV.MAP_INDEX.vila_brasa;
+    let x = save.x, y = save.y; const mp = this.maps[m];
+    if (x < 0 || !mp.walkable(x, y)) { [x, y] = this.maps[save.home ?? m].temple; }
+    [x, y] = this.findFree(m, x, y);
+    const p = this.addEnt(Object.assign({}, save, { kind: 'player', key: 'p', map: m, x, y, send, outbox: [], dirty: { inv: 1, stats: 1 }, aggr: new Map(), dmgBy: new Map(),
+      pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, gcd: 0, potCd: 0, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
+    if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined) p.autoloot = true; p.points = p.points || 0;
+    p.skills = p.skills || newSkills(); p.quests = p.quests || { main: 0, frags: {}, task: null, chests: {} }; p.depot = p.depot || []; p.frags = p.frags || [];
+    this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
+    this.players.set(p.id, p);
+    this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
+    this.msg(p, 'log', `Bem-vindo a Runavar, ${p.name}. Você está em ${this.maps[p.map].name}.`);
+    this.msg(p, 'log', this.maps[p.map].def.desc);
+    this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
+    return p;
+  }
+  reattach(p, send) { p.send = send; p.logoutAt = 0; p.lastSnap = ''; p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); return p; }
+  findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
+  removePlayer(p, force) {
+    if (!this.ents.has(p.id)) return;
+    if (!force && p.pzLock > this.now) { p.send = null; p.logoutAt = p.pzLock; return; } // bloqueio de logout em combate
+    this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
+  }
+  serialize(p) {
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
+    const o = {}; keys.forEach((k) => (o[k] = p[k])); return JSON.parse(JSON.stringify(o));
+  }
+  recalc(p) {
+    const v = RV.VOCATIONS[p.voc];
+    const at = p.attrs || newAttrs(); p.maxHp = 150 + (p.level - 1) * v.hpLv + at.vig * 8; p.maxMp = 50 + (p.level - 1) * v.mpLv + at.esp * 6;
+    let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {};
+    for (const s in p.eq) { const it = p.eq[s] && RV.ITEMS[p.eq[s].k]; if (!it) continue; arm += it.arm || 0; if (s === 'lhand') def += it.def || 0; speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
+    p.arm = arm; p.def = def; p.bonusMl = mlv; p.hpR = hpR; p.mpR = mpR; p.res = res;
+    p.speed = Math.floor((220 + 2 * (p.level - 1) + speed) * (p.hasteUntil > this.now ? 1.35 : 1));
+  }
+  // ------------------------------------------------------------ comunicação
+  sendTo(p, o) { if (p.send) p.send(o); }
+  msg(p, ch, text, from) { this.sendTo(p, { t: 'msg', ch, text, from: from || '' }); }
+  broadcast(o) { for (const p of this.players.values()) this.sendTo(p, o); }
+  fx(mi, x, y, type) { this.event(mi, x, y, ['fx', x, y, type]); }
+  text(mi, x, y, txt, col) { this.event(mi, x, y, ['tx', x, y, String(txt), col]); }
+  proj(mi, a, b, type) { this.event(mi, a.x, a.y, ['pr', a.x, a.y, b.x, b.y, type]); }
+  event(mi, x, y, ev) { for (const p of this.players.values()) if (p.map === mi && Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 8) p.outbox.push(ev); }
+  say(e, text, color) { for (const p of this.players.values()) if (p.map === e.map && Math.abs(p.x - e.x) <= 8 && Math.abs(p.y - e.y) <= 6) this.sendTo(p, { t: 'msg', ch: e.kind === 'npc' ? 'npc' : 'local', from: e.name, text, x: e.x, y: e.y, lvl: e.level, npc: e.kind === 'npc' ? 1 : 0 }); }
+
+  // ------------------------------------------------------------ entrada do cliente
+  handle(p, m) {
+    if (!p || !this.ents.has(p.id) || p.dead) return;
+    const now = this.now;
+    switch (m.t) {
+      case 'move': this.tryMove(p, m.d | 0, m.s | 0); break;
+      case 'turn': p.dir = (m.d | 0) & 3; break;
+      case 'attack': this.setTarget(p, m.id | 0); break;
+      case 'say': this.onSay(p, String(m.text || '').slice(0, 200), m.ch, m.to); break;
+      case 'useInv': this.useInv(p, m.i | 0); break;
+      case 'useEq': this.unequip(p, String(m.slot)); break;
+      case 'drop': this.dropInv(p, m.i | 0); break;
+      case 'use': this.useTile(p, m.x | 0, m.y | 0); break;
+      case 'look': this.look(p, m.x | 0, m.y | 0); break;
+      case 'lookInv': { const it = p.bp[m.i | 0]; if (it) this.msg(p, 'log', this.describeItem(it)); break; }
+      case 'take': this.takeFromOpen(p, m.i | 0); break;
+      case 'store': this.storeDepot(p, m.i | 0); break;
+      case 'closeCont': p.open = null; break;
+      case 'buy': this.buy(p, String(m.k), Math.max(1, Math.min(100, m.n | 0))); break;
+      case 'sell': this.sell(p, String(m.k), Math.max(1, Math.min(100, m.n | 0))); break;
+      case 'secure': p.secure = !!m.v; break;
+      case 'attr': { const k = String(m.k); if (!own(RV.ATTRS, k) || p.points <= 0) break; p.attrs[k]++; p.points--; this.recalc(p); p.dirty.stats = 1; this.msg(p, 'log', `${RV.ATTRS[k].name} aumentou para ${p.attrs[k]}. Pontos restantes: ${p.points}.`); break; }
+      case 'autoloot': p.autoloot = !!m.v; this.msg(p, 'log', p.autoloot ? 'Coleta automática ligada: o saque dos monstros que você derrotar vai direto para a mochila.' : 'Coleta automática desligada: abra os corpos para pegar os itens.'); break;
+      case 'mode': p.mode = [0, 1, 2].includes(m.v) ? m.v : 1; break;
+      case 'chase': p.chase = !!m.v; break;
+      case 'logout': if (p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode sair logo após lutar contra um Marcado. Aguarde o bloqueio de combate acabar.'); break; } this.sendTo(p, { t: 'bye' }); this.removePlayer(p, true); break;
+      case 'hotkeyItem': { const i = p.bp.findIndex((it) => it.k === m.k); if (i >= 0) this.useInv(p, i); else this.msg(p, 'log', 'Você não tem esse item.'); break; }
+    }
+  }
+  // ------------------------------------------------------------ movimento
+  stepMs(e, d) { const m = this.maps[e.map]; const nx = e.x + DX[d], ny = e.y + DY[d]; const gs = m.inb(nx, ny) ? m.groundSpeed(nx, ny) : 150; return RV.stepTime(gs, e.speed, d >= 4); }
+  tryMove(p, d, seq) {
+    if (d < 0 || d > 7) return; p.seq = Math.max(p.seq, seq);
+    if (this.now < p.nextMove - 90) return;
+    if (p.cond.paralyze > this.now) return;
+    const m = this.maps[p.map], nx = p.x + DX[d], ny = p.y + DY[d];
+    p.dir = FACE[d];
+    if (!m.walkable(nx, ny)) return;
+    const other = this.at(p.map, nx, ny); if (other) return;
+    if (m.isPZ(nx, ny) && !m.isPZ(p.x, p.y) && p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode entrar numa zona de proteção depois de lutar contra um Marcado.'); return; }
+    const ms = this.stepMs(p, d);
+    this.place(p, p.map, nx, ny); p.lastStep = ms; p.nextMove = Math.max(this.now, p.nextMove) + ms; p.walkSince = this.now;
+    if (p.open && p.open.type !== 'npc' && (Math.abs(p.open.x - p.x) > 1 || Math.abs(p.open.y - p.y) > 1)) { p.open = null; this.sendTo(p, { t: 'cont', close: 1 }); }
+    const ex = m.exitAt(nx, ny); if (ex) this.useExit(p, ex);
+  }
+  useExit(e, ex) {
+    if (ex.sealed && e.kind === 'player' && (e.quests.main || 0) < 2) { this.msg(e, 'log', 'O Portal Selado queima sua pele. Só quem foi coroado com a Coroa de Cinza pode passar.'); this.fx(e.map, e.x, e.y, 'fire'); this.damage(null, e, 20, 'fire'); const [bx, by] = this.findFree(e.map, e.x, e.y + 2); this.place(e, e.map, bx, by); return; }
+    if (e.kind !== 'player') return;
+    const tm = this.maps[ex.to]; const te = tm.exits.find((x) => x.side === ex.toSide) || tm.exits[0];
+    let [ax, ay] = RV.arrivalTile(tm, te.x, te.y); [ax, ay] = this.findFree(ex.to, ax, ay);
+    this.fx(e.map, e.x, e.y, 'teleport');
+    this.changeMap(e, ex.to, ax, ay);
+  }
+  changeMap(p, mi, x, y) {
+    this.place(p, mi, x, y); p.target = 0; p.open = null; p.nextMove = this.now + 200;
+    const def = this.maps[mi].def; if (def.temple) p.home = mi;
+    this.sendTo(p, { t: 'map', map: mi, x, y }); this.sendTo(p, { t: 'cont', close: 1 });
+    this.msg(p, 'log', `Você entrou em: ${def.name}. ${def.desc}`);
+    if (def.pvp === 'open') this.msg(p, 'log', 'ATENÇÃO: Terra sem Lei. Aqui matar Marcados não mancha a Marca.');
+    if (def.pvp === 'safe') this.msg(p, 'log', 'Zona protegida: combate entre Marcados é impossível aqui.');
+    this.fx(mi, x, y, 'teleport');
+  }
+  // ------------------------------------------------------------ PvP e combate
+  skullOf(p) { if (p.kind !== 'player') return 0; if (p.redUntil > this.now) return 2; if (p.whiteUntil > this.now) return 1; return 0; }
+  canAttack(a, t, quiet) {
+    if (!t || t.map !== a.map || t.dead || t === a) return false;
+    if (t.kind === 'npc') return false;
+    const m = this.maps[a.map];
+    if (m.isPZ(a.x, a.y) || m.isPZ(t.x, t.y)) { if (!quiet && a.kind === 'player') this.msg(a, 'log', 'Não é possível atacar numa zona de proteção.'); return false; }
+    if (t.kind === 'player' && a.kind === 'player') {
+      const pvp = m.def.pvp;
+      if (pvp === 'safe') { if (!quiet) this.msg(a, 'log', 'Esta região é protegida. A Marca não permite combate aqui.'); return false; }
+      if (pvp !== 'arena' && (a.level < RV.CONFIG.pvpMinLevel || t.level < RV.CONFIG.pvpMinLevel)) { if (!quiet) this.msg(a, 'log', `A Marca dorme até o nível ${RV.CONFIG.pvpMinLevel}: nenhum dos dois pode lutar contra Marcados.`); return false; }
+      if (pvp === 'normal' && a.secure && !this.skullOf(t) && !this.wasAggressor(t, a)) { if (!quiet) this.msg(a, 'log', 'Modo seguro ativo: desligue-o (pomba) para atacar um Marcado inocente.'); return false; }
+    }
+    return true;
+  }
+  wasAggressor(x, y) { const t = x.aggr && x.aggr.get(y.id); return t && this.now - t < RV.CONFIG.whiteSkullMs; }
+  onPvpAggression(a, t) {
+    const m = this.maps[a.map]; if (m.def.pvp === 'arena') return;
+    a.pzLock = Math.max(a.pzLock, this.now + RV.CONFIG.pzLockMs);
+    if (m.def.pvp === 'normal' && !this.skullOf(t) && !this.wasAggressor(t, a) && !this.skullOf(a)) { a.whiteUntil = this.now + RV.CONFIG.whiteSkullMs; this.msg(a, 'log', 'Sua Marca ficou BRANCA: você agrediu um Marcado inocente.'); }
+    else if (this.skullOf(a) === 1) a.whiteUntil = Math.max(a.whiteUntil, this.now + RV.CONFIG.whiteSkullMs);
+    a.aggr.set(t.id, this.now);
+  }
+  setTarget(p, id) {
+    if (!id) { p.target = 0; return; }
+    const t = this.ents.get(id);
+    if (!t || !this.canAttack(p, t)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
+    p.target = id;
+  }
+  los(mi, a, b) {
+    const m = this.maps[mi]; let x0 = a.x, y0 = a.y; const x1 = b.x, y1 = b.y; const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let err = dx - dy;
+    while (!(x0 === x1 && y0 === y1)) { const e2 = 2 * err; if (e2 > -dy) { err -= dy; x0 += sx; } if (e2 < dx) { err += dx; y0 += sy; } if (x0 === x1 && y0 === y1) break; if (m.blocksProjectile(x0, y0)) return false; }
+    return true;
+  }
+  skillTry(p, sk) {
+    const v = RV.VOCATIONS[p.voc], s = p.skills[sk]; const mul = sk === 'melee' ? v.meleeMul : sk === 'dist' ? v.distMul : 1.5; const base = sk === 'dist' ? 30 : sk === 'shield' ? 40 : 50;
+    s.t++; const need = Math.floor(base * Math.pow(mul, s.lv - 10)); if (s.t >= need) { s.t = 0; s.lv++; this.msg(p, 'log', `Você avançou na habilidade ${sk === 'melee' ? 'Combate' : sk === 'dist' ? 'Distância' : 'Escudo'} para ${s.lv}.`); }
+    p.dirty.stats = 1;
+  }
+  spendMana(p, n) {
+    p.mp -= n; p.manaSpent += n; const v = RV.VOCATIONS[p.voc]; const need = Math.floor(400 * Math.pow(v.magicMul, p.ml));
+    if (p.manaSpent >= need) { p.manaSpent = 0; p.ml++; this.msg(p, 'log', `Você avançou para o Nível Mágico ${p.ml}.`); }
+    p.dirty.stats = 1;
+  }
+  playerAttack(p, t) {
+    const w = p.eq.rhand && RV.ITEMS[p.eq.rhand.k]; const wk = w ? w.wk : 'melee'; const d = cheb(p, t);
+    const modeAtk = [1.2, 1, 0.6][p.mode];
+    if (wk === 'melee' || !w) {
+      if (d > 1) return false;
+      const atk = w ? w.atk : 7; const sk = p.skills.melee.lv; const max = Math.floor((0.085 * atk * sk + p.level / 5) * modeAtk * (1 + p.attrs.forca * 0.03));
+      this.skillTry(p, 'melee'); this.damage(p, t, rnd(0, max), 'phys'); return true;
+    }
+    if (wk === 'dist') {
+      if (d > (w.range || 6) || !this.los(p.map, p, t)) return false;
+      let atk = w.atk, el = 'phys', pr = 'arrow';
+      if (w.ammo) { const am = p.eq.ammo; if (!am || am.k !== 'flecha' && am.k !== 'flecha_flamejante') { this.msg(p, 'log', 'Você está sem flechas.'); return false; } const ai = RV.ITEMS[am.k]; atk += ai.atk; if (ai.el) { el = ai.el; pr = 'firearrow'; } am.n--; if (am.n <= 0) delete p.eq.ammo; p.dirty.inv = 1; }
+      else pr = 'spear';
+      const sk = p.skills.dist.lv; const max = Math.floor((0.09 * atk * sk + p.level / 5) * modeAtk * (1 + p.attrs.des * 0.03));
+      this.skillTry(p, 'dist'); this.proj(p.map, p, t, pr);
+      if (Math.random() * 100 > Math.min(97, 70 + sk / 2 + p.attrs.des * 0.5)) { this.fx(t.map, t.x, t.y, 'puff'); return true; }
+      this.damage(p, t, rnd(Math.floor(max * 0.2), max), el); return true;
+    }
+    if (wk === 'wand') {
+      if (d > (w.range || 5) || !this.los(p.map, p, t)) return false;
+      if (w.voc && !w.voc.includes(p.voc)) { this.msg(p, 'log', 'Sua vocação não sabe usar esta arma.'); return false; }
+      if (p.mp < w.mana) { this.msg(p, 'log', 'Mana insuficiente para a varinha.'); return false; }
+      this.spendMana(p, w.mana); this.proj(p.map, p, t, PROJ_BY_EL[w.el]); this.damage(p, t, rnd(w.dmg[0], w.dmg[1]) * (1 + p.attrs.foco * 0.03), w.el); return true;
+    }
+    return false;
+  }
+  damage(src, t, amount, el, opts = {}) {
+    if (!t || t.dead || !this.ents.has(t.id)) return 0;
+    if (t.kind === 'npc') return 0;
+    let dmg = Math.max(0, Math.floor(amount));
+    if (t.kind === 'player') {
+      if (el === 'phys' && !opts.pierce) {
+        const def = Math.floor((t.def || 0) * (t.skills.shield.lv / 25) * [0.8, 1, 1.8][t.mode]);
+        if (def > 0) { const block = rnd(0, def); dmg -= block; this.skillTry(t, 'shield'); }
+        dmg -= rnd(Math.floor(t.arm / 2), t.arm);
+      }
+      if (t.res && t.res[el]) dmg = Math.floor(dmg * (1 - t.res[el]));
+      if (src && src.kind === 'player' && t.kind === 'player') { dmg = Math.floor(dmg * 0.6); this.onPvpAggression(src, t); }
+    } else {
+      const md = RV.MONSTERS[t.key]; if (el === 'phys') dmg -= rnd(0, md.arm);
+    }
+    if (dmg <= 0) { this.fx(t.map, t.x, t.y, el === 'phys' ? 'block' : 'puff'); return 0; }
+    t.hp -= dmg; this.fx(t.map, t.x, t.y, el === 'phys' && t.kind === 'mon' && (RV.MONSTERS[t.key].spr.t === 'golem' || RV.MONSTERS[t.key].spr.t === 'skel' || RV.MONSTERS[t.key].ghost) ? 'hit' : ELFX[el] || 'blood');
+    this.text(t.map, t.x, t.y, dmg, ELCOL[el] || '#e02020');
+    if (src) { const k = src.kind === 'player' ? src.id : -1; const prev = t.dmgBy.get(k) || { d: 0, t: 0, p: src.kind === 'player' }; prev.d += dmg; prev.t = this.now; t.dmgBy.set(k, prev); }
+    if (t.kind === 'player') { t.dirty.stats = 1; if (src) this.msg(t, 'log', `Você perdeu ${dmg} de vida por um ataque de ${src.kind === 'player' ? src.name : 'um(a) ' + src.name}.`); }
+    if (t.kind === 'mon' && src && src.kind === 'player' && !t.target) t.target = src.id;
+    if (t.hp <= 0) this.die(t, src);
+    return dmg;
+  }
+  heal(t, n, src) { if (!t || t.dead) return; const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + Math.floor(n)); const d = t.hp - before; if (d > 0) { this.text(t.map, t.x, t.y, '+' + d, '#60ff60'); } this.fx(t.map, t.x, t.y, 'heal'); if (t.kind === 'player') t.dirty.stats = 1; }
+  gainExp(p, n, quiet) {
+    n = Math.floor(n * RV.CONFIG.expRate); if (n <= 0) return; p.exp += n; if (!quiet) this.text(p.map, p.x, p.y, n, '#ffffff');
+    while (p.exp >= RV.expForLevel(p.level + 1)) { p.level++; p.points = (p.points || 0) + RV.POINTS_PER_LEVEL; this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; this.msg(p, 'log', `Você ganhou ${RV.POINTS_PER_LEVEL} pontos de atributo. Distribua na janela Habilidades.`); this.msg(p, 'log', `Você avançou do nível ${p.level - 1} para o nível ${p.level}.`); this.fx(p.map, p.x, p.y, 'levelup');
+      if (p.level === RV.CONFIG.pvpMinLevel) this.msg(p, 'log', 'Sua Marca despertou! A partir de agora outros Marcados podem te atacar fora das zonas protegidas.'); }
+    p.dirty.stats = 1;
+  }
+  die(t, killer) {
+    const m = this.maps[t.map];
+    if (t.kind === 'mon') {
+      const md = RV.MONSTERS[t.key]; t.dead = true;
+      const items = []; let gold = 0;
+      md.loot.forEach(([k, ch, max]) => { if (Math.random() < ch * (RV.CONFIG.lootRate)) { if (k === '$') gold += rnd(1, max); else items.push({ k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }); } });
+      // XP dividida por dano
+      let total = 0; t.dmgBy.forEach((v) => (total += v.d));
+      let top = null, topD = -1;
+      t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || p.map !== t.map) return; const share = v.d / Math.max(1, total); this.gainExp(p, md.xp * share); if (v.d > topD) { topD = v.d; top = p; }
+        const tk = p.quests.task; if (tk && tk.m === t.key && tk.p < tk.n) { tk.p++; if (tk.p === tk.n) this.msg(p, 'log', `Tarefa concluída: ${tk.n}x ${md.name}. Volte a quem te contratou.`); }
+        p.kills++; if (p.target === t.id) p.target = 0; });
+      if (md.boss) this.broadcast({ t: 'msg', ch: 'world', text: `${md.name} foi derrotado(a) por ${top ? top.name : 'alguém'}!`, sys: 1 });
+      if (md.final && top) { t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (p && p.kind === 'player') { p.quests.main = 3; this.msg(p, 'log', 'O Eclipse se desfaz. Você selou Nhal\'Zur. Runavar lembrará seu nome.'); } }); }
+      if (top) {
+        const txt = [...items.map((i) => `${i.n > 1 ? i.n + ' ' : ''}${RV.ITEMS[i.k].name}`), gold ? gold + ' moedas' : ''].filter(Boolean).join(', ') || 'nada';
+        if (top.autoloot) { if (gold) { top.gold += gold; gold = 0; } for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (this.canAdd(top, it.k, it.n)) { this.addItem(top, it.k, it.n); items.splice(i, 1); } } top.dirty.inv = 1;
+          this.msg(top, 'log', `Saque de ${md.name}: ${txt}${items.length ? ' (mochila cheia: o resto ficou no corpo)' : ' (coletado)'}.`); }
+        else this.msg(top, 'log', `Saque de ${md.name}: ${txt}.`);
+      }
+      this.addCorpse(t.map, t.x, t.y, { corpse: 'm:' + t.key, items, gold, owner: top ? top.id : 0, ownerUntil: this.now + RV.CONFIG.lootLockMs, big: md.spr.big });
+      this.removeEnt(t);
+      if (!t.summoned) this.respawnQ.push({ at: this.now + (md.boss ? RV.CONFIG.bossRespawnMs : RV.CONFIG.respawnMs * (0.7 + Math.random() * 0.6)), map: t.map, s: t.spawn });
+      return;
+    }
+    if (t.kind === 'player') this.playerDeath(t, killer);
+  }
+  playerDeath(p, killer) {
+    const m = this.maps[p.map], pvp = m.def.pvp, now = this.now;
+    this.fx(p.map, p.x, p.y, 'death');
+    const pkillers = []; p.dmgBy.forEach((v, id) => { const k = this.ents.get(id); if (k && k.kind === 'player' && now - v.t < 60e3) pkillers.push(k); });
+    const pkillerNames = pkillers.map((k) => k.name);
+    if (pvp === 'arena') {
+      this.broadcast({ t: 'msg', ch: 'world', text: `[Arena] ${p.name} foi derrotado(a) por ${pkillerNames.join(', ') || (killer ? killer.name : '?')}.`, sys: 1 });
+      p.hp = p.maxHp; p.mp = p.maxMp; p.dmgBy.clear(); p.target = 0; p.cond = {};
+      const [x, y] = this.findFree(p.map, m.temple[0], m.temple[1]); this.place(p, p.map, x, y);
+      this.sendTo(p, { t: 'death', arena: 1, text: 'Você caiu na arena. Nenhuma perda.' }); this.sendTo(p, { t: 'map', map: p.map, x, y }); return;
+    }
+    const red = this.skullOf(p) === 2; const blessed = p.blessed && !red;
+    const lossPct = p.level < 8 ? 0.03 : blessed ? 0.05 : 0.1;
+    const lost = Math.floor(p.exp * lossPct); p.exp -= lost; let lvDown = false;
+    while (p.level > 1 && p.exp < RV.expForLevel(p.level)) { p.level--; lvDown = true; }
+    // itens
+    const dropped = [];
+    if (red) { for (const s in p.eq) { dropped.push(p.eq[s]); } p.eq = {}; dropped.push(...p.bp); p.bp = []; }
+    else if (!blessed && p.level >= 8) {
+      for (const s of Object.keys(p.eq)) if (s !== 'back' && Math.random() < 0.05) { dropped.push(p.eq[s]); delete p.eq[s]; }
+      if (Math.random() < 0.1 && p.bp.length) { dropped.push(...p.bp); p.bp = []; }
+    }
+    p.blessed = false;
+    const goldDrop = red ? p.gold : 0; p.gold -= goldDrop;
+    this.addCorpse(p.map, p.x, p.y, { corpse: 'player', items: dropped, gold: goldDrop, owner: killer && killer.kind === 'player' ? killer.id : 0, ownerUntil: now + RV.CONFIG.lootLockMs, name: p.name });
+    // frags injustificados / XP PvP
+    if (pkillers.length) {
+      const unjust = pvp === 'normal' && !this.skullOf(p);
+      pkillers.forEach((k) => {
+        const victimAttackedKiller = this.wasAggressor(p, k);
+        if (unjust && !victimAttackedKiller) { k.frags.push(now); k.frags = k.frags.filter((f) => now - f < RV.CONFIG.fragWindowMs);
+          this.msg(k, 'log', `Morte injustificada registrada (${k.frags.length}/${RV.CONFIG.fragsForRed} em 24h).`);
+          if (k.frags.length >= RV.CONFIG.fragsForRed) { k.redUntil = now + RV.CONFIG.redSkullMs; this.broadcast({ t: 'msg', ch: 'world', text: `A Marca de ${k.name} ficou RUBRA. Qualquer um pode caçá-lo(a).`, sys: 1 }); } }
+        k.pvpKills++; if (p.level >= k.level * 0.8) this.gainExp(k, Math.floor(lost * 0.3 / pkillers.length));
+        if (k.target === p.id) k.target = 0;
+      });
+      this.broadcast({ t: 'msg', ch: 'world', text: `${p.name} (nível ${p.level}) foi morto(a) por ${pkillerNames.join(', ')} em ${m.name}.`, sys: 1 });
+    }
+    p.deaths++; this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; p.dmgBy.clear(); p.aggr.clear(); p.target = 0; p.cond = {}; p.pzLock = 0; p.whiteUntil = 0;
+    const home = this.maps[p.home] ? p.home : RV.MAP_INDEX.vila_brasa; const [tx, ty] = this.findFree(home, ...this.maps[home].temple);
+    this.place(p, home, tx, ty); p.dirty.inv = 1; p.dirty.stats = 1;
+    this.sendTo(p, { t: 'death', text: `Você morreu${killer ? ' para ' + (killer.name || '?') : ''}. Perdeu ${lost} de experiência${lvDown ? ' e caiu de nível' : ''}${dropped.length ? ` e ${dropped.length} item(ns) ficaram no corpo` : ''}. ${blessed ? 'A bênção protegeu seus itens.' : ''}` });
+    this.sendTo(p, { t: 'map', map: home, x: tx, y: ty }); this.sendTo(p, { t: 'cont', close: 1 });
+    this.onSave(this.serialize(p));
+  }
+  addCorpse(mi, x, y, c) { c.expire = this.now + RV.CONFIG.corpseMs; c.id = this.nextId++; const key = x + ',' + y; const g = this.ground[mi]; const arr = g.get(key) || []; arr.push(c); if (arr.length > 8) arr.shift(); g.set(key, arr); }
+  // ------------------------------------------------------------ magias
+  castSpell(p, words) {
+    const sp = own(RV.SPELLS, words); if (!sp) return false;
+    const now = this.now;
+    if (sp.voc && !sp.voc.includes(p.voc)) { this.msg(p, 'log', 'Sua vocação não domina essa magia.'); this.fx(p.map, p.x, p.y, 'puff'); return true; }
+    if (p.level < sp.lvl) { this.msg(p, 'log', `Você precisa do nível ${sp.lvl} para esta magia.`); this.fx(p.map, p.x, p.y, 'puff'); return true; }
+    if (p.mp < sp.mana) { this.msg(p, 'log', 'Mana insuficiente.'); this.fx(p.map, p.x, p.y, 'puff'); return true; }
+    if (now < p.gcd || now < (p.spellCd[words] || 0)) { this.msg(p, 'log', 'Você está exausto.'); return true; }
+    const ml = p.ml + (p.bonusMl || 0);
+    const base = sp.melee ? p.skills.melee.lv : sp.dist ? p.skills.dist.lv : ml;
+    const roll = () => { const f = sp.f; const mn = p.level / 5 + base * f[0] + f[1], mx = p.level / 5 + base * f[2] + f[3]; const am = 1 + 0.03 * (sp.melee ? p.attrs.forca : sp.dist ? p.attrs.des : p.attrs.foco); return am * rnd(Math.floor(mn), Math.floor(mx)); };
+    const m = this.maps[p.map];
+    const offensive = ['strike', 'wave', 'aoe', 'ball'].includes(sp.kind);
+    if (offensive && m.isPZ(p.x, p.y)) { this.msg(p, 'log', 'Magias ofensivas não funcionam em zona de proteção.'); return true; }
+    const hitArea = (tiles, el, fxName) => {
+      tiles.forEach(([x, y]) => { if (!m.inb(x, y) || (m.walkable(x, y) === false && !this.at(p.map, x, y))) return; this.fx(p.map, x, y, fxName); const e = this.at(p.map, x, y);
+        if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || this.canAttack(p, e, true))) this.damage(p, e, roll(), el); });
+    };
+    switch (sp.kind) {
+      case 'heal': this.heal(p, roll()); break;
+      case 'healarea': for (const e of this.ents.values()) if (e.kind === 'player' && e.map === p.map && cheb(e, p) <= sp.r) this.heal(e, roll()); for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) this.fx(p.map, p.x + dx, p.y + dy, 'heal'); break;
+      case 'haste': p.hasteUntil = now + 22e3; this.recalc(p); this.fx(p.map, p.x, p.y, 'wind'); break;
+      case 'light': p.lightUntil = now + 4 * 60e3; this.fx(p.map, p.x, p.y, 'holy'); break;
+      case 'strike': {
+        const t = this.ents.get(p.target);
+        if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t) || !this.canAttack(p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
+        if (!sp.melee) this.proj(p.map, p, t, PROJ_BY_EL[sp.el]);
+        this.damage(p, t, roll(), sp.el); break;
+      }
+      case 'wave': {
+        const tiles = []; const d = p.dir; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const widths = [0, 1, 1, 2, 2];
+        for (let dist = 1; dist <= 5; dist++) { const w = widths[dist - 1]; for (let k = -w; k <= w; k++) tiles.push([p.x + fx * dist + sx * k, p.y + fy * dist + sy * k]); }
+        hitArea(tiles, sp.el, ELFX[sp.el]); break;
+      }
+      case 'aoe': { const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if ((dx || dy) && dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([p.x + dx, p.y + dy]); hitArea(tiles, sp.el, ELFX[sp.el] === 'blood' ? 'hit' : ELFX[sp.el]); break; }
+      case 'ball': {
+        const t = this.ents.get(p.target); if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
+        this.proj(p.map, p, t, 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, 'hit'); break;
+      }
+    }
+    this.spendMana(p, sp.mana); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;
+    if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
+    return true;
+  }
+  // ------------------------------------------------------------ fala, NPCs
+  onSay(p, text, ch, to) {
+    text = text.trim(); if (!text) return;
+    const low = text.toLowerCase();
+    if (low.startsWith('/')) return this.command(p, low);
+    if (ch === 'world' || ch === 'trade') { if (p.level < 2 && ch === 'world') { this.msg(p, 'log', 'Alcance o nível 2 para falar no canal Mundo.'); return; } this.broadcast({ t: 'msg', ch, from: p.name, text, lvl: p.level }); return; }
+    if (ch === 'pm' && to) { const o = [...this.players.values()].find((x) => x.name.toLowerCase() === String(to).toLowerCase()); if (!o) { this.msg(p, 'log', 'Jogador não está online.'); return; } this.sendTo(o, { t: 'msg', ch: 'pm', from: p.name, text, peer: p.name }); this.sendTo(p, { t: 'msg', ch: 'pm', from: p.name, text, peer: o.name }); return; }
+    if (own(RV.SPELLS, low)) { this.say(p, text, 'spell'); this.castSpell(p, low); return; }
+    this.say(p, text);
+    this.npcHear(p, low);
+  }
+  command(p, low) {
+    if (low === '/online') { this.msg(p, 'log', 'Online: ' + [...this.players.values()].map((x) => `${x.name} (${x.level})`).join(', ')); return; }
+    if (low === '/frags') { const f = p.frags.filter((x) => this.now - x < RV.CONFIG.fragWindowMs).length; this.msg(p, 'log', `Mortes injustificadas nas últimas 24h: ${f}/${RV.CONFIG.fragsForRed}. Marca: ${['limpa', 'branca', 'rubra'][this.skullOf(p)]}.`); return; }
+    if (RV.CONFIG.testCommands) {
+      const [cmd, ...args] = low.split(/\s+/); const arg = args.join(' ');
+      if (cmd === '/ir') { const mi = !arg ? -1 : RV.MAPS.findIndex((m) => m.id === arg || m.name.toLowerCase() === arg || m.name.toLowerCase().startsWith(arg)); if (mi < 0) { this.msg(p, 'log', 'Mapas: ' + RV.MAPS.map((m) => m.id).join(', ')); return; } const tm = this.maps[mi]; const [x, y] = this.findFree(mi, ...tm.temple); this.changeMap(p, mi, x, y); return; }
+      if (cmd === '/nivel') { const n = Math.max(1, Math.min(200, parseInt(arg) || 1)); p.exp = RV.expForLevel(n); p.level = n; { const spent = Object.values(p.attrs).reduce((x, y) => x + y, 0); p.points = Math.max(0, (n - 1) * RV.POINTS_PER_LEVEL - spent); } p.ml = Math.max(p.ml, Math.floor(n / (p.voc === 'guardiao' ? 8 : p.voc === 'batedor' ? 4 : 2))); for (const k in p.skills) p.skills[k].lv = Math.max(p.skills[k].lv, 10 + Math.floor(n * (k === 'melee' && p.voc === 'guardiao' || k === 'dist' && p.voc === 'batedor' ? 1 : 0.3))); this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; this.msg(p, 'log', `[teste] Nível ajustado para ${n}.`); p.dirty.stats = 1; return; }
+      if (cmd === '/ouro') { p.gold += parseInt(arg) || 1000; p.dirty.inv = 1; return; }
+      if (cmd === '/item') { const [k, n] = args; if (!own(RV.ITEMS, k)) { this.msg(p, 'log', 'Item desconhecido.'); return; } this.addItem(p, k, parseInt(n) || 1, true); return; }
+      if (cmd === '/curar') { p.hp = p.maxHp; p.mp = p.maxMp; p.cond = {}; p.dirty.stats = 1; return; }
+      if (cmd === '/limpar') { p.whiteUntil = 0; p.redUntil = 0; p.frags = []; p.pzLock = 0; this.msg(p, 'log', '[teste] Marca e bloqueios limpos.'); return; }
+      if (cmd === '/fragmentos') { RV.FRAGMENTS.forEach((f) => this.addItem(p, f, 1, true)); if (!p.quests.main) p.quests.main = 1; return; }
+    }
+    if (low === '/ajuda' || low === '/help') { this.msg(p, 'log', 'Comandos: /online, /frags, /ajuda.' + (RV.CONFIG.testCommands ? ' TESTE: /ir <mapa>, /nivel N, /ouro N, /item <chave> N, /curar, /limpar, /fragmentos.' : '') + ' Fale "oi" perto de NPCs. Magias: digite as palavras (ex.: sana).'); return; }
+    this.msg(p, 'log', 'Comando desconhecido. Use /ajuda.');
+  }
+  npcHear(p, low) {
+    const words = low.replace(/[!?.,]/g, ' ').split(/\s+/);
+    const isHi = ['oi', 'olá', 'ola', 'hi', 'hello', 'saudações', 'salve'].some((w) => words.includes(w));
+    let npc = p.talk && this.ents.get(p.talk);
+    if (npc && (npc.map !== p.map || cheb(npc, p) > 4)) { p.talk = null; npc = null; }
+    if (isHi) { let best = null, bd = 9; for (const e of this.ents.values()) if (e.kind === 'npc' && e.map === p.map && cheb(e, p) <= 4 && cheb(e, p) < bd) { bd = cheb(e, p); best = e; }
+      if (!best) return; p.talk = best.id; const d = RV.NPCS[best.key]; best.dir = Math.abs(p.x - best.x) > Math.abs(p.y - best.y) ? (p.x > best.x ? 1 : 3) : (p.y > best.y ? 2 : 0);
+      this.npcSay(best, p, d.greet); return; }
+    if (!npc) return;
+    const d = RV.NPCS[npc.key];
+    if (['tchau', 'adeus', 'bye'].some((w) => words.includes(w))) { this.npcSay(npc, p, 'Que a Chama te guarde.'); p.talk = null; if (p.open && p.open.type === 'npc') { p.open = null; } this.sendTo(p, { t: 'shop', close: 1 }); return; }
+    if ((low.includes('trocar') || low.includes('trade') || low.includes('comércio') || low.includes('comprar')) && d.shop) { this.openShop(p, npc); this.npcSay(npc, p, 'Dê uma olhada.'); return; }
+    if ((low.includes('missão') || low.includes('missao') || low.includes('quest')) && d.quest === 'main') return this.mainQuest(p, npc);
+    if ((low.includes('tarefa') || low.includes('task')) && d.task) return this.taskTalk(p, npc);
+    if ((low.includes('abençoar') || low.includes('abencoar')) && d.bless) {
+      if (p.blessed) return this.npcSay(npc, p, 'Sua Marca já está abençoada.');
+      if (p.gold < d.bless) return this.npcSay(npc, p, `A bênção custa ${d.bless} moedas. Você não tem o suficiente.`);
+      p.gold -= d.bless; p.blessed = true; p.dirty.inv = 1; this.fx(p.map, p.x, p.y, 'holy'); return this.npcSay(npc, p, 'A Chama abraça sua Marca. Na próxima morte, ela te protegerá.');
+    }
+    if ((low.includes('redistribuir')) && npc.key === 'yara') {
+      const cost = p.level * 100; const spent = Object.values(p.attrs).reduce((a, b) => a + b, 0);
+      if (!spent) return this.npcSay(npc, p, 'Você ainda não gastou nenhum ponto de atributo.');
+      if (p.gold < cost) return this.npcSay(npc, p, `Esquecer o caminho trilhado custa ${cost} moedas.`);
+      p.gold -= cost; p.points += spent; p.attrs = newAttrs(); this.recalc(p); p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
+      return this.npcSay(npc, p, `Feito. Seus ${spent} pontos voltaram para você. Distribua com sabedoria.`);
+    }
+    if (d.keys) for (const k in d.keys) if (low.includes(k) || low.includes(k.normalize('NFD').replace(/[̀-ͯ]/g, ''))) return this.npcSay(npc, p, d.keys[k]);
+    if (low.includes('nome')) return this.npcSay(npc, p, `Sou ${d.name}.`);
+    this.npcSay(npc, p, 'Hm? Não entendi. Fale com mais clareza.');
+  }
+  npcSay(npc, p, text) { const t = text.replace('{name}', p.name); this.sendTo(p, { t: 'msg', ch: 'npc', from: npc.name, text: t, x: npc.x, y: npc.y, npc: 1 }); }
+  openShop(p, npc) {
+    const d = RV.NPCS[npc.key]; p.open = { type: 'npc', npc: npc.id };
+    this.sendTo(p, { t: 'shop', npc: d.name, buy: d.shop.buy.map((k) => [k, RV.ITEMS[k].buy || 0]).filter((x) => x[1] > 0), sell: d.shop.sell.map((k) => [k, RV.ITEMS[k].sell || 0]).filter((x) => x[1] > 0) });
+  }
+  shopNpc(p) { const npc = p.talk && this.ents.get(p.talk); if (!npc || npc.map !== p.map || cheb(npc, p) > 4 || !RV.NPCS[npc.key].shop) { this.msg(p, 'log', 'Você precisa estar conversando com um mercador.'); return null; } return npc; }
+  buy(p, k, n) {
+    const npc = this.shopNpc(p); if (!npc) return; const d = RV.NPCS[npc.key], it = own(RV.ITEMS, k); if (!it || !d.shop.buy.includes(k) || !it.buy) return;
+    if (!it.stack) n = Math.min(n, 10);
+    const cost = it.buy * n; if (p.gold < cost) { this.npcSay(npc, p, 'Você não tem moedas suficientes.'); return; }
+    if (!this.canAdd(p, k, n)) { this.msg(p, 'log', 'Sua mochila está cheia.'); return; }
+    p.gold -= cost; this.addItem(p, k, n); this.msg(p, 'log', `Comprou ${n}x ${it.name} por ${cost} moedas.`);
+  }
+  sell(p, k, n) {
+    const npc = this.shopNpc(p); if (!npc) return; const d = RV.NPCS[npc.key], it = own(RV.ITEMS, k); if (!it || !d.shop.sell.includes(k) || !it.sell) return;
+    let have = this.count(p, k); n = Math.min(n, have); if (n <= 0) { this.npcSay(npc, p, 'Você não tem isso.'); return; }
+    this.removeItem(p, k, n); p.gold += it.sell * n; this.msg(p, 'log', `Vendeu ${n}x ${it.name} por ${it.sell * n} moedas.`);
+  }
+  mainQuest(p, npc) {
+    const q = p.quests;
+    if (!q.main) { q.main = 1; this.npcSay(npc, p, 'Então ouça: sete criaturas guardam os sete fragmentos da Coroa. Grakk nas Minas, Morvena sob o Pântano, Akhet nas Tumbas de Sal, Hjalmor na Fortaleza Glacial, Ixquema no Templo Esmeralda, Vorrak no Caldeirão e Selenyth na Floresta Lunar. Traga os sete e eu os fundirei.'); this.msg(p, 'log', 'Missão iniciada: A Coroa Partida. Veja seu Diário de Missões.'); p.dirty.stats = 1; return; }
+    if (q.main === 1) {
+      const have = RV.FRAGMENTS.filter((f) => this.count(p, f) > 0);
+      if (have.length < 7) { this.npcSay(npc, p, `Você carrega ${have.length} de 7 fragmentos. Faltam: ${RV.FRAGMENTS.filter((f) => !have.includes(f)).map((f) => RV.ITEMS[f].name.replace('Fragmento ', '')).join(', ')}. Cuidado: outros Marcados podem tomá-los de você.`); return; }
+      RV.FRAGMENTS.forEach((f) => this.removeItem(p, f, 1)); q.main = 2; this.addItem(p, 'coroa_cinza', 1, true);
+      this.fx(p.map, p.x, p.y, 'levelup'); this.npcSay(npc, p, 'A Coroa de Cinza vive de novo! Use-a e vá às Ruínas de Aldrath. O Portal Selado vai te reconhecer. Acabe com o Devorador.');
+      this.broadcast({ t: 'msg', ch: 'world', text: `${p.name} restaurou a Coroa de Cinza!`, sys: 1 }); return;
+    }
+    if (q.main === 2) return this.npcSay(npc, p, 'O Portal Selado nas Ruínas de Aldrath te espera. Vá!');
+    this.npcSay(npc, p, 'Você salvou Runavar, Marcado. Mas a Marca ainda tem fome... a arena e as ruínas te aguardam.');
+  }
+  taskTalk(p, npc) {
+    const q = p.quests; const tk = q.task;
+    if (tk && tk.p >= tk.n) { const def = RV.TASKS.find((t) => t.m === tk.m); this.gainExp(p, def.xp); p.gold += def.gold; if (def.item) this.addItem(p, def.item, 1, true); q.task = null; p.dirty.inv = 1; this.npcSay(npc, p, `Excelente caçada! Aqui está sua recompensa: ${def.gold} moedas${def.item ? ' e ' + RV.ITEMS[def.item].name : ''}.`); return; }
+    if (tk) { this.npcSay(npc, p, `Você matou ${tk.p} de ${tk.n} ${RV.MONSTERS[tk.m].name}. Continue.`); return; }
+    const opts = RV.TASKS.filter((t) => t.lvl <= p.level); const def = opts[opts.length - 1];
+    q.task = { m: def.m, n: def.n, p: 0 }; this.npcSay(npc, p, `Cace ${def.n} ${RV.MONSTERS[def.m].name}. Recompensa: ${def.xp} de experiência e ${def.gold} moedas.`); p.dirty.stats = 1;
+  }
+  // ------------------------------------------------------------ inventário
+  count(p, k) { let n = 0; p.bp.forEach((it) => { if (it.k === k) n += it.n; }); return n; }
+  canAdd(p, k, n) { const it = RV.ITEMS[k]; if (it.stack) { const free = p.bp.filter((x) => x.k === k).reduce((a, x) => a + (100 - x.n), 0); const slots = 20 - p.bp.length; return free + slots * 100 >= n; } return p.bp.length + n <= 20; }
+  addItem(p, k, n, dropIfFull) {
+    const it = RV.ITEMS[k]; if (!it) return false;
+    if (it.stack) { for (const s of p.bp) if (s.k === k && s.n < 100) { const add = Math.min(100 - s.n, n); s.n += add; n -= add; if (!n) break; } while (n > 0 && p.bp.length < 20) { const add = Math.min(100, n); p.bp.push({ k, n: add }); n -= add; } }
+    else while (n > 0 && p.bp.length < 20) { p.bp.push({ k, n: 1 }); n--; }
+    p.dirty.inv = 1;
+    if (n > 0) { if (dropIfFull) { this.addCorpse(p.map, p.x, p.y, { items: [{ k, n }], gold: 0, loose: 1 }); this.msg(p, 'log', 'Mochila cheia: o item caiu no chão.'); } return false; }
+    return true;
+  }
+  removeItem(p, k, n) { for (let i = p.bp.length - 1; i >= 0 && n > 0; i--) { const s = p.bp[i]; if (s.k !== k) continue; const r = Math.min(s.n, n); s.n -= r; n -= r; if (s.n <= 0) p.bp.splice(i, 1); } p.dirty.inv = 1; }
+  useInv(p, i) {
+    const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it) return;
+    if (it.use) {
+      if (this.now < p.potCd) { this.msg(p, 'log', 'Você está exausto.'); return; }
+      if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Requer nível ${it.lvl}.`); return; }
+      p.potCd = this.now + 1000;
+      if (it.use === 'heal') this.heal(p, rnd(it.val[0], it.val[1]));
+      else if (it.use === 'mana') { const v = rnd(it.val[0], it.val[1]); p.mp = Math.min(p.maxMp, p.mp + v); this.text(p.map, p.x, p.y, '+' + v, '#5a8aff'); this.fx(p.map, p.x, p.y, 'mana'); }
+      else if (it.use === 'food') { if (p.food > this.now + 600e3) { this.msg(p, 'log', 'Você está satisfeito.'); return; } p.food = Math.max(p.food, this.now) + it.val * 1000; this.say(p, 'Munch.'); }
+      s.n--; if (s.n <= 0) p.bp.splice(i, 1); p.dirty.inv = 1; p.dirty.stats = 1; return;
+    }
+    if (it.slot) return this.equip(p, i);
+    this.msg(p, 'log', this.describeItem(s));
+  }
+  equip(p, i) {
+    const s = p.bp[i]; const it = RV.ITEMS[s.k];
+    if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Você precisa do nível ${it.lvl} para usar ${it.name}.`); return; }
+    if (it.voc && !it.voc.includes(p.voc)) { this.msg(p, 'log', 'Sua vocação não pode usar este item.'); return; }
+    const slot = it.slot; const cur = p.eq[slot];
+    if (it.stack && cur && cur.k === s.k) { const add = Math.min(100 - cur.n, s.n); cur.n += add; s.n -= add; if (s.n <= 0) p.bp.splice(i, 1); }
+    else { p.bp.splice(i, 1); p.eq[slot] = { k: s.k, n: s.n }; if (cur) p.bp.push(cur); }
+    this.recalc(p); p.dirty.inv = 1; p.dirty.stats = 1;
+  }
+  unequip(p, slot) { const cur = own(p.eq, slot); if (!cur || !cur.k) return; if (slot === 'back') { this.msg(p, 'log', 'Você não pode tirar a mochila.'); return; } if (!this.canAdd(p, cur.k, cur.n)) { this.msg(p, 'log', 'Mochila cheia.'); return; } delete p.eq[slot]; this.addItem(p, cur.k, cur.n); this.recalc(p); p.dirty.stats = 1; }
+  dropInv(p, i) { const s = p.bp[i]; if (!s) return; p.bp.splice(i, 1); this.addCorpse(p.map, p.x, p.y, { items: [s], gold: 0, loose: 1 }); p.dirty.inv = 1; this.msg(p, 'log', `Você largou ${s.n}x ${RV.ITEMS[s.k].name}.`); }
+  describeItem(s) {
+    const it = RV.ITEMS[s.k]; const parts = [];
+    if (it.atk) parts.push('Ataque ' + it.atk); if (it.dmg) parts.push(`Dano ${it.dmg[0]}-${it.dmg[1]} (${it.el})`); if (it.def) parts.push('Defesa ' + it.def); if (it.arm) parts.push('Armadura ' + it.arm);
+    if (it.mlv) parts.push('Nível mágico +' + it.mlv); if (it.speed) parts.push('Velocidade +' + it.speed); if (it.lvl) parts.push('Requer nível ' + it.lvl); if (it.voc) parts.push('Só ' + it.voc.map((v) => RV.VOCATIONS[v].name).join('/'));
+    return `Você vê ${s.n > 1 ? s.n + 'x ' : ''}${it.name}${parts.length ? ' (' + parts.join(', ') + ')' : ''}.${it.quest ? ' Um pedaço da Coroa de Cinza, morno ao toque.' : ''}`;
+  }
+  // ------------------------------------------------------------ chão / contêineres
+  openView(p) {
+    const o = p.open; if (!o) return null;
+    if (o.type === 'tile') { const arr = this.ground[p.map].get(o.x + ',' + o.y) || []; const list = []; arr.slice().reverse().forEach((c) => c.items.forEach((it, j) => list.push({ c, j, it }))); return { list, arr, gold: arr.reduce((a, c) => a + (c.gold || 0), 0) }; }
+    if (o.type === 'depot') return { list: p.depot.map((it, j) => ({ it, j })) };
+    return null;
+  }
+  sendOpen(p) {
+    const o = p.open; const v = this.openView(p); if (!v) return;
+    const title = o.type === 'depot' ? 'Depósito' : o.title;
+    this.sendTo(p, { t: 'cont', title, kind: o.type, items: v.list.map((e) => [e.it.k, e.it.n]), gold: v.gold || 0 });
+  }
+  useTile(p, x, y) {
+    const m = this.maps[p.map]; if (!m.inb(x, y)) return;
+    if (Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) > 1) { this.msg(p, 'log', 'Chegue mais perto.'); return; }
+    const key = x + ',' + y; const arr = this.ground[p.map].get(key);
+    if (arr && arr.length) {
+      const top = arr[arr.length - 1];
+      if (top.owner && top.owner !== p.id && this.now < top.ownerUntil) { this.msg(p, 'log', 'Você ainda não pode saquear este corpo.'); return; }
+      if (top.gold) { arr.forEach((c) => { p.gold += c.gold || 0; if (c.gold) this.msg(p, 'log', `Você pegou ${c.gold} moedas de ouro.`); c.gold = 0; }); p.dirty.inv = 1; }
+      p.open = { type: 'tile', x, y, title: top.corpse ? (top.corpse === 'player' ? `Corpo de ${top.name}` : 'Corpo de ' + RV.MONSTERS[top.corpse.slice(2)].name) : 'Chão' };
+      this.sendOpen(p); return;
+    }
+    const ob = m.o(x, y); const od = ob && RV.OBJECTS[ob];
+    if (od && od.use === 'depot') { if (!m.isPZ(p.x, p.y) && !m.isPZ(x, y + 1)) {} p.open = { type: 'depot', x, y }; this.sendOpen(p); this.msg(p, 'log', 'Depósito aberto. Use "Guardar" no menu de um item da mochila.'); return; }
+    if (od && od.use === 'chest') {
+      const id = m.id; if (p.quests.chests[id]) { this.msg(p, 'log', 'O baú está vazio.'); return; }
+      p.quests.chests[id] = 1; const loot = CHEST_LOOT[id] || [['pocao_vida', 5]]; loot.forEach(([k, n]) => this.addItem(p, k, n, true)); p.gold += 500;
+      this.msg(p, 'log', `Você encontrou: ${loot.map(([k, n]) => n + 'x ' + RV.ITEMS[k].name).join(', ')} e 500 moedas.`); this.fx(p.map, x, y, 'holy'); return;
+    }
+    if (od && od.use === 'sign') { this.msg(p, 'log', m.signs[key] || 'A placa está ilegível.'); return; }
+    if (od && od.use === 'altar') { this.heal(p, p.maxHp); p.mp = p.maxMp; p.cond = {}; this.msg(p, 'log', 'A Chama do altar restaura seu corpo e sua mente.'); return; }
+    if (od && od.exit) { const ex = m.exitAt(x, y); if (ex) this.useExit(p, ex); return; }
+  }
+  takeFromOpen(p, i) {
+    const v = this.openView(p); if (!v) return; const e = v.list[i]; if (!e) return;
+    if (p.open.type === 'tile') { if (Math.max(Math.abs(p.x - p.open.x), Math.abs(p.y - p.open.y)) > 1) return; if (!this.canAdd(p, e.it.k, e.it.n)) { this.msg(p, 'log', 'Mochila cheia.'); return; } e.c.items.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n); this.msg(p, 'log', `Você pegou ${e.it.n}x ${RV.ITEMS[e.it.k].name}.`);
+      const key = p.open.x + ',' + p.open.y; const arr = this.ground[p.map].get(key); const left = arr.filter((c) => !(c.loose && !c.items.length)); if (left.length) this.ground[p.map].set(key, left); else this.ground[p.map].delete(key); }
+    else if (p.open.type === 'depot') { if (!this.canAdd(p, e.it.k, e.it.n)) { this.msg(p, 'log', 'Mochila cheia.'); return; } p.depot.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n); }
+    this.sendOpen(p);
+  }
+  storeDepot(p, i) { if (!p.open || p.open.type !== 'depot') { this.msg(p, 'log', 'Abra um depósito primeiro.'); return; } const s = p.bp[i]; if (!s) return; if (p.depot.length >= 60) { this.msg(p, 'log', 'Depósito cheio.'); return; } p.bp.splice(i, 1); p.depot.push(s); p.dirty.inv = 1; this.sendOpen(p); }
+  look(p, x, y) {
+    const m = this.maps[p.map]; if (!m.inb(x, y)) return; const e = this.at(p.map, x, y);
+    if (e) { if (e.kind === 'player') this.msg(p, 'log', `Você vê ${e === p ? 'a si mesmo' : e.name} (Nível ${e.level}). ${RV.VOCATIONS[e.voc].name}. Marca: ${['limpa', 'branca', 'rubra'][this.skullOf(e)]}.`); else if (e.kind === 'npc') this.msg(p, 'log', `Você vê ${e.name}. Diga "oi" para conversar.`); else this.msg(p, 'log', `Você vê ${e.name}.`); return; }
+    const arr = this.ground[p.map].get(x + ',' + y); if (arr && arr.length) { const c = arr[arr.length - 1]; this.msg(p, 'log', c.corpse ? (c.corpse === 'player' ? `Você vê o corpo de ${c.name}.` : `Você vê um corpo de ${RV.MONSTERS[c.corpse.slice(2)].name}.`) : `Você vê ${c.items.map((i) => RV.ITEMS[i.k].name).join(', ')}.`); return; }
+    const ex = m.exitAt(x, y); if (ex) { this.msg(p, 'log', `Passagem para: ${ex.toName}.`); return; }
+    const ob = m.o(x, y); if (ob) { const k = RV.OBJECTS[ob].k; if (k === 'sign') return this.msg(p, 'log', m.signs[x + ',' + y] || 'Uma placa.'); return this.msg(p, 'log', `Você vê ${RV.OBJ_NAMES[k] || k}.`); }
+    this.msg(p, 'log', `Você vê ${RV.GROUND_NAMES[RV.GROUNDS[m.g(x, y)].k] || 'o chão'}.${m.isPZ(x, y) ? ' (Zona de proteção)' : ''}`);
+  }
+  // ------------------------------------------------------------ IA dos monstros
+  pathStep(e, tx, ty, adjacentOk) {
+    const m = this.maps[e.map]; const sx = e.x, sy = e.y; if (sx === tx && sy === ty) return -1;
+    const R = 12, x0 = Math.max(0, Math.min(sx, tx) - R), y0 = Math.max(0, Math.min(sy, ty) - R), x1 = Math.min(m.w - 1, Math.max(sx, tx) + R), y1 = Math.min(m.h - 1, Math.max(sy, ty) + R);
+    const W = x1 - x0 + 1, H = y1 - y0 + 1; if (W * H > 2500) return this.greedyStep(e, tx, ty);
+    const came = new Int16Array(W * H).fill(-1), dist = new Float32Array(W * H).fill(1e9); const idx = (x, y) => (y - y0) * W + (x - x0);
+    const open = [[0, sx, sy]]; dist[idx(sx, sy)] = 0; let found = null, n = 0;
+    while (open.length && n++ < 600) {
+      let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [, cx, cy] = open.splice(bi, 1)[0];
+      if (adjacentOk ? Math.max(Math.abs(cx - tx), Math.abs(cy - ty)) <= 1 : cx === tx && cy === ty) { found = [cx, cy]; break; }
+      for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
+        const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny) || (!goal && this.at(e.map, nx, ny)) || m.exitAt(nx, ny)) continue; if (goal && !adjacentOk && this.at(e.map, nx, ny)) continue;
+        if (d >= 4 && (!m.walkable(cx + DX[d], cy) || !m.walkable(cx, cy + DY[d]))) continue;
+        const nd = dist[idx(cx, cy)] + (d >= 4 ? 1.5 : 1); if (nd < dist[idx(nx, ny)]) { dist[idx(nx, ny)] = nd; came[idx(nx, ny)] = d; open.push([nd + Math.max(Math.abs(nx - tx), Math.abs(ny - ty)), nx, ny]); } }
+    }
+    if (!found) return this.greedyStep(e, tx, ty);
+    let [cx, cy] = found, lastD = -1; while (!(cx === sx && cy === sy)) { const d = came[idx(cx, cy)]; if (d < 0) return -1; lastD = d; cx -= DX[d]; cy -= DY[d]; }
+    return lastD;
+  }
+  greedyStep(e, tx, ty) {
+    const dx = Math.sign(tx - e.x), dy = Math.sign(ty - e.y); const cands = [];
+    for (let d = 0; d < 8; d++) if ((DX[d] === dx || !dx) && (DY[d] === dy || !dy) && (DX[d] || DY[d])) cands.push(d);
+    for (const d of cands) if (this.free(e.map, e.x + DX[d], e.y + DY[d]) && !this.maps[e.map].exitAt(e.x + DX[d], e.y + DY[d])) return d; return -1;
+  }
+  moveEnt(e, d) {
+    const m = this.maps[e.map], nx = e.x + DX[d], ny = e.y + DY[d];
+    if (!this.free(e.map, nx, ny) || m.exitAt(nx, ny)) return false;
+    if (e.kind === 'mon' && m.isPZ(nx, ny)) return false;
+    const ms = this.stepMs(e, d); this.place(e, e.map, nx, ny); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
+  }
+  monsterThink(e) {
+    const md = RV.MONSTERS[e.key], now = this.now;
+    let t = e.target && this.ents.get(e.target);
+    if (t && (t.map !== e.map || t.dead || cheb(t, e) > 12 || this.maps[e.map].isPZ(t.x, t.y) || t.kind !== 'player')) { t = null; e.target = 0; }
+    if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.players.values()) { if (p.map !== e.map || p.dead) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
+    if (t && !md.passive) {
+      const d = cheb(e, t);
+      if (now >= e.nextMove) {
+        let dir = -1; const keep = md.keep || 0;
+        if (keep && d < keep) { let bestD = -1, bs = d; for (let k = 0; k < 8; k++) { const nx = e.x + DX[k], ny = e.y + DY[k]; if (!this.free(e.map, nx, ny)) continue; const nd = Math.max(Math.abs(nx - t.x), Math.abs(ny - t.y)); if (nd > bs) { bs = nd; bestD = k; } } dir = bestD; }
+        else if (d > (keep || 1) || (keep && !this.los(e.map, e, t))) dir = this.pathStep(e, t.x, t.y, !keep);
+        if (dir >= 0) this.moveEnt(e, dir); else e.nextMove = now + 300;
+        if (d <= 1 || dir < 0) e.dir = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (t.x > e.x ? 1 : 3) : (t.y > e.y ? 2 : 0);
+      }
+      if (now >= e.nextAttack) {
+        e.nextAttack = now + RV.CONFIG.attackMs; let acted = false;
+        if (md.spells) for (const s of md.spells) { if (Math.random() < s.ch) { acted = this.monsterSpell(e, t, s); if (acted) break; } }
+        if (!acted && md.ranged && d <= md.ranged.r && d > 0 && Math.random() < md.ranged.ch && this.los(e.map, e, t)) { this.proj(e.map, e, t, md.ranged.p); this.damage(e, t, rnd(md.ranged.d[0], md.ranged.d[1]), md.ranged.el); acted = true; }
+        if (!acted && d <= 1 && md.atk > 0) { const dmg = this.damage(e, t, rnd(0, md.atk), 'phys'); if (md.poison && dmg > 0 && Math.random() < 0.4) { t.cond.poison = { dmg: md.poison, left: 6, next: now + 2000 }; } }
+      }
+    } else if (now >= e.nextMove) {
+      if (Math.random() < 0.3) { const home = e.spawn || e; let d = Math.floor(Math.random() * 4); if (Math.abs(e.x - home.x) > 5 || Math.abs(e.y - home.y) > 5) d = this.greedyStep(e, home.x, home.y); if (d >= 0) this.moveEnt(e, d); }
+      e.nextMove = now + 1200 + Math.random() * 2000;
+    }
+    if (e.hp < e.maxHp && now >= (e.nextRegen || 0) && (e.nextRegen = now + 3000)) e.hp = Math.min(e.maxHp, e.hp + Math.ceil(e.maxHp / 200));
+  }
+  monsterSpell(e, t, s) {
+    const m = this.maps[e.map];
+    if (s.k === 'heal') { if (e.hp > e.maxHp * 0.7) return false; this.heal(e, rnd(s.d[0], s.d[1])); return true; }
+    if (s.k === 'summon') { const count = [...this.ents.values()].filter((x) => x.summoner === e.id).length; if (count >= 3) return false; const [x, y] = this.findFree(e.map, e.x + rnd(-1, 1), e.y + rnd(-1, 1)); const sm = this.spawnMonster(e.map, { m: s.m, x, y, summon: 1 }); sm.summoner = e.id; sm.summoned = 1; this.fx(e.map, x, y, 'teleport'); this.say(e, 'Venham, crias!'); return true; }
+    const hitTiles = (tiles, fxName) => tiles.forEach(([x, y]) => { if (!m.inb(x, y)) return; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); });
+    if (s.k === 'wave') { if (cheb(e, t) > 4) return false; const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y); const d = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); e.dir = d; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const tiles = []; [0, 1, 1, 2].forEach((w, i) => { for (let k = -w; k <= w; k++) tiles.push([e.x + fx * (i + 1) + sx * k, e.y + fy * (i + 1) + sy * k]); }); hitTiles(tiles, ELFX[s.el]); return true; }
+    if (s.k === 'aoe') { if (cheb(e, t) > (s.r || 2)) return false; const tiles = []; const r = s.r || 2; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && dx * dx + dy * dy <= r * r + 1) tiles.push([e.x + dx, e.y + dy]); hitTiles(tiles, ELFX[s.el] === 'blood' ? 'hit' : ELFX[s.el]); return true; }
+    return false;
+  }
+  // ------------------------------------------------------------ laço principal
+  tick(now) {
+    this.now = now || Date.now();
+    const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
+    for (const e of this.ents.values()) {
+      if (e.dead) continue;
+      if (e.kind === 'mon') { if (activeMaps.has(e.map)) this.monsterThink(e); }
+      else if (e.kind === 'player') this.playerTick(e);
+      if (e.cond && e.cond.poison && this.now >= e.cond.poison.next) { const c = e.cond.poison; this.damage(null, e, c.dmg, 'poison'); c.left--; c.next = this.now + 2000; if (c.left <= 0) delete e.cond.poison; }
+    }
+    // respawn
+    for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.now < r.at) continue;
+      const near = [...this.players.values()].some((p) => p.map === r.map && cheb(p, r.s) < 8); if (near) { r.at = this.now + 8000; continue; }
+      this.spawnMonster(r.map, r.s); this.respawnQ.splice(i, 1); }
+    // corpos expiram
+    if (this.now >= (this.nextSweep || 0) && (this.nextSweep = this.now + 5000)) this.ground.forEach((g) => { for (const [k, arr] of g) { const left = arr.filter((c) => c.expire > this.now); if (left.length) g.set(k, left); else g.delete(k); } });
+    for (const p of this.players.values()) this.flush(p);
+  }
+  playerTick(p) {
+    const now = this.now;
+    if (!p.send && p.logoutAt && now >= p.logoutAt) { this.removePlayer(p, true); return; }
+    if (p.hasteUntil && p.hasteUntil < now) { p.hasteUntil = 0; this.recalc(p); }
+    // regeneração (mais rápida alimentado)
+    if (now >= (p.nextRegen || 0)) { p.nextRegen = now + 2000; const v = RV.VOCATIONS[p.voc]; const fed = p.food > now ? 2 : 1; const inPZ = this.maps[p.map].isPZ(p.x, p.y) ? 2 : 1;
+      if (p.hp < p.maxHp) { p.hp = Math.min(p.maxHp, p.hp + (v.regenHp + p.hpR) * fed * inPZ); p.dirty.stats = 1; }
+      if (p.mp < p.maxMp) { p.mp = Math.min(p.maxMp, p.mp + (v.regenMp + p.mpR) * fed * inPZ * 2); p.dirty.stats = 1; } }
+    const t = p.target && this.ents.get(p.target);
+    if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); }
+    else if (t) {
+      if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
+      if (p.chase && cheb(p, t) > 1 && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
+      if (now >= p.nextAttack) { if (this.playerAttack(p, t)) p.nextAttack = now + RV.CONFIG.attackMs; else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
+    }
+  }
+  flush(p) {
+    if (!p.send) { p.outbox.length = 0; return; }
+    const m = this.maps[p.map]; const ents = [];
+    for (const e of this.ents.values()) {
+      if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
+      let look; if (e.kind === 'player') look = 'p:' + e.voc + ':' + [e.outfit.head, e.outfit.body, e.outfit.legs, e.outfit.feet].join(','); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
+      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0]);
+    }
+    const g = []; const gm = this.ground[p.map];
+    for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
+    const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
+      speed: p.speed, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
+      pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
+    const body = JSON.stringify([ents, g, me]);
+    if (body !== p.lastSnap || p.outbox.length) { p.lastSnap = body; this.sendTo(p, { t: 's', d: body, ev: p.outbox.splice(0) }); }
+    if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, gold: p.gold }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
+  }
+}
+RV.World = World;
+
+RV.OBJ_NAMES = { tree: 'uma árvore', pine: 'um pinheiro', palm: 'uma palmeira', deadtree: 'uma árvore morta', bush: 'um arbusto', rock: 'pedras', boulder: 'uma rocha', cactus: 'um cacto', crystal: 'um cristal pulsante', mushroom: 'cogumelos', flowers: 'flores', tuft: 'capim',
+  stalagmite: 'uma estalagmite', bones: 'ossos', torch: 'uma tocha', fountain: 'uma fonte', barrel: 'um barril', crate: 'um caixote', table: 'uma mesa', chest: 'um baú', statue: 'uma estátua antiga', column: 'uma coluna', tomb: 'um túmulo', coral: 'corais', reed: 'juncos', icicle: 'um pingente de gelo',
+  altar: 'o altar da Chama (use para se restaurar)', depot: 'um baú de depósito', bookshelf: 'uma estante', brazier: 'um braseiro', web: 'uma teia', door: 'uma porta', lamp: 'um lampião', bed: 'uma cama', anvil: 'uma bigorna', skullpile: 'uma pilha de crânios', banner: 'um estandarte', tent: 'uma tenda', moonflower: 'uma flor lunar', lavarock: 'rocha incandescente' };
+RV.GROUND_NAMES = { grass: 'grama', dirt: 'terra', road: 'uma estrada', sand: 'areia', water: 'água', wood: 'tábuas de madeira', stone: 'piso de pedra', marble: 'mármore', snow: 'neve', ice: 'gelo', swamp: 'lodo', cave: 'chão de caverna', lava: 'lava', ash: 'cinzas', crystal: 'cristal', jungle: 'mato denso', mud: 'lama', darkstone: 'pedra negra', moon: 'grama lunar', deepwater: 'água funda', sandstone: 'arenito', void: 'o vazio' };
+})();

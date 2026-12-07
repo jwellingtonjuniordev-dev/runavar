@@ -1,0 +1,81 @@
+// Testes de integração do servidor: HTTP, cadastro, WebSocket, segurança e persistência
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), os = require('os'), path = require('path'), net = require('net'), crypto = require('crypto');
+const { start } = require('../server/server.js');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'runavar-test-'));
+let srv, base, wsUrl;
+const cfg = { testCommands: false, registerPerHour: 50, connectionsPerMinute: 500 };
+test.before(async () => { srv = start({ port: 0, host: '127.0.0.1', dataDir: tmp, quiet: true, config: cfg }); const { port } = await srv.ready; base = `http://127.0.0.1:${port}`; wsUrl = `ws://127.0.0.1:${port}/ws`; });
+test.after(async () => { await srv.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+const post = (p, body) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function client() {
+  return new Promise((resolve, reject) => { const ws = new WebSocket(wsUrl); const c = { ws, msgs: [], wait(pred, ms = 3000) { return new Promise((res, rej) => { const t0 = Date.now(); const iv = setInterval(() => { const m = c.msgs.find(pred); if (m) { clearInterval(iv); res(m); } else if (Date.now() - t0 > ms) { clearInterval(iv); rej(new Error('tempo esgotado')); } }, 20); }); }, send(o) { ws.send(JSON.stringify(o)); } };
+    ws.onmessage = (e) => c.msgs.push(JSON.parse(e.data)); ws.onopen = () => resolve(c); ws.onerror = reject; ws.onclose = () => (c.closed = true); });
+}
+
+test('páginas: site, jogo, core.js, status, health e 404', async () => {
+  const site = await (await fetch(base + '/')).text(); assert.match(site, /Crie seu Marcado/);
+  const game = await (await fetch(base + '/jogar')).text(); assert.match(game, /RV_ONLINE=true/);
+  const core = await fetch(base + '/core.js'); assert.equal(core.status, 200); assert.match(await core.text(), /RV.SP/);
+  const st = await (await fetch(base + '/status')).json(); assert.equal(st.ok, true); assert.ok(st.maps >= 25);
+  assert.equal((await fetch(base + '/health')).status, 200); assert.equal((await fetch(base + '/nada')).status, 404);
+  assert.equal((await fetch(base + '/')).headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('cadastro: válido, duplicado, nome ruim, senha curta, robô e corpo gigante', async () => {
+  let r = await post('/api/register', { name: 'Aurelia', pass: 'segredo1', voc: 'ritualista', outfit: { head: '#ff0000', body: '#00ff00', legs: '#0000ff', feet: '#000000' } }); assert.equal(r.status, 201);
+  r = await post('/api/register', { name: 'aurelia', pass: 'segredo1' }); assert.equal(r.status, 400, 'duplicado (maiúsculas não importam)');
+  r = await post('/api/register', { name: 'A1', pass: 'segredo1' }); assert.equal(r.status, 400);
+  r = await post('/api/register', { name: '<script>', pass: 'segredo1' }); assert.equal(r.status, 400);
+  r = await post('/api/register', { name: 'Bruno', pass: '123' }); assert.equal(r.status, 400);
+  r = await post('/api/register', { name: 'Robo', pass: 'segredo1', website: 'http://spam' }); assert.equal(r.status, 400);
+  r = await post('/api/register', 'não é json'); assert.equal(r.status, 400);
+  r = await post('/api/register', { name: 'Gigante', pass: 'x'.repeat(10000) }).catch(() => ({ status: 0 })); assert.notEqual(r.status, 201);
+  r = await post('/api/register', { name: 'Vocacao Falsa', pass: 'segredo1', voc: 'constructor', outfit: { head: 'javascript:alert(1)' } }); assert.equal(r.status, 201);
+  const saved = JSON.parse(fs.readFileSync(path.join(tmp, encodeURIComponent('vocacao falsa') + '.json'), 'utf8')); assert.equal(saved.voc, 'guardiao'); assert.equal(saved.outfit.head, '#5a5a5a'); assert.ok(!saved.pass.includes('segredo'));
+  const chk = await (await fetch(base + '/api/check-name?name=Aurelia')).json(); assert.equal(chk.free, false);
+});
+
+test('ranking lista os cadastrados sem expor senha', async () => {
+  const r = await (await fetch(base + '/api/ranking')).json(); assert.ok(r.top.some((c) => c.name === 'Aurelia')); assert.ok(!JSON.stringify(r).includes('salt'));
+});
+
+test('WebSocket: senha errada, login, movimento e login duplicado', async () => {
+  const a = await client(); a.send({ t: 'login', name: 'Aurelia', pass: 'errada' }); await a.wait((m) => m.t === 'loginErr' && /Senha/.test(m.msg));
+  a.send({ t: 'login', name: 'Aurelia', pass: 'segredo1' }); const w = await a.wait((m) => m.t === 'welcome'); assert.equal(w.name, 'Aurelia');
+  await a.wait((m) => m.t === 's'); a.send({ t: 'say', ch: 'local', text: 'oi pessoal' }); await a.wait((m) => m.t === 'msg' && m.text === 'oi pessoal');
+  const b = await client(); b.send({ t: 'login', name: 'Aurelia', pass: 'segredo1' }); await b.wait((m) => m.t === 'loginErr' && /online/.test(m.msg));
+  a.ws.close(); b.ws.close(); await sleep(200);
+});
+
+test('WebSocket: criação pelo jogo e mensagens malformadas não derrubam a conexão', async () => {
+  const c = await client(); c.send({ t: 'login', name: 'Caio', pass: 'segredo2', create: { voc: 'batedor', outfit: {} } }); await c.wait((m) => m.t === 'welcome');
+  for (const bad of ['{', '[]', 'null', '42', JSON.stringify({ t: 'move', d: 'x' }), JSON.stringify({ t: '__proto__' }), JSON.stringify({ t: 'login', name: 'Outro', pass: 'x' })]) c.ws.send(bad);
+  for (let i = 0; i < 300; i++) c.send({ t: 'turn', d: i % 4 }); // acima do limite por segundo
+  await sleep(300); c.msgs.length = 0; c.send({ t: 'say', ch: 'local', text: 'ainda vivo' }); await sleep(1100); c.send({ t: 'say', ch: 'local', text: 'ainda vivo' }); await c.wait((m) => m.text === 'ainda vivo'); assert.ok(!c.closed);
+  c.ws.close(); await sleep(150);
+});
+
+function rawSocket() { return new Promise((resolve) => { const s = net.connect(srv.server.address().port, '127.0.0.1', () => { const key = crypto.randomBytes(16).toString('base64'); s.write(`GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`); s.once('data', () => resolve(s)); }); }); }
+test('frames inválidos (sem máscara ou gigantes) fecham a conexão', async () => {
+  const s1 = await rawSocket(); const closed1 = new Promise((r) => s1.on('close', r)); s1.write(Buffer.from([0x81, 0x05, 0x68, 0x65, 0x6c, 0x6c, 0x6f])); await closed1;
+  const s2 = await rawSocket(); const closed2 = new Promise((r) => s2.on('close', r)); const h = Buffer.alloc(14); h[0] = 0x81; h[1] = 0x80 | 127; h.writeBigUInt64BE(10n ** 12n, 2); s2.write(h); await closed2;
+  assert.equal((await fetch(base + '/health')).status, 200, 'servidor continua de pé');
+});
+
+test('persistência: progresso sobrevive a reinício do servidor', async () => {
+  const c = await client(); c.send({ t: 'login', name: 'Caio', pass: 'segredo2' }); await c.wait((m) => m.t === 'welcome');
+  const p = srv.world.findOnline('Caio'); srv.world.gainExp(p, 5000); p.gold = 4242; const lvl = p.level; await sleep(150); c.ws.close(); await sleep(250);
+  await srv.close(); srv = start({ port: 0, host: '127.0.0.1', dataDir: tmp, quiet: true, config: cfg }); const { port } = await srv.ready; base = `http://127.0.0.1:${port}`; wsUrl = `ws://127.0.0.1:${port}/ws`;
+  const d = await client(); d.send({ t: 'login', name: 'Caio', pass: 'segredo2' }); await d.wait((m) => m.t === 'welcome'); const q = srv.world.findOnline('Caio'); assert.equal(q.level, lvl); assert.equal(q.gold, 4242); d.ws.close(); await sleep(100);
+});
+
+test('limite de cadastros por IP', async () => {
+  await srv.close(); srv = start({ port: 0, host: '127.0.0.1', dataDir: tmp, quiet: true, config: Object.assign({}, cfg, { registerPerHour: 2 }) }); const { port } = await srv.ready; base = `http://127.0.0.1:${port}`; wsUrl = `ws://127.0.0.1:${port}/ws`;
+  const codes = []; for (const n of ['Limite Um', 'Limite Dois', 'Limite Tres']) codes.push((await post('/api/register', { name: n, pass: 'segredo1' })).status);
+  assert.deepEqual(codes, [201, 201, 429]);
+});

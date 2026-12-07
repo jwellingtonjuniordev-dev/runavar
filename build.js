@@ -1,0 +1,9 @@
+// Gera dist/index.html (arquivo único, sem dependências) a partir de client/ e shared/
+const fs = require('fs'), path = require('path');
+const R = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const scripts = ['shared/data.js', 'shared/mapgen.js', 'shared/engine.js', 'client/sprites.js', 'client/client.js'].map((f) => `/* ${f} */\n` + R(f)).join('\n');
+if (/<\/script/i.test(scripts)) throw new Error('script contém </script>');
+const html = R('client/index.html').replace('/*STYLE*/', () => R('client/style.css')).replace('/*SCRIPTS*/', () => scripts);
+fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
+fs.writeFileSync(path.join(__dirname, 'dist/index.html'), html);
+console.log('dist/index.html gerado:', (html.length / 1024).toFixed(0), 'KB');

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runavar — A Marca da Cinza</title>
+<meta name="description" content="Runavar: MMORPG 2D PvP online, gratuito, com 26 mapas, 4 vocações e a caça aos sete fragmentos da Coroa de Cinza.">
+<style>
+/* VOICE: lenda de taverna, épica e direta. IDEA: o site clássico de MMORPG, um pergaminho sobre pedra.
+   PICTURE: a Vila de Brasa desenhada com a própria pixel art do jogo. COLOUR: pedra escura, pergaminho, brasa.
+   TYPE: Cinzel para títulos, Lora para o texto. LAYOUT: coluna central de pergaminho, seções empilhadas. */
+:root{--stone:#1b1917;--stone2:#2a2623;--parch:#efe3c6;--parch2:#e2d2ad;--ink:#2b1d10;--ink2:#5a452c;--ember:#e0772a;--ember2:#ffb357;--edge:#6b4a26;--ok:#2f7a2f;--bad:#a52a1a}
+*{box-sizing:border-box;min-width:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--stone) radial-gradient(ellipse at top,#3a2a1c 0,transparent 60%);color:var(--ink);font:17px/1.6 Lora,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0 0 .5em;text-wrap:balance}
+a{color:#8a3d0e}
+canvas.px{image-rendering:pixelated}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Lora:wght@400;600&display=swap">
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:#120f0dee;border-bottom:2px solid var(--edge);backdrop-filter:blur(4px)}
+.top nav{max-width:1100px;margin:auto;display:flex;gap:4px;align-items:center;padding:8px 16px;overflow-x:auto}
+.top .brand{font:800 20px Cinzel,serif;color:var(--ember2);text-decoration:none;margin-right:auto;letter-spacing:2px;white-space:nowrap}
+.top a.l{color:#e8d8b8;text-decoration:none;padding:8px 10px;border-radius:4px;font-size:15px;white-space:nowrap}
+.top a.l:hover,.top a.l:focus-visible{background:#3a2c20;outline:none}
+</style>
+<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
+
+<style>
+.hero{position:relative;min-height:min(560px,80vh);display:grid;place-items:center;overflow:hidden;border-bottom:3px solid var(--edge)}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.05)}
+.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(#0000 30%,#120f0dd0),radial-gradient(ellipse at center,#0000 40%,#000a)}
+.hero .in{position:relative;z-index:1;text-align:center;padding:40px 16px;color:#f4e6c8}
+.hero h1{font-size:clamp(44px,9vw,88px);color:var(--ember2);letter-spacing:6px;text-shadow:3px 3px 0 #3a1a08,0 0 30px #ff7a20;margin:0}
+.hero p.sub{font:italic 600 clamp(18px,2.6vw,24px) Lora,serif;margin:.2em 0 1em;text-shadow:2px 2px 0 #000}
+.hero p.pitch{max-width:640px;margin:0 auto 22px;text-shadow:1px 1px 0 #000}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;border-radius:4px;font:700 16px Cinzel,serif;text-decoration:none;border:2px solid #000;cursor:pointer;letter-spacing:.5px}
+.btn.main{background:linear-gradient(#ff9a3c,#c4561a);color:#2a1004;box-shadow:inset 0 2px 0 #ffd29a,0 3px 0 #000}
+.btn.alt{background:linear-gradient(#5a4a3a,#2f261e);color:#f0e0c0;box-shadow:inset 0 2px 0 #8a7a62,0 3px 0 #000}
+.btn:focus-visible{outline:3px solid #fff}
+.status{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:22px;font-size:15px}
+.status b{color:var(--ember2)} .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#888;margin-right:6px;vertical-align:middle}
+.dot.on{background:#5fd35f;box-shadow:0 0 8px #5fd35f}
+</style>
+<section class="hero" id="inicio">
+  <canvas class="px" id="scene" width="960" height="560"></canvas>
+  <div class="in">
+    <h1>RUNAVAR</h1>
+    <p class="sub">A Marca da Cinza</p>
+    <p class="pitch">Um MMORPG 2D de mundo aberto e PvP. Quatro vocações, vinte e seis mapas e sete fragmentos de uma coroa que todos querem. Grátis, no navegador ou no computador.</p>
+    <div class="btns"><a class="btn main" href="#cadastro">Criar conta grátis</a><a class="btn alt" href="/jogar">Jogar no navegador</a><a class="btn alt" href="#download">Baixar</a></div>
+    <div class="status" id="status"><span><span class="dot" id="dot"></span><span id="stOnline">Verificando servidor…</span></span><span><b id="stMaps">26</b> mapas</span><span><b id="stAcc">–</b> Marcados cadastrados</span></div>
+  </div>
+</section>
+
+<style>
+main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
+.sheet{background:var(--parch) linear-gradient(#0000,#0000);border:3px solid var(--edge);border-radius:6px;box-shadow:0 0 0 3px #1a120b,0 10px 30px #000a,inset 0 0 60px #c9b48a;padding:clamp(20px,3.5vw,40px);margin-bottom:28px}
+.sheet h2{font-size:clamp(28px,4vw,40px);color:#5a2a0a;border-bottom:2px solid var(--parch2);padding-bottom:.25em}
+.sheet p{max-width:70ch}
+.dim{color:var(--ink2);font-size:15px}
+</style>
+<main>
+
+<style>
+.reg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.reg{grid-template-columns:1fr}}
+.f{display:flex;flex-direction:column;gap:14px}
+.f label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.f input[type=text],.f input[type=password]{font:16px Lora,serif;padding:11px 12px;border:2px solid var(--edge);border-radius:4px;background:#fbf5e6;color:var(--ink)}
+.f input:focus{outline:3px solid var(--ember);outline-offset:1px}
+.hint{font-weight:400;font-size:14px;color:var(--ink2);min-height:1.2em}.hint.bad{color:var(--bad)}.hint.ok{color:var(--ok)}
+.vocs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.vocs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.voc{border:2px solid var(--parch2);border-radius:6px;padding:8px 4px;text-align:center;cursor:pointer;background:#f7efdb;font:600 14px Lora,serif;color:var(--ink)}
+.voc[aria-pressed=true]{border-color:var(--ember);background:#fff3dc;box-shadow:0 0 0 2px var(--ember)}
+.voc canvas{width:64px;height:64px;display:block;margin:0 auto 4px}
+.parts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.parts button{font:600 14px Lora,serif;min-height:36px;padding:0 12px;border:2px solid var(--edge);background:#f7efdb;border-radius:4px;cursor:pointer}
+.parts button[aria-pressed=true]{background:var(--edge);color:#fff}
+.pal{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;max-width:360px}
+.pal button{aspect-ratio:1;border:1px solid #000;border-radius:2px;cursor:pointer;padding:0}
+.pal button[aria-pressed=true]{outline:3px solid var(--ember);outline-offset:1px}
+.preview{background:#2a3a1f;border:3px solid var(--edge);border-radius:6px;display:grid;place-items:center;aspect-ratio:1;max-width:340px;margin:0 auto}
+.preview canvas{width:70%;height:70%}
+.msg{padding:12px 14px;border-radius:4px;font-weight:600;display:none}.msg.ok{display:block;background:#dff0d0;border:2px solid var(--ok)}.msg.bad{display:block;background:#f6d6cc;border:2px solid var(--bad)}
+.hp{position:absolute;left:-5000px}
+</style>
+<section class="sheet" id="cadastro">
+  <h2>Crie seu Marcado</h2>
+  <p class="dim">Escolha um nome único, uma vocação e as cores da sua roupa. Depois é só entrar no jogo com o mesmo nome e senha, no navegador ou no aplicativo.</p>
+  <div class="reg">
+    <form class="f" id="regForm" novalidate>
+      <label>Nome do personagem<input type="text" id="rName" maxlength="18" autocomplete="username" required><span class="hint" id="nameHint">De 3 a 18 letras.</span></label>
+      <label>Senha<input type="password" id="rPass" maxlength="64" autocomplete="new-password" required><span class="hint">Pelo menos 6 caracteres.</span></label>
+      <label>Repita a senha<input type="password" id="rPass2" maxlength="64" autocomplete="new-password" required></label>
+      <input class="hp" type="text" id="rSite" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div><b>Vocação</b><div class="vocs" id="vocs"></div><p class="dim" id="vocDesc"></p></div>
+      <div><b>Cores da roupa</b><div class="parts" id="parts"></div><div class="pal" id="pal"></div></div>
+      <div class="msg" id="regMsg" role="status"></div>
+      <button class="btn main" type="submit" id="regBtn" style="align-self:flex-start">Criar personagem</button>
+    </form>
+    <div><div class="preview"><canvas class="px" id="prev" width="32" height="32"></canvas></div><p class="dim" style="text-align:center">Pré-visualização: é assim que os outros jogadores vão te ver.</p></div>
+  </div>
+</section>
+
+<style>
+.lore p{font-size:18px}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:18px}
+.vcard{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:14px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start}
+.vcard canvas{width:64px;height:64px;background:#2a3a1f;border-radius:4px}
+.vcard h3{font-size:20px;margin:0 0 4px;color:#5a2a0a}.vcard p{margin:0;font-size:15px}
+.marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px}
+.mark{border-left:5px solid var(--edge);background:#f7efdb;padding:10px 14px;border-radius:0 6px 6px 0}.mark b{display:block;font-family:Cinzel,serif}
+</style>
+<section class="sheet lore" id="historia">
+  <h2>A Coroa Partida</h2>
+  <div id="intro"><p>Há mil anos, sete deuses esquecidos forjaram a Coroa de Cinza para manter Runavar inteira. Quando o Devorador do Eclipse despertou, o Rei Aldric a quebrou em sete fragmentos e selou a fera com a própria vida.</p></div>
+  <h3>As vocações</h3>
+  <div class="vgrid" id="vgrid"></div>
+  <h3 style="margin-top:26px">A Marca e o PvP</h3>
+  <div class="marks">
+    <div class="mark"><b>Marca dormente</b>Até o nível 8 nenhum Marcado pode ferir você, e os Campos de Aurora são sempre seguros.</div>
+    <div class="mark"><b>Marca Branca</b>Atacar um inocente mancha sua Marca por alguns minutos. A vítima pode revidar à vontade.</div>
+    <div class="mark"><b>Marca Rubra</b>Três mortes injustas em 24 horas. Qualquer um pode te caçar, e ao morrer você perde tudo o que carrega.</div>
+    <div class="mark"><b>Arena e Terra sem Lei</b>Na Arena ninguém perde nada. Nas Ruínas de Aldrath matar não mancha a Marca, mas morrer ainda custa caro.</div>
+  </div>
+</section>
+
+<style>
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.map{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:10px 12px;display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center}
+.map canvas{width:44px;height:44px;border:1px solid var(--edge)}
+.map b{display:block;font-size:15px}.map span{font-size:13px;color:var(--ink2)}
+.tag{display:inline-block;font:600 12px Lora,serif;padding:0 6px;border-radius:3px;margin-left:4px;color:#fff;background:#6b5a44}.tag.safe{background:var(--ok)}.tag.open{background:var(--bad)}.tag.arena{background:#5a4aa0}
+</style>
+<section class="sheet" id="mundo">
+  <h2>O mundo de Runavar</h2>
+  <p class="dim">Vinte e seis regiões ligadas por trilhas, escadas, barcos e portais. Cada miniatura é o mapa real do jogo.</p>
+  <div class="maps" id="maps"></div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{font:600 15px Lora,serif;min-height:40px;padding:0 16px;border:2px solid var(--edge);background:#f7efdb;border-radius:4px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--edge);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--parch2);text-align:left}
+th{font-family:Cinzel,serif;color:#5a2a0a;font-size:14px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td canvas{width:32px;height:32px;vertical-align:middle;margin-right:6px}
+@media(max-width:600px){.hide-s{display:none}}
+</style>
+<section class="sheet" id="ranking">
+  <h2>Os mais temidos</h2>
+  <div class="tabs"><button aria-pressed="true" data-by="level">Por nível</button><button aria-pressed="false" data-by="pvp">Por PvP</button></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Marcado</th><th class="hide-s">Vocação</th><th style="text-align:right">Nível</th><th style="text-align:right">Abates PvP</th></tr></thead><tbody id="rank"><tr><td colspan="5" class="dim">Carregando…</td></tr></tbody></table></div>
+</section>
+
+<style>
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.dlc{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.dlc h3{font-size:22px;margin:0;color:#5a2a0a}.dlc .btn{align-self:flex-start;font-size:15px}
+footer{text-align:center;color:#b8a888;font-size:14px;padding:10px 16px 40px}
+footer a{color:var(--ember2)}
+</style>
+<section class="sheet" id="download">
+  <h2>Baixe o jogo</h2>
+  <p class="dim">O aplicativo traz o jogo completo: joga offline, conecta a qualquer servidor e pode hospedar um servidor na sua rede para os amigos.</p>
+  <div class="dl">
+    <div class="dlc"><h3>Windows</h3><span>Instalador .msi (Windows 10 e 11, 64 bits).</span><a class="btn main dlink" href="#">Baixar .msi</a></div>
+    <div class="dlc"><h3>macOS</h3><span>Arquivo .dmg para Apple Silicon e Intel. Na primeira vez, abra com botão direito → Abrir.</span><a class="btn main dlink" href="#">Baixar .dmg</a></div>
+    <div class="dlc"><h3>Linux</h3><span>AppImage (qualquer distribuição) ou pacote .deb (Ubuntu, Debian, Mint).</span><a class="btn main dlink" href="#">Baixar AppImage / .deb</a></div>
+    <div class="dlc"><h3>Navegador</h3><span>Sem instalar nada: Chrome, Edge, Firefox ou Safari.</span><a class="btn alt" href="/jogar">Jogar agora</a></div>
+  </div>
+</section>
+</main>
+<footer>Runavar é um jogo original: mundo, arte e história próprios. <span id="repo"></span></footer>
+
+<script src="/core.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const RV = window.RV, SP = RV && RV.SP;
+const PAL = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '#f0d0a0', '#e0a060', '#b07040', '#7a4a1a', '#5a3010', '#3a1a08', '#ff8080', '#e03030', '#a01818', '#6a0a0a', '#ffd040', '#e0a020', '#a07010', '#80e080', '#40a040', '#2a6a2a', '#1a4a1a', '#80d0ff', '#4a90e0', '#2a5a9a', '#1a3060', '#c080ff', '#8040c0', '#4a2080', '#ff80d0', '#c04090', '#40e0d0', '#208a80', '#e0e080', '#7a7a30'];
+const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a' } };
+const look = (v) => `p:${v}:${st.outfit.head},${st.outfit.body},${st.outfit.legs},${st.outfit.feet}`;
+const draw = (cv, src) => { const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0, cv.width, cv.height); };
+
+// cena do topo: a Vila de Brasa com Marcados e criaturas
+function scene() {
+  const cv = $('scene'), ctx = cv.getContext('2d'), T = 32; const m = RV.generateMap(0); const W = 30, H = 18; const ox = m.temple[0] - 14, oy = m.temple[1] - 3;
+  cv.width = W * T; cv.height = H * T; ctx.imageSmoothingEnabled = false;
+  const people = [[10, 9, 'p:guardiao:#8a8a8a,#7a1a1a,#4a4a4a,#2a2a2a', 2], [12, 10, 'p:arcanista:#3a2a6a,#4a3a8a,#2a1a4a,#1a1a2a', 3], [17, 11, 'p:batedor:#2a6a2a,#4a8a3a,#5a4020,#3a2a14', 1], [19, 8, 'p:ritualista:#e0e0e0,#3a3a8a,#2a2a5a,#1a1a2a', 2], [23, 13, 'm:lobo', 3], [6, 14, 'm:goblin', 1], [26, 6, 'm:urso', 3]];
+  const frame = (t) => {
+    for (let y = 0; y < H + 1; y++) for (let x = 0; x < W + 1; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, t), x * T, y * T); }
+    for (let y = 0; y < H + 2; y++) for (let x = 0; x < W + 2; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty);
+      if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); if (k === 'torch' || k === 'brazier') ctx.drawImage(SP.flame(Math.floor(t / 120 + x) % 6), x * T + 8, y * T + 3); }
+      for (const p of people) if (p[0] === x && p[1] === y && m.walkable(tx, ty)) { const s = SP.creatureSize(p[2]); ctx.drawImage(SP.creature(p[2], p[3], Math.floor(t / 400 + x) % 3 === 0 ? 0 : 1 + (Math.floor(t / 400) % 2)), x * T - 8 - (s - 32), y * T - 8 - (s - 32)); } }
+  };
+  frame(0); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { let last = 0; const loop = (t) => { if (t - last > 120) { last = t; frame(Date.now()); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+}
+
+function vocUI() {
+  const box = $('vocs'); box.innerHTML = '';
+  for (const v of Object.keys(RV.VOCATIONS)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'voc'; b.setAttribute('aria-pressed', v === st.voc); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(look(v), 2, 0)); b.append(c, RV.VOCATIONS[v].name); b.onclick = () => { st.voc = v; vocUI(); }; box.appendChild(b); }
+  $('vocDesc').textContent = RV.VOCATIONS[st.voc].desc;
+  const parts = $('parts'); parts.innerHTML = ''; for (const [k, n] of [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
+  const pal = $('pal'); pal.innerHTML = ''; for (const c of PAL) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'cor ' + c); b.setAttribute('aria-pressed', st.outfit[st.part] === c); b.onclick = () => { st.outfit[st.part] = c; vocUI(); }; pal.appendChild(b); }
+}
+let rot = 2; setInterval(() => { if (SP) { draw($('prev'), SP.creature(look(st.voc), rot, 0)); rot = (rot + 1) % 4; } }, 700);
+
+function lore() {
+  $('intro').innerHTML = RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('');
+  $('vgrid').innerHTML = ''; for (const v of Object.keys(RV.VOCATIONS)) { const d = document.createElement('div'); d.className = 'vcard'; const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(`p:${v}:#6a4a2a,#5a5a8a,#3a3a3a,#2a2a2a`, 2, 0)); const t = document.createElement('div'); t.innerHTML = `<h3>${esc(RV.VOCATIONS[v].name)}</h3><p>${esc(RV.VOCATIONS[v].desc)}</p>`; d.append(c, t); $('vgrid').appendChild(d); }
+}
+function maps() {
+  const box = $('maps'); const kind = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
+  const pvp = { safe: '<span class="tag safe">Segura</span>', open: '<span class="tag open">Sem lei</span>', arena: '<span class="tag arena">Arena</span>', normal: '' };
+  RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const c = document.createElement('canvas'); c.className = 'px'; d.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
+    setTimeout(() => { const m = RV.generateMap(i); c.width = m.w; c.height = m.h; const x = c.getContext('2d'); const img = x.createImageData(m.w, m.h);
+      for (let y = 0; y < m.h; y++) for (let xx = 0; xx < m.w; xx++) { const k = (y * m.w + xx) * 4; let col = RV.GROUNDS[m.g(xx, y)].c[0]; const ob = m.o(xx, y); if (ob) { const od = RV.OBJECTS[ob]; if (od.w) col = '#4a4a4a'; else if (od.big) col = '#1e4a1a'; else if (od.b) col = '#4a4636'; if (od.exit) col = '#ffd040'; } const n = parseInt(col.slice(1), 16); img.data[k] = n >> 16; img.data[k + 1] = (n >> 8) & 255; img.data[k + 2] = n & 255; img.data[k + 3] = 255; }
+      x.putImageData(img, 0, 0); }, 30 * i); });
+}
+
+// cadastro
+let nameT = 0;
+$('rName').addEventListener('input', () => { clearTimeout(nameT); const n = $('rName').value.trim(); const h = $('nameHint'); if (n.length < 3) { h.className = 'hint'; h.textContent = 'De 3 a 18 letras.'; return; }
+  nameT = setTimeout(async () => { try { const r = await (await fetch('/api/check-name?name=' + encodeURIComponent(n))).json(); h.className = 'hint ' + (r.free ? 'ok' : 'bad'); h.textContent = !r.valid ? 'Use só letras, espaços e apóstrofo.' : r.free ? 'Nome disponível.' : 'Esse nome já existe.'; } catch (e) {} }, 350); });
+$('regForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const msg = $('regMsg'); const show = (ok, t) => { msg.className = 'msg ' + (ok ? 'ok' : 'bad'); msg.innerHTML = t; };
+  const name = $('rName').value.trim(), pass = $('rPass').value;
+  if (pass !== $('rPass2').value) return show(false, 'As senhas não são iguais.');
+  if (pass.length < 6) return show(false, 'A senha precisa ter pelo menos 6 caracteres.');
+  $('regBtn').disabled = true;
+  try { const r = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, pass, voc: st.voc, outfit: st.outfit, website: $('rSite').value }) }); const j = await r.json();
+    if (r.ok) { show(true, `${esc(j.name)} despertou em Runavar! Entre no jogo com esse nome e senha. <a href="/jogar">Jogar agora no navegador</a>.`); $('regForm').querySelectorAll('input[type=password]').forEach((i) => (i.value = '')); loadRank(); }
+    else show(false, esc(j.error || 'Não foi possível criar.'));
+  } catch (e) { show(false, 'Servidor indisponível. Tente de novo em instantes.'); }
+  $('regBtn').disabled = false;
+});
+
+// ranking e status
+let by = 'level';
+document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { by = b.dataset.by; document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-pressed', x === b)); loadRank(); }));
+async function loadRank() {
+  try { const r = await (await fetch('/api/ranking?by=' + by)).json(); $('stAcc').textContent = r.total;
+    const tb = $('rank'); if (!r.top.length) { tb.innerHTML = '<tr><td colspan="5" class="dim">Ninguém ainda. Seja o primeiro!</td></tr>'; return; } tb.innerHTML = '';
+    r.top.forEach((c, i) => { const tr = document.createElement('tr'); const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; cv.className = 'px'; if (SP && c.outfit) draw(cv, SP.creature(`p:${c.voc}:${c.outfit.head},${c.outfit.body},${c.outfit.legs},${c.outfit.feet}`, 2, 0));
+      tr.innerHTML = `<td class="n">${i + 1}</td><td></td><td class="hide-s">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)}</td><td class="n">${c.level}</td><td class="n">${c.pvpKills}</td>`; const td = tr.children[1]; td.append(cv, c.name + (c.online ? ' ●' : '')); if (c.main >= 3) td.title = 'Selou o Devorador do Eclipse'; tb.appendChild(tr); });
+  } catch (e) { $('rank').innerHTML = '<tr><td colspan="5" class="dim">Ranking indisponível.</td></tr>'; }
+}
+async function loadStatus() {
+  try { const s = await (await fetch('/status')).json(); $('dot').className = 'dot on'; $('stOnline').innerHTML = `Servidor online · <b>${s.online}</b> jogando agora`; $('stMaps').textContent = s.maps;
+    if (s.downloadsUrl) document.querySelectorAll('.dlink').forEach((a) => (a.href = s.downloadsUrl)); if (s.repoUrl) $('repo').innerHTML = `<a href="${esc(s.repoUrl)}">Código-fonte</a>`;
+  } catch (e) { $('stOnline').textContent = 'Servidor offline no momento'; }
+}
+if (RV && SP) { try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); }
+loadStatus(); loadRank(); setInterval(loadStatus, 30000);
+}
+</script>
+</body>
+</html>
