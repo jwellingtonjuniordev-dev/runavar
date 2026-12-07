@@ -21,6 +21,7 @@ test('páginas: site, jogo, core.js, status, health e 404', async () => {
   const site = await (await fetch(base + '/')).text(); assert.match(site, /Crie seu Marcado/);
   const game = await (await fetch(base + '/jogar')).text(); assert.match(game, /RV_ONLINE=true/);
   const core = await fetch(base + '/core.js'); assert.equal(core.status, 200); assert.match(await core.text(), /RV.SP/);
+  const v = /\/core\.js\?v=([0-9a-f]+)/.exec(site); assert.ok(v, 'site usa core.js versionado'); const cv = await fetch(base + '/core.js?v=' + v[1]); assert.match(cv.headers.get('cache-control'), /immutable/); assert.equal(core.headers.get('cache-control'), 'no-cache');
   const st = await (await fetch(base + '/status')).json(); assert.equal(st.ok, true); assert.ok(st.maps >= 25);
   assert.equal((await fetch(base + '/health')).status, 200); assert.equal((await fetch(base + '/nada')).status, 404);
   assert.equal((await fetch(base + '/')).headers.get('x-content-type-options'), 'nosniff');

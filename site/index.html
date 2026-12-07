@@ -198,6 +198,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const RV = window.RV, SP = RV && RV.SP;
 const PAL = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '#f0d0a0', '#e0a060', '#b07040', '#7a4a1a', '#5a3010', '#3a1a08', '#ff8080', '#e03030', '#a01818', '#6a0a0a', '#ffd040', '#e0a020', '#a07010', '#80e080', '#40a040', '#2a6a2a', '#1a4a1a', '#80d0ff', '#4a90e0', '#2a5a9a', '#1a3060', '#c080ff', '#8040c0', '#4a2080', '#ff80d0', '#c04090', '#40e0d0', '#208a80', '#e0e080', '#7a7a30'];
 const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' } };
+if (typeof RV !== 'undefined' && !RV.lookOf) RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join(',') + (o.sex === 'f' ? ',f' : ''); // core.js antigo em cache
 const look = (v) => RV.lookOf(v, st.outfit);
 const draw = (cv, src) => { const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0, cv.width, cv.height); };
 

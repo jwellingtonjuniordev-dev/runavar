@@ -56,7 +56,9 @@ function start(opts = {}) {
       return fs.readFileSync(dist, 'utf8').replace('<script>', '<script>window.RV_ONLINE=true;</script><script>');
     });
   }
-  const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8'));
+  // o site aponta para /core.js?v=<impressão do conteúdo>: a cada atualização o navegador e o Cloudflare buscam o arquivo novo
+  const coreTag = () => readCached('coreTag', () => crypto.createHash('sha1').update(coreJs()).digest('hex').slice(0, 10));
+  const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').replace('<script src="/core.js"></script>', `<script src="/core.js?v=${coreTag()}"></script>`));
   const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/mapgen.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n'));
 
   // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
@@ -115,7 +117,7 @@ function start(opts = {}) {
       const url = new URL(req.url, 'http://x'); const p = url.pathname;
       if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, sitePage(), 'text/html; charset=utf-8');
       if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return send(res, 200, gamePage(), 'text/html; charset=utf-8');
-      if (req.method === 'GET' && p === '/core.js') return send(res, 200, coreJs(), 'text/javascript; charset=utf-8', { 'cache-control': 'public, max-age=300' });
+      if (req.method === 'GET' && p === '/core.js') return send(res, 200, coreJs(), 'text/javascript; charset=utf-8', { 'cache-control': url.searchParams.get('v') === coreTag() ? 'public, max-age=31536000, immutable' : 'no-cache' });
       if (req.method === 'GET' && (p === '/status' || p === '/api/status')) return send(res, 200, status(), undefined, { 'access-control-allow-origin': '*' });
       if (req.method === 'GET' && p === '/api/downloads') return send(res, 200, await downloads(), undefined, { 'access-control-allow-origin': '*' });
       if (req.method === 'GET' && p.startsWith('/download/')) {
