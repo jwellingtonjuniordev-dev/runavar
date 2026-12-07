@@ -59,7 +59,8 @@ function start(opts = {}) {
   // o site aponta para /core.js?v=<impressão do conteúdo>: a cada atualização o navegador e o Cloudflare buscam o arquivo novo
   const coreTag = () => readCached('coreTag', () => crypto.createHash('sha1').update(coreJs()).digest('hex').slice(0, 10));
   const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').replace('<script src="/core.js"></script>', `<script src="/core.js?v=${coreTag()}"></script>`));
-  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/mapgen.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n'));
+  const { artScript } = require(path.join(ROOT, 'client', 'assets-build.js'));
+  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/mapgen.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT));
 
   // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
   let rankCache = { t: 0, list: [] };
@@ -129,6 +130,7 @@ function start(opts = {}) {
         if (an) { res.writeHead(302, { location: rel.assets.find((a) => a.name === an).url, 'cache-control': 'no-cache' }); return res.end(); }
         return send(res, 404, dlMissing(pl.label), 'text/html; charset=utf-8');
       }
+      if (req.method === 'GET' && p.startsWith('/arte/cenarios/')) { const n = p.slice(15); if (!/^[a-z_]+\.png$/.test(n)) return send(res, 404, 'não encontrado', 'text/plain; charset=utf-8'); const f = path.join(ROOT, 'assets', 'cenarios', n); if (!fs.existsSync(f)) return send(res, 404, 'não encontrado', 'text/plain; charset=utf-8'); return send(res, 200, readCached('cen:' + n, () => fs.readFileSync(f)), 'image/png', { 'cache-control': 'public, max-age=86400' }); }
       if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, tickMs: world.lastTickMs || 0 });
       if (req.method === 'GET' && p === '/api/ranking') {
         const by = url.searchParams.get('by') === 'pvp' ? 'pvp' : 'level'; const all = await allChars();

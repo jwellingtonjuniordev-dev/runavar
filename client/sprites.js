@@ -113,7 +113,7 @@ function groundTex(gi, v, frame) {
   }
   return (groundCache[key] = b.canvas());
 }
-SP.ground = (gi, x, y, t) => { const gd = RV.GROUNDS[gi]; if (gd.anim) return groundTex(gi, (x & 1) + (y & 1) * 2, Math.floor(t / 180) % 8); return groundTex(gi, ((x * 73856093) ^ (y * 19349663)) & 3, 0); };
+SP.ground = (gi, x, y, t) => { const tg = themedGround(gi, x, y); if (tg) return tg; const gd = RV.GROUNDS[gi]; if (gd.anim) return groundTex(gi, (x & 1) + (y & 1) * 2, Math.floor(t / 180) % 8); return groundTex(gi, ((x * 73856093) ^ (y * 19349663)) & 3, 0); };
 
 // bordas: o chão vizinho de maior prioridade "invade" a borda deste tile
 const borderCache = {};
@@ -219,6 +219,57 @@ SP.objOffset = (k) => { const od = RV.OBJECTS[RV.O[k]]; if (od.w) return [-8, -8
 // chama animada para tochas e braseiros
 const flameCache = {};
 SP.flame = (f) => { if (flameCache[f]) return flameCache[f]; seed(500 + f); const b = new Buf(16, 16); for (let i = 0; i < 14; i++) { const x = 8 + (R() - 0.5) * 6, y = 10 - R() * 8; b.ell(x, y, 2.2, 3, R() < 0.4 ? '#ffe060' : '#ff8a20', { flat: 1 }); } b.ell(8, 11, 3, 2.4, '#ffcc40', { flat: 1 }); return (flameCache[f] = b.canvas()); };
+
+
+// ---------------------------------------------------------------- ARTE EM PIXEL (assets/)
+// Folhas de sprites: 8 linhas (S, SO, O, NO, N, NE, L, SE) x 8 colunas (parado, 4 passos, 3 de ação).
+// Enquanto as imagens carregam (ou se não existirem), o desenho procedural continua valendo.
+const ART = { img: {}, ok: false, ver: 0, cut: {} };
+SP.art = ART;
+function artClearCaches() { for (const c of [creatureCache, itemCache, fxCache, tsCache, recolorCache]) for (const k in c) delete c[k]; }
+SP.loadArt = (done) => {
+  const A = RV.ART; if (!A || !A.files || typeof Image === 'undefined' || !globalThis.document) { done && done(false); return; }
+  const list = Object.keys(A.files); let left = list.length;
+  list.forEach((rel) => { const im = new Image(); im.onload = im.onerror = () => { if (im.naturalWidth) { const c = mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); ART.img[rel] = c; }
+    if (--left === 0) { ART.ok = true; ART.ver++; artClearCaches(); done && done(true); } }; im.src = A.files[rel]; });
+};
+const recolorCache = {};
+// pinta a cor de destaque da roupa (capa, túnica, manto) com a cor escolhida pelo jogador
+function recolorSheet(rel, accents, body) {
+  const key = rel + body; if (recolorCache[key]) return recolorCache[key];
+  const src = ART.img[rel]; if (!src || !accents || !accents.length || !body) return src;
+  const c = mkCanvas(src.width, src.height); const ctx = c.getContext('2d'); ctx.drawImage(src, 0, 0);
+  const id = ctx.getImageData(0, 0, c.width, c.height); const d = id.data;
+  const steps = accents.length === 1 ? [1] : accents.map((_, i) => 0.55 + (0.75 * i) / (accents.length - 1));
+  const map = {}; accents.forEach((a, i) => { const [r, g, b] = unpack(shade(body, steps[i])); map[a.toLowerCase()] = [r, g, b]; });
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const h = '#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''); const t = map[h]; if (t) { d[i] = t[0]; d[i + 1] = t[1]; d[i + 2] = t[2]; } }
+  ctx.putImageData(id, 0, 0); return (recolorCache[key] = c);
+}
+function artSheet(look) {
+  const A = RV.ART; if (!A || !ART.ok) return null;
+  const [kind, a, b2] = look.split(':');
+  if (kind === 'p') { const parts = (b2 || '').split(','); const k = a + '_' + (parts[4] === 'f' ? 'f' : 'm'); const e = A.personagens[k]; if (!e || !ART.img[e.arquivo]) return null; return { rel: e.arquivo, q: e.quadro, accents: e.destaque, body: parts[1] }; }
+  const e = kind === 'n' ? A.npcs[a] : kind === 'm' ? A.criaturas[a] : null; if (!e || !ART.img[e.arquivo]) return null; return { rel: e.arquivo, q: e.quadro };
+}
+const DIR_ROW = { 0: 4, 1: 6, 2: 0, 3: 2 };
+function artCreature(look, dir, frame, ghost) {
+  const sh = artSheet(look); if (!sh) return null;
+  const sheet = sh.accents ? recolorSheet(sh.rel, sh.accents, sh.body) : ART.img[sh.rel]; const q = sh.q;
+  const c = mkCanvas(q, q); const ctx = c.getContext('2d'); if (ghost) ctx.globalAlpha = 0.8;
+  ctx.drawImage(sheet, Math.min(7, frame | 0) * q, DIR_ROW[dir & 3] * q, q, q, 0, 0, q, q); return c;
+}
+// chão do mapa com o tileset da região (linha 0: colunas 0–2 chão principal, 3–4 caminho)
+const tsCache = {}; let theme = null;
+SP.setMap = (mapId) => { const A = RV.ART; const def = RV.MAPS.find((m) => m.id === mapId); theme = A && def && A.tilesets && A.tilesets[mapId] ? { id: mapId, rel: A.tilesets[mapId], base: RV.G[def.base] } : null; };
+function tsTile(col, row) { if (!theme) return null; const img = ART.img[theme.rel]; if (!img) return null; const k = theme.id + ':' + col + ':' + row; if (tsCache[k]) return tsCache[k]; const c = mkCanvas(32, 32); c.getContext('2d').drawImage(img, col * 32, row * 32, 32, 32, 0, 0, 32, 32); return (tsCache[k] = c); }
+function themedGround(gi, x, y) {
+  if (!theme || !ART.ok) return null;
+  // o tileset foi desenhado para emendar na horizontal: a coluna segue a posição x
+  const xm = ((x % 6) + 6) % 6;
+  if (gi === theme.base) return tsTile(xm % 3, 0);
+  if ((gi === RV.G.road || gi === RV.G.dirt) && gi !== theme.base) return tsTile(3 + (xm % 2), 0);
+  return null;
+}
 
 // ---------------------------------------------------------------- CRIATURAS
 // dir: 0 N, 1 L, 2 S, 3 O ; frame: 0 parado, 1/2 passos
@@ -513,7 +564,8 @@ function lookSpec(look) {
 }
 SP.creature = (look, dir, frame) => {
   const key = look + '|' + dir + '|' + frame; if (creatureCache[key]) return creatureCache[key];
-  const spec = lookSpec(look); seed(RV.hashStr(look) + frame * 7);
+  const spec = lookSpec(look); const ac = artCreature(look, dir, frame, spec.ghost); if (ac) return (creatureCache[key] = ac);
+  frame = frame > 2 ? frame - 2 : frame; seed(RV.hashStr(look) + frame * 7);
   const S = spec.size; const b = new Buf(S, S); b.tf(S / 32, 0, 0);
   const fn = TEMPLATES[spec.t] || humanoid; const o = spec.o;
   if (ROTATED[spec.t]) { fn(b, o, 2, frame); b.tf(1, 0, 0); const rotBy = { 0: 2, 1: 3, 2: 0, 3: 1 }[dir]; b.rot(rotBy); }
@@ -523,7 +575,7 @@ SP.creature = (look, dir, frame) => {
   b.grain(0.08, 0.08); b.outline(spec.t === 'hum' || spec.t === 'skel' ? 0.12 : 0.28); if (spec.ghost) b.alpha(0.78);
   return (creatureCache[key] = b.canvas());
 };
-SP.creatureSize = (look) => lookSpec(look).size;
+SP.creatureSize = (look) => { const sh = artSheet(look); return sh ? sh.q : lookSpec(look).size; };
 
 const corpseCache = {};
 SP.corpse = (look, big) => {
@@ -541,7 +593,7 @@ SP.corpse = (look, big) => {
 // ---------------------------------------------------------------- ITENS
 const itemCache = {};
 SP.item = (k) => {
-  if (itemCache[k]) return itemCache[k]; const it = RV.ITEMS[k]; const b = new Buf(32, 32); if (!it) return b.canvas(); seed(RV.hashStr(k));
+  if (itemCache[k]) return itemCache[k]; { const A = RV.ART; const rel = A && ART.ok && A.itens && A.itens[k]; if (rel && ART.img[rel]) return (itemCache[k] = ART.img[rel]); } const it = RV.ITEMS[k]; const b = new Buf(32, 32); if (!it) return b.canvas(); seed(RV.hashStr(k));
   const s = it.spr, c = s.c, c2 = s.c2 || '#5a3a1a'; const sc = s.s || 1; b.tf(sc, 16 - 16 * sc, 16 - 16 * sc);
   switch (s.k) {
     case 'sword': b.line(9, 23, 23, 7, c, 2.5); b.line(10, 22, 22, 8, shade(c, 1.4)); b.line(7, 19, 13, 25, c2, 2); b.line(5, 27, 9, 23, '#5a3a1a', 2); break;
@@ -583,7 +635,8 @@ SP.item = (k) => {
 const fxCache = {}; const FX_FRAMES = 6;
 SP.fxFrames = FX_FRAMES;
 SP.fx = (type, fr) => {
-  const key = type + fr; if (fxCache[key]) return fxCache[key]; seed(RV.hashStr(type) + 1); const b = new Buf(32, 32); const t = fr / (FX_FRAMES - 1);
+  const key = type + fr; if (fxCache[key]) return fxCache[key];
+  { const A = RV.ART; const rel = A && ART.ok && A.efeitos && A.efeitos[type]; const img = rel && ART.img[rel]; if (img) { const c = mkCanvas(32, 32); c.getContext('2d').drawImage(img, Math.min(5, fr) * 32, 0, 32, 32, 0, 0, 32, 32); return (fxCache[key] = c); } } seed(RV.hashStr(type) + 1); const b = new Buf(32, 32); const t = fr / (FX_FRAMES - 1);
   const parts = []; for (let i = 0; i < 14; i++) parts.push([R() * Math.PI * 2, 0.4 + R() * 0.8, R()]);
   const burst = (cols, size, spread, rise = 0) => parts.forEach(([a, sp, k]) => { const r = t * 13 * sp * spread; const x = 16 + Math.cos(a) * r, y = 16 + Math.sin(a) * r - rise * t * 10; const sz = size * (1 - t * 0.7); if (sz > 0.3) b.ell(x, y, sz, sz, cols[Math.floor(k * cols.length)], { flat: 1 }); });
   switch (type) {

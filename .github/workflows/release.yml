@@ -33,7 +33,7 @@ jobs:
         run: node build.js && node --test
       - name: Pacote do servidor (para VPS)
         run: |
-          mkdir -p pacote/runavar-servidor && cp -r package.json build.js shared client server site deploy dist docs README.md NARRATIVA.md TESTES.md pacote/runavar-servidor/ 2>/dev/null || true
+          mkdir -p pacote/runavar-servidor && cp -r package.json build.js shared client server site assets deploy dist docs README.md NARRATIVA.md TESTES.md pacote/runavar-servidor/ 2>/dev/null || true
           tar -czf runavar-servidor-${{ steps.v.outputs.versao }}.tar.gz -C pacote runavar-servidor
       - name: Criar a Release
         env:

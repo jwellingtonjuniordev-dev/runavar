@@ -4,3 +4,6 @@ data
 dist
 .git
 *.zip
+assets/conceitos
+assets/previas
+assets/mapas

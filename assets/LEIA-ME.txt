@@ -1,0 +1,30 @@
+RUNAVAR — A MARCA DA CINZA
+
+Pacote de arte original baseado na bíblia narrativa do projeto.
+Escala nativa: tiles de 32 × 32 px, humanos e criaturas comuns de 1 tile,
+chefes de 2 × 2 tiles. Use ampliação por vizinho mais próximo.
+
+SPRITES
+PNG RGBA, sem margens ou espaçamento. Nas oito linhas, em ordem:
+sul, sudoeste, oeste, noroeste, norte, nordeste, leste, sudeste.
+Colunas: repouso, quatro quadros de caminhada, três quadros de ação.
+A ação é ataque, disparo, conjuração ou gesto, conforme o personagem.
+A âncora indica o ponto de apoio dentro da célula, em pixels.
+O manifesto registra âncoras, arquivos e velocidades sugeridas.
+
+MAPAS
+Cada região inclui uma composição PNG e um mapa TMJ ortogonal de
+18 × 14 tiles. Abra o TMJ no Tiled mantendo as pastas como estão.
+As camadas contêm terreno, objetos, colisão (oculta) e pontos de atores.
+Na camada Colisão, valor 1 indica bloqueio e 0 indica espaço livre.
+Os atores são pontos com IDs textuais para o cliente do jogo resolver.
+Os 26 mapas são recortes de referência; PvP, missões, transições,
+profundidade e regras de servidor ficam a cargo da implementação do jogo.
+
+ARTE CONCEITUAL
+As pranchas em conceitos/ ilustram as Minas de Ferro Velho, o Bosque
+Sussurrante, a Vila de Brasa e as Ruínas de Aldrath.
+Para montar o mapa em grade, use os arquivos de mapas/ e tilesets/.
+
+ITENS E EFEITOS
+Sete fragmentos, Coroa Restaurada e efeitos em tiras de seis quadros.

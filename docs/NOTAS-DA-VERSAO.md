@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.5**
+
+- Arte em pixel refinada: jogadores (4 vocações, masculino e feminino), os 9 NPCs, 16 monstros e os 10 chefes com folhas de animação próprias (4 quadros de caminhada), fragmentos e Coroa, efeitos de magia e o chão de cada região com o seu tileset.
+- Site: a seção Mundo mostra a imagem de cada região.
+- Na criação do personagem, a cor escolhida repinta a capa e os detalhes da roupa.
+
 **Novidades da 1.4**
 
 - Conversa com NPCs por botões: clique no NPC e escolha Missão, Tarefa, Comprar e vender, Bênção, os assuntos que ele conhece e Tchau. Ninguém precisa mais digitar.

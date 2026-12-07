@@ -7,6 +7,7 @@ COPY shared ./shared
 COPY client ./client
 COPY server ./server
 COPY site ./site
+COPY assets ./assets
 RUN node build.js && mkdir -p /data && chown -R node:node /data
 USER node
 ENV RUNAVAR_DATA=/data PORT=7171 HOST=0.0.0.0
