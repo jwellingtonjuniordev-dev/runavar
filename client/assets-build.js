@@ -7,6 +7,7 @@ function artScript(root) {
   const dir = path.join(root, 'assets'); const idxFile = path.join(dir, 'indice.json');
   if (!fs.existsSync(idxFile)) return 'globalThis.RV = globalThis.RV || {}; RV.ART = null;\n';
   const idx = JSON.parse(fs.readFileSync(idxFile, 'utf8'));
+  if (idx.ativo === false) return 'globalThis.RV = globalThis.RV || {}; RV.ART = null; /* arte do pacote desligada em assets/indice.json ("ativo": false) */\n';
   const files = {};
   const add = (rel) => { if (!rel || files[rel]) return; const f = path.join(dir, rel); if (fs.existsSync(f)) files[rel] = 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'); };
   for (const g of ['personagens', 'npcs', 'criaturas']) for (const k in idx[g]) add(idx[g][k].arquivo);

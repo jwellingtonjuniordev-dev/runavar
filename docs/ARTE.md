@@ -1,5 +1,7 @@
 # Arte em pixel
 
+> **Desligado desde a 1.6**: o jogo voltou ao estilo clássico procedural. Para religar o pacote, mude `"ativo": false` para `true` em `assets/indice.json`, rode `node build.js` e reinicie o servidor.
+
 A pasta `assets/` guarda o pacote de arte refinado do Runavar (escala nativa de 32 px, ampliação por vizinho mais próximo). O jogo usa esses arquivos e, para o que ainda não tem desenho no pacote, continua com o desenho procedural de `client/sprites.js`.
 
 ## O que é usado e onde

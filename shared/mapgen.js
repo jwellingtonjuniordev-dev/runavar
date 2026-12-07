@@ -351,7 +351,16 @@ RV.generateMap = function (idx) {
       return;
     }
     const n = Math.round(count * (def.pvp === 'safe' ? 1.3 : RV.SPAWN_MULT || 1)); // mais monstros para caçar
-    for (let k = 0; k < n; k++) { const p = randomWalkable(m, r, (x, y) => dist2[m.i(x, y)] > 0 && !m.isPZ(x, y) && far(x, y, 6) && !(m.flags[m.i(x, y)] & 4)); if (p) m.spawns.push({ m: mk, x: p[0], y: p[1] }); }
+    // spots de caça (como no Tibia): grupos de 6 a 8 monstros nascendo juntos no mesmo lugar
+    const ok = (x, y) => m.walkable(x, y) && dist2[m.i(x, y)] > 0 && !m.isPZ(x, y) && far(x, y, 6) && !(m.flags[m.i(x, y)] & 4);
+    let left = n;
+    while (left > 0) {
+      const size = Math.min(left, left <= 9 ? left : 6 + Math.floor(r() * 3));
+      const c = randomWalkable(m, r, (x, y) => ok(x, y) && (m._spots || []).every(([sx, sy]) => Math.abs(sx - x) + Math.abs(sy - y) > 9)) || randomWalkable(m, r, ok); if (!c) break;
+      (m._spots = m._spots || []).push(c); m.spots = m._spots;
+      let placed = 0; for (let t = 0; t < 120 && placed < size; t++) { const x = c[0] + Math.round((r() - 0.5) * 8), y = c[1] + Math.round((r() - 0.5) * 8); if (m.inb(x, y) && ok(x, y) && !m.spawns.some((s) => s.x === x && s.y === y)) { m.spawns.push({ m: mk, x, y, spot: m._spots.length - 1 }); placed++; } }
+      left -= Math.max(1, placed);
+    }
   });
   // zona segura no mapa inteiro, se for o caso
   if (def.pvp === 'safe') for (let i = 0; i < m.flags.length; i++) m.flags[i] |= 2;

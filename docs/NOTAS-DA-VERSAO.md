@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.6**
+
+- Visual de volta ao estilo da 1.4 (personagens, monstros e chão desenhados no estilo clássico). O pacote de arte continua guardado em `assets/` e pode ser religado em `assets/indice.json` (`"ativo": true`).
+- Spots de caça como no Tibia: os monstros nascem em grupos de 6 a 8 no mesmo lugar, espalhados pelo mapa.
+- Dano em área para todas as vocações, a partir do nível 8–12: Guardião (Redemoinho de Aço, Abalo Sísmico, Furacão de Lâminas), Batedor (Chuva de Flechas, Flecha Explosiva, Saraivada), Arcanista (Onda de Fogo, Bola de Fogo, Tempestade Rubra, Explosão de Cinza), Ritualista (Tempestade Gélida, Espinhos da Terra, Nevasca). As novas já aparecem nos atalhos F10 e F11.
+
 **Novidades da 1.5**
 
 - Arte em pixel refinada: jogadores (4 vocações, masculino e feminino), os 9 NPCs, 16 monstros e os 10 chefes com folhas de animação próprias (4 quadros de caminhada), fragmentos e Coroa, efeitos de magia e o chão de cada região com o seu tileset.

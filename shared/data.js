@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.5.0';
+RV.VERSION = '1.6.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -175,14 +175,22 @@ RV.SPELLS = {
   'ignis':       { name: 'Fagulha', kind: 'strike', el: 'fire', lvl: 8, mana: 20, cd: 2000, range: 4, f: [1.0, 6, 1.6, 12], voc: ['arcanista', 'ritualista'] },
   'fulgor':      { name: 'Raio Rubro', kind: 'strike', el: 'energy', lvl: 12, mana: 25, cd: 2000, range: 4, f: [1.2, 8, 2.0, 16], voc: ['arcanista'] },
   'gelu':        { name: 'Lança de Gelo', kind: 'strike', el: 'ice', lvl: 12, mana: 25, cd: 2000, range: 4, f: [1.2, 8, 2.0, 16], voc: ['ritualista'] },
-  'ignis vor':   { name: 'Onda de Fogo', kind: 'wave', el: 'fire', lvl: 18, mana: 80, cd: 4000, f: [1.6, 10, 2.6, 22], voc: ['arcanista'] },
-  'gelu vor':    { name: 'Tempestade Gélida', kind: 'aoe', el: 'ice', lvl: 22, mana: 110, cd: 4000, r: 2, f: [1.5, 10, 2.4, 20], voc: ['ritualista'] },
+  'ignis vor':   { name: 'Onda de Fogo', kind: 'wave', el: 'fire', lvl: 10, mana: 80, cd: 4000, f: [1.6, 10, 2.6, 22], voc: ['arcanista'] },
+  'gelu vor':    { name: 'Tempestade Gélida', kind: 'aoe', el: 'ice', lvl: 12, mana: 110, cd: 4000, r: 2, f: [1.5, 10, 2.4, 20], voc: ['ritualista'] },
   'cinis vor':   { name: 'Explosão de Cinza', kind: 'aoe', el: 'fire', lvl: 35, mana: 600, cd: 8000, r: 4, f: [4, 30, 7, 50], voc: ['arcanista'] },
   'kor ash':     { name: 'Golpe Brutal', kind: 'strike', el: 'phys', lvl: 10, mana: 30, cd: 2000, range: 1, melee: 1, f: [0.6, 15, 1.2, 25], voc: ['guardiao'] },
-  'kor vor':     { name: 'Redemoinho de Aço', kind: 'aoe', el: 'phys', lvl: 15, mana: 60, cd: 3000, r: 1, melee: 1, f: [0.7, 15, 1.4, 30], voc: ['guardiao'] },
+  'kor vor':     { name: 'Redemoinho de Aço', kind: 'aoe', el: 'phys', lvl: 8, mana: 60, cd: 3000, r: 1, melee: 1, f: [0.7, 15, 1.4, 30], voc: ['guardiao'] },
   'kor sana':    { name: 'Fôlego do Guardião', kind: 'heal', lvl: 8, mana: 40, cd: 1000, f: [1.2, 20, 1.8, 35], voc: ['guardiao'] },
   'sagitta':     { name: 'Flecha Etérea', kind: 'strike', el: 'holy', lvl: 10, mana: 30, cd: 2000, range: 6, dist: 1, f: [0.8, 10, 1.6, 20], voc: ['batedor'] },
-  'sagitta vor': { name: 'Chuva de Flechas', kind: 'ball', el: 'phys', lvl: 20, mana: 90, cd: 4000, range: 6, r: 2, dist: 1, f: [0.8, 15, 1.5, 30], voc: ['batedor'] },
+  'kor orbis':   { name: 'Furacão de Lâminas', kind: 'aoe', el: 'phys', lvl: 25, mana: 150, cd: 5000, r: 2, melee: 1, f: [1.0, 25, 2.0, 45], voc: ['guardiao'] },
+  'terra kor':   { name: 'Abalo Sísmico', kind: 'wave', el: 'earth', lvl: 18, mana: 90, cd: 4000, melee: 1, f: [0.9, 18, 1.6, 34], voc: ['guardiao'] },
+  'sagitta ignis': { name: 'Flecha Explosiva', kind: 'ball', el: 'fire', lvl: 15, mana: 70, cd: 3000, range: 6, r: 1, dist: 1, f: [0.9, 14, 1.6, 28], voc: ['batedor'] },
+  'sagitta orbis': { name: 'Saraivada', kind: 'ball', el: 'phys', lvl: 25, mana: 160, cd: 5000, range: 6, r: 3, dist: 1, f: [1.0, 20, 1.9, 40], voc: ['batedor'] },
+  'ignis orbis': { name: 'Bola de Fogo', kind: 'ball', el: 'fire', lvl: 16, mana: 90, cd: 3000, range: 5, r: 2, f: [1.4, 10, 2.3, 22], voc: ['arcanista'] },
+  'fulgor vor':  { name: 'Tempestade Rubra', kind: 'aoe', el: 'energy', lvl: 26, mana: 220, cd: 5000, r: 3, f: [2.0, 18, 3.4, 34], voc: ['arcanista'] },
+  'terra orbis': { name: 'Espinhos da Terra', kind: 'ball', el: 'earth', lvl: 16, mana: 90, cd: 3000, range: 5, r: 2, f: [1.3, 10, 2.2, 20], voc: ['ritualista'] },
+  'gelu orbis':  { name: 'Nevasca', kind: 'aoe', el: 'ice', lvl: 30, mana: 300, cd: 6000, r: 4, f: [2.6, 22, 4.4, 40], voc: ['ritualista'] },
+  'sagitta vor': { name: 'Chuva de Flechas', kind: 'ball', el: 'phys', lvl: 10, mana: 90, cd: 4000, range: 6, r: 2, dist: 1, f: [0.8, 15, 1.5, 30], voc: ['batedor'] },
 };
 
 // ---------------------------------------------------------------- MONSTROS
