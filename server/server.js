@@ -33,7 +33,7 @@ function start(opts = {}) {
     if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
     if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
     const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
-    const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet) });
+    const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm' });
     save.salt = crypto.randomBytes(12).toString('hex'); save.pass = hashPass(pass, save.salt); await store.writeNow(save); log('novo personagem', name, save.voc);
     return { save };
   }

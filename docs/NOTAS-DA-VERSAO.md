@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.3**
+
+- Sistema de grupo (party): convite pelo botão direito ou `/convidar`, experiência dividida com bônus de +10% por vocação diferente, ouro repartido, saque compartilhado, proteção entre membros, aba de chat e janela **Grupo** com a vida e a mana de cada um.
+- Personagens femininos: escolha Masculino ou Feminino na criação (jogo e site), com desenhos próprios para as quatro vocações.
+
 **Novidades da 1.2**
 
 - Personagens redesenhados: mais detalhados, com contorno escuro e roupa própria por vocação (Guardião com armadura, escudo e capa; Batedor com capuz, aljava e arco; Arcanista com chapéu de aba larga e cajado; Ritualista com tiara e cajado de cristal). NPCs e monstros humanoides também foram refeitos.

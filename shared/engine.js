@@ -13,6 +13,8 @@ RV.CONFIG = {
   respawnMs: 60e3, bossRespawnMs: 5 * 60e3,
   lootLockMs: 10e3, corpseMs: 3 * 60e3,
   expRate: 1, lootRate: 1,
+  partyMax: 8, partyInviteMs: 60e3, partyRange: 12, // grupo: membros, validade do convite, distância para dividir XP
+  partyVocBonus: 0.1,        // +10% de XP por vocação diferente no grupo (além da primeira)
   attackMs: 2000,
   autoAttack: true,          // nas zonas de caça o personagem escolhe sozinho o monstro mais próximo
   autoAttackRange: 5,
@@ -61,7 +63,7 @@ RV.newCharacter = function (name, voc, outfit) {
 class World {
   constructor(opts = {}) {
     this.maps = RV.generateWorld();
-    this.ents = new Map(); this.nextId = 1; this.players = new Map();
+    this.ents = new Map(); this.nextId = 1; this.players = new Map(); this.parties = new Map(); this.nextParty = 1;
     this.ground = this.maps.map(() => new Map());
     this.occ = this.maps.map((m) => new Int32Array(m.w * m.h));
     this.onSave = opts.onSave || (() => {}); this.onLog = opts.onLog || (() => {});
@@ -106,7 +108,7 @@ class World {
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
     if (!force && p.pzLock > this.now) { p.send = null; p.logoutAt = p.pzLock; return; } // bloqueio de logout em combate
-    this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
+    this.partyLeave(p, true); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
     const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
@@ -155,6 +157,12 @@ class World {
       case 'autoloot': p.autoloot = RV.CONFIG.forceAutoloot ? true : !!m.v; this.msg(p, 'log', p.autoloot ? 'Coleta automática ligada: o saque dos monstros que você derrotar vai direto para a mochila.' : 'Coleta automática desligada: abra os corpos para pegar os itens.'); break;
       case 'mode': p.mode = [0, 1, 2].includes(m.v) ? m.v : 1; break;
       case 'chase': p.chase = !!m.v; break;
+      case 'pinvite': this.partyInvite(p, m.id ? this.ents.get(m.id | 0) : this.findOnline(String(m.name || ''))); break;
+      case 'paccept': this.partyAccept(p, m.id | 0); break;
+      case 'pdecline': this.partyDecline(p, m.id | 0); break;
+      case 'pleave': this.partyLeave(p); break;
+      case 'pkick': this.partyKick(p, this.ents.get(m.id | 0)); break;
+      case 'plead': this.partyLead(p, this.ents.get(m.id | 0)); break;
       case 'logout': if (p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode sair logo após lutar contra um Marcado. Aguarde o bloqueio de combate acabar.'); break; } this.sendTo(p, { t: 'bye' }); this.removePlayer(p, true); break;
       case 'hotkeyItem': { const i = p.bp.findIndex((it) => it.k === m.k); if (i >= 0) this.useInv(p, i); else this.msg(p, 'log', 'Você não tem esse item.'); break; }
     }
@@ -200,6 +208,7 @@ class World {
     const m = this.maps[a.map];
     if (m.isPZ(a.x, a.y) || m.isPZ(t.x, t.y)) { if (!quiet && a.kind === 'player') this.msg(a, 'log', 'Não é possível atacar numa zona de proteção.'); return false; }
     if (t.kind === 'player' && a.kind === 'player') {
+      if (this.sameParty(a, t)) { if (!quiet) this.msg(a, 'log', 'Vocês estão no mesmo grupo.'); return false; }
       const pvp = m.def.pvp;
       if (pvp === 'safe') { if (!quiet) this.msg(a, 'log', 'Esta região é protegida. A Marca não permite combate aqui.'); return false; }
       if (pvp !== 'arena' && (a.level < RV.CONFIG.pvpMinLevel || t.level < RV.CONFIG.pvpMinLevel)) { if (!quiet) this.msg(a, 'log', `A Marca dorme até o nível ${RV.CONFIG.pvpMinLevel}: nenhum dos dois pode lutar contra Marcados.`); return false; }
@@ -302,14 +311,22 @@ class World {
       // XP dividida por dano
       let total = 0; t.dmgBy.forEach((v) => (total += v.d));
       let top = null, topD = -1;
-      t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || p.map !== t.map) return; const share = v.d / Math.max(1, total); this.gainExp(p, md.xp * share); if (v.d > topD) { topD = v.d; top = p; }
-        const tk = p.quests.task; if (tk && tk.m === t.key && tk.p < tk.n) { tk.p++; if (tk.p === tk.n) this.msg(p, 'log', `Tarefa concluída: ${tk.n}x ${md.name}. Volte a quem te contratou.`); }
-        p.kills++; if (p.target === t.id) p.target = 0; });
+      // quem participou: jogadores que causaram dano; membros de grupo próximos dividem a XP do grupo
+      const xpOf = new Map(), credited = new Set(); const pools = new Map();
+      t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || p.map !== t.map) return; const xp = md.xp * (v.d / Math.max(1, total)); if (v.d > topD) { topD = v.d; top = p; }
+        const pt = this.partyOf(p); if (pt) pools.set(pt, (pools.get(pt) || 0) + xp); else { xpOf.set(p, (xpOf.get(p) || 0) + xp); credited.add(p); } });
+      pools.forEach((xp, pt) => { const near = this.partyNear(pt, t); const vocs = new Set(near.map((x) => x.voc)).size;
+        const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
+        near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
+      xpOf.forEach((xp, p) => this.gainExp(p, xp));
+      credited.forEach((p) => { const tk = p.quests.task; if (tk && tk.m === t.key && tk.p < tk.n) { tk.p++; p.dirty.stats = 1; if (tk.p === tk.n) this.msg(p, 'log', `Tarefa concluída: ${tk.n}x ${md.name}. Volte a quem te contratou.`); }
+        p.kills++; if (p.target === t.id) { p.target = 0; p.autoT = 0; } });
       if (md.boss) this.broadcast({ t: 'msg', ch: 'world', text: `${md.name} foi derrotado(a) por ${top ? top.name : 'alguém'}!`, sys: 1 });
       if (md.final && top) { t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (p && p.kind === 'player') { p.quests.main = 3; this.msg(p, 'log', 'O Eclipse se desfaz. Você selou Nhal\'Zur. Runavar lembrará seu nome.'); } }); }
       if (top) {
         const txt = [...items.map((i) => `${i.n > 1 ? i.n + ' ' : ''}${RV.ITEMS[i.k].name}`), gold ? gold + ' moedas' : ''].filter(Boolean).join(', ') || 'nada';
-        if (top.autoloot) { if (gold) { top.gold += gold; gold = 0; } for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (this.canAdd(top, it.k, it.n)) { this.addItem(top, it.k, it.n); items.splice(i, 1); } } top.dirty.inv = 1;
+        if (top.autoloot) { if (gold) { const pt = this.partyOf(top); const near = pt ? this.partyNear(pt, t) : [top]; if (!near.includes(top)) near.push(top);
+            const each = Math.floor(gold / near.length); near.forEach((x) => { const g = x === top ? gold - each * (near.length - 1) : each; if (g > 0) { x.gold += g; x.dirty.inv = 1; if (x !== top) this.msg(x, 'log', `Sua parte do ouro do grupo: ${g} moedas (${md.name}).`); } }); gold = 0; } for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (this.canAdd(top, it.k, it.n)) { this.addItem(top, it.k, it.n); items.splice(i, 1); } } top.dirty.inv = 1;
           this.msg(top, 'log', `Saque de ${md.name}: ${txt}${items.length ? ' (mochila cheia: o resto ficou no corpo)' : ' (coletado)'}.`); }
         else this.msg(top, 'log', `Saque de ${md.name}: ${txt}.`);
       }
@@ -416,12 +433,21 @@ class World {
     const low = text.toLowerCase();
     if (low.startsWith('/')) return this.command(p, low);
     if (ch === 'world' || ch === 'trade') { if (p.level < 2 && ch === 'world') { this.msg(p, 'log', 'Alcance o nível 2 para falar no canal Mundo.'); return; } this.broadcast({ t: 'msg', ch, from: p.name, text, lvl: p.level }); return; }
+    if (ch === 'party') { const pt = this.partyOf(p); if (!pt) { this.msg(p, 'log', 'Você não está em um grupo. Convide alguém: botão direito no jogador → Convidar para o grupo.'); return; } this.partySend(pt, { t: 'msg', ch: 'party', from: p.name, text, lvl: p.level }); return; }
     if (ch === 'pm' && to) { const o = [...this.players.values()].find((x) => x.name.toLowerCase() === String(to).toLowerCase()); if (!o) { this.msg(p, 'log', 'Jogador não está online.'); return; } this.sendTo(o, { t: 'msg', ch: 'pm', from: p.name, text, peer: p.name }); this.sendTo(p, { t: 'msg', ch: 'pm', from: p.name, text, peer: o.name }); return; }
     if (own(RV.SPELLS, low)) { this.say(p, text, 'spell'); this.castSpell(p, low); return; }
     this.say(p, text);
     this.npcHear(p, low);
   }
   command(p, low) {
+    { const [c0, ...a0] = low.split(/\s+/); const arg0 = a0.join(' ');
+      if (c0 === '/convidar' || c0 === '/invite') { this.partyInvite(p, this.findOnline(arg0)); return; }
+      if (c0 === '/aceitar' || c0 === '/accept') { this.partyAccept(p, p.pendingParty || 0); return; }
+      if (c0 === '/recusar') { this.partyDecline(p, p.pendingParty || 0); return; }
+      if (c0 === '/sair' || c0 === '/sairgrupo') { this.partyLeave(p); return; }
+      if (c0 === '/expulsar') { this.partyKick(p, this.findOnline(arg0)); return; }
+      if (c0 === '/lider') { this.partyLead(p, this.findOnline(arg0)); return; }
+      if (c0 === '/grupo') { const pt = this.partyOf(p); this.msg(p, 'log', pt ? 'Grupo: ' + [...pt.members].map((id) => this.ents.get(id)).filter(Boolean).map((x) => x.name + (x.id === pt.leader ? ' (líder)' : '')).join(', ') : 'Você não está em um grupo.'); return; } }
     if (low === '/online') { this.msg(p, 'log', 'Online: ' + [...this.players.values()].map((x) => `${x.name} (${x.level})`).join(', ')); return; }
     if (low === '/frags') { const f = p.frags.filter((x) => this.now - x < RV.CONFIG.fragWindowMs).length; this.msg(p, 'log', `Mortes injustificadas nas últimas 24h: ${f}/${RV.CONFIG.fragsForRed}. Marca: ${['limpa', 'branca', 'rubra'][this.skullOf(p)]}.`); return; }
     if (RV.CONFIG.testCommands) {
@@ -434,7 +460,7 @@ class World {
       if (cmd === '/limpar') { p.whiteUntil = 0; p.redUntil = 0; p.frags = []; p.pzLock = 0; this.msg(p, 'log', '[teste] Marca e bloqueios limpos.'); return; }
       if (cmd === '/fragmentos') { RV.FRAGMENTS.forEach((f) => this.addItem(p, f, 1, true)); if (!p.quests.main) p.quests.main = 1; return; }
     }
-    if (low === '/ajuda' || low === '/help') { this.msg(p, 'log', 'Comandos: /online, /frags, /ajuda.' + (RV.CONFIG.testCommands ? ' TESTE: /ir <mapa>, /nivel N, /ouro N, /item <chave> N, /curar, /limpar, /fragmentos.' : '') + ' Fale "oi" perto de NPCs. Magias: digite as palavras (ex.: sana).'); return; }
+    if (low === '/ajuda' || low === '/help') { this.msg(p, 'log', 'Comandos: /online, /frags, /ajuda. Grupo: /convidar Nome, /aceitar, /recusar, /sair, /expulsar Nome, /lider Nome, /grupo.' + (RV.CONFIG.testCommands ? ' TESTE: /ir <mapa>, /nivel N, /ouro N, /item <chave> N, /curar, /limpar, /fragmentos.' : '') + ' Fale "oi" perto de NPCs. Magias: digite as palavras (ex.: sana).'); return; }
     this.msg(p, 'log', 'Comando desconhecido. Use /ajuda.');
   }
   npcHear(p, low) {
@@ -566,7 +592,7 @@ class World {
     const key = x + ',' + y; const arr = this.ground[p.map].get(key);
     if (arr && arr.length) {
       const top = arr[arr.length - 1];
-      if (top.owner && top.owner !== p.id && this.now < top.ownerUntil) { this.msg(p, 'log', 'Você ainda não pode saquear este corpo.'); return; }
+      if (top.owner && top.owner !== p.id && this.now < top.ownerUntil && !this.sameParty(p, this.ents.get(top.owner) || {})) { this.msg(p, 'log', 'Você ainda não pode saquear este corpo.'); return; }
       if (top.gold) { arr.forEach((c) => { p.gold += c.gold || 0; if (c.gold) this.msg(p, 'log', `Você pegou ${c.gold} moedas de ouro.`); c.gold = 0; }); p.dirty.inv = 1; }
       p.open = { type: 'tile', x, y, title: top.corpse ? (top.corpse === 'player' ? `Corpo de ${top.name}` : 'Corpo de ' + RV.MONSTERS[top.corpse.slice(2)].name) : 'Chão' };
       this.sendOpen(p); return;
@@ -692,6 +718,7 @@ class World {
     const t = p.target && this.ents.get(p.target);
     if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
     else if (!p.target) this.autoTarget(p);
+    if (p.pendingParty && now >= (p.nextPartyCheck || 0)) { p.nextPartyCheck = now + 1000; const pt = this.parties.get(p.pendingParty); if (!pt || !(pt.invites.get(p.id) > now)) { p.pendingParty = 0; if (pt) { pt.invites.delete(p.id); if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt); } } }
     else if (t) {
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
       const auto = p.autoT === t.id && !(p.manualUntil > now);
@@ -699,6 +726,57 @@ class World {
       if (now >= p.nextAttack) { if (this.playerAttack(p, t)) p.nextAttack = now + RV.CONFIG.attackMs; else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     }
   }
+  // ------------------------------------------------------------ grupo (party)
+  partyOf(p) { return p && p.party ? this.parties.get(p.party) || null : null; }
+  sameParty(a, b) { return !!(a && b && a !== b && a.kind === 'player' && b.kind === 'player' && a.party && a.party === b.party); }
+  partyNear(pt, at) { const r = RV.CONFIG.partyRange; return [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === at.map && cheb(x, at) <= r); }
+  partySend(pt, o) { for (const id of pt.members) { const x = this.ents.get(id); if (x) this.sendTo(x, o); } }
+  partyNote(pt, text) { this.partySend(pt, { t: 'msg', ch: 'party', text, sys: 1 }); for (const id of pt.members) { const x = this.ents.get(id); if (x) x.dirty.stats = 1; } }
+  partyInvite(p, t) {
+    if (!t || t.kind !== 'player' || !this.players.has(t.id) || !t.send) { this.msg(p, 'log', 'Jogador não encontrado ou offline.'); return; }
+    if (t === p) { this.msg(p, 'log', 'Você não pode convidar a si mesmo.'); return; }
+    let pt = this.partyOf(p);
+    if (pt && pt.leader !== p.id) { this.msg(p, 'log', 'Só o líder do grupo pode convidar.'); return; }
+    if (t.party) { this.msg(p, 'log', t.party === p.party ? `${t.name} já está no seu grupo.` : `${t.name} já está em outro grupo.`); return; }
+    if (pt && pt.members.size >= RV.CONFIG.partyMax) { this.msg(p, 'log', `O grupo está cheio (máximo ${RV.CONFIG.partyMax}).`); return; }
+    if (!pt) { pt = { id: this.nextParty++, leader: p.id, members: new Set([p.id]), invites: new Map() }; this.parties.set(pt.id, pt); p.party = pt.id; p.dirty.stats = 1; }
+    pt.invites.set(t.id, this.now + RV.CONFIG.partyInviteMs); t.pendingParty = pt.id;
+    this.sendTo(t, { t: 'pinv', id: pt.id, from: p.name });
+    this.msg(t, 'log', `${p.name} convidou você para um grupo. Aceite na janela que apareceu ou digite /aceitar.`);
+    this.msg(p, 'log', `Convite enviado para ${t.name}.`);
+  }
+  partyAccept(p, id) {
+    const pt = this.parties.get(id); if (!pt || !(pt.invites.get(p.id) > this.now)) { this.msg(p, 'log', 'Não há convite válido para aceitar.'); return; }
+    if (p.party) { this.msg(p, 'log', 'Saia do seu grupo atual antes (/sair).'); return; }
+    if (pt.members.size >= RV.CONFIG.partyMax) { this.msg(p, 'log', 'O grupo está cheio.'); return; }
+    pt.invites.delete(p.id); p.pendingParty = 0; pt.members.add(p.id); p.party = pt.id;
+    this.partyNote(pt, `${p.name} entrou no grupo. A experiência dos monstros é dividida entre quem estiver perto.`);
+  }
+  partyDecline(p, id) {
+    const pt = this.parties.get(id); p.pendingParty = 0; if (!pt || !pt.invites.has(p.id)) return; pt.invites.delete(p.id);
+    const l = this.ents.get(pt.leader); if (l) this.msg(l, 'log', `${p.name} recusou o convite para o grupo.`);
+    if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt);
+  }
+  partyLeave(p, quiet) {
+    const pt = this.partyOf(p); if (!pt) { if (!quiet) this.msg(p, 'log', 'Você não está em um grupo.'); return; }
+    pt.members.delete(p.id); p.party = 0; p.dirty.stats = 1; if (!quiet || this.players.has(p.id)) this.msg(p, 'log', 'Você saiu do grupo.');
+    if (pt.members.size <= 1) { const last = this.ents.get([...pt.members][0]); if (last && pt.members.size) this.msg(last, 'log', `${p.name} saiu. O grupo foi desfeito.`); this.partyDisband(pt); return; }
+    if (pt.leader === p.id) { pt.leader = [...pt.members][0]; const l = this.ents.get(pt.leader); this.partyNote(pt, `${p.name} saiu do grupo. ${l ? l.name : '?'} agora é o líder.`); }
+    else this.partyNote(pt, `${p.name} saiu do grupo.`);
+  }
+  partyKick(p, t) {
+    const pt = this.partyOf(p); if (!pt || pt.leader !== p.id) { this.msg(p, 'log', 'Só o líder do grupo pode expulsar.'); return; }
+    if (!t || t === p || t.party !== pt.id) { this.msg(p, 'log', 'Esse jogador não está no seu grupo.'); return; }
+    this.msg(t, 'log', `${p.name} removeu você do grupo.`); this.partyLeave(t, true);
+  }
+  partyLead(p, t) {
+    const pt = this.partyOf(p); if (!pt || pt.leader !== p.id) { this.msg(p, 'log', 'Só o líder pode passar a liderança.'); return; }
+    if (!t || t === p || t.party !== pt.id) { this.msg(p, 'log', 'Esse jogador não está no seu grupo.'); return; }
+    pt.leader = t.id; this.partyNote(pt, `${t.name} agora é o líder do grupo.`);
+  }
+  partyDisband(pt) { for (const id of pt.members) { const x = this.ents.get(id); if (x) { x.party = 0; x.dirty.stats = 1; } } for (const id of pt.invites.keys()) { const x = this.ents.get(id); if (x && x.pendingParty === pt.id) x.pendingParty = 0; } this.parties.delete(pt.id); }
+  partyView(p) { const pt = this.partyOf(p); if (!pt) return null;
+    return { id: pt.id, l: pt.leader, m: [...pt.members].map((id) => this.ents.get(id)).filter(Boolean).map((x) => [x.id, x.name, x.level, x.voc, Math.round((100 * x.hp) / x.maxHp), Math.round((100 * x.mp) / Math.max(1, x.maxMp)), x.map === p.map ? 1 : 0, x.send ? 1 : 0]) }; }
   // alcance do ataque básico (1 = corpo a corpo)
   reachOf(p) { const w = p.eq.rhand && RV.ITEMS[p.eq.rhand.k]; if (!w) return 1; if (w.wk === 'dist') return Math.min(4, w.range || 4); if (w.wk === 'wand') return Math.min(4, w.range || 4); return 1; }
   isFarmZone(mi) { const d = this.maps[mi].def; return d.kind !== 'town' && d.kind !== 'arena'; }
@@ -715,14 +793,14 @@ class World {
     const m = this.maps[p.map]; const ents = [];
     for (const e of this.ents.values()) {
       if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
-      let look; if (e.kind === 'player') look = 'p:' + e.voc + ':' + [e.outfit.head, e.outfit.body, e.outfit.legs, e.outfit.feet].join(','); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
+      let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
       ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0]);
     }
     const g = []; const gm = this.ground[p.map];
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
-      pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
+      pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
     const msg = { t: 's' }; const a = [], seen = new Set();

@@ -3,7 +3,7 @@
 Para quem nunca jogou. Leva 2 minutos. O mesmo guia aparece dentro do jogo no primeiro acesso (botão **Guia**, ao lado do chat) e no site, em **Como jogar**.
 
 ## 1. Criar o personagem
-No site (https://runavar.com), em **Cadastro**: escolha um nome, uma senha (mínimo 6 caracteres), a vocação e as cores. Depois clique em **Jogar no navegador** ou baixe o aplicativo.
+No site (https://runavar.com), em **Cadastro**: escolha um nome, uma senha (mínimo 6 caracteres), **masculino ou feminino**, a vocação e as cores. Depois clique em **Jogar no navegador** ou baixe o aplicativo.
 
 | Vocação | Para quem gosta de |
 |---|---|
@@ -35,7 +35,12 @@ Vigor (vida), Espírito (mana), Força (dano corpo a corpo), Destreza (dano à d
 Chegue perto e diga `oi`. Depois: `missão`, `tarefa`, `trocar` (comprar e vender), `tchau`.
 Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
 
-## 7. Outros jogadores (PvP)
+## 7. Jogar em grupo
+- Botão direito no jogador → **Convidar para o grupo** (ou `/convidar Nome`). Ele aceita na janela que aparece.
+- A experiência é dividida entre quem está perto, com bônus para vocações diferentes, e vocês não se ferem.
+- Converse na aba **Grupo** do chat; veja a vida de todos no botão **Grupo**.
+
+## 8. Outros jogadores (PvP)
 - A partir do nível 8 dá para lutar contra outros jogadores.
 - Com o modo **Seguro** ligado, você não ataca inocentes por engano.
 - Matar inocentes dá **Marca Branca**; três mortes injustas em 24 h dão **Marca Rubra**, e quem tem Marca Rubra perde tudo ao morrer.

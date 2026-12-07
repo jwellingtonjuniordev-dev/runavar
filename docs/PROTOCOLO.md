@@ -6,11 +6,11 @@ Conexão em `ws(s)://servidor/ws`. Cada mensagem é um objeto JSON com o campo `
 
 | `t` | Campos | Efeito |
 |---|---|---|
-| `login` | `name`, `pass`, `create?: { voc, outfit: { head, body, legs, feet } }` | Entra (ou cria e entra) |
+| `login` | `name`, `pass`, `create?: { voc, outfit: { head, body, legs, feet, sex } }` (`sex`: `m` ou `f`) | Entra (ou cria e entra) |
 | `move` | `d` (0 N, 1 L, 2 S, 3 O, 4 NE, 5 SE, 6 SO, 7 NO), `s` (sequência) | Anda uma casa |
 | `turn` | `d` (0–3) | Vira sem andar |
 | `attack` | `id` (0 cancela) | Define o alvo |
-| `say` | `text`, `ch` (`local`, `world`, `trade`, `pm`), `to?` | Fala; palavras mágicas lançam magias; `/comandos` |
+| `say` | `text`, `ch` (`local`, `world`, `trade`, `party`, `pm`), `to?` | Fala; palavras mágicas lançam magias; `/comandos` |
 | `useInv` / `lookInv` / `drop` / `store` | `i` (índice na mochila) | Usar/equipar, olhar, largar, guardar no depósito |
 | `useEq` | `slot` | Desequipar |
 | `use` / `look` | `x`, `y` | Usar/abrir tile adjacente; olhar |
@@ -22,6 +22,10 @@ Conexão em `ws(s)://servidor/ws`. Cada mensagem é um objeto JSON com o campo `
 | `attr` | `k` (`vig`, `esp`, `forca`, `des`, `foco`) | Gasta um ponto de atributo |
 | `hotkeyItem` | `k` | Usa o primeiro item desse tipo da mochila |
 | `logout` | — | Sai (recusado durante o bloqueio de combate) |
+| `pinvite` | `id` ou `name` | Convida para o grupo (cria o grupo se preciso; só o líder convida) |
+| `paccept` / `pdecline` | `id` (do grupo) | Aceita / recusa um convite |
+| `pleave` | — | Sai do grupo |
+| `pkick` / `plead` | `id` (do membro) | Líder expulsa / passa a liderança |
 
 ## Servidor → cliente
 
@@ -37,6 +41,11 @@ Conexão em `ws(s)://servidor/ws`. Cada mensagem é um objeto JSON com o campo `
 | `shop` | `npc`, `buy[[k,preço]]`, `sell[[k,preço]]` — ou `close: 1` |
 | `target` | `id` (alvo cancelado pelo servidor) |
 | `death` | `text`, `arena?` |
+| `pinv` | `id` (grupo), `from` (quem convidou) |
+
+O estado `m` inclui `pt` quando você está em um grupo: `{ id, l: id do líder, m: [[id, nome, nível, vocação, vida %, mana %, mesmo mapa 0/1, online 0/1]] }`.
+
+A aparência de jogadores nas entidades é `p:<vocação>:<cabeça>,<tronco>,<pernas>,<pés>[,f]` (`,f` = personagem feminino).
 | `bye` | Saída confirmada |
 
 ### Conteúdo de `s`

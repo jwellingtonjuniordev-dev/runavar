@@ -237,6 +237,10 @@ function humanoid(b, o, dir, f) {
   const bob = f ? 1 : 0; // o corpo sobe 1px no meio do passo
   const T = 12 - bob; // topo do tronco
   const belt = st === 'mage' ? '#3a2a5a' : st === 'druid' ? '#4a6a2a' : '#3a2412';
+  const fem = !!o.fem; const HAIRS = ['#e8c878', '#9a5226', '#3a2418', '#c0482a', '#d8d0c0']; const hairC = o.hk === 'hair' || o.hk === 'circlet' || o.hk === 'helm' ? head : HAIRS[[...head].reduce((x, c) => x + c.charCodeAt(0), 0) % HAIRS.length];
+  const hx0 = side ? 17 : 16, hy0 = 7.5 - bob;
+  // cabelo longo por trás dos ombros (feminino)
+  if (fem && !back && !skel) { if (side) { b.rect(hx0 - 7, hy0, 5, 11, hairC); b.rect(hx0 - 6, hy0 + 10, 3, 2, shade(hairC, 0.8)); } else { b.rect(hx0 - 7, hy0, 14, 10, hairC); b.line(hx0 - 6, hy0 + 10, hx0 + 6, hy0 + 10, shade(hairC, 0.7)); } }
 
   // ---------- atrás de tudo: capa, aljava (frente/perfil), cauda do chapéu
   if (o.cape && !back) { if (side) { b.rect(9, T + 1, 6, 15 + bob, o.cape); b.line(9, T + 2, 9, T + 15, shade(o.cape, 0.6)); } else { b.rect(8, T + 1, 16, 15 + bob, o.cape); } }
@@ -269,7 +273,7 @@ function humanoid(b, o, dir, f) {
   }
 
   // ---------- tronco
-  const tx = side ? 11 : 10, tw = side ? 10 : 12;
+  const tx = side ? 11 : fem ? 11 : 10, tw = side ? 10 : fem ? 10 : 12;
   b.rect(tx, T, tw, 10, robe ? robeC : body);
   if (skel) { for (let y = T + 2; y < T + 9; y += 2) b.line(tx + 1, y, tx + tw - 2, y, '#2a2420'); b.line(16, T, 16, T + 9, '#2a2420'); }
   else if (st === 'knight') {
@@ -287,6 +291,7 @@ function humanoid(b, o, dir, f) {
     if (!back) { b.line(16, T + 1, 16, T + 9, C(trim)); b.rect(13, T, 6, 2, C(trim)); b.rect(14, T, 4, 1, shade(robeC, 0.55)); }
     if (st === 'druid' && !back) { b.line(tx, T + 2, tx + tw - 1, T + 8, '#5a8a2a', 2); b.px(tx + 3, T + 4, '#8ac840'); b.px(tx + 7, T + 6, '#8ac840'); }
   }
+  if (fem && !robe && !skel) { const sc = st === 'knight' ? metal : body; b.rect(side ? 11 : 10, T + 9, side ? 10 : 12, 4, sc); b.line(side ? 11 : 10, T + 12, side ? 20 : 21, T + 12, shade(sc, 0.6)); if (!side && st === 'knight') { b.rect(13, T + 9, 6, 4, body); } }
   // cinto
   if (!skel) { b.rect(tx, T + 8, tw, 2, belt); if (front) { b.rect(15, T + 8, 2, 2, C(trim)); } if (st === 'scout' && front) { b.rect(19, T + 9, 3, 3, '#6a4422'); } }
 
@@ -297,12 +302,12 @@ function humanoid(b, o, dir, f) {
     b.rect(ax, T + 8, 3, 2, hand);
     if (st === 'knight') b.ell(16, T + 1.5, 3.2, 2.4, metal);
   } else {
-    const la = back ? 0 : step, ra = back ? 0 : -step;
-    b.rect(7, T + 1 + la, 3, 7, skel ? sk : sleeve); b.rect(22, T + 1 + ra, 3, 7, skel ? sk : sleeve);
-    if (robe) { b.rect(6, T + 6 + la, 5, 2, shade(sleeve, 0.85)); b.rect(21, T + 6 + ra, 5, 2, shade(sleeve, 0.85)); }
-    b.rect(7, T + 8 + la, 3, 2, hand); b.rect(22, T + 8 + ra, 3, 2, hand);
-    if (st === 'knight') { b.ell(8.5, T + 1.5, 3.2, 2.6, metal); b.ell(23.5, T + 1.5, 3.2, 2.6, metal); b.px(8, T + 1, shade(metal, 1.4)); b.px(23, T + 1, shade(metal, 1.4)); }
-    if (st === 'scout') { b.rect(7, T + 6 + la, 3, 2, '#5a3a1a'); b.rect(22, T + 6 + ra, 3, 2, '#5a3a1a'); }
+    const la = back ? 0 : step, ra = back ? 0 : -step; const L = fem ? 8 : 7, Rr = fem ? 21 : 22;
+    b.rect(L, T + 1 + la, 3, 7, skel ? sk : sleeve); b.rect(Rr, T + 1 + ra, 3, 7, skel ? sk : sleeve);
+    if (robe) { b.rect(L - 1, T + 6 + la, 5, 2, shade(sleeve, 0.85)); b.rect(Rr - 1, T + 6 + ra, 5, 2, shade(sleeve, 0.85)); }
+    b.rect(L, T + 8 + la, 3, 2, hand); b.rect(Rr, T + 8 + ra, 3, 2, hand);
+    if (st === 'knight') { b.ell(L + 1.5, T + 1.5, 3.2, 2.6, metal); b.ell(Rr + 1.5, T + 1.5, 3.2, 2.6, metal); b.px(L + 1, T + 1, shade(metal, 1.4)); b.px(Rr + 1, T + 1, shade(metal, 1.4)); }
+    if (st === 'scout') { b.rect(L, T + 6 + la, 3, 2, '#5a3a1a'); b.rect(Rr, T + 6 + ra, 3, 2, '#5a3a1a'); }
   }
   // capa por cima (vista de costas) e aljava nas costas
   if (o.cape && back) { b.rect(9, T, 14, 16 + bob, o.cape); b.line(12, T + 3, 12, T + 15, shade(o.cape, 0.7)); b.line(19, T + 3, 19, T + 15, shade(o.cape, 0.7)); b.rect(9, T + 15 + bob, 14, 1, shade(o.cape, 0.6)); }
@@ -314,6 +319,7 @@ function humanoid(b, o, dir, f) {
   const eyeY = Math.round(hy + 1);
   const eyes = (col = INK) => { if (back) return; if (side) { b.px(hx + 3, eyeY, col); b.px(hx + 5, eyeY + 1, shade(sk, 0.75)); } else { b.px(hx - 3, eyeY, col); b.px(hx + 2, eyeY, col); b.px(hx - 3, eyeY - 1, shade(sk, 0.7)); b.px(hx + 2, eyeY - 1, shade(sk, 0.7)); b.px(hx, eyeY + 3, shade(sk, 0.72)); b.px(hx - 1, eyeY + 3, shade(sk, 0.72)); } };
   if (!skel) eyes();
+  if (fem && !skel && !back) { if (side) { b.px(hx + 3, eyeY - 1, INK); b.px(hx + 4, eyeY + 3, '#c0504a'); } else { b.px(hx - 4, eyeY - 1, INK); b.px(hx + 3, eyeY - 1, INK); b.px(hx, eyeY + 3, '#c0504a'); b.px(hx - 1, eyeY + 3, '#c0504a'); } }
   if (skel && !back) { if (side) { b.rect(hx + 2, eyeY - 1, 2, 2, INK, { flat: 1 }); } else { b.rect(hx - 4, eyeY - 1, 2, 2, INK, { flat: 1 }); b.rect(hx + 1, eyeY - 1, 2, 2, INK, { flat: 1 }); b.line(hx - 2, eyeY + 3, hx + 2, eyeY + 3, '#3a3020'); } }
   if (o.beard && !back) { b.ell(hx + (side ? 2 : 0), hy + 4.5, side ? 2.6 : 4, 2.6, head); if (!side) b.px(hx, hy + 3, shade(sk, 0.6)); }
   const hk = o.hk;
@@ -364,8 +370,11 @@ function humanoid(b, o, dir, f) {
     case 'crown': b.rect(hx - 5, hy - 6, 10, 4, '#e0b030'); b.px(hx - 4, hy - 7, '#e0b030'); b.px(hx, hy - 8, '#e0b030'); b.px(hx + 4, hy - 7, '#e0b030'); b.px(hx, hy - 5, '#e02040'); break;
     case 'pharaoh': b.ell(hx, hy - 2, 6.4, 5, head); b.rect(hx - 7, hy - 2, 3, 9, head); b.rect(hx + 4, hy - 2, 3, 9, head); for (let y = hy - 2; y < hy + 7; y += 2) { b.px(hx - 6, y, '#2a4a8a'); b.px(hx + 5, y, '#2a4a8a'); } break;
   }
+  if (fem && back && !skel && hk !== 'hood') { b.rect(hx - 5, hy + 1, 10, 9, hairC); b.line(hx, hy + 2, hx, hy + 9, shade(hairC, 0.7)); b.rect(hx - 4, hy + 10, 8, 1, shade(hairC, 0.75)); }
   if (o.crown && hk !== 'crown') { b.rect(hx - 4, hy - 7, 8, 3, '#e0b030'); b.px(hx, hy - 8, '#e0b030'); }
 
+  if (fem && !back && hk === 'hood') { const [r0, g0, b0] = hexRgb(head); const hc = (r0 * 0.3 + g0 * 0.59 + b0 * 0.11) < 110 ? '#e8c878' : '#4a2a18'; if (side) b.rect(hx + 1, hy + 3, 2, 8, hc); else { b.rect(hx - 5, hy + 2, 2, 9, hc); b.rect(hx + 3, hy + 2, 2, 9, hc); b.px(hx - 5, hy + 11, shade(hc, 0.7)); b.px(hx + 4, hy + 11, shade(hc, 0.7)); } }
+  if (fem && !back && (hk === 'helm' || hk === 'wizard')) { if (side) b.rect(hx - 6, hy - 1, 3, 7, hairC); else { b.rect(hx - 6, hy - 1, 2, 7, hairC); b.rect(hx + 4, hy - 1, 2, 7, hairC); } }
   // ---------- escudo (guardião), na mão esquerda
   if (o.shield && !back) {
     const sc = o.shield;
@@ -496,10 +505,10 @@ function lookSpec(look) {
   if (kind === 'm') { const md = RV.MONSTERS[a]; return { t: md.spr.t, o: md.spr, size: SP.monsterSize(a), ghost: md.ghost }; }
   if (kind === 'n') { const n = RV.NPCS[a]; return { t: 'hum', o: Object.assign({ wpn: null }, n.look), size: 32, ghost: n.ghost, hum: 1 }; }
   // jogador p:voc:head,body,legs,feet
-  const [h, bd, lg, ft] = b2.split(','); const v = RV.VOCATIONS[a] || RV.VOCATIONS.guardiao;
+  const [h, bd, lg, ft, sx] = b2.split(','); const v = RV.VOCATIONS[a] || RV.VOCATIONS.guardiao;
   const wpn = { guardiao: 'sword', batedor: 'bow', arcanista: 'staff', ritualista: 'staff' }[a]; const orb = a === 'ritualista' ? '#80e8ff' : '#ff6020';
   const style = { guardiao: 'knight', batedor: 'scout', arcanista: 'mage', ritualista: 'druid' }[a] || 'knight';
-  return { t: 'hum', o: { skin: '#e8b890', style, hk: v.head, head: h, body: bd, legs: lg, feet: ft, wpn, orb, crystal: a === 'ritualista', robe: style === 'mage' || style === 'druid' ? bd : null,
+  return { t: 'hum', o: { skin: '#e8b890', fem: sx === 'f', style, hk: v.head, head: h, body: bd, legs: lg, feet: ft, wpn, orb, crystal: a === 'ritualista', robe: style === 'mage' || style === 'druid' ? bd : null,
     cape: a === 'guardiao' ? SP.shadeHex(bd, 0.62) : a === 'arcanista' ? SP.shadeHex(lg, 0.8) : null, shield: a === 'guardiao' ? SP.shadeHex(bd, 0.85) : null }, size: 32, hum: 1 };
 }
 SP.creature = (look, dir, frame) => {

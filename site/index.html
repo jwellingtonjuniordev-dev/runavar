@@ -101,6 +101,7 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
       <label>Senha<input type="password" id="rPass" maxlength="64" autocomplete="new-password" required><span class="hint">Pelo menos 6 caracteres.</span></label>
       <label>Repita a senha<input type="password" id="rPass2" maxlength="64" autocomplete="new-password" required></label>
       <input class="hp" type="text" id="rSite" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div><b>Personagem</b><div class="parts" id="sexes"></div></div>
       <div><b>Vocação</b><div class="vocs" id="vocs"></div><p class="dim" id="vocDesc"></p></div>
       <div><b>Cores da roupa</b><div class="parts" id="parts"></div><div class="pal" id="pal"></div></div>
       <div class="msg" id="regMsg" role="status"></div>
@@ -196,8 +197,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RV = window.RV, SP = RV && RV.SP;
 const PAL = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '#f0d0a0', '#e0a060', '#b07040', '#7a4a1a', '#5a3010', '#3a1a08', '#ff8080', '#e03030', '#a01818', '#6a0a0a', '#ffd040', '#e0a020', '#a07010', '#80e080', '#40a040', '#2a6a2a', '#1a4a1a', '#80d0ff', '#4a90e0', '#2a5a9a', '#1a3060', '#c080ff', '#8040c0', '#4a2080', '#ff80d0', '#c04090', '#40e0d0', '#208a80', '#e0e080', '#7a7a30'];
-const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a' } };
-const look = (v) => `p:${v}:${st.outfit.head},${st.outfit.body},${st.outfit.legs},${st.outfit.feet}`;
+const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' } };
+const look = (v) => RV.lookOf(v, st.outfit);
 const draw = (cv, src) => { const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0, cv.width, cv.height); };
 
 // cena do topo: a Vila de Brasa com Marcados e criaturas
@@ -218,6 +219,7 @@ function vocUI() {
   const box = $('vocs'); box.innerHTML = '';
   for (const v of Object.keys(RV.VOCATIONS)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'voc'; b.setAttribute('aria-pressed', v === st.voc); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(look(v), 2, 0)); b.append(c, RV.VOCATIONS[v].name); b.onclick = () => { st.voc = v; vocUI(); }; box.appendChild(b); }
   $('vocDesc').textContent = RV.VOCATIONS[st.voc].desc;
+  const sx = $('sexes'); sx.innerHTML = ''; for (const [k, n] of [['m', 'Masculino'], ['f', 'Feminino']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', st.outfit.sex === k); b.onclick = () => { st.outfit.sex = k; vocUI(); }; sx.appendChild(b); }
   const parts = $('parts'); parts.innerHTML = ''; for (const [k, n] of [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
   const pal = $('pal'); pal.innerHTML = ''; for (const c of PAL) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'cor ' + c); b.setAttribute('aria-pressed', st.outfit[st.part] === c); b.onclick = () => { st.outfit[st.part] = c; vocUI(); }; pal.appendChild(b); }
 }
@@ -260,7 +262,7 @@ document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { by
 async function loadRank() {
   try { const r = await (await fetch('/api/ranking?by=' + by)).json(); $('stAcc').textContent = r.total;
     const tb = $('rank'); if (!r.top.length) { tb.innerHTML = '<tr><td colspan="5" class="dim">Ninguém ainda. Seja o primeiro!</td></tr>'; return; } tb.innerHTML = '';
-    r.top.forEach((c, i) => { const tr = document.createElement('tr'); const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; cv.className = 'px'; if (SP && c.outfit) draw(cv, SP.creature(`p:${c.voc}:${c.outfit.head},${c.outfit.body},${c.outfit.legs},${c.outfit.feet}`, 2, 0));
+    r.top.forEach((c, i) => { const tr = document.createElement('tr'); const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; cv.className = 'px'; if (SP && c.outfit) draw(cv, SP.creature(RV.lookOf(c.voc, c.outfit), 2, 0));
       tr.innerHTML = `<td class="n">${i + 1}</td><td></td><td class="hide-s">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)}</td><td class="n">${c.level}</td><td class="n">${c.pvpKills}</td>`; const td = tr.children[1]; td.append(cv, c.name + (c.online ? ' ●' : '')); if (c.main >= 3) td.title = 'Selou o Devorador do Eclipse'; tb.appendChild(tr); });
   } catch (e) { $('rank').innerHTML = '<tr><td colspan="5" class="dim">Ranking indisponível.</td></tr>'; }
 }

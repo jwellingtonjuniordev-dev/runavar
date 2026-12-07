@@ -27,6 +27,10 @@
 
 O número é o nível mínimo. O Grimório (botão Magias) mostra mana e nível de cada uma.
 
+## Personagem masculino ou feminino
+
+Na criação (no jogo ou no site) escolha **Masculino** ou **Feminino**. As personagens femininas têm cabelo longo, rosto próprio e, no Guardião e no Batedor, saia por cima das calças. A vocação, as magias e os atributos são os mesmos.
+
 ## Pontos de atributo
 
 Cada nível dá **2 pontos** para gastar na janela **Habilidades**:
@@ -52,6 +56,26 @@ Nas zonas de caça (tudo que não é cidade nem arena), quando você está sem a
 ## Velocidade
 
 O tempo de cada passo é `velocidade do chão × 1000 / velocidade do personagem` (diagonal ×1,5). A velocidade base é 260 + 2 por nível. Grama 110, areia 120, neve 130, lama 140, pântano 150, estradas e pisos 90–95: na grama, no nível 1, um passo leva cerca de 0,42 s.
+
+## Grupo (party)
+
+Jogar em grupo divide a experiência e protege os membros entre si.
+
+| Ação | Como |
+|---|---|
+| Convidar | Botão direito no jogador → **Convidar para o grupo**, ou `/convidar Nome`. Quem convida vira líder. |
+| Aceitar / recusar | Janela que aparece na tela, ou `/aceitar` e `/recusar`. O convite vale 60 segundos. |
+| Ver o grupo | Botão **Grupo** (vida e mana de cada membro, líder com ♛), ou `/grupo`. |
+| Conversar | Aba **Grupo** do chat. |
+| Sair | Botão **Sair do grupo** ou `/sair`. |
+| Líder | Botão direito no membro → **Passar liderança** / **Expulsar do grupo**, ou `/lider Nome` e `/expulsar Nome`. |
+
+Regras:
+- **Experiência dividida**: a XP que os membros ganharam num monstro é somada e dividida igualmente entre os membros vivos no mesmo mapa a até 12 quadrados do monstro. Cada vocação diferente entre eles dá **+10%** (até +30% com as quatro).
+- **Saque**: qualquer membro pode abrir o corpo durante os 10 segundos de prioridade. Com a coleta automática, o ouro é repartido entre os membros perto e os itens vão para quem causou mais dano.
+- **Proteção**: membros não podem se atacar e não se ferem com magias de área, nem em regiões sem lei.
+- **Tarefas**: matar um monstro conta para a tarefa de todos os membros perto.
+- Até 8 membros. Quem sai do jogo sai do grupo; se sobrar só uma pessoa, o grupo é desfeito.
 
 ## PvP e Marcas
 
