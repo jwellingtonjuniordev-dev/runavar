@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.2.0';
+RV.VERSION = '1.3.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -405,6 +405,9 @@ RV.LINKS = [
 ];
 
 // ---------------------------------------------------------------- NARRATIVA (exibida no jogo)
+// aparência de um jogador: p:<vocação>:<cabeça>,<tronco>,<pernas>,<pés>[,f]
+RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join(',') + (o.sex === 'f' ? ',f' : '');
+
 // ---------------------------------------------------------------- GUIA DO NOVO JOGADOR (jogo e site)
 RV.GUIDE = [
   { t: 'Bem-vindo a Runavar', d: 'Você é um Marcado: alguém que sobreviveu ao Eclipse e pode ser trazido de volta pelos templos. Seu objetivo é ficar mais forte, completar as missões do Ancião Teodric e sobreviver aos outros jogadores.' },
@@ -413,6 +416,7 @@ RV.GUIDE = [
   { t: 'Cuidar da vida', d: 'Fique de olho na barra vermelha (vida) e na azul (mana). Beba poções clicando nelas na mochila ou use F1–F12. Diga "sana" no chat para se curar. Comer pão faz a vida voltar mais rápido. Na cidade (chão verde) ninguém pode atacar você.' },
   { t: 'Subir de nível', d: 'Cada nível dá 2 pontos de atributo. Abra "Habilidades" e clique em + para escolher: Vigor (vida), Espírito (mana), Força, Destreza ou Foco (dano).' },
   { t: 'Conversar com NPCs', d: 'Chegue perto de um NPC e diga "oi" no chat. Depois use as palavras que ele mostrar: "missão", "tarefa", "trocar" (comprar e vender) e "tchau". Comece pelo Ancião Teodric, no templo.' },
+  { t: 'Jogar em grupo', d: 'Clique com o botão direito em outro jogador e escolha "Convidar para o grupo". No grupo a experiência é dividida (com bônus para vocações diferentes), o ouro é repartido e ninguém fere os amigos. Use a aba Grupo do chat e o botão Grupo para ver a vida de todos.' },
   { t: 'Outros jogadores (PvP)', d: 'A partir do nível 8 é possível lutar contra outros jogadores. Com o modo Seguro ligado você não ataca inocentes por engano. Quem mata inocentes ganha Marca Branca e depois Marca Rubra, e perde tudo ao morrer.' },
 ];
 

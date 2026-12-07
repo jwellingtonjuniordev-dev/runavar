@@ -89,3 +89,12 @@ test('downloads: arquivo local é entregue direto; plataforma inválida dá 404'
     const d = await (await fetch(base + '/api/downloads')).json(); assert.equal(d.files.linux.from, 'local');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('cadastro: personagem feminino é salvo; valor inválido vira masculino', async () => {
+  globalThis.RV.CONFIG.registerPerHour = 1000;
+  let r = await post('/api/register', { name: 'Guerreira', pass: 'segredo1', voc: 'guardiao', outfit: { head: '#aa0000', body: '#00aa00', legs: '#0000aa', feet: '#111111', sex: 'f' } }); assert.equal(r.status, 201);
+  r = await post('/api/register', { name: 'Neutro', pass: 'segredo1', voc: 'batedor', outfit: { head: '#aa0000', body: '#00aa00', legs: '#0000aa', feet: '#111111', sex: '<x>' } }); assert.equal(r.status, 201);
+  assert.equal((await srv.store.load('Guerreira')).outfit.sex, 'f'); assert.equal((await srv.store.load('Neutro')).outfit.sex, 'm');
+  assert.equal(RV_look('guardiao', { head: '#1', body: '#2', legs: '#3', feet: '#4', sex: 'f' }), 'p:guardiao:#1,#2,#3,#4,f');
+});
+const RV_look = (v, o) => globalThis.RV.lookOf(v, o);

@@ -224,3 +224,28 @@ test('ataque automático na zona de caça, nunca em cidades; coleta sempre ligad
   const q = player(w, 'Morador'); w.run(1000); assert.equal(q.target, 0);
   const others = [...w.players.values()].filter((o) => o !== q); assert.ok(others.length);
 });
+
+test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e saída', () => {
+  const w = world(); const a = player(w, 'Lider', { level: 20 }), b = player(w, 'Amiga', { level: 20, voc: 'ritualista' }), c = player(w, 'Estranho', { level: 20 });
+  w.handle(a, { t: 'pinvite', name: 'Amiga' }); assert.equal(b.pendingParty, a.party); assert.ok(b.inbox.some((o) => o.t === 'pinv' && o.from === 'Lider'));
+  w.handle(c, { t: 'paccept', id: a.party }); assert.equal(c.party || 0, 0, 'sem convite não entra');
+  w.handle(b, { t: 'paccept', id: a.party }); assert.equal(b.party, a.party); assert.ok(w.sameParty(a, b));
+  w.handle(b, { t: 'pinvite', name: 'Estranho' }); assert.match(b.last(), /Só o líder/);
+  w.handle(a, { t: 'say', ch: 'party', text: 'vamos caçar' }); assert.ok(b.inbox.some((o) => o.t === 'msg' && o.ch === 'party' && o.text === 'vamos caçar')); assert.ok(!c.inbox.some((o) => o.ch === 'party'));
+  // proteção: membros não se atacam nem em área sem lei
+  clearMonsters(w, RV.MAP_INDEX.ruinas_aldrath); pair(w, a, b, 'ruinas_aldrath'); a.secure = false; assert.equal(w.canAttack(a, b, true), false);
+  // XP: só A bate, B (perto) recebe metade + bônus de vocação diferente
+  const mi = RV.MAP_INDEX.bosque_sussurrante; const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi);
+  w.changeMap(a, mi, ...w.findFree(mi, mon.x + 1, mon.y)); w.changeMap(b, mi, ...w.findFree(mi, mon.x - 1, mon.y));
+  const ea = a.exp, eb = b.exp, xp = RV.MONSTERS[mon.key].xp; w.damage(a, mon, 99999, 'phys', { pierce: 1 });
+  const ga = a.exp - ea, gb = b.exp - eb; assert.ok(gb > 0, 'membro perto ganha XP'); assert.ok(Math.abs(ga - gb) <= 1); assert.ok(ga + gb >= Math.floor(xp * 1.1) - 2, `total ${ga + gb} >= ${xp}*1.1`);
+  // saque: membro pode abrir o corpo do líder durante a prioridade
+  const mon2 = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi); a.autoloot = false; w.changeMap(a, mi, ...w.findFree(mi, mon2.x + 1, mon2.y)); w.changeMap(b, mi, ...w.findFree(mi, mon2.x - 1, mon2.y));
+  const mx = mon2.x, my = mon2.y; w.damage(a, mon2, 99999, 'phys', { pierce: 1 }); w.handle(b, { t: 'use', x: mx, y: my }); assert.doesNotMatch(b.last(), /ainda não pode saquear/);
+  // liderança, expulsão e saída
+  w.handle(a, { t: 'plead', id: b.id }); assert.equal(w.partyOf(a).leader, b.id);
+  w.handle(b, { t: 'pkick', id: a.id }); assert.equal(a.party, 0); assert.equal(b.party, 0, 'grupo de 1 é desfeito'); assert.equal(w.parties.size, 0);
+  // comandos de texto e saída ao deslogar
+  w.handle(a, { t: 'say', ch: 'local', text: '/convidar estranho' }); w.handle(c, { t: 'say', ch: 'local', text: '/aceitar' }); assert.ok(w.sameParty(a, c));
+  w.removePlayer(c, true); assert.equal(a.party, 0); assert.equal(w.parties.size, 0);
+});

@@ -101,6 +101,7 @@ function onMsg(m) {
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
     case 'target': S.target = m.id; break;
+    case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
     case 'death': showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
   }
@@ -276,10 +277,12 @@ function render(now) {
   // compõe na tela
   vctx.imageSmoothingEnabled = false; vctx.drawImage(nat, 0, 0, view.width, view.height);
   const sc = scale; const fs = sc >= 2 ? 12 : 11; vctx.textAlign = 'center'; vctx.lineJoin = 'round';
+  const ptIds = new Map(); if (S.st && S.st.pt) for (const x of S.st.pt.m) ptIds.set(x[0], x[0] === S.st.pt.l);
   for (const { e, sx, sy } of labels) {
     if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y = sy * sc; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp);
     if (S.opts.names) { vctx.font = `bold ${fs}px Verdana`; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; vctx.strokeText(e.name, X, Y - 6); vctx.fillStyle = e.isMe ? col : col; vctx.fillText(e.name, X, Y - 6);
-      if (e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); } }
+      if (e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); }
+      if (ptIds.has(e.id)) { const w = vctx.measureText(e.name).width; const cx = X - w / 2 - 8, cy = Y - 6 - fs / 2 + 1; vctx.beginPath(); vctx.arc(cx, cy, 5, 0, 7); vctx.fillStyle = ptIds.get(e.id) ? '#e0b850' : '#40c060'; vctx.fill(); vctx.lineWidth = 1.5; vctx.strokeStyle = '#000'; vctx.stroke(); } }
     if (S.opts.bars && e.kind !== 2) { vctx.fillStyle = '#000'; vctx.fillRect(X - 14, Y - 2, 28, 4); vctx.fillStyle = col; vctx.fillRect(X - 13, Y - 1, 26 * e.hp / 100, 2); }
   }
   S.texts = S.texts.filter((q) => now - q.s < 1100); vctx.font = `bold ${fs}px Verdana`;
@@ -302,11 +305,11 @@ function loop(now) {
   if (S.travel && dir < 0 && !S.path && canStep()) { const t = trackTarget(); if (!t) toggleTravel(false); else if (t.final && (t.here || Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y)) <= 1)) { toggleTravel(false); status('Você chegou: ' + t.label); showCenter('Destino alcançado', t.label); } else { const pth = findPath(t.x, t.y, t.final && t.near ? 1 : 0); if (pth && pth.length) S.path = pth; else { toggleTravel(false); status('Caminho bloqueado. Tente andar um pouco e viajar de novo.'); } } }
   if (dir >= 0 && !S.keys.ctrl) { S.path = null; if (canStep()) step(dir); }
   else if (S.path && canStep()) { if (S.path.length) { const d = S.path.shift(); if (!step(d)) { S.path = null; } } else { S.path = null; const f = S.onArrive; S.onArrive = null; f && f(); } }
-  render(now); if (!S._mt || now - S._mt > 250) { S._mt = now; drawMini(); renderBattle(); renderSkills(); updateHotbar(); updateTracker(); }
+  render(now); if (!S._mt || now - S._mt > 250) { S._mt = now; drawMini(); renderBattle(); renderParty(); renderSkills(); updateHotbar(); updateTracker(); }
 }
 
 // ------------------------------------------------------------------ chat / console
-const CHANNELS = [['default', 'Padrão'], ['log', 'Servidor'], ['world', 'Mundo'], ['trade', 'Comércio'], ['npc', 'NPCs']];
+const CHANNELS = [['default', 'Padrão'], ['log', 'Servidor'], ['party', 'Grupo'], ['world', 'Mundo'], ['trade', 'Comércio'], ['npc', 'NPCs']];
 function initTabs() { CHANNELS.forEach(([k, n]) => (S.tabs[k] = { name: n, lines: [], unread: 0 })); renderTabs(); }
 function renderTabs() { const el = $('tabs'); el.innerHTML = ''; for (const k in S.tabs) { const t = S.tabs[k]; const d = document.createElement('div'); d.className = 'tab' + (k === S.tab ? ' on' : '') + (t.unread && k !== S.tab ? ' unread' : ''); d.textContent = t.name; d.onclick = () => { S.tab = k; t.unread = 0; renderTabs(); renderLog(); }; if (k.startsWith('pm:')) d.ondblclick = () => { delete S.tabs[k]; S.tab = 'default'; renderTabs(); renderLog(); }; el.appendChild(d); } }
 function renderLog() { const el = $('chatlog'); const t = S.tabs[S.tab]; el.innerHTML = t.lines.map((l) => `<div style="color:${l.c}">${esc(l.txt)}</div>`).join(''); el.scrollTop = el.scrollHeight; }
@@ -317,6 +320,7 @@ function onChat(m) {
     addLine(m.npc ? 'npc' : 'default', `${m.from}${m.lvl ? ' [' + m.lvl + ']' : ''}: ${m.text}`, c); if (m.npc) addLine('default', `${m.from}: ${m.text}`, c);
     const e = [...S.ents.values()].find((x) => x.name === m.from); S.speech = S.speech.filter((q) => q.who !== m.from || isSpell); S.speech.push({ id: e && e.id, x: m.x, y: m.y, who: isSpell ? '' : m.from + (m.npc ? '' : ' diz'), txt: m.text, c, s: performance.now(), d: 2500 + m.text.length * 60 }); return; }
   if (m.ch === 'world' || m.ch === 'trade') { addLine(m.ch, m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#ffa040' : m.ch === 'trade' ? '#c0e0ff' : '#f0f0a0'); if (m.sys) addLine('log', m.text, '#ffa040'); return; }
+  if (m.ch === 'party') { addLine('party', m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#80ff80' : '#a0ffa0'); addLine('default', m.sys ? m.text : `[Grupo] ${m.from}: ${m.text}`, '#a0ffa0'); if (m.sys) status(m.text); return; }
   if (m.ch === 'pm') { const k = 'pm:' + m.peer; if (!S.tabs[k]) { S.tabs[k] = { name: m.peer, lines: [], unread: 0 }; renderTabs(); } addLine(k, `${m.from}: ${m.text}`, '#9ad0ff'); if (m.from !== S.name) status(`${m.from}: ${m.text}`); }
 }
 let statusT = 0; function status(t) { $('statusMsg').textContent = t; clearTimeout(statusT); statusT = setTimeout(() => ($('statusMsg').textContent = ''), 3500); }
@@ -325,7 +329,7 @@ function sendChat() {
   const inp = $('chatInput'); let txt = inp.value.trim(); inp.value = ''; if (!txt) return;
   const pm = txt.match(/^\*([^*]+)\*\s*(.+)$/); if (pm) { S.net.send({ t: 'say', ch: 'pm', to: pm[1].trim(), text: pm[2] }); return; }
   let ch = S.tab; if (ch.startsWith('pm:')) return S.net.send({ t: 'say', ch: 'pm', to: ch.slice(3), text: txt });
-  if (ch === 'world' || ch === 'trade') return S.net.send({ t: 'say', ch, text: txt });
+  if (ch === 'world' || ch === 'trade' || ch === 'party') return S.net.send({ t: 'say', ch, text: txt });
   S.net.send({ t: 'say', ch: 'local', text: txt });
 }
 
@@ -367,6 +371,7 @@ function renderSide() {
     for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
+  if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
   if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/20)`, (b) => { const g = document.createElement('div'); g.className = 'grid4';
     for (let i = 0; i < 20; i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n)); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onclick = () => S.net.send({ t: 'useInv', i });
@@ -392,6 +397,15 @@ function renderSkills() { const b = document.getElementById('skillsBody'); if (!
   for (const k in RV.ATTRS) h += `<div class="sk" title="${esc(RV.ATTRS[k].desc)} por ponto"><span>${RV.ATTRS[k].name} <span class="dim">(${esc(RV.ATTRS[k].desc)})</span></span><span><b>${s.at[k]}</b> <button data-attr="${k}" ${s.pts ? '' : 'disabled'} style="padding:0 5px">+</button></span></div>`;
   if (!s.pts && Object.values(s.at).some(Boolean)) h += '<div class="dim" style="font-size:9px;margin-top:2px">Para redistribuir, fale "redistribuir" com Yara das Runas.</div>';
   if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (!b.onclick) b.onclick = (ev) => { const k = ev.target.dataset && ev.target.dataset.attr; if (k) S.net.send({ t: 'attr', k }); }; }
+const VOC_SHORT = { guardiao: 'Gua', batedor: 'Bat', arcanista: 'Arc', ritualista: 'Rit' };
+function renderParty() {
+  const b = $('partyBody'); if (!b) return; const pt = S.st && S.st.pt; const key = JSON.stringify(pt); if (key === S._ptKey) return; S._ptKey = key;
+  if (!pt) { b.innerHTML = '<div class="dim" style="font-size:10px;line-height:1.4">Você não está em um grupo.<br>Para convidar: botão direito no jogador → <b>Convidar para o grupo</b>, ou digite <i>/convidar Nome</i>.</div>'; return; }
+  b.innerHTML = pt.m.map(([id, name, lvl, voc, hp, mp, here, on]) => `<div class="pm" style="opacity:${on ? 1 : 0.5}"><div class="nm">${id === pt.l ? '<span style="color:#e0b850">♛</span> ' : ''}${esc(name)} <span class="dim">${lvl} ${VOC_SHORT[voc] || ''}${here ? '' : ' · outro mapa'}${on ? '' : ' · offline'}</span></div>
+    <div class="hb"><div style="width:${hp}%;background:${HPCOL(hp)}"></div></div><div class="hb mb"><div style="width:${mp}%;background:#3060e0"></div></div></div>`).join('')
+    + `<div style="display:flex;gap:3px;margin-top:4px"><button id="ptChat">Chat do grupo</button><button id="ptLeave">Sair do grupo</button></div>`;
+  $('ptLeave').onclick = () => S.net.send({ t: 'pleave' }); $('ptChat').onclick = () => { S.tab = 'party'; renderTabs(); renderLog(); $('chatInput').focus(); };
+}
 function renderBattle() {
   const b = document.getElementById('battleBody'); if (!b) return; const list = [...S.ents.values()].filter((e) => e.id !== S.myId && e.kind !== 2).sort((a, c) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(c.x - S.me.x), Math.abs(c.y - S.me.y)));
   const key = list.map((e) => e.id + ':' + e.hp + ':' + (e.id === S.target)).join('|'); if (b.dataset.k === key) return; b.dataset.k = key; b.innerHTML = '';
@@ -467,7 +481,11 @@ function showOptions() { const o = S.opts; showModal('Opções', `<label><input 
 function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - 7), Math.floor(ny / T + cy - 5)]; }
 function entAt(x, y) { for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
 function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
-function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([S.target === e.id ? 'Parar ataque' : 'Atacar', () => attack(e.id)]); if (e.kind === 0) o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); $('chatInput').focus(); }]); ctxMenu(ev, o); }
+function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([S.target === e.id ? 'Parar ataque' : 'Atacar', () => attack(e.id)]); if (e.kind === 0 && e.id !== S.myId) { const pt = S.st && S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === e.id); const lead = pt && pt.l === S.myId;
+    if (!inMine && (!pt || lead)) o.push(['Convidar para o grupo', () => S.net.send({ t: 'pinvite', id: e.id })]);
+    if (inMine && lead) { o.push(['Passar liderança', () => S.net.send({ t: 'plead', id: e.id })]); o.push(['Expulsar do grupo', () => S.net.send({ t: 'pkick', id: e.id })]); } }
+  if (e.id === S.myId && S.st && S.st.pt) o.push(['Sair do grupo', () => S.net.send({ t: 'pleave' })]);
+  if (e.kind === 0 && e.id !== S.myId) o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); $('chatInput').focus(); }]); ctxMenu(ev, o); }
 view.addEventListener('mousedown', (ev) => { if (ev.button !== 0) return; ev.preventDefault(); const [x, y] = tileAt(ev);
   if (ev.shiftKey) return S.net.send({ t: 'look', x, y });
   if (ev.ctrlKey) return useAt(x, y);
@@ -513,7 +531,7 @@ function loginScreen() {
     for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
     for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); }
   $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
-  const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a' }, part = 'body';
+  const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' }, part = 'body';
   const draw = () => {
     const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastName', ''), keepP = $('lPass') ? $('lPass').value : ''; $('loginTitle').textContent = mode === 'login' ? 'Entrar no Jogo' : 'Criar Personagem';
     let h = `<div id="loginErr"></div>`;
@@ -521,14 +539,15 @@ function loginScreen() {
     else h += `<div class="dim" style="margin-bottom:4px">Servidor online: ${esc(location.host)}</div>`;
     h += `<label>Personagem <input id="lName" maxlength="18" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="40" value="${esc(keepP)}"></label>`;
     if (mode === 'create') { h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
+      <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
       <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:64px;height:64px;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${['head', 'body', 'legs', 'feet'].map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${{ head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' }[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
     b.innerHTML = h; f.innerHTML = '';
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
     if (mode === 'login') { btn('Criar personagem', () => { mode = 'create'; draw(); }); btn('Entrar', () => go(false)); }
     else { btn('Voltar', () => { mode = 'login'; draw(); }); btn('Criar e entrar', () => go(true)); }
-    b.querySelectorAll('.voc').forEach((el) => { el.querySelector('canvas').getContext('2d').drawImage(SP.creature(`p:${el.dataset.v}:${outfit.head},${outfit.body},${outfit.legs},${outfit.feet}`, 2, 0), 0, 0); el.onclick = () => { voc = el.dataset.v; draw(); }; });
-    b.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { part = el.dataset.p; draw(); })); b.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { outfit[part] = el.dataset.c; draw(); }));
-    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const c = pv.getContext('2d'); c.clearRect(0, 0, 32, 32); c.drawImage(SP.creature(`p:${voc}:${outfit.head},${outfit.body},${outfit.legs},${outfit.feet}`, d, 0), 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
+    b.querySelectorAll('.voc').forEach((el) => { el.querySelector('canvas').getContext('2d').drawImage(SP.creature(RV.lookOf(el.dataset.v, outfit), 2, 0), 0, 0); el.onclick = () => { voc = el.dataset.v; draw(); }; });
+    b.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { part = el.dataset.p; draw(); })); b.querySelectorAll('[data-sx]').forEach((el) => (el.onclick = () => { outfit.sex = el.dataset.sx; draw(); })); b.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { outfit[part] = el.dataset.c; draw(); }));
+    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const c = pv.getContext('2d'); c.clearRect(0, 0, 32, 32); c.drawImage(SP.creature(RV.lookOf(voc, outfit), d, 0), 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
     b.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(mode === 'create'); }));
   };
   const go = async (create) => {
