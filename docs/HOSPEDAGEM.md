@@ -88,7 +88,7 @@ sudo bash deploy/tunel-servico.sh                   # túnel Cloudflare como ser
 runavar-endereco                                    # mostra o endereço atual
 ```
 
-O endereço grátis (`*.trycloudflare.com`) muda quando o PC ou o túnel reinicia. Para um endereço fixo: tenha um domínio na Cloudflare, crie um túnel em **Zero Trust → Networks → Tunnels**, adicione um *Public Hostname* apontando para `http://localhost:7171`, copie o token e rode `sudo bash deploy/tunel-servico.sh --token SEU_TOKEN`.
+O endereço grátis (`*.trycloudflare.com`) muda quando o PC ou o túnel reinicia. Para um endereço fixo: tenha um domínio na Cloudflare, rode `sudo bash deploy/tunel-servico.sh --dominio seudominio.com` e autorize o domínio no navegador quando pedir (não precisa do plano Zero Trust nem de cartão).
 
 ## Amigos na mesma rede: aplicativo desktop
 

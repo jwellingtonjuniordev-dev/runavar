@@ -3,11 +3,12 @@
 # Não precisa abrir portas no roteador e funciona mesmo com CGNAT. Rode depois de instalar-servidor.sh.
 #
 #   sudo bash deploy/tunel-servico.sh                 # endereço grátis *.trycloudflare.com (muda se o PC/túnel reiniciar)
-#   sudo bash deploy/tunel-servico.sh --token TOKEN   # endereço fixo com seu domínio (token do painel Cloudflare Zero Trust)
+#   sudo bash deploy/tunel-servico.sh --dominio runavar.com   # endereço fixo com seu domínio na Cloudflare (sem cartão)
+#   sudo bash deploy/tunel-servico.sh --token TOKEN   # endereço fixo usando um túnel criado no painel Zero Trust
 #   runavar-endereco                                   # mostra o endereço atual do túnel grátis
 set -euo pipefail
-TOKEN=""; PORTA=7171
-while [[ $# -gt 0 ]]; do case "$1" in --token) TOKEN="$2"; shift 2;; --porta) PORTA="$2"; shift 2;; *) echo "Opção desconhecida: $1"; exit 1;; esac; done
+TOKEN=""; DOMINIO=""; PORTA=7171
+while [[ $# -gt 0 ]]; do case "$1" in --token) TOKEN="$2"; shift 2;; --dominio) DOMINIO="$2"; shift 2;; --porta) PORTA="$2"; shift 2;; *) echo "Opção desconhecida: $1"; exit 1;; esac; done
 [[ $EUID -eq 0 ]] || { echo "Rode com sudo."; exit 1; }
 systemctl is-active --quiet runavar || { echo "O serviço runavar não está rodando. Rode antes: sudo bash deploy/instalar-servidor.sh --sem-https"; exit 1; }
 
@@ -23,6 +24,29 @@ echo "    $(cloudflared --version | head -1)"
 # atrás do túnel todos chegam como "localhost": confiar no IP real enviado pela Cloudflare
 CONF=/etc/runavar/config.json
 if [[ -f "$CONF" ]]; then node -e "const f='$CONF',fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.trustProxy=true;fs.writeFileSync(f,JSON.stringify(c,null,2))"; systemctl restart runavar; fi
+
+if [[ -n "$DOMINIO" ]]; then
+  # túnel nomeado gerenciado localmente: não precisa do plano Zero Trust nem de cartão
+  export TUNNEL_ORIGIN_CERT=/root/.cloudflared/cert.pem
+  if [[ ! -f "$TUNNEL_ORIGIN_CERT" ]]; then
+    echo; echo "==> Autorização: abra o endereço abaixo no navegador, escolha $DOMINIO e clique em Authorize."
+    cloudflared tunnel login
+  fi
+  cloudflared tunnel list -o json | grep -q '"name":"runavar"' || cloudflared tunnel create runavar
+  TID=$(cloudflared tunnel list -o json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const t=JSON.parse(s).find(x=>x.name==='runavar');process.stdout.write(t?t.id:'')})")
+  [[ -n "$TID" ]] || { echo "Não encontrei o túnel runavar."; exit 1; }
+  mkdir -p /etc/cloudflared && cp "/root/.cloudflared/$TID.json" /etc/cloudflared/
+  printf 'tunnel: %s\ncredentials-file: /etc/cloudflared/%s.json\ningress:\n  - hostname: %s\n    service: http://localhost:%s\n  - hostname: www.%s\n    service: http://localhost:%s\n  - service: http_status:404\n' "$TID" "$TID" "$DOMINIO" "$PORTA" "$DOMINIO" "$PORTA" > /etc/cloudflared/config.yml
+  cloudflared tunnel route dns --overwrite-dns runavar "$DOMINIO"
+  cloudflared tunnel route dns --overwrite-dns runavar "www.$DOMINIO"
+  systemctl disable --now runavar-tunel 2>/dev/null || true
+  [[ -f /etc/systemd/system/cloudflared.service ]] || cloudflared service install
+  systemctl enable cloudflared >/dev/null; systemctl restart cloudflared
+  sleep 3; systemctl --no-pager --lines=3 status cloudflared || true
+  echo; echo "==> Pronto! Site e cadastro: https://$DOMINIO    Jogo: https://$DOMINIO/jogar"
+  echo "    Se o domínio acabou de ir para a Cloudflare, pode levar algumas horas até o endereço funcionar."
+  exit 0
+fi
 
 if [[ -n "$TOKEN" ]]; then
   systemctl disable --now runavar-tunel 2>/dev/null || true
