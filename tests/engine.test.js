@@ -205,3 +205,22 @@ test('serialização preserva o personagem', () => {
   const s = JSON.parse(JSON.stringify(w.serialize(p))); const w2 = world(); const q = w2.addPlayer(s, () => {});
   assert.equal(q.level, 12); assert.equal(q.gold, 777); assert.equal(q.attrs.vig, 3); assert.equal(q.depot[0].k, 'rubi'); assert.equal(q.maxHp, p.maxHp);
 });
+
+test('movimento: passo na grama e na areia ficou mais rápido', () => {
+  const g = RV.GROUNDS[RV.G.grass].s, s = RV.GROUNDS[RV.G.sand].s; const w = world(); const p = player(w, 'Andarilho');
+  assert.ok(RV.stepTime(g, p.speed, false) <= 450, 'grama ' + RV.stepTime(g, p.speed, false));
+  assert.ok(RV.stepTime(s, p.speed, false) <= 500, 'areia ' + RV.stepTime(s, p.speed, false));
+});
+
+test('ataque automático na zona de caça, nunca em cidades; coleta sempre ligada', () => {
+  const w = world(); const p = player(w, 'Cacador'); const mi = RV.MAP_INDEX.bosque_sussurrante;
+  w.handle(p, { t: 'autoloot', v: false }); assert.equal(p.autoloot, true);
+  const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi);
+  w.changeMap(p, mi, ...w.findFree(mi, mon.x + 2, mon.y)); w.run(600);
+  assert.ok(p.target, 'deveria ter escolhido um alvo'); assert.equal(w.ents.get(p.target).kind, 'mon');
+  // Esc desliga por alguns segundos
+  w.handle(p, { t: 'attack', id: 0 }); w.run(1000); assert.equal(p.target, 0);
+  // na cidade nada acontece
+  const q = player(w, 'Morador'); w.run(1000); assert.equal(q.target, 0);
+  const others = [...w.players.values()].filter((o) => o !== q); assert.ok(others.length);
+});

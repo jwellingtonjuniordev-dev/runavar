@@ -16,6 +16,7 @@ body{margin:0;background:var(--stone) radial-gradient(ellipse at top,#3a2a1c 0,t
 h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0 0 .5em;text-wrap:balance}
 a{color:#8a3d0e}
 canvas.px{image-rendering:pixelated}
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0;list-style:none;counter-reset:g}.guide li{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:12px 14px;counter-increment:g}.guide li b{display:block;font-family:Cinzel,serif;color:#5a2a0a;margin-bottom:4px}.guide li b::before{content:counter(g) ". "}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Lora:wght@400;600&display=swap">
 </head>
@@ -28,7 +29,7 @@ canvas.px{image-rendering:pixelated}
 .top a.l{color:#e8d8b8;text-decoration:none;padding:8px 10px;border-radius:4px;font-size:15px;white-space:nowrap}
 .top a.l:hover,.top a.l:focus-visible{background:#3a2c20;outline:none}
 </style>
-<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
+<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
 
 <style>
 .hero{position:relative;min-height:min(560px,80vh);display:grid;place-items:center;overflow:hidden;border-bottom:3px solid var(--edge)}
@@ -118,6 +119,11 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 .marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px}
 .mark{border-left:5px solid var(--edge);background:#f7efdb;padding:10px 14px;border-radius:0 6px 6px 0}.mark b{display:block;font-family:Cinzel,serif}
 </style>
+<section class="sheet" id="guia">
+  <h2>Como jogar</h2>
+  <p>Um guia rápido para os primeiros minutos. Ele também aparece dentro do jogo no primeiro acesso (e no botão <b>Guia</b>, ao lado do chat).</p>
+  <ol class="guide" id="guideList"></ol>
+</section>
 <section class="sheet lore" id="historia">
   <h2>A Coroa Partida</h2>
   <div id="intro"><p>Há mil anos, sete deuses esquecidos forjaram a Coroa de Cinza para manter Runavar inteira. Quando o Devorador do Eclipse despertou, o Rei Aldric a quebrou em sete fragmentos e selou a fera com a própria vida.</p></div>
@@ -166,6 +172,7 @@ td canvas{width:32px;height:32px;vertical-align:middle;margin-right:6px}
 .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .dlc{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .dlc h3{font-size:22px;margin:0;color:#5a2a0a}.dlc .btn{align-self:flex-start;font-size:15px}
+.dlc small{color:#7a5a3a;font-size:13px}
 footer{text-align:center;color:#b8a888;font-size:14px;padding:10px 16px 40px}
 footer a{color:var(--ember2)}
 </style>
@@ -173,9 +180,9 @@ footer a{color:var(--ember2)}
   <h2>Baixe o jogo</h2>
   <p class="dim">O aplicativo traz o jogo completo: joga offline, conecta a qualquer servidor e pode hospedar um servidor na sua rede para os amigos.</p>
   <div class="dl">
-    <div class="dlc"><h3>Windows</h3><span>Instalador .msi (Windows 10 e 11, 64 bits).</span><a class="btn main dlink" href="#">Baixar .msi</a></div>
-    <div class="dlc"><h3>macOS</h3><span>Arquivo .dmg para Apple Silicon e Intel. Na primeira vez, abra com botão direito → Abrir.</span><a class="btn main dlink" href="#">Baixar .dmg</a></div>
-    <div class="dlc"><h3>Linux</h3><span>AppImage (qualquer distribuição) ou pacote .deb (Ubuntu, Debian, Mint).</span><a class="btn main dlink" href="#">Baixar AppImage / .deb</a></div>
+    <div class="dlc"><h3>Windows</h3><span>Instalador .msi (Windows 10 e 11, 64 bits). Se o Windows avisar "aplicativo não reconhecido", clique em Mais informações → Executar assim mesmo.</span><a class="btn main dlink" data-p="windows" href="/download/windows" download>Baixar para Windows</a><small class="dli" data-p="windows"></small></div>
+    <div class="dlc"><h3>macOS</h3><span>Arquivo .dmg. Na primeira vez, abra com botão direito → Abrir.</span><a class="btn main dlink" data-p="mac" href="/download/mac" download>Mac Apple Silicon (M1–M4)</a><a class="btn dlink" data-p="mac-intel" href="/download/mac-intel" download>Mac Intel</a><small class="dli" data-p="mac"></small></div>
+    <div class="dlc"><h3>Linux</h3><span>AppImage (qualquer distribuição: dê permissão de execução e abra) ou pacote .deb (Ubuntu, Debian, Mint).</span><a class="btn main dlink" data-p="linux" href="/download/linux" download>Baixar AppImage</a><a class="btn dlink" data-p="deb" href="/download/deb" download>Baixar .deb</a><small class="dli" data-p="linux"></small></div>
     <div class="dlc"><h3>Navegador</h3><span>Sem instalar nada: Chrome, Edge, Firefox ou Safari.</span><a class="btn alt" href="/jogar">Jogar agora</a></div>
   </div>
 </section>
@@ -223,6 +230,7 @@ function lore() {
 function maps() {
   const box = $('maps'); const kind = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
   const pvp = { safe: '<span class="tag safe">Segura</span>', open: '<span class="tag open">Sem lei</span>', arena: '<span class="tag arena">Arena</span>', normal: '' };
+  (RV.GUIDE || []).forEach((g) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = g.t; li.append(b, g.d); $('guideList').appendChild(li); });
   RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const c = document.createElement('canvas'); c.className = 'px'; d.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
     setTimeout(() => { const m = RV.generateMap(i); c.width = m.w; c.height = m.h; const x = c.getContext('2d'); const img = x.createImageData(m.w, m.h);
       for (let y = 0; y < m.h; y++) for (let xx = 0; xx < m.w; xx++) { const k = (y * m.w + xx) * 4; let col = RV.GROUNDS[m.g(xx, y)].c[0]; const ob = m.o(xx, y); if (ob) { const od = RV.OBJECTS[ob]; if (od.w) col = '#4a4a4a'; else if (od.big) col = '#1e4a1a'; else if (od.b) col = '#4a4636'; if (od.exit) col = '#ffd040'; } const n = parseInt(col.slice(1), 16); img.data[k] = n >> 16; img.data[k + 1] = (n >> 8) & 255; img.data[k + 2] = n & 255; img.data[k + 3] = 255; }
@@ -258,7 +266,7 @@ async function loadRank() {
 }
 async function loadStatus() {
   try { const s = await (await fetch('/status')).json(); $('dot').className = 'dot on'; $('stOnline').innerHTML = `Servidor online · <b>${s.online}</b> jogando agora`; $('stMaps').textContent = s.maps;
-    if (s.downloadsUrl) document.querySelectorAll('.dlink').forEach((a) => (a.href = s.downloadsUrl)); if (s.repoUrl) $('repo').innerHTML = `<a href="${esc(s.repoUrl)}">Código-fonte</a>`;
+    fetch('/api/downloads').then((r) => r.json()).then((d) => document.querySelectorAll('.dli').forEach((el) => { const f = d.files[el.dataset.p]; el.textContent = f ? `${f.file} · ${(f.size / 1048576).toFixed(0)} MB` : 'Gerando a versão nova; tente em alguns minutos.'; })).catch(() => {}); if (s.repoUrl) $('repo').innerHTML = `<a href="${esc(s.repoUrl)}">Código-fonte</a>`;
   } catch (e) { $('stOnline').textContent = 'Servidor offline no momento'; }
 }
 if (RV && SP) { try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); }

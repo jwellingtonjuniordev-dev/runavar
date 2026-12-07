@@ -75,6 +75,41 @@ function start(opts = {}) {
   const readBody = (req, max = 4096) => new Promise((resolve, reject) => { let n = 0; const chunks = []; req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject); });
   const status = () => ({ ok: true, name: RV.GAME_NAME, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, storage: store.kind, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
 
+  // ------------------------------------------------------------ downloads dos instaladores
+  // /download/<plataforma>: entrega o arquivo da pasta local de downloads, se existir;
+  // senão redireciona direto para o arquivo da última Release do GitHub (o download começa sem abrir o GitHub).
+  const DL_DIR = opts.downloadsDir || process.env.RUNAVAR_DOWNLOADS || path.join(DATA, '..', 'downloads');
+  const PLATS = {
+    windows: { ext: '.msi', label: 'Windows (.msi)' },
+    mac: { ext: '.dmg', arch: /arm64|aarch64/i, label: 'macOS Apple Silicon (.dmg)' },
+    'mac-intel': { ext: '.dmg', arch: /x64|x86_64|intel/i, not: /arm64/i, label: 'macOS Intel (.dmg)' },
+    linux: { ext: '.AppImage', label: 'Linux (.AppImage)' },
+    deb: { ext: '.deb', label: 'Ubuntu/Debian (.deb)' },
+  };
+  const pick = (names, pl) => names.find((n) => n.toLowerCase().endsWith(pl.ext.toLowerCase()) && (!pl.arch || pl.arch.test(n)) && (!pl.not || !pl.not.test(n)))
+    || (pl.ext === '.dmg' ? names.find((n) => n.toLowerCase().endsWith('.dmg')) : undefined);
+  const localFiles = () => { try { return fs.readdirSync(DL_DIR).filter((n) => !n.startsWith('.')); } catch (e) { return []; } };
+  let relCache = { t: 0, assets: [], tag: '' };
+  async function releaseAssets() {
+    const m = /github\.com\/([^/]+)\/([^/#?]+)/.exec(RV.CONFIG.repoUrl || RV.CONFIG.downloadsUrl || ''); if (!m || typeof fetch !== 'function') return relCache;
+    if (Date.now() - relCache.t < (relCache.assets.length ? 600e3 : 120e3)) return relCache;
+    relCache.t = Date.now();
+    try {
+      const r = await fetch(`https://api.github.com/repos/${m[1]}/${m[2].replace(/\.git$/, '')}/releases/latest`, { headers: { 'user-agent': 'runavar-server', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+      if (r.ok) { const j = await r.json(); relCache = { t: Date.now(), tag: j.tag_name || '', assets: (j.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })) }; }
+    } catch (e) { log('downloads: não consegui consultar o GitHub', e.message); }
+    return relCache;
+  }
+  async function downloads() {
+    const local = localFiles(); const rel = await releaseAssets(); const out = {};
+    for (const [k, pl] of Object.entries(PLATS)) {
+      const ln = pick(local, pl); if (ln) { out[k] = { label: pl.label, file: ln, size: fs.statSync(path.join(DL_DIR, ln)).size, from: 'local' }; continue; }
+      const an = pick(rel.assets.map((a) => a.name), pl); if (an) { const a = rel.assets.find((x) => x.name === an); out[k] = { label: pl.label, file: an, size: a.size, url: a.url, from: 'github' }; }
+    }
+    return { version: rel.tag || RV.VERSION, files: out };
+  }
+  const dlMissing = (label) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runavar: download</title><body style="background:#14100c;color:#e8dcc0;font:16px system-ui;max-width:560px;margin:60px auto;padding:0 20px;line-height:1.5"><h1 style="color:#e0b850">Instalador ainda não disponível</h1><p>O instalador para <b>${label}</b> desta versão ainda está sendo gerado. Volte daqui a alguns minutos.</p><p>Enquanto isso, você pode jogar direto no navegador, sem instalar nada.</p><p><a style="color:#e0b850" href="/jogar">Jogar no navegador</a> · <a style="color:#e0b850" href="/">Voltar ao site</a></p></body>`;
+
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x'); const p = url.pathname;
@@ -82,6 +117,16 @@ function start(opts = {}) {
       if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return send(res, 200, gamePage(), 'text/html; charset=utf-8');
       if (req.method === 'GET' && p === '/core.js') return send(res, 200, coreJs(), 'text/javascript; charset=utf-8', { 'cache-control': 'public, max-age=300' });
       if (req.method === 'GET' && (p === '/status' || p === '/api/status')) return send(res, 200, status(), undefined, { 'access-control-allow-origin': '*' });
+      if (req.method === 'GET' && p === '/api/downloads') return send(res, 200, await downloads(), undefined, { 'access-control-allow-origin': '*' });
+      if (req.method === 'GET' && p.startsWith('/download/')) {
+        const k = decodeURIComponent(p.slice(10)).replace(/\/$/, ''); const pl = Object.prototype.hasOwnProperty.call(PLATS, k) ? PLATS[k] : null;
+        if (!pl) return send(res, 404, 'plataforma desconhecida', 'text/plain; charset=utf-8');
+        const ln = pick(localFiles(), pl);
+        if (ln) { const fp = path.join(DL_DIR, ln); const st = fs.statSync(fp); res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': st.size, 'content-disposition': `attachment; filename="${ln.replace(/"/g, '')}"`, 'x-content-type-options': 'nosniff' }); return fs.createReadStream(fp).pipe(res); }
+        const rel = await releaseAssets(); const an = pick(rel.assets.map((a) => a.name), pl);
+        if (an) { res.writeHead(302, { location: rel.assets.find((a) => a.name === an).url, 'cache-control': 'no-cache' }); return res.end(); }
+        return send(res, 404, dlMissing(pl.label), 'text/html; charset=utf-8');
+      }
       if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, tickMs: world.lastTickMs || 0 });
       if (req.method === 'GET' && p === '/api/ranking') {
         const by = url.searchParams.get('by') === 'pvp' ? 'pvp' : 'level'; const all = await allChars();

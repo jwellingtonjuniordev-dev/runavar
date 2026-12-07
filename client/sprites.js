@@ -24,6 +24,7 @@ class Buf {
   blend(x, y, c, a) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const o = this.d[y * this.w + x]; const [r1, g1, b1, a1] = unpack(o), [r2, g2, b2] = unpack(c); if (!a1) { this.d[y * this.w + x] = pack(r2, g2, b2, Math.round(a * 255)); return; } this.d[y * this.w + x] = pack(r1 + (r2 - r1) * a, g1 + (g2 - g1) * a, b1 + (b2 - b1) * a, a1); }
   // elipse sombreada (luz do noroeste)
   ell(cx, cy, rx, ry, hex, o = {}) {
+    if (typeof hex === 'number') hex = toHex(hex);
     cx = this.X(cx); cy = this.Y(cy); rx *= this.s; ry *= this.s; if (rx <= 0 || ry <= 0) return;
     const hi = shade(hex, 1.4), lt = shade(hex, 1.15), bs = C(hex), dk = shade(hex, 0.68), dd = shade(hex, 0.5);
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
@@ -34,6 +35,7 @@ class Buf {
     }
   }
   rect(x, y, w, h, hex, o = {}) {
+    if (typeof hex === 'number') hex = toHex(hex);
     const x0 = Math.round(this.X(x)), y0 = Math.round(this.Y(y)), x1 = Math.round(this.X(x + w)), y1 = Math.round(this.Y(y + h));
     const hi = shade(hex, 1.3), bs = C(hex), dk = shade(hex, 0.7);
     for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
@@ -47,6 +49,7 @@ class Buf {
     for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; for (let dy = 0; dy < ww; dy++) for (let dx = 0; dx < ww; dx++) a ? this.blend(x + dx - ww / 2 + 0.5, y + dy - ww / 2 + 0.5, c, a) : this.set(x + dx - ww / 2 + 0.5, y + dy - ww / 2 + 0.5, c); }
   }
   tri(ax, ay, bx, by, cx, cy, hex, o = {}) {
+    if (typeof hex === 'number') hex = toHex(hex);
     ax = this.X(ax); ay = this.Y(ay); bx = this.X(bx); by = this.Y(by); cx = this.X(cx); cy = this.Y(cy);
     const minx = Math.floor(Math.min(ax, bx, cx)), maxx = Math.ceil(Math.max(ax, bx, cx)), miny = Math.floor(Math.min(ay, by, cy)), maxy = Math.ceil(Math.max(ay, by, cy));
     const hi = shade(hex, 1.3), bs = C(hex), dk = shade(hex, 0.7); const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, sz = Math.max(maxx - minx, maxy - miny) / 2 || 1;
@@ -219,59 +222,180 @@ SP.flame = (f) => { if (flameCache[f]) return flameCache[f]; seed(500 + f); cons
 
 // ---------------------------------------------------------------- CRIATURAS
 // dir: 0 N, 1 L, 2 S, 3 O ; frame: 0 parado, 1/2 passos
+// ---------------------------------------------------------------- HUMANOIDES (v1.2)
+// Desenho em 32x32 com perspectiva de cima (3/4), cabeça grande, contorno escuro e roupas por estilo.
+// o.style: 'knight' | 'scout' | 'mage' | 'druid' (jogadores); NPCs e monstros usam os mesmos campos de antes.
+// dir: 0 N (costas), 1 L (perfil), 2 S (frente); o oeste é o leste espelhado. f: 0 parado, 1/2 passos.
+const INK = '#120a06';
 function humanoid(b, o, dir, f) {
   const sk = o.skin || '#d8a878', body = o.body || '#5a5a5a', legs = o.legs || '#4a3a2a', feet = o.feet || '#2a2018', head = o.head || '#5a3010';
-  const skel = o.skel; const side = dir === 1; const back = dir === 0;
+  const skel = o.skel, side = dir === 1, back = dir === 0, front = dir === 2;
+  const st = o.style || (o.robe ? 'robe' : ''); const robe = st === 'mage' || st === 'druid' || st === 'robe' || o.robe;
+  const robeC = o.robe || body;
+  const metal = o.metal || '#b4b8c4'; const trim = o.trim || '#e0b840';
   const step = f === 1 ? 1 : f === 2 ? -1 : 0;
-  // capa atrás
-  if (o.cape && !back) b.rect(9, 13, 14, 12, o.cape);
-  // pernas
-  if (o.robe) { b.rect(10, 20, 12, 9, o.robe); b.rect(9, 27, 14, 2, shade(o.robe, 0.7) && o.robe); }
-  else if (side) { b.rect(14 - step, 21, 4, 6 + Math.max(0, step), shade(legs, 0.8) && legs); b.rect(15 + step, 21, 4, 6 + Math.max(0, -step), legs); b.rect(14 - step, 27, 5, 2, feet); b.rect(15 + step, 27, 5, 2, feet); }
-  else { const lw = skel ? 2 : 4; b.rect(12, 21, lw, 6 + step, skel ? sk : legs); b.rect(16 + (skel ? 2 : 1), 21, lw, 6 - step, skel ? sk : legs); b.rect(12, 27 + step, 4, 2, feet); b.rect(17, 27 - step, 4, 2, feet); }
-  // tronco
-  if (side) b.rect(12, 13, 8, 9, body); else b.rect(11, 13, 11, 9, body);
-  if (skel) { for (let y = 14; y < 21; y += 2) b.line(side ? 13 : 12, y, side ? 19 : 20, y, '#2a2420'); b.line(16, 13, 16, 21, '#2a2420'); }
-  else b.line(side ? 12 : 11, 20, side ? 19 : 21, 20, shade(legs, 0.6));
-  // braços
-  const aw = skel ? 2 : 3;
-  if (side) { b.rect(14 + step, 14, aw, 7, skel ? sk : body); b.rect(14 + step, 20, 3, 2, sk); }
-  else { b.rect(8, 14 - (back ? 0 : step * 0.5), aw, 7, skel ? sk : body); b.rect(22, 14 + (back ? 0 : step * 0.5), aw, 7, skel ? sk : body); b.rect(8, 20 - step * 0.5, 3, 2, sk); b.rect(22, 20 + step * 0.5, 3, 2, sk); }
-  if (o.cape && back) b.rect(10, 13, 12, 13, o.cape);
-  // cabeça
-  const hx = side ? 17 : 16; b.ell(hx, 8.5, 5, 5, sk);
-  if (!back && !skel) { if (side) { b.px(19, 8, '#1a1010'); b.px(21, 9, shade(sk, 0.8)); } else { b.px(14, 9, '#1a1010'); b.px(18, 9, '#1a1010'); } }
-  if (skel && !back) { if (side) { b.px(19, 8, '#1a1010'); b.px(18, 8, '#1a1010'); } else { b.rect(13, 7, 2, 2, '#1a1010', { flat: 1 }); b.rect(17, 7, 2, 2, '#1a1010', { flat: 1 }); b.line(14, 11, 18, 11, '#3a3020'); } }
-  if (o.beard && !back) b.ell(hx + (side ? 2 : 0), 12, side ? 2.5 : 3.5, 2.4, head);
+  const bob = f ? 1 : 0; // o corpo sobe 1px no meio do passo
+  const T = 12 - bob; // topo do tronco
+  const belt = st === 'mage' ? '#3a2a5a' : st === 'druid' ? '#4a6a2a' : '#3a2412';
+
+  // ---------- atrás de tudo: capa, aljava (frente/perfil), cauda do chapéu
+  if (o.cape && !back) { if (side) { b.rect(9, T + 1, 6, 15 + bob, o.cape); b.line(9, T + 2, 9, T + 15, shade(o.cape, 0.6)); } else { b.rect(8, T + 1, 16, 15 + bob, o.cape); } }
+  if (st === 'scout' && !back) { const qx = side ? 10 : 21; b.rect(qx, T - 1, 3, 10, '#6a4422'); for (let i = 0; i < 3; i++) { b.px(qx + i, T - 3, '#e8e0d0'); b.px(qx + i, T - 2, '#a03020'); } }
+
+  // ---------- pernas / saia
+  if (robe) {
+    const y0 = T + 7, hem = 28;
+    b.rect(10, y0, 12, hem - y0, robeC); b.tri(10, y0, 10, hem, 7 - (side ? 0 : 0), hem, robeC); b.tri(22, y0, 22, hem, 25, hem, robeC);
+    b.rect(7, hem - 1, 18, 2, shade(robeC, 0.62)); b.line(8, hem - 2, 24, hem - 2, C(trim), 1);
+    if (!back) b.line(16, y0 + 1, 16, hem - 2, shade(robeC, 0.7));
+    // pés aparecendo
+    if (side) { b.rect(14 + step * 2, hem, 5, 2, feet); b.rect(13 - step * 2, hem, 4, 2, shade(feet, 0.8)); }
+    else { b.rect(11, hem + (step > 0 ? 0 : 1), 4, 2, feet); b.rect(17, hem + (step < 0 ? 0 : 1), 4, 2, feet); }
+  } else if (side) {
+    // perna de trás (mais escura) e da frente
+    const by = 21 - bob, fl = 15 + step * 2, bl = 14 - step * 2;
+    b.rect(bl, by, 4, 6, shade(legs, 0.72)); b.rect(bl - 1, 26, 6, 3, shade(feet, 0.75));
+    b.rect(fl, by, 4, 6, legs); b.rect(fl, 26, 6, 3, feet); b.px(fl + 5, 26, shade(feet, 1.35));
+    if (st === 'knight') { b.rect(fl, by + 1, 4, 2, metal); }
+  } else if (skel) {
+    b.rect(12, 21 - bob, 2, 6 + step, sk); b.rect(18, 21 - bob, 2, 6 - step, sk); b.rect(11, 27 + step, 4, 2, sk); b.rect(17, 27 - step, 4, 2, sk);
+  } else {
+    const by = 21 - bob;
+    b.rect(11, by, 5, 6 + step, legs); b.rect(16, by, 5, 6 - step, legs); b.line(16, by + 1, 16, 26, shade(legs, 0.55));
+    // botas
+    b.rect(10.5, 25 + step, 5.5, 4, feet); b.rect(16, 25 - step, 5.5, 4, feet);
+    b.line(11, 25 + step, 15, 25 + step, shade(feet, 1.35)); b.line(17, 25 - step, 21, 25 - step, shade(feet, 1.35));
+    if (st === 'knight') { b.rect(11, by + 1, 4, 2, metal); b.rect(17, by + 1, 4, 2, metal); }
+  }
+
+  // ---------- tronco
+  const tx = side ? 11 : 10, tw = side ? 10 : 12;
+  b.rect(tx, T, tw, 10, robe ? robeC : body);
+  if (skel) { for (let y = T + 2; y < T + 9; y += 2) b.line(tx + 1, y, tx + tw - 2, y, '#2a2420'); b.line(16, T, 16, T + 9, '#2a2420'); }
+  else if (st === 'knight') {
+    // peitoral metálico com sobreveste da cor do corpo
+    b.rect(tx + 1, T, tw - 2, 9, metal);
+    if (front) { b.rect(13, T + 2, 6, 8, body); b.line(13, T + 2, 13, T + 9, C(trim)); b.line(18, T + 2, 18, T + 9, C(trim)); b.px(15, T + 4, C(trim)); b.px(16, T + 4, C(trim)); b.px(15, T + 5, C(trim)); b.px(16, T + 5, C(trim)); }
+    else if (side) { b.rect(15, T + 2, 4, 8, body); b.line(15, T + 2, 15, T + 9, C(trim)); }
+    else { b.rect(12, T + 1, 8, 8, body); }
+    b.line(tx + 1, T + 7, tx + tw - 2, T + 7, shade(metal, 0.6));
+  } else if (st === 'scout') {
+    // gibão de couro com alça diagonal
+    if (!back) { b.line(tx + 1, T, tx + tw - 2, T + 8, '#4a2a12', 2); b.rect(tx + 1, T, tw - 2, 2, shade(body, 0.75)); }
+    else { b.line(tx + tw - 2, T, tx + 1, T + 8, '#4a2a12', 2); }
+  } else if (st === 'mage' || st === 'druid') {
+    if (!back) { b.line(16, T + 1, 16, T + 9, C(trim)); b.rect(13, T, 6, 2, C(trim)); b.rect(14, T, 4, 1, shade(robeC, 0.55)); }
+    if (st === 'druid' && !back) { b.line(tx, T + 2, tx + tw - 1, T + 8, '#5a8a2a', 2); b.px(tx + 3, T + 4, '#8ac840'); b.px(tx + 7, T + 6, '#8ac840'); }
+  }
+  // cinto
+  if (!skel) { b.rect(tx, T + 8, tw, 2, belt); if (front) { b.rect(15, T + 8, 2, 2, C(trim)); } if (st === 'scout' && front) { b.rect(19, T + 9, 3, 3, '#6a4422'); } }
+
+  // ---------- braços
+  const sleeve = robe ? robeC : body; const hand = st === 'knight' ? metal : sk;
+  if (side) {
+    const ax = 15 + step; b.rect(ax, T + 1, 3, 7, sleeve); if (robe) b.rect(ax - 1, T + 6, 5, 2, shade(sleeve, 0.8));
+    b.rect(ax, T + 8, 3, 2, hand);
+    if (st === 'knight') b.ell(16, T + 1.5, 3.2, 2.4, metal);
+  } else {
+    const la = back ? 0 : step, ra = back ? 0 : -step;
+    b.rect(7, T + 1 + la, 3, 7, skel ? sk : sleeve); b.rect(22, T + 1 + ra, 3, 7, skel ? sk : sleeve);
+    if (robe) { b.rect(6, T + 6 + la, 5, 2, shade(sleeve, 0.85)); b.rect(21, T + 6 + ra, 5, 2, shade(sleeve, 0.85)); }
+    b.rect(7, T + 8 + la, 3, 2, hand); b.rect(22, T + 8 + ra, 3, 2, hand);
+    if (st === 'knight') { b.ell(8.5, T + 1.5, 3.2, 2.6, metal); b.ell(23.5, T + 1.5, 3.2, 2.6, metal); b.px(8, T + 1, shade(metal, 1.4)); b.px(23, T + 1, shade(metal, 1.4)); }
+    if (st === 'scout') { b.rect(7, T + 6 + la, 3, 2, '#5a3a1a'); b.rect(22, T + 6 + ra, 3, 2, '#5a3a1a'); }
+  }
+  // capa por cima (vista de costas) e aljava nas costas
+  if (o.cape && back) { b.rect(9, T, 14, 16 + bob, o.cape); b.line(12, T + 3, 12, T + 15, shade(o.cape, 0.7)); b.line(19, T + 3, 19, T + 15, shade(o.cape, 0.7)); b.rect(9, T + 15 + bob, 14, 1, shade(o.cape, 0.6)); }
+  if (st === 'scout' && back) { b.line(12, T + 9, 20, T - 3, '#6a4422', 3); for (let i = 0; i < 3; i++) { b.px(19 + i, T - 4, '#e8e0d0'); b.px(19 + i, T - 3, '#a03020'); } }
+
+  // ---------- cabeça
+  const hx = side ? 17 : 16, hy = 7.5 - bob;
+  b.ell(hx, hy, 5.6, 5.4, sk);
+  const eyeY = Math.round(hy + 1);
+  const eyes = (col = INK) => { if (back) return; if (side) { b.px(hx + 3, eyeY, col); b.px(hx + 5, eyeY + 1, shade(sk, 0.75)); } else { b.px(hx - 3, eyeY, col); b.px(hx + 2, eyeY, col); b.px(hx - 3, eyeY - 1, shade(sk, 0.7)); b.px(hx + 2, eyeY - 1, shade(sk, 0.7)); b.px(hx, eyeY + 3, shade(sk, 0.72)); b.px(hx - 1, eyeY + 3, shade(sk, 0.72)); } };
+  if (!skel) eyes();
+  if (skel && !back) { if (side) { b.rect(hx + 2, eyeY - 1, 2, 2, INK, { flat: 1 }); } else { b.rect(hx - 4, eyeY - 1, 2, 2, INK, { flat: 1 }); b.rect(hx + 1, eyeY - 1, 2, 2, INK, { flat: 1 }); b.line(hx - 2, eyeY + 3, hx + 2, eyeY + 3, '#3a3020'); } }
+  if (o.beard && !back) { b.ell(hx + (side ? 2 : 0), hy + 4.5, side ? 2.6 : 4, 2.6, head); if (!side) b.px(hx, hy + 3, shade(sk, 0.6)); }
   const hk = o.hk;
   switch (hk) {
-    case 'hair': case 'circlet': b.ell(hx - (side ? 1 : 0), 6, 5.4, back ? 5.5 : 3.4, head); if (side) b.rect(hx - 5, 6, 3, 6, head); if (back) b.rect(hx - 5, 6, 10, 7, head); if (hk === 'circlet') b.line(hx - 5, 6, hx + 5, 6, '#e0c040'); break;
-    case 'helm': b.ell(hx, 6.5, 5.8, 4.6, head); if (!back) { b.rect(side ? hx + 1 : hx - 1, 7, 2, 5, head); } else b.rect(hx - 5, 6, 10, 6, head); break;
-    case 'hood': case 'witch': case 'wizard': b.ell(hx, 7.5, 6, 6, head); if (!back) b.ell(hx + (side ? 2 : 0), 9.5, side ? 2.5 : 3.6, 3.4, sk); if (!back && !side) { b.px(14, 9, '#1a1010'); b.px(18, 9, '#1a1010'); } if (!back && side) b.px(19, 9, '#1a1010');
-      if (hk === 'witch' || hk === 'wizard') { b.tri(hx - 7, 4, hx + 7, 4, hx + (side ? -3 : 1), -5, head); b.rect(hx - 7, 3, 14, 2, head); if (hk === 'wizard') b.px(hx, 0, '#e0c040'); } break;
-    case 'hat': b.rect(hx - 7, 4, 14, 2, head); b.ell(hx, 3, 4, 3, head); break;
-    case 'ears': b.tri(hx - 4, 7, hx - 9, 3, hx - 4, 10, sk); b.tri(hx + 4, 7, hx + 9, 3, hx + 4, 10, sk); break;
-    case 'horns': b.ell(hx, 6.5, 5.6, 4.4, head); b.tri(hx - 4, 4, hx - 9, -2, hx - 2, 4, '#e8e0c8'); b.tri(hx + 4, 4, hx + 9, -2, hx + 2, 4, '#e8e0c8'); break;
-    case 'bandana': b.ell(hx, 6, 5.4, 3.2, head); b.line(hx - 5, 7, hx - 8, 10, head, 2); break;
-    case 'turban': b.ell(hx, 5, 6, 4.2, head); b.px(hx, 3, '#e02040'); break;
-    case 'wrap': for (let y = 4; y < 14; y += 2) b.line(hx - 5, y, hx + 5, y + 1, shade(sk, 0.8)); if (!back) { b.px(14, 9, '#ffcc40'); b.px(18, 9, '#ffcc40'); } break;
-    case 'fin': b.tri(hx, 0, hx - 2, 8, hx + 2, 8, head); b.ell(hx, 6, 5, 3, head); break;
-    case 'feather': b.line(hx - 5, 6, hx + 5, 6, head, 2); b.line(hx + 3, 6, hx + 6, -2, '#e03020', 2); break;
-    case 'cobra': b.ell(hx, 6, 8, 6, head); if (!back) { b.ell(hx, 9, 4, 4, sk); b.px(14, 9, '#ffe040'); b.px(18, 9, '#ffe040'); } break;
-    case 'crown': b.rect(hx - 5, 2, 10, 4, '#e0b030'); b.px(hx - 4, 1, '#e0b030'); b.px(hx, 0, '#e0b030'); b.px(hx + 4, 1, '#e0b030'); b.px(hx, 3, '#e02040'); break;
-    case 'pharaoh': b.ell(hx, 6, 6, 5, head); b.rect(hx - 7, 6, 3, 8, head); b.rect(hx + 4, 6, 3, 8, head); for (let y = 6; y < 14; y += 2) { b.px(hx - 6, y, '#2a4a8a'); b.px(hx + 5, y, '#2a4a8a'); } break;
+    case 'hair': case 'circlet': {
+      // cabelo volumoso com franja e mechas laterais
+      b.ell(hx - (side ? 1 : 0), hy - 2.2, 6, back ? 5.6 : 3.8, head);
+      if (back) b.rect(hx - 6, hy - 2, 12, 6, head);
+      else if (side) { b.rect(hx - 6, hy - 2, 4, 8, head); b.px(hx + 4, hy - 1, head); }
+      else { b.rect(hx - 6, hy - 2, 2, 6, head); b.rect(hx + 4, hy - 2, 2, 6, head); b.px(hx - 2, hy - 0.5, head); b.px(hx + 1, hy - 0.5, head); }
+      if (hk === 'circlet') { b.line(hx - 5, hy - 2, hx + 5, hy - 2, C('#e8c040')); if (!back) b.px(hx + (side ? 4 : 0), hy - 2, '#80e0ff'); }
+      break; }
+    case 'helm': {
+      // elmo com protetor de nariz e penacho (cor da cabeça)
+      const mc = o.style === 'knight' ? metal : head;
+      b.ell(hx, hy - 2.6, 6.2, 4, mc);
+      if (back) b.rect(hx - 6, hy - 2, 12, 7, mc);
+      else if (side) { b.rect(hx - 6, hy - 2, 5, 7, mc); b.line(hx - 1, hy - 0.5, hx + 6, hy - 0.5, shade(mc, 0.55)); }
+      else { b.rect(hx - 6, hy - 1, 2, 6, mc); b.rect(hx + 4, hy - 1, 2, 6, mc); b.rect(hx - 0.5, hy - 1, 1, 3, mc); b.line(hx - 5, hy - 0.5, hx + 5, hy - 0.5, shade(mc, 0.55)); }
+      eyes();
+      if (o.style === 'knight') { b.ell(hx - (side ? 2 : 0), hy - 6.5, side ? 3.4 : 2, 2.2, head); if (side || back) b.line(hx - 2, hy - 6, hx - 6, hy - 1, C(head), 2); b.px(hx - 1, hy - 3, shade(metal, 1.5)); }
+      break; }
+    case 'hood': case 'witch': case 'wizard': {
+      if (hk === 'wizard' && o.style === 'mage') {
+        // chapéu de aba larga com ponta torta
+        if (!back) { b.ell(hx + (side ? 1 : 0), hy - 1.5, 5.6, 2.2, shade(sk, 0.55)); }
+        else b.ell(hx, hy - 1, 6, 5, '#7a5a3a');
+        b.ell(hx, hy - 2.5, 9.5, 2.4, head); b.tri(hx - 5, hy - 3, hx + 5, hy - 3, hx + (side ? -6 : 3), hy - 12, head);
+        b.line(hx - 5, hy - 4, hx + 5, hy - 4, C(trim)); b.px(hx + (side ? -5 : 3), hy - 11, C(trim));
+        if (!back) { b.rect(hx - 6, hy, 2, 6, '#7a5a3a'); if (!side) b.rect(hx + 4, hy, 2, 6, '#7a5a3a'); }
+        break; }
+      b.ell(hx, hy, 6.4, 6.2, head);
+      if (!back) { b.ell(hx + (side ? 2.2 : 0), hy + 1.8, side ? 2.6 : 3.8, 3.4, sk); b.line(hx - (side ? -1 : 3), hy - 1, hx + (side ? 5 : 3), hy - 1, shade(sk, 0.5)); }
+      if (back) b.tri(hx - 3, hy + 4, hx + 3, hy + 4, hx, hy + 9, head);
+      if (!back && !side) { b.px(hx - 2, hy + 2, INK); b.px(hx + 2, hy + 2, INK); }
+      if (!back && side) b.px(hx + 3, hy + 2, INK);
+      if (hk === 'witch' || hk === 'wizard') { b.ell(hx, hy - 3.5, 9, 2.2, head); b.tri(hx - 5, hy - 4, hx + 5, hy - 4, hx + (side ? -4 : 2), hy - 12, head); if (hk === 'wizard') b.px(hx + (side ? -4 : 2), hy - 11, C(trim)); }
+      break; }
+    case 'hat': b.ell(hx, hy - 3.5, 8.5, 2.2, head); b.ell(hx, hy - 5, 4.6, 3.2, head); b.line(hx - 4, hy - 4, hx + 4, hy - 4, C(trim)); break;
+    case 'ears': b.tri(hx - 4, hy, hx - 10, hy - 5, hx - 4, hy + 3, sk); b.tri(hx + 4, hy, hx + 10, hy - 5, hx + 4, hy + 3, sk); break;
+    case 'horns': b.ell(hx, hy - 1.5, 5.8, 4.4, head); b.tri(hx - 4, hy - 3, hx - 9, hy - 10, hx - 2, hy - 4, '#e8e0c8'); b.tri(hx + 4, hy - 3, hx + 9, hy - 10, hx + 2, hy - 4, '#e8e0c8'); break;
+    case 'bandana': b.ell(hx, hy - 2, 5.8, 3.4, head); b.line(hx - 5, hy - 1, hx - 9, hy + 3, C(head), 2); break;
+    case 'turban': b.ell(hx, hy - 3, 6.4, 4.4, head); b.line(hx - 5, hy - 3, hx + 5, hy - 5, shade(head, 0.7)); b.px(hx, hy - 5, '#e02040'); break;
+    case 'wrap': for (let y = hy - 4; y < hy + 6; y += 2) b.line(hx - 5, y, hx + 5, y + 1, shade(sk, 0.78)); if (!back) { b.px(hx - 2, eyeY, '#ffcc40'); b.px(hx + 2, eyeY, '#ffcc40'); } break;
+    case 'fin': b.tri(hx, hy - 9, hx - 2, hy, hx + 2, hy, head); b.ell(hx, hy - 2, 5.4, 3, head); break;
+    case 'feather': b.line(hx - 5, hy - 2, hx + 5, hy - 2, C(head), 2); b.line(hx + 3, hy - 2, hx + 6, hy - 10, '#e03020', 2); break;
+    case 'cobra': b.ell(hx, hy - 1.5, 8, 6, head); if (!back) { b.ell(hx, hy + 1.5, 4, 4, sk); b.px(hx - 2, eyeY, '#ffe040'); b.px(hx + 2, eyeY, '#ffe040'); } break;
+    case 'crown': b.rect(hx - 5, hy - 6, 10, 4, '#e0b030'); b.px(hx - 4, hy - 7, '#e0b030'); b.px(hx, hy - 8, '#e0b030'); b.px(hx + 4, hy - 7, '#e0b030'); b.px(hx, hy - 5, '#e02040'); break;
+    case 'pharaoh': b.ell(hx, hy - 2, 6.4, 5, head); b.rect(hx - 7, hy - 2, 3, 9, head); b.rect(hx + 4, hy - 2, 3, 9, head); for (let y = hy - 2; y < hy + 7; y += 2) { b.px(hx - 6, y, '#2a4a8a'); b.px(hx + 5, y, '#2a4a8a'); } break;
   }
-  if (o.crown && hk !== 'crown') { b.rect(hx - 4, 1, 8, 3, '#e0b030'); b.px(hx, 0, '#e0b030'); }
-  // arma
-  const wpn = o.wpn; if (wpn) {
-    let hx2, hy2; if (side) { hx2 = 16 + step; hy2 = 21; } else if (back) { hx2 = 23; hy2 = 21; } else { hx2 = 9; hy2 = 21; }
-    const up = side ? [5, -9] : [-2, -10];
-    if (wpn === 'sword') { b.line(hx2, hy2, hx2 + up[0], hy2 + up[1], '#d0d0d8', 2); b.line(hx2 - 2, hy2 - 1, hx2 + 2, hy2 - 1, '#8a6a30', 1); }
-    if (wpn === 'axe') { b.line(hx2, hy2 + 2, hx2 + up[0] * 0.8, hy2 + up[1], '#6a4a2a', 1); b.ell(hx2 + up[0] * 0.8 + (side ? 2 : -2), hy2 + up[1] + 2, 3, 3.5, '#a8a8b0'); }
-    if (wpn === 'club') { b.line(hx2, hy2 + 2, hx2 + up[0] * 0.8, hy2 + up[1] * 0.8, '#6a4a2a', 2); b.ell(hx2 + up[0] * 0.8, hy2 + up[1] * 0.8, 3, 3, '#7a7a80'); }
-    if (wpn === 'spear') { b.line(hx2, hy2 + 5, hx2 + up[0] * 1.3, hy2 + up[1] * 1.5, '#8a6a3a', 1); b.tri(hx2 + up[0] * 1.3 - 2, hy2 + up[1] * 1.5 + 1, hx2 + up[0] * 1.3 + 2, hy2 + up[1] * 1.5 + 1, hx2 + up[0] * 1.4, hy2 + up[1] * 1.5 - 4, '#c0c0c8'); }
-    if (wpn === 'staff') { const orb = o.orb || '#ff6020'; b.line(hx2, hy2 + 7, hx2, hy2 - 13, '#6a4a2a', 1.5); b.ell(hx2, hy2 - 14, 2.2, 2.2, orb); }
-    if (wpn === 'bow') { for (let t = -6; t <= 6; t++) b.px(hx2 + (side ? 2 : -1) - Math.round(Math.cos(t / 4) * 3) * (side ? -1 : 1), hy2 - 4 + t, '#8a5a2a'); b.line(hx2 + (side ? 2 : -1), hy2 - 10, hx2 + (side ? 2 : -1), hy2 + 2, '#e0d8c0'); }
+  if (o.crown && hk !== 'crown') { b.rect(hx - 4, hy - 7, 8, 3, '#e0b030'); b.px(hx, hy - 8, '#e0b030'); }
+
+  // ---------- escudo (guardião), na mão esquerda
+  if (o.shield && !back) {
+    const sc = o.shield;
+    if (front) { b.ell(24.5, T + 6, 4, 5, metal); b.ell(24.5, T + 6, 3, 4, sc); b.line(24.5, T + 3, 24.5, T + 9, C(trim)); b.line(22.5, T + 6, 26.5, T + 6, C(trim)); }
+    else if (side) { b.rect(11, T + 2, 2, 9, shade(metal, 0.8)); }
+  }
+  if (o.shield && back) { b.ell(16, T + 5, 4.5, 5, metal); b.ell(16, T + 5, 3.4, 4, o.shield); }
+
+  // ---------- arma
+  const wpn = o.wpn; if (!wpn) return;
+  let ax, ay; if (side) { ax = 16 + step; ay = T + 9; } else if (back) { ax = 23; ay = T + 9 + (back ? 0 : -step); } else { ax = 8; ay = T + 9 + step; }
+  const up = side ? [5, -11] : back ? [2, -11] : [-3, -12];
+  if (wpn === 'sword') {
+    const tx2 = ax + up[0], ty2 = ay + up[1];
+    b.line(ax, ay - 1, tx2, ty2, '#e4e6ee', 2); b.line(ax + (side ? 1 : 0), ay - 2, tx2 + (side ? 1 : 0), ty2 + 1, '#8a8e9a', 1);
+    b.line(ax - 2, ay - 1, ax + 2, ay - 1, C(trim), 1); b.px(ax, ay + 1, '#6a4422'); b.px(ax, ay + 2, C(trim));
+  }
+  if (wpn === 'axe') { b.line(ax, ay + 3, ax + up[0] * 0.8, ay + up[1], '#6a4422', 2); b.ell(ax + up[0] * 0.8 + (side ? 2.5 : -2.5), ay + up[1] + 2.5, 3.4, 4, '#b8bcc8'); }
+  if (wpn === 'club') { b.line(ax, ay + 3, ax + up[0] * 0.8, ay + up[1] * 0.8, '#6a4422', 2); b.ell(ax + up[0] * 0.8, ay + up[1] * 0.8, 3.2, 3.2, '#7a7a80'); }
+  if (wpn === 'spear') { b.line(ax, ay + 6, ax + up[0] * 1.2, ay + up[1] * 1.3, '#8a6a3a', 1); b.tri(ax + up[0] * 1.2 - 2, ay + up[1] * 1.3 + 1, ax + up[0] * 1.2 + 2, ay + up[1] * 1.3 + 1, ax + up[0] * 1.3, ay + up[1] * 1.3 - 4, '#d0d4dc'); }
+  if (wpn === 'staff') {
+    const orb = o.orb || '#ff6020'; const sx = side ? hx + 6 : ax;
+    b.line(sx, ay + 7, sx, ay - 18, '#5a3a1a', 2); b.line(sx, ay - 15, sx, ay - 17, C(trim), 2);
+    if (o.crystal) { b.tri(sx - 2, ay - 18, sx + 2, ay - 18, sx, ay - 24, orb); b.px(sx - 1, ay - 20, '#ffffff'); }
+    else { b.ell(sx, ay - 20, 2.8, 2.8, orb); b.px(sx - 1, ay - 21, '#ffffff'); }
+  }
+  if (wpn === 'bow') {
+    const bx = ax + (side ? 2 : -1), dirx = side ? 1 : -1;
+    for (let t = -8; t <= 8; t++) { const dx = Math.round(Math.cos(t / 5.5) * 3.5) * dirx; b.px(bx + dx, ay - 5 + t, '#8a5a2a'); b.px(bx + dx + dirx, ay - 5 + t, '#5a3a1a'); }
+    b.line(bx, ay - 13, bx, ay + 3, '#e8e0c8');
   }
 }
 function quad(b, o, dir, f) {
@@ -370,11 +494,13 @@ SP.monsterSize = (key) => { const md = RV.MONSTERS[key]; if (!md) return 32; con
 function lookSpec(look) {
   const [kind, a, b2] = look.split(':');
   if (kind === 'm') { const md = RV.MONSTERS[a]; return { t: md.spr.t, o: md.spr, size: SP.monsterSize(a), ghost: md.ghost }; }
-  if (kind === 'n') { const n = RV.NPCS[a]; return { t: 'hum', o: Object.assign({ wpn: null }, n.look), size: 32, ghost: n.ghost }; }
+  if (kind === 'n') { const n = RV.NPCS[a]; return { t: 'hum', o: Object.assign({ wpn: null }, n.look), size: 32, ghost: n.ghost, hum: 1 }; }
   // jogador p:voc:head,body,legs,feet
   const [h, bd, lg, ft] = b2.split(','); const v = RV.VOCATIONS[a] || RV.VOCATIONS.guardiao;
-  const wpn = { guardiao: 'sword', batedor: 'bow', arcanista: 'staff', ritualista: 'staff' }[a]; const orb = a === 'ritualista' ? '#80d8ff' : '#ff6020';
-  return { t: 'hum', o: { skin: '#e0b088', hk: v.head === 'helm' ? 'helm' : v.head, head: h, body: bd, legs: lg, feet: ft, wpn, orb, cape: a === 'guardiao' ? SP.shadeHex(bd, 0.7) : null }, size: 32 };
+  const wpn = { guardiao: 'sword', batedor: 'bow', arcanista: 'staff', ritualista: 'staff' }[a]; const orb = a === 'ritualista' ? '#80e8ff' : '#ff6020';
+  const style = { guardiao: 'knight', batedor: 'scout', arcanista: 'mage', ritualista: 'druid' }[a] || 'knight';
+  return { t: 'hum', o: { skin: '#e8b890', style, hk: v.head, head: h, body: bd, legs: lg, feet: ft, wpn, orb, crystal: a === 'ritualista', robe: style === 'mage' || style === 'druid' ? bd : null,
+    cape: a === 'guardiao' ? SP.shadeHex(bd, 0.62) : a === 'arcanista' ? SP.shadeHex(lg, 0.8) : null, shield: a === 'guardiao' ? SP.shadeHex(bd, 0.85) : null }, size: 32, hum: 1 };
 }
 SP.creature = (look, dir, frame) => {
   const key = look + '|' + dir + '|' + frame; if (creatureCache[key]) return creatureCache[key];
@@ -385,7 +511,7 @@ SP.creature = (look, dir, frame) => {
   else if (dir === 3) { fn(b, o, 1, frame); b.flipX(); }
   else fn(b, o, dir, frame);
   if (spec.o.small) { const nb = new Buf(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const sx = Math.floor((x - S * 0.15) / 0.8), sy = Math.floor((y - S * 0.2) / 0.8); nb.d[y * S + x] = b.get(sx, sy); } b.d = nb.d; }
-  b.grain(0.08, 0.08); b.outline(0.28); if (spec.ghost) b.alpha(0.78);
+  b.grain(0.08, 0.08); b.outline(spec.t === 'hum' || spec.t === 'skel' ? 0.12 : 0.28); if (spec.ghost) b.alpha(0.78);
   return (creatureCache[key] = b.canvas());
 };
 SP.creatureSize = (look) => lookSpec(look).size;

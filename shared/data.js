@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.1.0';
+RV.VERSION = '1.2.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -27,28 +27,28 @@ RV.expForLevel = (L) => Math.floor((50 / 3) * (L * L * L - 6 * L * L + 17 * L - 
 // p = prioridade de borda (chão de maior prioridade "invade" o vizinho), s = velocidade do chão
 RV.GROUNDS = [
   null,
-  { k: 'grass',   s: 150, p: 5,  c: ['#3f7a2a', '#336823', '#4d8c33', '#5a9a3c'] },        // 1
-  { k: 'dirt',    s: 140, p: 3,  c: ['#7a5a35', '#6a4d2c', '#876642', '#5c4226'] },        // 2
-  { k: 'road',    s: 100, p: 8,  c: ['#8f8a7c', '#7b766a', '#a29d8e', '#5f5b51'], pat: 'cobble' }, // 3
-  { k: 'sand',    s: 170, p: 4,  c: ['#d6c08a', '#c7ae74', '#e3cf9c', '#b39a63'] },        // 4
+  { k: 'grass',   s: 110, p: 5,  c: ['#3f7a2a', '#336823', '#4d8c33', '#5a9a3c'] },        // 1
+  { k: 'dirt',    s: 105, p: 3,  c: ['#7a5a35', '#6a4d2c', '#876642', '#5c4226'] },        // 2
+  { k: 'road',    s: 90, p: 8,  c: ['#8f8a7c', '#7b766a', '#a29d8e', '#5f5b51'], pat: 'cobble' }, // 3
+  { k: 'sand',    s: 120, p: 4,  c: ['#d6c08a', '#c7ae74', '#e3cf9c', '#b39a63'] },        // 4
   { k: 'water',   s: 0,   p: 1,  c: ['#2a5d9e', '#234f88', '#3a72b5', '#1b3f70'], block: 1, anim: 1, pat: 'water' }, // 5
-  { k: 'wood',    s: 110, p: 9,  c: ['#8a5a2b', '#744a22', '#9c6a36', '#5a3818'], pat: 'planks' }, // 6
-  { k: 'stone',   s: 110, p: 9,  c: ['#7d7d78', '#6a6a66', '#8e8e88', '#55554f'], pat: 'tiles' },  // 7
-  { k: 'marble',  s: 110, p: 10, c: ['#d8d4cc', '#c4c0b6', '#ebe7df', '#a9a49a'], pat: 'tiles' },  // 8
-  { k: 'snow',    s: 180, p: 6,  c: ['#eef3f7', '#dde6ee', '#ffffff', '#c3cfdb'] },        // 9
-  { k: 'ice',     s: 120, p: 7,  c: ['#a8d4ec', '#93c3df', '#c3e4f5', '#7fb0cf'], pat: 'ice' },    // 10
-  { k: 'swamp',   s: 210, p: 2,  c: ['#4a5a2a', '#3c4a22', '#566834', '#2e3a1a'], pat: 'swamp' },  // 11
-  { k: 'cave',    s: 130, p: 4,  c: ['#5e5348', '#51473d', '#6b6054', '#433a31'] },        // 12
+  { k: 'wood',    s: 95, p: 9,  c: ['#8a5a2b', '#744a22', '#9c6a36', '#5a3818'], pat: 'planks' }, // 6
+  { k: 'stone',   s: 95, p: 9,  c: ['#7d7d78', '#6a6a66', '#8e8e88', '#55554f'], pat: 'tiles' },  // 7
+  { k: 'marble',  s: 95, p: 10, c: ['#d8d4cc', '#c4c0b6', '#ebe7df', '#a9a49a'], pat: 'tiles' },  // 8
+  { k: 'snow',    s: 130, p: 6,  c: ['#eef3f7', '#dde6ee', '#ffffff', '#c3cfdb'] },        // 9
+  { k: 'ice',     s: 100, p: 7,  c: ['#a8d4ec', '#93c3df', '#c3e4f5', '#7fb0cf'], pat: 'ice' },    // 10
+  { k: 'swamp',   s: 150, p: 2,  c: ['#4a5a2a', '#3c4a22', '#566834', '#2e3a1a'], pat: 'swamp' },  // 11
+  { k: 'cave',    s: 105, p: 4,  c: ['#5e5348', '#51473d', '#6b6054', '#433a31'] },        // 12
   { k: 'lava',    s: 0,   p: 1,  c: ['#d24a12', '#a83208', '#f07a1e', '#ffcc44'], block: 1, anim: 1, pat: 'lava' }, // 13
-  { k: 'ash',     s: 150, p: 3,  c: ['#4a4644', '#3e3a38', '#57524f', '#2f2c2a'] },        // 14
-  { k: 'crystal', s: 120, p: 8,  c: ['#5b4b8a', '#4b3d75', '#6d5ca0', '#8f7fd0'], pat: 'tiles' },  // 15
-  { k: 'jungle',  s: 160, p: 5,  c: ['#2c6a2a', '#235a22', '#367a33', '#1a4a1a'] },        // 16
-  { k: 'mud',     s: 190, p: 2,  c: ['#5a4630', '#4b3a27', '#665139', '#3c2e1f'] },        // 17
-  { k: 'darkstone',s:110, p: 9,  c: ['#3a3640', '#302c36', '#45414c', '#24212a'], pat: 'tiles' }, // 18
-  { k: 'moon',    s: 150, p: 5,  c: ['#2d4a5a', '#243e4c', '#365868', '#4d7a8a'] },        // 19
+  { k: 'ash',     s: 110, p: 3,  c: ['#4a4644', '#3e3a38', '#57524f', '#2f2c2a'] },        // 14
+  { k: 'crystal', s: 100, p: 8,  c: ['#5b4b8a', '#4b3d75', '#6d5ca0', '#8f7fd0'], pat: 'tiles' },  // 15
+  { k: 'jungle',  s: 120, p: 5,  c: ['#2c6a2a', '#235a22', '#367a33', '#1a4a1a'] },        // 16
+  { k: 'mud',     s: 140, p: 2,  c: ['#5a4630', '#4b3a27', '#665139', '#3c2e1f'] },        // 17
+  { k: 'darkstone',s:95, p: 9,  c: ['#3a3640', '#302c36', '#45414c', '#24212a'], pat: 'tiles' }, // 18
+  { k: 'moon',    s: 110, p: 5,  c: ['#2d4a5a', '#243e4c', '#365868', '#4d7a8a'] },        // 19
   { k: 'deepwater',s:0,   p: 0,  c: ['#1c4680', '#173b6c', '#24539a', '#102c55'], block: 1, anim: 1, pat: 'water' }, // 20
-  { k: 'sandstone',s:110, p: 9,  c: ['#c9a46a', '#b8925a', '#d8b47c', '#9c7a46'], pat: 'tiles' }, // 21
-  { k: 'void',    s: 140, p: 9,  c: ['#1e1428', '#170f20', '#281b35', '#4a2a6a'], pat: 'tiles' }, // 22
+  { k: 'sandstone',s:95, p: 9,  c: ['#c9a46a', '#b8925a', '#d8b47c', '#9c7a46'], pat: 'tiles' }, // 21
+  { k: 'void',    s: 105, p: 9,  c: ['#1e1428', '#170f20', '#281b35', '#4a2a6a'], pat: 'tiles' }, // 22
 ];
 RV.G = {}; RV.GROUNDS.forEach((g, i) => { if (g) RV.G[g.k] = i; });
 
@@ -405,6 +405,17 @@ RV.LINKS = [
 ];
 
 // ---------------------------------------------------------------- NARRATIVA (exibida no jogo)
+// ---------------------------------------------------------------- GUIA DO NOVO JOGADOR (jogo e site)
+RV.GUIDE = [
+  { t: 'Bem-vindo a Runavar', d: 'Você é um Marcado: alguém que sobreviveu ao Eclipse e pode ser trazido de volta pelos templos. Seu objetivo é ficar mais forte, completar as missões do Ancião Teodric e sobreviver aos outros jogadores.' },
+  { t: 'Andar', d: 'Use as setas do teclado ou clique no chão para andar. A seta dourada na tela aponta para a próxima missão; o botão "Viajar até lá" leva você sozinho até o destino, mesmo em outro mapa.' },
+  { t: 'Lutar e pegar o saque', d: 'Fora das cidades, seu personagem ataca sozinho o monstro mais próximo e o saque vai direto para a mochila. Para escolher outro alvo, clique no monstro. Para parar de atacar por alguns segundos, aperte Esc.' },
+  { t: 'Cuidar da vida', d: 'Fique de olho na barra vermelha (vida) e na azul (mana). Beba poções clicando nelas na mochila ou use F1–F12. Diga "sana" no chat para se curar. Comer pão faz a vida voltar mais rápido. Na cidade (chão verde) ninguém pode atacar você.' },
+  { t: 'Subir de nível', d: 'Cada nível dá 2 pontos de atributo. Abra "Habilidades" e clique em + para escolher: Vigor (vida), Espírito (mana), Força, Destreza ou Foco (dano).' },
+  { t: 'Conversar com NPCs', d: 'Chegue perto de um NPC e diga "oi" no chat. Depois use as palavras que ele mostrar: "missão", "tarefa", "trocar" (comprar e vender) e "tchau". Comece pelo Ancião Teodric, no templo.' },
+  { t: 'Outros jogadores (PvP)', d: 'A partir do nível 8 é possível lutar contra outros jogadores. Com o modo Seguro ligado você não ataca inocentes por engano. Quem mata inocentes ganha Marca Branca e depois Marca Rubra, e perde tudo ao morrer.' },
+];
+
 RV.INTRO = [
   'Há mil anos, sete deuses esquecidos forjaram a Coroa de Cinza para manter Runavar inteira.',
   "Quando o Devorador do Eclipse, Nhal'Zur, abriu os olhos, o Rei Aldric quebrou a Coroa em sete fragmentos e selou a fera com a própria vida.",

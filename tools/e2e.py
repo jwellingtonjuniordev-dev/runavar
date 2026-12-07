@@ -15,7 +15,7 @@ async def main():
         await site.click('#vocs button >> nth=2'); await site.click('#regBtn'); await site.wait_for_selector('#regMsg.ok', timeout=5000)
         g = await b.new_page(viewport={'width': 1280, 'height': 800}); g.on('pageerror', lambda e: errs.append('jogo: ' + str(e)))
         g.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
-        await g.goto(BASE + '/jogar'); await g.wait_for_timeout(800)
+        await g.goto(BASE + '/jogar'); await g.evaluate("localStorage.setItem('rv_guiaVisto', '1')"); await g.wait_for_timeout(800)
         await g.fill('#lName', 'Testador Final'); await g.fill('#lPass', 'segredo123'); await g.click('#loginFoot button:has-text("Entrar")'); await g.wait_for_selector('#game.on', timeout=8000)
         ids = await g.evaluate('RV.MAPS.map(m => m.id)')
         for i, mid in enumerate(ids):

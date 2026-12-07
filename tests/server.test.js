@@ -79,3 +79,13 @@ test('limite de cadastros por IP', async () => {
   const codes = []; for (const n of ['Limite Um', 'Limite Dois', 'Limite Tres']) codes.push((await post('/api/register', { name: n, pass: 'segredo1' })).status);
   assert.deepEqual(codes, [201, 201, 429]);
 });
+
+test('downloads: arquivo local é entregue direto; plataforma inválida dá 404', async () => {
+  const dir = path.join(tmp, '..', 'downloads'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'Runavar-linux-x86_64.AppImage'), 'APPIMAGE');
+  try {
+    const r = await fetch(base + '/download/linux'); assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition'), /attachment/); assert.equal(await r.text(), 'APPIMAGE');
+    assert.equal((await fetch(base + '/download/__proto__')).status, 404);
+    const d = await (await fetch(base + '/api/downloads')).json(); assert.equal(d.files.linux.from, 'local');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

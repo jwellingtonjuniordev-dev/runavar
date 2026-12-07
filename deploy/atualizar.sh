@@ -9,5 +9,7 @@ rsync -a --delete --exclude .git --exclude node_modules --exclude data --exclude
 ( cd /opt/runavar/app && node build.js )
 chown -R runavar:runavar /opt/runavar/app
 systemctl restart runavar
+# instaladores (opcional; se falhar, o site redireciona para o GitHub)
+bash "$ORIGEM/deploy/baixar-instaladores.sh" || true
 sleep 2 && systemctl --no-pager --lines=3 status runavar
 echo "Atualizado."

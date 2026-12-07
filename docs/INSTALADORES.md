@@ -57,6 +57,25 @@ Os instaladores **não têm assinatura digital** (certificados de assinatura sã
 
 Para remover os avisos é preciso assinar: certificado de assinatura de código no Windows e conta Apple Developer (US$ 99/ano) com notarização no macOS. O electron-builder já suporta os dois; basta configurar os segredos `CSC_LINK`/`CSC_KEY_PASSWORD` (Windows) e `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` (macOS) e remover `"identity": null` de `desktop/package.json`.
 
+## Como os botões de download do site funcionam
+
+Os instaladores têm nomes fixos (`Runavar-windows-x64.msi`, `Runavar-mac-arm64.dmg`, `Runavar-mac-x64.dmg`, `Runavar-linux-*.AppImage`, `Runavar-linux-*.deb`). O site aponta para rotas do próprio servidor:
+
+| Rota | Entrega |
+|---|---|
+| `/download/windows` | .msi |
+| `/download/mac` | .dmg Apple Silicon |
+| `/download/mac-intel` | .dmg Intel |
+| `/download/linux` | .AppImage |
+| `/download/deb` | .deb |
+| `/api/downloads` | lista em JSON (nome, tamanho, origem) |
+
+1. Se existir o arquivo em `/opt/runavar/downloads` (ou na pasta de `RUNAVAR_DOWNLOADS`), o servidor entrega o arquivo ele mesmo.
+2. Senão, consulta a última Release do repositório (`repoUrl` no `config.json`, cache de 10 minutos) e redireciona direto para o arquivo: o download começa sem abrir a página do GitHub.
+3. Se ainda não houver Release, mostra uma página explicando que o instalador está sendo gerado, com link para jogar no navegador.
+
+Para copiar os instaladores para o seu servidor: `sudo bash deploy/baixar-instaladores.sh` (o `atualizar.sh` já faz isso).
+
 ## Repositório privado e downloads
 
 Enquanto o repositório for **privado**, os arquivos das Releases só podem ser baixados por quem tem acesso a ele. Também, em repositório privado, o GitHub Actions consome a cota mensal (as máquinas macOS gastam 10 vezes mais rápido). Duas saídas:
@@ -64,4 +83,4 @@ Enquanto o repositório for **privado**, os arquivos das Releases só podem ser 
 1. **Tornar o repositório público** (Settings → General → Change visibility). Actions fica grátis e ilimitado e os links de download do site funcionam para todos.
 2. Manter privado e hospedar os instaladores em outro lugar (por exemplo, enviar os arquivos para o próprio VPS e mudar `downloadsUrl` no `config.json` do servidor).
 
-O site de cadastro usa `downloadsUrl` da configuração do servidor para montar os botões de download.
+`downloadsUrl` continua aceito como página de releases, mas os botões usam as rotas `/download/...` acima.

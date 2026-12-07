@@ -1,7 +1,7 @@
 {
   "name": "runavar",
   "productName": "Runavar",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Runavar: A Marca da Cinza. MMORPG 2D PvP online.",
   "main": "main.js",
   "homepage": "https://github.com/jwellingtonjuniordev-dev/runavar",
@@ -25,7 +25,7 @@
     "appId": "io.github.jwellingtonjuniordev.runavar",
     "productName": "Runavar",
     "copyright": "Runavar",
-    "artifactName": "Runavar-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Runavar-${os}-${arch}.${ext}",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -38,15 +38,46 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": "../dist", "to": "runavar/dist" },
-      { "from": "../shared", "to": "runavar/shared" },
-      { "from": "../site", "to": "runavar/site" },
-      { "from": "../server", "to": "runavar/server", "filter": ["server.js", "store.js", "config.json"] },
-      { "from": "../client", "to": "runavar/client", "filter": ["sprites.js"] }
+      {
+        "from": "../dist",
+        "to": "runavar/dist"
+      },
+      {
+        "from": "../shared",
+        "to": "runavar/shared"
+      },
+      {
+        "from": "../site",
+        "to": "runavar/site"
+      },
+      {
+        "from": "../server",
+        "to": "runavar/server",
+        "filter": [
+          "server.js",
+          "store.js",
+          "config.json"
+        ]
+      },
+      {
+        "from": "../client",
+        "to": "runavar/client",
+        "filter": [
+          "sprites.js"
+        ]
+      }
     ],
     "win": {
       "icon": "build/icon.png",
-      "target": [{ "target": "msi", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "msi",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Runavar-windows-x64.${ext}"
     },
     "msi": {
       "oneClick": false,
@@ -62,7 +93,16 @@
       "icon": "build/icon.png",
       "category": "public.app-category.role-playing-games",
       "identity": null,
-      "target": [{ "target": "dmg", "arch": ["x64", "arm64"] }]
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Runavar-mac-${arch}.${ext}"
     },
     "dmg": {
       "title": "Runavar ${version}"
@@ -73,9 +113,20 @@
       "synopsis": "MMORPG 2D PvP online",
       "maintainer": "Runavar <runavar@users.noreply.github.com>",
       "target": [
-        { "target": "AppImage", "arch": ["x64"] },
-        { "target": "deb", "arch": ["x64"] }
-      ]
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Runavar-linux-${arch}.${ext}"
     }
   }
 }

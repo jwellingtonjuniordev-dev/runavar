@@ -14,12 +14,15 @@ RV.CONFIG = {
   lootLockMs: 10e3, corpseMs: 3 * 60e3,
   expRate: 1, lootRate: 1,
   attackMs: 2000,
+  autoAttack: true,          // nas zonas de caça o personagem escolhe sozinho o monstro mais próximo
+  autoAttackRange: 5,
+  forceAutoloot: true,       // o saque vai sempre direto para a mochila
 };
 
 const DX = [0, 1, 0, -1, 1, 1, -1, -1], DY = [-1, 0, 1, 0, -1, 1, 1, -1];
 const FACE = [0, 1, 2, 3, 1, 1, 3, 3];
 RV.DX = DX; RV.DY = DY; RV.FACE = FACE;
-RV.stepTime = (groundSpeed, speed, diag) => Math.max(80, Math.floor((1000 * groundSpeed) / Math.max(40, speed)) * (diag ? 2 : 1));
+RV.stepTime = (groundSpeed, speed, diag) => Math.max(80, Math.floor(((1000 * groundSpeed) / Math.max(40, speed)) * (diag ? 1.5 : 1)));
 const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined); RV.own = own;
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -87,7 +90,7 @@ class World {
     [x, y] = this.findFree(m, x, y);
     const p = this.addEnt(Object.assign({}, save, { kind: 'player', key: 'p', map: m, x, y, send, outbox: [], dirty: { inv: 1, stats: 1 }, aggr: new Map(), dmgBy: new Map(),
       pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, gcd: 0, potCd: 0, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
-    if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined) p.autoloot = true; p.points = p.points || 0;
+    if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined || RV.CONFIG.forceAutoloot) p.autoloot = true; p.points = p.points || 0;
     p.skills = p.skills || newSkills(); p.quests = p.quests || { main: 0, frags: {}, task: null, chests: {} }; p.depot = p.depot || []; p.frags = p.frags || [];
     this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
     this.players.set(p.id, p);
@@ -115,7 +118,7 @@ class World {
     let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {};
     for (const s in p.eq) { const it = p.eq[s] && RV.ITEMS[p.eq[s].k]; if (!it) continue; arm += it.arm || 0; if (s === 'lhand') def += it.def || 0; speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
     p.arm = arm; p.def = def; p.bonusMl = mlv; p.hpR = hpR; p.mpR = mpR; p.res = res;
-    p.speed = Math.floor((220 + 2 * (p.level - 1) + speed) * (p.hasteUntil > this.now ? 1.35 : 1));
+    p.speed = Math.floor((260 + 2 * (p.level - 1) + speed) * (p.hasteUntil > this.now ? 1.35 : 1));
   }
   // ------------------------------------------------------------ comunicação
   sendTo(p, o) { if (p.send) p.send(o); }
@@ -132,9 +135,9 @@ class World {
     if (!p || !this.ents.has(p.id) || p.dead) return;
     const now = this.now;
     switch (m.t) {
-      case 'move': this.tryMove(p, m.d | 0, m.s | 0); break;
+      case 'move': p.manualUntil = now + 1200; this.tryMove(p, m.d | 0, m.s | 0); break;
       case 'turn': p.dir = (m.d | 0) & 3; break;
-      case 'attack': this.setTarget(p, m.id | 0); break;
+      case 'attack': if (!(m.id | 0)) p.autoOffUntil = now + 4000; p.autoT = 0; this.setTarget(p, m.id | 0); break;
       case 'say': this.onSay(p, String(m.text || '').slice(0, 200), m.ch, m.to); break;
       case 'useInv': this.useInv(p, m.i | 0); break;
       case 'useEq': this.unequip(p, String(m.slot)); break;
@@ -149,7 +152,7 @@ class World {
       case 'sell': this.sell(p, String(m.k), Math.max(1, Math.min(100, m.n | 0))); break;
       case 'secure': p.secure = !!m.v; break;
       case 'attr': { const k = String(m.k); if (!own(RV.ATTRS, k) || p.points <= 0) break; p.attrs[k]++; p.points--; this.recalc(p); p.dirty.stats = 1; this.msg(p, 'log', `${RV.ATTRS[k].name} aumentou para ${p.attrs[k]}. Pontos restantes: ${p.points}.`); break; }
-      case 'autoloot': p.autoloot = !!m.v; this.msg(p, 'log', p.autoloot ? 'Coleta automática ligada: o saque dos monstros que você derrotar vai direto para a mochila.' : 'Coleta automática desligada: abra os corpos para pegar os itens.'); break;
+      case 'autoloot': p.autoloot = RV.CONFIG.forceAutoloot ? true : !!m.v; this.msg(p, 'log', p.autoloot ? 'Coleta automática ligada: o saque dos monstros que você derrotar vai direto para a mochila.' : 'Coleta automática desligada: abra os corpos para pegar os itens.'); break;
       case 'mode': p.mode = [0, 1, 2].includes(m.v) ? m.v : 1; break;
       case 'chase': p.chase = !!m.v; break;
       case 'logout': if (p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode sair logo após lutar contra um Marcado. Aguarde o bloqueio de combate acabar.'); break; } this.sendTo(p, { t: 'bye' }); this.removePlayer(p, true); break;
@@ -687,12 +690,25 @@ class World {
       if (p.hp < p.maxHp) { p.hp = Math.min(p.maxHp, p.hp + (v.regenHp + p.hpR) * fed * inPZ); p.dirty.stats = 1; }
       if (p.mp < p.maxMp) { p.mp = Math.min(p.maxMp, p.mp + (v.regenMp + p.mpR) * fed * inPZ * 2); p.dirty.stats = 1; } }
     const t = p.target && this.ents.get(p.target);
-    if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); }
+    if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
+    else if (!p.target) this.autoTarget(p);
     else if (t) {
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
-      if (p.chase && cheb(p, t) > 1 && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
+      const auto = p.autoT === t.id && !(p.manualUntil > now);
+      if ((p.chase || auto) && cheb(p, t) > this.reachOf(p) && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
       if (now >= p.nextAttack) { if (this.playerAttack(p, t)) p.nextAttack = now + RV.CONFIG.attackMs; else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     }
+  }
+  // alcance do ataque básico (1 = corpo a corpo)
+  reachOf(p) { const w = p.eq.rhand && RV.ITEMS[p.eq.rhand.k]; if (!w) return 1; if (w.wk === 'dist') return Math.min(4, w.range || 4); if (w.wk === 'wand') return Math.min(4, w.range || 4); return 1; }
+  isFarmZone(mi) { const d = this.maps[mi].def; return d.kind !== 'town' && d.kind !== 'arena'; }
+  // ataque automático: nas zonas de caça, sem alvo, escolhe o monstro mais próximo
+  autoTarget(p) {
+    const now = this.now; if (!RV.CONFIG.autoAttack || now < (p.nextAuto || 0) || p.autoOffUntil > now) return; p.nextAuto = now + 400;
+    const m = this.maps[p.map]; if (!this.isFarmZone(p.map) || m.isPZ(p.x, p.y)) return;
+    let best = null, bd = RV.CONFIG.autoAttackRange + 1;
+    for (const e of this.ents.values()) { if (e.kind !== 'mon' || e.dead || e.map !== p.map) continue; const d = cheb(p, e); if (d < bd && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)) { bd = d; best = e; } }
+    if (!best) return; p.target = best.id; p.autoT = best.id; p.nextAttack = Math.max(p.nextAttack || 0, now + 200); this.sendTo(p, { t: 'target', id: best.id });
   }
   flush(p) {
     if (!p.send) { p.outbox.length = 0; return; }

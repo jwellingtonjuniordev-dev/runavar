@@ -43,7 +43,15 @@ Yara das Runas devolve todos os pontos por nível × 100 moedas (diga `redistrib
 
 ## Saque
 
-Com a **coleta automática** (padrão), o saque dos monstros que você derrota vai direto para a mochila, com uma mensagem no chat. Se a mochila encher, o resto fica no corpo, que brilha enquanto tiver itens. Desligue em Opções para abrir os corpos manualmente. O autor da morte tem 10 segundos de prioridade sobre o corpo.
+A **coleta automática** fica sempre ligada: o saque dos monstros que você derrota vai direto para a mochila, com uma mensagem no chat. Se a mochila encher, o resto fica no corpo, que brilha enquanto tiver itens. O autor da morte tem 10 segundos de prioridade sobre o corpo. (Para desligar no servidor: `forceAutoloot: false` no `config.json`.)
+
+## Ataque automático
+
+Nas zonas de caça (tudo que não é cidade nem arena), quando você está sem alvo o personagem escolhe sozinho o monstro mais próximo a até 5 quadrados e com linha de visão, e se aproxima até o alcance da arma. Nunca escolhe jogadores. Clicar em outro monstro troca o alvo; Esc pausa por 4 segundos; andar com as setas pausa a perseguição. Configurável no servidor com `autoAttack` e `autoAttackRange`.
+
+## Velocidade
+
+O tempo de cada passo é `velocidade do chão × 1000 / velocidade do personagem` (diagonal ×1,5). A velocidade base é 260 + 2 por nível. Grama 110, areia 120, neve 130, lama 140, pântano 150, estradas e pisos 90–95: na grama, no nível 1, um passo leva cerca de 0,42 s.
 
 ## PvP e Marcas
 

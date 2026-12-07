@@ -93,7 +93,7 @@ $('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.g
 function onMsg(m) {
   switch (m.t) {
     case 'loginErr': $('loginErr').textContent = m.msg; break;
-    case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); break;
+    case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (!store.get('guiaVisto') && !$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
     case 'map': loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
     case 'inv': S.inv = m; renderInv(); break;
@@ -440,7 +440,15 @@ function showModal(title, html, btns) { $('mTitle').textContent = title; $('mBod
 function closeModal() { $('modalBg').classList.remove('on'); setTimeout(() => $('chatInput').focus(), 0); }
 function ctxMenu(ev, items) { const m = $('ctx'); m.innerHTML = ''; items.forEach(([t, fn]) => { const d = document.createElement('div'); d.textContent = t; d.onclick = () => { m.style.display = 'none'; fn(); }; m.appendChild(d); }); m.style.display = 'block'; m.style.left = Math.min(ev.clientX, innerWidth - 180) + 'px'; m.style.top = Math.min(ev.clientY, innerHeight - items.length * 22 - 10) + 'px'; }
 document.addEventListener('click', (ev) => { if (!$('ctx').contains(ev.target)) $('ctx').style.display = 'none'; });
-function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, diga "oi" ao Ancião Teodric e depois "missão". Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', closeModal]]); }
+function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, diga "oi" ao Ancião Teodric e depois "missão". Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', () => (store.get('guiaVisto') ? closeModal() : showGuide(0))]]); }
+function showGuide(i = 0) {
+  const g = RV.GUIDE, n = g.length; i = Math.max(0, Math.min(n - 1, i)); const it = g[i];
+  const dots = g.map((_, k) => `<span style="color:${k === i ? '#e0b850' : '#5a4a3a'}">●</span>`).join(' ');
+  const btns = []; if (i > 0) btns.push(['Voltar', () => showGuide(i - 1)]);
+  btns.push(i < n - 1 ? ['Próximo', () => showGuide(i + 1)] : ['Vamos jogar!', () => { store.set('guiaVisto', 1); closeModal(); }]);
+  if (i < n - 1) btns.push(['Pular guia', () => { store.set('guiaVisto', 1); closeModal(); }]);
+  showModal(`Guia rápido (${i + 1}/${n})`, `<h3 style="margin:0 0 8px;color:#e0b850">${esc(it.t)}</h3><p style="line-height:1.5">${esc(it.d)}</p><p style="text-align:center">${dots}</p><p class="dim">Você pode abrir este guia de novo pelo botão "Guia", ao lado do chat.</p>`, btns);
+}
 function showHelp() { showModal('Controles', `<div class="q">
 <b>Movimento</b>: setas ou teclado numérico (diagonais 7/9/1/3). Ctrl+seta vira sem andar. Clique no chão ou no minimapa para caminhar.<br>
 <b>Atacar</b>: clique na criatura (ou na lista de Batalha). Tab alterna alvos. Esc cancela.<br>
@@ -452,7 +460,7 @@ function showHelp() { showModal('Controles', `<div class="q">
 <b>PvP</b>: desligue o modo Seguro para atacar Marcados inocentes. Isso dá Marca Branca; 3 mortes injustas em 24h dão Marca Rubra (perde tudo ao morrer). Zona protegida (verde) bloqueia combate.</div>`, [['Ok', closeModal]]); }
 function showWorld() { const rows = RV.MAPS.map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
-function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><label><input type="checkbox" id="o6" ${S.st && S.st.al ? 'checked' : ''}> Coleta automática do saque (vai direto para a mochila)</label><br><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><br><br><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; if (S.st && !!S.st.al !== $('o6').checked) S.net.send({ t: 'autoloot', v: $('o6').checked }); store.set('opts', o); updateTracker(); closeModal(); }]]);
+function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><br><br><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
   $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; }
 
 // ------------------------------------------------------------------ entrada
@@ -491,7 +499,7 @@ function enterGame() {
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; store.set('wins', S.wins); renderSide(); }));
-  $('optBtn').onclick = showOptions; $('loreBtn').onclick = showLore; $('worldBtn').onclick = showWorld; $('helpBtn').onclick = showHelp; $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  $('optBtn').onclick = showOptions; $('loreBtn').onclick = showLore; $('worldBtn').onclick = showWorld; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   $('chatInput').focus(); addLine('default', 'Bem-vindo a Runavar! Clique em "Controles" para ver os comandos.', '#ffffff');
   requestAnimationFrame(loop); setTimeout(resize, 50);
