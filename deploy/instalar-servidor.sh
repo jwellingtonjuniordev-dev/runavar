@@ -79,7 +79,7 @@ if [[ $HTTPS -eq 1 ]]; then abrir 80; abrir 443; else abrir "$PORTA"; fi
 if command -v netfilter-persistent >/dev/null; then netfilter-persistent save || true; fi
 
 # HTTPS com Caddy (certificado Let's Encrypt automático)
-URL="http://$(curl -fsS4 https://ifconfig.me || hostname -I | awk '{print $1}'):$PORTA"
+URL="http://$(hostname -I | awk '{print $1}'):$PORTA"
 if [[ $HTTPS -eq 1 ]]; then
   if [[ -z "$DOMINIO" ]]; then IP=$(curl -fsS4 https://ifconfig.me); DOMINIO="${IP//./-}.sslip.io"; fi
   if ! command -v caddy >/dev/null; then
@@ -108,5 +108,6 @@ sleep 2
 systemctl --no-pager --lines=5 status runavar || true
 echo
 echo "==> Pronto! Site e cadastro: $URL    Jogo: $URL/jogar"
+[[ $HTTPS -eq 0 ]] && echo "    (endereço da rede local; para a internet sem abrir portas: sudo bash deploy/tunel-servico.sh)"
 echo "    Configuração: $CONF   Dados: $DADOS   Logs: journalctl -u runavar -f"
 echo "    Atualizar depois: cd $ORIGEM && git pull && sudo bash deploy/atualizar.sh"

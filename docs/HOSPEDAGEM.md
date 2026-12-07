@@ -77,6 +77,19 @@ powershell -ExecutionPolicy Bypass -File deploy\tunel-cloudflare.ps1   # Windows
 
 Aparece um endereço `https://palavras-aleatorias.trycloudflare.com` para mandar aos amigos. Ele muda a cada vez que o túnel reinicia. Os personagens ficam na pasta `data/players` do seu computador.
 
+## PC dedicado em casa (ligado 24 horas)
+
+Qualquer PC com Ubuntu 20.04 ou mais novo, 2 GB de RAM e 2 Mbps de upload aguenta até ~20 jogadores. Ligue por cabo e impeça a suspensão (`sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`; em notebook, `HandleLidSwitch=ignore` em `/etc/systemd/logind.conf`).
+
+```bash
+git clone https://github.com/jwellingtonjuniordev-dev/runavar.git && cd runavar
+sudo bash deploy/instalar-servidor.sh --sem-https   # servidor como serviço, backup diário
+sudo bash deploy/tunel-servico.sh                   # túnel Cloudflare como serviço: endereço https grátis
+runavar-endereco                                    # mostra o endereço atual
+```
+
+O endereço grátis (`*.trycloudflare.com`) muda quando o PC ou o túnel reinicia. Para um endereço fixo: tenha um domínio na Cloudflare, crie um túnel em **Zero Trust → Networks → Tunnels**, adicione um *Public Hostname* apontando para `http://localhost:7171`, copie o token e rode `sudo bash deploy/tunel-servico.sh --token SEU_TOKEN`.
+
 ## Amigos na mesma rede: aplicativo desktop
 
 No aplicativo, **Hospedar servidor → Ligar servidor**. Ele mostra o endereço da sua rede (ex.: `http://192.168.0.10:7171`) para os amigos abrirem no navegador ou no próprio aplicativo.

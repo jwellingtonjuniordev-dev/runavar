@@ -44,7 +44,7 @@ function start(opts = {}) {
   const buckets = new Map();
   const limited = (key, max, windowMs) => { const now = Date.now(); const b = buckets.get(key) || { n: 0, t: now }; if (now - b.t > windowMs) { b.n = 0; b.t = now; } b.n++; buckets.set(key, b); return b.n > max; };
   setInterval(() => { const now = Date.now(); for (const [k, b] of buckets) if (now - b.t > 3600e3) buckets.delete(k); }, 600e3).unref();
-  const ipOf = (req) => (RV.CONFIG.trustProxy && req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress) || '?';
+  const ipOf = (req) => (RV.CONFIG.trustProxy && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) ? String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress) || '?';
 
   // ------------------------------------------------------------ páginas
   const cache = {};
