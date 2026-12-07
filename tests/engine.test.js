@@ -267,3 +267,18 @@ test('mapas têm mais monstros do que a lista original', () => {
   const def = RV.MAPS.find((m) => m.id === 'bosque_sussurrante'); const orig = def.mons.filter(([k]) => !RV.MONSTERS[k].boss).reduce((a, [, n]) => a + n, 0);
   const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; const n = [...w.ents.values()].filter((e) => e.kind === 'mon' && e.map === mi).length; assert.ok(n >= orig * 1.4, `${n} >= ${orig}*1.4`);
 });
+
+test('spots de caça: monstros nascem em grupos de 6 a 8 no mesmo lugar', () => {
+  const m = RV.generateMap(RV.MAP_INDEX.bosque_sussurrante); assert.ok(m.spots && m.spots.length >= 3);
+  const by = new Map(); for (const s of m.spawns) if (s.spot != null) by.set(s.spot, (by.get(s.spot) || []).concat([s]));
+  const big = [...by.values()].filter((g) => g.length >= 6); assert.ok(big.length >= 2, 'há spots com 6+ monstros');
+  for (const g of by.values()) { const xs = g.map((s) => s.x), ys = g.map((s) => s.y); assert.ok(Math.max(...xs) - Math.min(...xs) <= 9 && Math.max(...ys) - Math.min(...ys) <= 9, 'grupo concentrado'); assert.ok(g.length <= 9); }
+});
+
+test('magias de área: cada vocação tem dano em área cedo e acerta vários monstros', () => {
+  for (const v of ['guardiao', 'batedor', 'arcanista', 'ritualista']) { const own = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(v) && ['aoe', 'wave', 'ball'].includes(s.kind)); assert.ok(own.length >= 3, v); assert.ok(own.some(([, s]) => s.lvl <= 12), v + ' tem área até o nível 12'); }
+  const w = world(); const p = player(w, 'Girador', { level: 30 }); const mi = RV.MAP_INDEX.bosque_sussurrante; clearMonsters(w, mi);
+  const [x, y] = require('./helpers').openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); p.mp = p.maxMp = 2000;
+  const mons = []; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { if (!w.free(mi, x + dx, y + dy)) continue; const e = w.spawnMonster(mi, { m: 'lobo', x: x + dx, y: y + dy }); if (e) { e.hp = e.maxHp = 9999; mons.push(e); } }
+  assert.ok(mons.length >= 2); for (let k = 0; k < 4; k++) { p.spellCd = {}; p.gcd = 0; w.handle(p, { t: 'say', ch: 'local', text: 'kor vor' }); w.step(100); } assert.ok(mons.filter((e) => e.hp < 9999).length >= 2, 'acertou vários: ' + mons.map((e) => e.hp));
+});

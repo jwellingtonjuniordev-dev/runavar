@@ -422,7 +422,7 @@ class World {
       case 'aoe': { const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if ((dx || dy) && dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([p.x + dx, p.y + dy]); hitArea(tiles, sp.el, ELFX[sp.el] === 'blood' ? 'hit' : ELFX[sp.el]); break; }
       case 'ball': {
         const t = this.ents.get(p.target); if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
-        this.proj(p.map, p, t, 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, 'hit'); break;
+        this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
       }
     }
     this.spendMana(p, sp.mana); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;

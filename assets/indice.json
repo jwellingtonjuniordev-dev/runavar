@@ -300,5 +300,6 @@
   "covil_morvena": "cenarios/covil.png",
   "deserto_kahrsun": "cenarios/deserto.png",
   "catacumbas": "cenarios/cripta.png"
- }
+ },
+ "ativo": false
 }

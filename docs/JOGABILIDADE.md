@@ -57,6 +57,30 @@ Nas zonas de caça (tudo que não é cidade nem arena), quando você está sem a
 
 O tempo de cada passo é `velocidade do chão × 1000 / velocidade do personagem` (diagonal ×1,5). A velocidade base é 260 + 2 por nível. Grama 110, areia 120, neve 130, lama 140, pântano 150, estradas e pisos 90–95: na grama, no nível 1, um passo leva cerca de 0,42 s.
 
+## Spots de caça
+
+Fora das cidades, os monstros nascem em **spots**: grupos de 6 a 8 criaturas do mesmo tipo num raio de poucos quadrados, como no Tibia. Cada spot fica a pelo menos 10 quadrados do outro, e cada monstro renasce no próprio ponto (~25 s). Junte o spot, use uma magia de área e repita.
+
+## Magias de área
+
+| Vocação | Magia (palavras) | Nível | Área |
+|---|---|---|---|
+| Guardião | Redemoinho de Aço (`kor vor`) | 8 | em volta, raio 1 |
+| Guardião | Abalo Sísmico (`terra kor`) | 18 | onda à frente (terra) |
+| Guardião | Furacão de Lâminas (`kor orbis`) | 25 | em volta, raio 2 |
+| Batedor | Chuva de Flechas (`sagitta vor`) | 10 | no alvo, raio 2 |
+| Batedor | Flecha Explosiva (`sagitta ignis`) | 15 | no alvo, raio 1 (fogo) |
+| Batedor | Saraivada (`sagitta orbis`) | 25 | no alvo, raio 3 |
+| Arcanista | Onda de Fogo (`ignis vor`) | 10 | onda à frente |
+| Arcanista | Bola de Fogo (`ignis orbis`) | 16 | no alvo, raio 2 |
+| Arcanista | Tempestade Rubra (`fulgor vor`) | 26 | em volta, raio 3 (energia) |
+| Arcanista | Explosão de Cinza (`cinis vor`) | 35 | em volta, raio 4 |
+| Ritualista | Tempestade Gélida (`gelu vor`) | 12 | em volta, raio 2 |
+| Ritualista | Espinhos da Terra (`terra orbis`) | 16 | no alvo, raio 2 |
+| Ritualista | Nevasca (`gelu orbis`) | 30 | em volta, raio 4 |
+
+As magias de área nunca ferem membros do seu grupo e só atingem jogadores quando o PvP permitiria atacá-los. Todas estão no Grimório (botão **Magias**): clique para lançar ou com o botão direito para pôr num atalho.
+
 ## Conversar com NPCs
 
 Clique no NPC (ou botão direito → Conversar): o personagem anda até ele e abre uma janela com botões. Os botões mostram o que o NPC faz (Missão, Tarefa, Comprar e vender, Bênção, Redistribuir pontos) e os assuntos que ele conhece; **Tchau** encerra. Digitar no chat continua funcionando.
