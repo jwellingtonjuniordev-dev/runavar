@@ -1,108 +1,120 @@
 # Hospedagem: como deixar Runavar online de graça
 
-O servidor de Runavar é leve: no teste de carga com **150 jogadores simultâneos** ele usou cerca de **160 MB de RAM** e **5,6 ms dos 100 ms** de cada ciclo, enviando em média **16 KB/s por jogador**. Qualquer máquina com 1 GB de RAM aguenta um servidor pequeno ou médio.
+O servidor precisa de três coisas: **ficar ligado**, aceitar **WebSocket** e **guardar os personagens** em algum lugar que não suma. Ele é leve: com 10 jogadores ativos usa cerca de 120 MB de RAM e 1,6 KB/s de tráfego por jogador (cerca de 6 MB por hora de jogo).
 
-Ele precisa de três coisas que eliminam muita hospedagem "grátis": ficar **ligado 24 horas**, aceitar **WebSocket** e **guardar arquivos** (os personagens ficam em `data/players/`).
+## Qual escolher
 
-## Comparação (dezembro de 2026)
+| Opção | Precisa de VPS? | Cartão? | Fica no ar | Melhor para |
+|---|---|---|---|---|
+| **Koyeb + Upstash** | Não | Não (plano Hobby) | Sim; dorme após 1 h sem ninguém e acorda em segundos | **Recomendada sem VPS** |
+| Render + Upstash | Não | Não | Dorme após 15 min sem tráfego; acordar leva ~1 min | Reserva; só 5 GB de tráfego por mês |
+| Seu PC + Cloudflare Tunnel | Não | Não | Enquanto o PC estiver ligado | Testar com amigos hoje |
+| App desktop → Hospedar | Não | Não | Enquanto o app estiver aberto | Amigos na mesma rede (Wi-Fi/LAN) |
+| VPS (Oracle, Google) | Sim | Sim | Sempre | Servidor sério, no futuro |
 
-| Opção | Custo | Sempre ligado | Guarda os dados | Precisa de cartão | Veredito |
-|---|---|---|---|---|---|
-| **Oracle Cloud Always Free** | Grátis para sempre | Sim | Sim (disco de até 200 GB) | Sim, só para verificar identidade | **Recomendada** |
-| Google Cloud e2-micro | Grátis para sempre | Sim | Sim (30 GB) | Sim | Boa reserva; só em regiões dos EUA (mais latência para Brasil/Portugal) |
-| Seu PC + Cloudflare Tunnel | Grátis | Só enquanto o PC estiver ligado | Sim | Não | Ótima para testar com amigos hoje |
-| Render (plano grátis) | Grátis | **Não**: desliga após 15 min sem tráfego | **Não**: apaga arquivos ao desligar | Não | Não serve para este jogo |
-| AWS / Azure | Créditos de teste | Sim, por tempo limitado | Sim | Sim | Só como teste temporário |
+**Por que Upstash junto?** Koyeb e Render não têm disco permanente no plano grátis: os arquivos somem a cada reinício ou atualização. O Upstash é um banco de dados gratuito (sem cartão, 256 MB e 500 mil comandos por mês) onde o servidor guarda os personagens. Basta informar duas variáveis de ambiente; o resto é automático. Cada gravação gasta 2 comandos, e o servidor só grava quando algo mudou: 20 jogadores jogando 2 horas por dia gastam cerca de 150 mil comandos por mês.
 
-Sobre a Oracle: a cota grátis das máquinas ARM (Ampere A1) foi reduzida em 2026 para **2 núcleos e 12 GB de RAM no total**, e em algumas regiões populares falta capacidade para criar máquinas ARM. As **duas máquinas AMD "Micro" (1 GB de RAM cada)** continuam no plano gratuito e costumam estar disponíveis. Para Runavar, a AMD Micro basta. Use a ARM se conseguir.
+---
 
-No Google Cloud, a máquina grátis e2-micro só vale nas regiões `us-west1`, `us-central1` e `us-east1`.
+## Opção recomendada: Koyeb + Upstash (passo a passo, ~15 minutos)
 
-## Opção recomendada: Oracle Cloud Always Free
+### 1. Banco de dados no Upstash
 
-### 1. Criar a conta e a máquina (uns 20 minutos)
+1. Entre em <https://console.upstash.com> com sua conta do GitHub ou Google.
+2. **Create Database** → tipo **Redis** → nome `runavar` → região **eu-central-1 (Frankfurt)** → plano **Free** → criar.
+3. Na página do banco, procure a seção **REST API** e copie os dois valores:
+   - `UPSTASH_REDIS_REST_URL` (algo como `https://nome-12345.upstash.io`)
+   - `UPSTASH_REDIS_REST_TOKEN` (um texto longo)
 
-1. Crie a conta em <https://www.oracle.com/cloud/free/>. Escolha a **região mais perto dos jogadores** (ex.: *Brazil East (São Paulo)* ou *Spain Central (Madrid)*). A região não pode ser trocada depois.
-2. No painel: **Compute → Instances → Create instance**.
-3. **Image**: Canonical **Ubuntu 24.04**.
-4. **Shape**: *Ampere → VM.Standard.A1.Flex* com 1 núcleo e 6 GB. Se aparecer "Out of capacity", use *AMD → VM.Standard.E2.1.Micro* (sempre grátis).
-5. **Networking**: deixe "Assign a public IPv4 address" marcado.
-6. **SSH keys**: baixe a chave privada (ou cole a sua pública).
-7. Crie. Anote o **IP público**.
-8. Libere as portas na rede da Oracle: na página da instância, clique na **Subnet → Security List → Add Ingress Rules**:
-   - Source CIDR `0.0.0.0/0`, protocolo TCP, porta de destino **80**
-   - Source CIDR `0.0.0.0/0`, protocolo TCP, porta de destino **443**
+### 2. Servidor na Koyeb
 
-### 2. Instalar o jogo (5 minutos)
+1. Antes, aceite o pull request no GitHub para o código novo ir para o branch `main`.
+2. Entre em <https://app.koyeb.com> com sua conta do GitHub. Escolha o plano **Hobby** (gratuito).
+3. **Create Web Service** → **GitHub** → autorize a Koyeb a ver o repositório `runavar` (funciona com repositório privado) → branch `main`.
+4. **Builder**: *Buildpack* (detecta o Node.js sozinho). Comando de execução: deixe o padrão (`npm start`).
+5. **Instance**: **Free**. **Region**: **Frankfurt**.
+6. **Environment variables**: adicione
+   - `UPSTASH_REDIS_REST_URL` = o valor copiado
+   - `UPSTASH_REDIS_REST_TOKEN` = o valor copiado (marque como *Secret*)
+   - `TRUST_PROXY` = `1`
+7. **Ports**: `8000`, protocolo HTTP, caminho `/`. **Health check**: HTTP no caminho `/health`.
+8. **Deploy**. Em 2 a 4 minutos aparece o endereço, algo como `https://runavar-seunome.koyeb.app`.
 
-No seu computador:
+### 3. Conferir
+
+- Abra o endereço: deve aparecer o site com "Servidor online".
+- Nos logs da Koyeb deve aparecer `Personagens salvos em: upstash` e `Upstash conectado.`
+- Cadastre um personagem, jogue em `/jogar`, depois clique em **Redeploy** na Koyeb e entre de novo: o personagem tem que continuar lá.
+- No aplicativo desktop: **Jogar online** → `runavar-seunome.koyeb.app`.
+- Em `server/config.json`, troque `downloadsUrl` se os instaladores estiverem em outro lugar.
+
+Cada push no `main` publica a nova versão automaticamente.
+
+### Como ela "dorme"
+
+O serviço grátis da Koyeb dorme depois de **1 hora sem visitas e sem ninguém conectado**. Enquanto houver um jogador online, ele não dorme. Quando alguém abre o site de novo, ele acorda em poucos segundos. Se quiser que nunca durma, crie um alarme grátis no <https://cron-job.org> ou no <https://uptimerobot.com> que abra `https://SEU-ENDEREÇO/health` a cada 30 minutos.
+
+---
+
+## Alternativa: Render + Upstash
+
+1. Crie o banco no Upstash (passo 1 acima).
+2. Em <https://dashboard.render.com>: **New → Blueprint** → escolha o repositório. O arquivo `render.yaml` já configura tudo (Frankfurt, plano grátis, `/health`).
+3. Quando pedir, cole `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`. Endereço: `https://runavar.onrender.com` (ou parecido).
+
+Limites do plano grátis: dorme após **15 minutos** sem tráfego e leva cerca de 1 minuto para acordar; um alarme no cron-job.org abrindo `/health` a cada 10 minutos evita isso e cabe nas 750 horas mensais. O tráfego incluído é de **5 GB por mês** (cerca de 850 horas-jogador); sem cartão cadastrado, passar disso suspende o serviço até o mês seguinte.
+
+---
+
+## Para testar hoje: seu computador + Cloudflare Tunnel
+
+Sem conta e sem mexer no roteador. Fica no ar enquanto o seu computador e o script estiverem ligados.
 
 ```bash
-ssh -i caminho/da/chave ubuntu@SEU_IP
+bash deploy/tunel-cloudflare.sh                                        # Linux / macOS
+powershell -ExecutionPolicy Bypass -File deploy\tunel-cloudflare.ps1   # Windows
 ```
 
-Já no servidor:
+Aparece um endereço `https://palavras-aleatorias.trycloudflare.com` para mandar aos amigos. Ele muda a cada vez que o túnel reinicia. Os personagens ficam na pasta `data/players` do seu computador.
+
+## Amigos na mesma rede: aplicativo desktop
+
+No aplicativo, **Hospedar servidor → Ligar servidor**. Ele mostra o endereço da sua rede (ex.: `http://192.168.0.10:7171`) para os amigos abrirem no navegador ou no próprio aplicativo.
+
+---
+
+## No futuro: VPS
+
+Quando quiser um servidor sempre ligado e sem limites de plano grátis, qualquer VPS Ubuntu serve (Oracle Cloud Always Free, Google Cloud e2-micro, ou um VPS pago de ~US$ 4/mês):
 
 ```bash
-git clone https://github.com/jwellingtonjuniordev-dev/runavar.git
-cd runavar
-sudo bash deploy/instalar-servidor.sh
-```
-
-Como o repositório é privado, o `git clone` vai pedir usuário e senha: use seu usuário do GitHub e um **token** (GitHub → Settings → Developer settings → Personal access tokens → *Fine-grained*, com acesso de leitura a este repositório).
-
-O script instala Node.js 22, cria o serviço `runavar` (reinicia sozinho), configura o **HTTPS automático** com Caddy, abre o firewall interno da imagem Ubuntu da Oracle e agenda **backup diário** dos personagens.
-
-Sem domínio próprio, o endereço fica `https://SEU-IP-COM-HIFENS.sslip.io` (exemplo: `https://129-146-10-20.sslip.io`). É um domínio gratuito que aponta para o seu IP e aceita certificado HTTPS de verdade. Com domínio próprio, aponte um registro **A** para o IP e rode:
-
-```bash
+git clone https://github.com/jwellingtonjuniordev-dev/runavar.git && cd runavar
+sudo bash deploy/instalar-servidor.sh                       # HTTPS grátis em <IP>.sslip.io
 sudo bash deploy/instalar-servidor.sh --dominio jogo.seusite.com
 ```
 
-### 3. Usar
+O script instala Node.js, cria o serviço que reinicia sozinho, configura HTTPS (Caddy), abre o firewall e agenda backup diário. Atualizar: `git pull && sudo bash deploy/atualizar.sh`, ou pelo GitHub com o workflow **Publicar no VPS** (segredos `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`). Na Oracle, libere também as portas 80 e 443 na *Security List* da sub-rede.
 
-- Site e cadastro: `https://SEU-ENDEREÇO/`
-- Jogo: `https://SEU-ENDEREÇO/jogar`
-- No aplicativo desktop: **Jogar online** → digite `SEU-ENDEREÇO`.
-- Logs: `journalctl -u runavar -f` · Reiniciar: `sudo systemctl restart runavar`
-- Configuração: `/etc/runavar/config.json` · Personagens: `/opt/runavar/data` · Backups: `/opt/runavar/backups`
+Com Docker: `DOMINIO=jogo.seusite.com docker compose -f deploy/docker/docker-compose.yml up -d`.
 
-### 4. Atualizar
+---
 
-Manual, no servidor:
+## Backup e mudança de hospedagem
 
 ```bash
-cd ~/runavar && git pull && sudo bash deploy/atualizar.sh
+# copiar todos os personagens do Upstash para uma pasta no seu computador
+UPSTASH_REDIS_REST_URL=... UPSTASH_REDIS_REST_TOKEN=... node tools/backup.js exportar
+# enviar uma pasta de personagens para o Upstash (ex.: ao sair do PC para a Koyeb)
+UPSTASH_REDIS_REST_URL=... UPSTASH_REDIS_REST_TOKEN=... node tools/backup.js importar data/players
+# de volta para disco (ex.: ao ir para um VPS)
+RUNAVAR_DATA=/opt/runavar/data node tools/backup.js importar backup-2026-12-07
 ```
 
-Ou automático pelo GitHub: em **Settings → Secrets and variables → Actions** crie `VPS_HOST` (o IP), `VPS_USER` (`ubuntu`) e `VPS_SSH_KEY` (o conteúdo da chave privada). Depois rode **Actions → Publicar no VPS → Run workflow**. Para publicar a cada push na `main`, crie a variável `AUTO_DEPLOY` com valor `true`.
+Faça o `exportar` de vez em quando: o plano grátis do Upstash não tem backup automático.
 
-## Para testar hoje, sem VPS: seu computador + Cloudflare Tunnel
+## Antes de abrir ao público
 
-Não precisa de conta nem de abrir portas no roteador. O jogo fica no ar enquanto o seu computador e o script estiverem ligados.
-
-```bash
-# Linux / macOS
-bash deploy/tunel-cloudflare.sh
-# Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File deploy\tunel-cloudflare.ps1
-```
-
-O script liga o servidor e mostra um endereço `https://palavras-aleatorias.trycloudflare.com`. Mande para os amigos. Limitações: o endereço muda a cada vez que o túnel reinicia, o túnel rápido não tem garantia de estabilidade e aceita até 200 requisições simultâneas em andamento. Para um endereço fixo com o seu PC, use um *Named Tunnel* da Cloudflare (conta grátis + um domínio seu).
-
-No aplicativo desktop, a opção **Hospedar servidor** faz o mesmo papel para amigos na mesma rede (Wi-Fi de casa ou LAN), sem túnel.
-
-## Docker (qualquer VPS)
-
-```bash
-DOMINIO=jogo.seusite.com docker compose -f deploy/docker/docker-compose.yml up -d
-```
-
-Sobe o servidor e o Caddy com HTTPS. Os personagens ficam no volume `runavar-data`.
-
-## Checklist antes de abrir ao público
-
-- `"testCommands": false` na configuração (o instalador já faz isso).
-- HTTPS ligado (o instalador faz) e `"trustProxy": true` quando houver Caddy/nginx na frente.
-- Backup funcionando: `ls /opt/runavar/backups` no dia seguinte.
-- Repositório público ou outro lugar para os instaladores: Releases de repositório **privado** só podem ser baixadas por quem tem acesso ao repositório (veja [INSTALADORES.md](INSTALADORES.md)).
+- `"testCommands": false` (já é o padrão).
+- `TRUST_PROXY=1` em Koyeb e Render (os limites por IP dependem disso).
+- Um backup recente.
+- Instaladores num lugar que os jogadores consigam baixar (Releases de repositório privado só abrem para quem tem acesso; veja [INSTALADORES.md](INSTALADORES.md)).

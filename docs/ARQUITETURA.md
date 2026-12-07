@@ -34,7 +34,7 @@ Pixel art 100% procedural num buffer de 32 bits: elipses e retângulos com sombr
 - **Guia de missões**: calcula objetivos a partir do estado da missão, encontra a rota entre mapas pelo grafo de `RV.LINKS` e a próxima saída; a viagem automática usa A* com heap.
 
 ## server/server.js
-HTTP e WebSocket implementados à mão (RFC 6455), sem dependências. Serve o site (`site/index.html`), o jogo (`dist/index.html` com `RV_ONLINE=true`), a API, faz cadastro e login, limites por IP, ping de keep-alive e salvamento. Exporta `start()` para uso embutido.
+HTTP e WebSocket implementados à mão (RFC 6455), sem dependências. `server/store.js` escolhe onde guardar os personagens (pasta ou Upstash via REST) e mantém uma fila de gravação. Serve o site (`site/index.html`), o jogo (`dist/index.html` com `RV_ONLINE=true`), a API, faz cadastro e login, limites por IP, ping de keep-alive e salvamento. Exporta `start()` para uso embutido.
 
 ## build.js
 Junta `client/index.html`, `client/style.css` e os scripts num único `dist/index.html` de ~290 KB, que funciona aberto direto do disco (modo offline) ou servido pelo servidor (modo online).

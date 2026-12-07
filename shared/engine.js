@@ -97,7 +97,8 @@ class World {
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
   }
-  reattach(p, send) { p.send = send; p.logoutAt = 0; p.lastSnap = ''; p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); return p; }
+  resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentM = null; }
+  reattach(p, send) { p.send = send; p.logoutAt = 0; this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
@@ -180,7 +181,7 @@ class World {
     this.changeMap(e, ex.to, ax, ay);
   }
   changeMap(p, mi, x, y) {
-    this.place(p, mi, x, y); p.target = 0; p.open = null; p.nextMove = this.now + 200;
+    this.place(p, mi, x, y); p.target = 0; p.open = null; p.nextMove = this.now + 200; this.resetView(p);
     const def = this.maps[mi].def; if (def.temple) p.home = mi;
     this.sendTo(p, { t: 'map', map: mi, x, y }); this.sendTo(p, { t: 'cont', close: 1 });
     this.msg(p, 'log', `Você entrou em: ${def.name}. ${def.desc}`);
@@ -325,7 +326,7 @@ class World {
       this.broadcast({ t: 'msg', ch: 'world', text: `[Arena] ${p.name} foi derrotado(a) por ${pkillerNames.join(', ') || (killer ? killer.name : '?')}.`, sys: 1 });
       p.hp = p.maxHp; p.mp = p.maxMp; p.dmgBy.clear(); p.target = 0; p.cond = {};
       const [x, y] = this.findFree(p.map, m.temple[0], m.temple[1]); this.place(p, p.map, x, y);
-      this.sendTo(p, { t: 'death', arena: 1, text: 'Você caiu na arena. Nenhuma perda.' }); this.sendTo(p, { t: 'map', map: p.map, x, y }); return;
+      this.resetView(p); this.sendTo(p, { t: 'death', arena: 1, text: 'Você caiu na arena. Nenhuma perda.' }); this.sendTo(p, { t: 'map', map: p.map, x, y }); return;
     }
     const red = this.skullOf(p) === 2; const blessed = p.blessed && !red;
     const lossPct = p.level < 8 ? 0.03 : blessed ? 0.05 : 0.1;
@@ -358,7 +359,7 @@ class World {
     const home = this.maps[p.home] ? p.home : RV.MAP_INDEX.vila_brasa; const [tx, ty] = this.findFree(home, ...this.maps[home].temple);
     this.place(p, home, tx, ty); p.dirty.inv = 1; p.dirty.stats = 1;
     this.sendTo(p, { t: 'death', text: `Você morreu${killer ? ' para ' + (killer.name || '?') : ''}. Perdeu ${lost} de experiência${lvDown ? ' e caiu de nível' : ''}${dropped.length ? ` e ${dropped.length} item(ns) ficaram no corpo` : ''}. ${blessed ? 'A bênção protegeu seus itens.' : ''}` });
-    this.sendTo(p, { t: 'map', map: home, x: tx, y: ty }); this.sendTo(p, { t: 'cont', close: 1 });
+    this.resetView(p); this.sendTo(p, { t: 'map', map: home, x: tx, y: ty }); this.sendTo(p, { t: 'cont', close: 1 });
     this.onSave(this.serialize(p));
   }
   addCorpse(mi, x, y, c) { c.expire = this.now + RV.CONFIG.corpseMs; c.id = this.nextId++; const key = x + ',' + y; const g = this.ground[mi]; const arr = g.get(key) || []; arr.push(c); if (arr.length > 8) arr.shift(); g.set(key, arr); }
@@ -706,8 +707,16 @@ class World {
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
       pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
-    const body = JSON.stringify([ents, g, me]);
-    if (body !== p.lastSnap || p.outbox.length) { p.lastSnap = body; this.sendTo(p, { t: 's', d: body, ev: p.outbox.splice(0) }); }
+    // envia só o que mudou desde o último pacote (economiza banda)
+    if (!p.sentE) this.resetView(p);
+    const msg = { t: 's' }; const a = [], seen = new Set();
+    for (const row of ents) { const id = row[0]; seen.add(id); const str = JSON.stringify(row); if (p.sentE.get(id) !== str) { p.sentE.set(id, str); a.push(row); } }
+    const r = []; for (const id of p.sentE.keys()) if (!seen.has(id)) { p.sentE.delete(id); r.push(id); }
+    if (a.length) msg.a = a; if (r.length) msg.r = r;
+    const gs = JSON.stringify(g); if (gs !== p.sentG) { p.sentG = gs; msg.g = g; }
+    const ms = JSON.stringify(me); if (ms !== p.sentM) { p.sentM = ms; msg.m = me; }
+    if (p.outbox.length) msg.ev = p.outbox.splice(0);
+    if (msg.a || msg.r || msg.g || msg.m || msg.ev) this.sendTo(p, msg);
     if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, gold: p.gold }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
   }
 }

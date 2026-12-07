@@ -30,7 +30,7 @@ Conexão em `ws(s)://servidor/ws`. Cada mensagem é um objeto JSON com o campo `
 | `loginErr` | `msg` |
 | `welcome` | `id`, `map`, `x`, `y`, `name`, `voc` |
 | `map` | `map`, `x`, `y` (troca de mapa ou renascimento) |
-| `s` | Estado a cada 100 ms quando algo muda: `d` (string JSON `[ents, chão, eu]`) e `ev` (eventos) |
+| `s` | Mudanças a cada 100 ms: `a` (entidades novas ou alteradas), `r` (ids que saíram de vista), `g` (chão visível, só se mudou), `m` (seu estado, só se mudou), `ev` (eventos). Ao trocar de mapa ou renascer, o servidor reenvia tudo. |
 | `inv` | `eq`, `bp`, `gold` |
 | `msg` | `ch` (`log`, `local`, `npc`, `world`, `trade`, `pm`), `from`, `text`, `x?`, `y?`, `lvl?`, `sys?`, `peer?` |
 | `cont` | `title`, `kind` (`tile`/`depot`), `items[[k,n]]`, `gold` — ou `close: 1` |
@@ -39,11 +39,11 @@ Conexão em `ws(s)://servidor/ws`. Cada mensagem é um objeto JSON com o campo `
 | `death` | `text`, `arena?` |
 | `bye` | Saída confirmada |
 
-### Estado (`s.d`)
+### Conteúdo de `s`
 
-- `ents`: `[id, tipo (0 jogador, 1 monstro, 2 NPC), nome, x, y, direção, vida %, visual, marca (0/1/2), duração do passo ms, nível]`. Visual: `p:<vocação>:<cabeça>,<tronco>,<pernas>,<pés>`, `m:<monstro>` ou `n:<npc>`.
-- `chão`: `[x, y, sprite, grande, tem saque]` (corpos e itens visíveis).
-- `eu`: posição, sequência processada `s`, vida, mana, nível, experiência, nível mágico, habilidades, velocidade, alvo, marca, bloqueio de PvP, condições, ouro, missão, pontos e atributos, modo de PvP do mapa.
+- `a`: lista de `[id, tipo (0 jogador, 1 monstro, 2 NPC), nome, x, y, direção, vida %, visual, marca (0/1/2), duração do passo ms, nível]`. Visual: `p:<vocação>:<cabeça>,<tronco>,<pernas>,<pés>`, `m:<monstro>` ou `n:<npc>`.
+- `g`: `[x, y, sprite, grande, tem saque]` (corpos e itens visíveis).
+- `m`: posição, sequência processada `s`, vida, mana, nível, experiência, nível mágico, habilidades, velocidade, alvo, marca, bloqueio de PvP, condições, ouro, missão, pontos e atributos, modo de PvP do mapa.
 
 ### Eventos (`s.ev`)
 

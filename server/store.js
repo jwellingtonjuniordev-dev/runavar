@@ -1,0 +1,68 @@
+// Onde os personagens ficam guardados.
+//  - Arquivos (padrão): uma pasta com um JSON por personagem. Ideal para VPS e para o app desktop.
+//  - Upstash Redis (REST): usado quando UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN existem.
+//    Necessário em hospedagens sem disco permanente (Koyeb, Render), que apagam arquivos ao reiniciar.
+// As gravações entram numa fila que junta várias mudanças do mesmo personagem numa só (economiza comandos).
+const fs = require('fs'), path = require('path');
+
+const summary = (s) => ({ name: s.name, voc: s.voc, level: s.level, exp: s.exp, pvpKills: s.pvpKills || 0, deaths: s.deaths || 0, main: (s.quests && s.quests.main) || 0, outfit: s.outfit });
+const key = (name) => name.toLowerCase();
+
+function fileStore(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const fileOf = (name) => path.join(dir, encodeURIComponent(key(name)) + '.json');
+  return {
+    kind: 'arquivos', where: dir,
+    async load(name) { try { return JSON.parse(fs.readFileSync(fileOf(name), 'utf8')); } catch (e) { return null; } },
+    async write(s) { const f = fileOf(s.name); fs.writeFileSync(f + '.tmp', JSON.stringify(s)); fs.renameSync(f + '.tmp', f); },
+    async list() { const out = []; for (const f of fs.readdirSync(dir)) { if (!f.endsWith('.json')) continue; try { out.push(summary(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))); } catch (e) {} } return out; },
+  };
+}
+
+function upstashStore(url, token, prefix = 'rv') {
+  url = url.replace(/\/+$/, '');
+  const run = async (cmds) => {
+    const res = await fetch(url + '/pipeline', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(cmds), signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error('Upstash respondeu ' + res.status + ': ' + (await res.text()).slice(0, 200));
+    const out = await res.json(); for (const r of out) if (r.error) throw new Error('Upstash: ' + r.error); return out.map((r) => r.result);
+  };
+  const pk = (name) => `${prefix}:p:${key(name)}`, rank = `${prefix}:rank`;
+  return {
+    kind: 'upstash', where: new URL(url).host,
+    async load(name) { const [v] = await run([['GET', pk(name)]]); return v ? JSON.parse(v) : null; },
+    async write(s) { await run([['SET', pk(s.name), JSON.stringify(s)], ['HSET', rank, key(s.name), JSON.stringify(summary(s))]]); },
+    async list() { const [flat] = await run([['HGETALL', rank]]); const out = []; for (let i = 1; i < (flat || []).length; i += 2) { try { out.push(JSON.parse(flat[i])); } catch (e) {} } return out; },
+    async ping() { await run([['PING']]); },
+  };
+}
+
+// fila de gravação: guarda só a versão mais recente de cada personagem e tenta de novo se falhar
+function withQueue(store, log) {
+  const pending = new Map(); const written = new Map(); let busy = null, failures = 0;
+  const flush = async () => {
+    if (busy) return busy;
+    busy = (async () => {
+      while (pending.size) {
+        const [k, s] = pending.entries().next().value; pending.delete(k);
+        const str = JSON.stringify(s); if (written.get(k) === str) continue;
+        try { await store.write(s); written.set(k, str); failures = 0; }
+        catch (e) { if (!pending.has(k)) pending.set(k, s); failures++; log('erro ao salvar', s.name, e.message); await new Promise((r) => setTimeout(r, Math.min(30000, 1000 * failures))); if (failures > 5) break; }
+      }
+    })().finally(() => { busy = null; });
+    return busy;
+  };
+  const timer = setInterval(() => { if (pending.size) flush(); }, 2000); timer.unref();
+  return Object.assign(Object.create(store), {
+    save(s) { pending.set(key(s.name), JSON.parse(JSON.stringify(s))); },
+    async load(name) { const k = key(name); if (pending.has(k)) return JSON.parse(JSON.stringify(pending.get(k))); return store.load(name); },
+    async writeNow(s) { pending.delete(key(s.name)); await store.write(s); written.set(key(s.name), JSON.stringify(s)); },
+    flush, async close() { clearInterval(timer); await flush(); },
+  });
+}
+
+function createStore({ dataDir, log = () => {} }) {
+  const url = process.env.UPSTASH_REDIS_REST_URL, token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const base = url && token ? upstashStore(url, token, process.env.RUNAVAR_PREFIX || 'rv') : fileStore(dataDir);
+  return withQueue(base, log);
+}
+module.exports = { createStore, fileStore, upstashStore, summary };

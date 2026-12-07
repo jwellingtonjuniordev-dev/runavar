@@ -41,7 +41,7 @@
       { "from": "../dist", "to": "runavar/dist" },
       { "from": "../shared", "to": "runavar/shared" },
       { "from": "../site", "to": "runavar/site" },
-      { "from": "../server", "to": "runavar/server", "filter": ["server.js", "config.json"] },
+      { "from": "../server", "to": "runavar/server", "filter": ["server.js", "store.js", "config.json"] },
       { "from": "../client", "to": "runavar/client", "filter": ["sprites.js"] }
     ],
     "win": {

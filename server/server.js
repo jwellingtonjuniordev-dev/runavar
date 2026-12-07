@@ -2,6 +2,7 @@
 // Uso: node server/server.js   (porta padrão 7171; PORT=8080 node server/server.js)
 // Também pode ser usado como módulo: require('./server').start({ port, dataDir })
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
+const { createStore } = require('./store.js');
 
 const NAME_RE = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/;
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -19,28 +20,25 @@ function start(opts = {}) {
   const PORT = opts.port ?? (+process.env.PORT || RV.CONFIG.port || 7171);
   const HOST = opts.host || process.env.HOST || '0.0.0.0';
   const DATA = opts.dataDir || process.env.RUNAVAR_DATA || path.join(ROOT, 'data', 'players');
-  fs.mkdirSync(DATA, { recursive: true });
   const MAX_PLAYERS = RV.CONFIG.maxPlayers || 200;
   const log = opts.quiet ? () => {} : (...a) => console.log(new Date().toISOString().slice(0, 19).replace('T', ' '), ...a);
 
   // ------------------------------------------------------------ persistência
-  const fileOf = (name) => path.join(DATA, encodeURIComponent(name.toLowerCase()) + '.json');
-  const loadChar = (name) => { try { return JSON.parse(fs.readFileSync(fileOf(name), 'utf8')); } catch (e) { return null; } };
-  const saveChar = (s) => { const f = fileOf(s.name); fs.writeFileSync(f + '.tmp', JSON.stringify(s)); fs.renameSync(f + '.tmp', f); };
+  const store = createStore({ dataDir: DATA, log });
   const hashPass = (pass, salt) => crypto.scryptSync(pass, salt, 32).toString('hex');
   const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-  function createChar(name, pass, voc, outfit) {
+  async function createChar(name, pass, voc, outfit) {
     name = String(name || '').trim().replace(/\s+/g, ' '); pass = String(pass || '');
     if (!NAME_RE.test(name)) return { error: 'Nome inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
     if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
-    if (loadChar(name)) return { error: 'Esse nome já pertence a outro Marcado.' };
+    if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
     const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
     const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet) });
-    save.salt = crypto.randomBytes(12).toString('hex'); save.pass = hashPass(pass, save.salt); saveChar(save); log('novo personagem', name, save.voc);
+    save.salt = crypto.randomBytes(12).toString('hex'); save.pass = hashPass(pass, save.salt); await store.writeNow(save); log('novo personagem', name, save.voc);
     return { save };
   }
 
-  const world = new RV.World({ onSave: saveChar });
+  const world = new RV.World({ onSave: (s) => store.save(s) });
 
   // ------------------------------------------------------------ limites por IP
   const buckets = new Map();
@@ -63,11 +61,8 @@ function start(opts = {}) {
 
   // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
   let rankCache = { t: 0, list: [] };
-  function allChars() {
-    if (Date.now() - rankCache.t > 30e3) {
-      const list = []; for (const f of fs.readdirSync(DATA)) { if (!f.endsWith('.json')) continue; try { const s = JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); list.push({ name: s.name, voc: s.voc, level: s.level, exp: s.exp, pvpKills: s.pvpKills || 0, deaths: s.deaths || 0, main: (s.quests && s.quests.main) || 0, outfit: s.outfit }); } catch (e) {} }
-      rankCache = { t: Date.now(), list };
-    }
+  async function allChars() {
+    if (Date.now() - rankCache.t > (store.kind === 'upstash' ? 120e3 : 30e3)) { try { rankCache = { t: Date.now(), list: await store.list() }; } catch (e) { log('erro no ranking', e.message); rankCache.t = Date.now(); } }
     const map = new Map(rankCache.list.map((c) => [c.name.toLowerCase(), c]));
     for (const p of world.players.values()) map.set(p.name.toLowerCase(), { name: p.name, voc: p.voc, level: p.level, exp: p.exp, pvpKills: p.pvpKills || 0, deaths: p.deaths || 0, main: p.quests.main, outfit: p.outfit, online: !!p.send });
     return [...map.values()];
@@ -78,7 +73,7 @@ function start(opts = {}) {
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
   const readBody = (req, max = 4096) => new Promise((resolve, reject) => { let n = 0; const chunks = []; req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject); });
-  const status = () => ({ ok: true, name: RV.GAME_NAME, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
+  const status = () => ({ ok: true, name: RV.GAME_NAME, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, storage: store.kind, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -89,17 +84,17 @@ function start(opts = {}) {
       if (req.method === 'GET' && (p === '/status' || p === '/api/status')) return send(res, 200, status(), undefined, { 'access-control-allow-origin': '*' });
       if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, tickMs: world.lastTickMs || 0 });
       if (req.method === 'GET' && p === '/api/ranking') {
-        const by = url.searchParams.get('by') === 'pvp' ? 'pvp' : 'level'; const all = allChars();
+        const by = url.searchParams.get('by') === 'pvp' ? 'pvp' : 'level'; const all = await allChars();
         all.sort(by === 'pvp' ? (a, b) => b.pvpKills - a.pvpKills || b.level - a.level : (a, b) => b.exp - a.exp);
         return send(res, 200, { by, total: all.length, top: all.slice(0, 25).map(({ exp, ...c }) => c) }, undefined, { 'access-control-allow-origin': '*' });
       }
-      if (req.method === 'GET' && p === '/api/check-name') { const n = String(url.searchParams.get('name') || '').trim(); return send(res, 200, { valid: NAME_RE.test(n), free: NAME_RE.test(n) && !loadChar(n) }); }
+      if (req.method === 'GET' && p === '/api/check-name') { const n = String(url.searchParams.get('name') || '').trim(); const valid = NAME_RE.test(n); return send(res, 200, { valid, free: valid && !world.findOnline(n) && !(await store.load(n)) }); }
       if (req.method === 'POST' && p === '/api/register') {
         if (RV.CONFIG.registrations === false) return send(res, 403, { error: 'Cadastros fechados no momento.' });
         const ip = ipOf(req); if (limited('reg:' + ip, RV.CONFIG.registerPerHour || 5, 3600e3)) return send(res, 429, { error: 'Muitos cadastros deste endereço. Tente de novo mais tarde.' });
         let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return send(res, 400, { error: 'Pedido inválido.' }); }
         if (!b || typeof b !== 'object' || b.website) return send(res, 400, { error: 'Pedido inválido.' }); // campo-isca contra robôs
-        const r = createChar(b.name, b.pass, b.voc, b.outfit); if (r.error) return send(res, 400, { error: r.error });
+        const r = await createChar(b.name, b.pass, b.voc, b.outfit); if (r.error) return send(res, 400, { error: r.error });
         rankCache.t = 0; return send(res, 201, { ok: true, name: r.save.name, voc: r.save.voc });
       }
       send(res, 404, 'não encontrado', 'text/plain; charset=utf-8');
@@ -148,22 +143,23 @@ function start(opts = {}) {
     onText(txt) {
       const now = Date.now(); if (now - this.rateT > 1000) { this.rateT = now; this.rate = 0; } if (++this.rate > 60) return; // limite de mensagens
       let m; try { m = JSON.parse(txt); } catch (e) { return; } if (!m || typeof m !== 'object' || Array.isArray(m)) return;
-      if (!this.player) { if (m.t === 'login') this.login(m); return; }
+      if (!this.player) { if (m.t === 'login' && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
       if (m.t === 'login') return;
       world.handle(this.player, m);
       if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; this.close(); }
     }
-    login(m) {
+    async login(m) {
       if (++this.loginTries > 8 || limited('login:' + this.ip, RV.CONFIG.loginsPerMinute || 30, 60e3)) { this.send({ t: 'loginErr', msg: 'Tentativas demais. Aguarde um minuto.' }); return this.close(); }
       const name = String(m.name || '').trim().replace(/\s+/g, ' '), pass = String(m.pass || '');
       let save;
-      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = createChar(name, pass, m.create.voc, m.create.outfit); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; }
+      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; }
       else {
         if (!NAME_RE.test(name)) return this.send({ t: 'loginErr', msg: 'Nome inválido.' });
-        save = loadChar(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado. Crie um no site ou em "Criar personagem".' });
+        const on0 = world.findOnline(name); save = on0 ? world.serialize(on0) : await store.load(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado. Crie um no site ou em "Criar personagem".' });
         if (!safeEq(hashPass(pass, save.salt), save.pass)) return this.send({ t: 'loginErr', msg: 'Senha incorreta.' });
       }
       const on = world.findOnline(name);
+      if (this.closed) return;
       if (on) { if (on.send) return this.send({ t: 'loginErr', msg: 'Este personagem já está online.' }); this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); return; }
       if ([...world.players.values()].filter((p) => p.send).length >= MAX_PLAYERS) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' });
       this.player = world.addPlayer(save, (o) => this.send(o)); log('entrou', save.name, 'nível', save.level);
@@ -173,24 +169,25 @@ function start(opts = {}) {
 
   // ------------------------------------------------------------ laços
   const tick = setInterval(() => { const t0 = Date.now(); try { world.tick(t0); } catch (e) { console.error('erro no tick', e); } world.lastTickMs = Date.now() - t0; }, RV.CONFIG.tickMs);
-  const autosave = setInterval(() => { for (const p of world.players.values()) saveChar(world.serialize(p)); }, 60e3);
+  const autosave = setInterval(() => { for (const p of world.players.values()) store.save(world.serialize(p)); }, (RV.CONFIG.autosaveSec || 60) * 1000);
   const keepalive = setInterval(() => { const now = Date.now(); for (const c of conns) { if (now - c.seen > 90e3) c.close(); else c.ping(); } }, 25e3);
-  const saveAll = () => { for (const p of world.players.values()) saveChar(world.serialize(p)); };
-  const close = () => new Promise((resolve) => { saveAll(); clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); server.close(() => resolve()); });
+  const saveAll = () => { for (const p of world.players.values()) store.save(world.serialize(p)); return store.flush(); };
+  const close = async () => { clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
 
   const ready = new Promise((resolve) => server.listen(PORT, HOST, () => {
     const port = server.address().port; const lan = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+    log(`Personagens salvos em: ${store.kind} (${store.where})`); if (store.ping) store.ping().then(() => log('Upstash conectado.'), (e) => log('ATENÇÃO: falha ao falar com o Upstash:', e.message));
     log(`Runavar online: site http://localhost:${port}  jogo http://localhost:${port}/jogar  (${RV.MAPS.length} mapas)`);
     if (lan.length) log('Na rede local: ' + lan.map((a) => `http://${a}:${port}`).join('  '));
     resolve({ port, lan });
   }));
-  return { server, world, ready, close, saveAll, dataDir: DATA };
+  return { server, world, ready, close, saveAll, store, dataDir: DATA };
 }
 
 module.exports = { start };
 
 if (require.main === module) {
   const s = start();
-  const shutdown = () => { console.log('salvando todos...'); s.close().then(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
+  const shutdown = () => { console.log('salvando todos...'); s.close().then(() => process.exit(0)); setTimeout(() => process.exit(0), 20000).unref(); };
   process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
 }

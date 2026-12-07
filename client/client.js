@@ -95,7 +95,7 @@ function onMsg(m) {
     case 'loginErr': $('loginErr').textContent = m.msg; break;
     case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); break;
     case 'map': loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
-    case 's': onSnap(JSON.parse(m.d), m.ev); break;
+    case 's': onSnap(m); break;
     case 'inv': S.inv = m; renderInv(); break;
     case 'msg': onChat(m); break;
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
@@ -105,15 +105,17 @@ function onMsg(m) {
     case 'bye': location.reload(); break;
   }
 }
-function onSnap([ents, g, me], ev) {
-  const now = performance.now(); const seen = new Set();
-  for (const a of ents) { const [id, kind, name, x, y, dir, hp, look, skull, step, lvl] = a; seen.add(id);
+function onSnap(msg) {
+  const now = performance.now(); const ev = msg.ev;
+  for (const row of msg.a || []) { const [id, kind, name, x, y, dir, hp, look, skull, step, lvl] = row;
     let e = S.ents.get(id);
     if (!e) { e = { id, x, y, fx: x, fy: y, ws: 0, wd: 0, frame: 0 }; S.ents.set(id, e); }
     else if (e.x !== x || e.y !== y) { if (Math.abs(e.x - x) <= 1 && Math.abs(e.y - y) <= 1) { e.fx = e.x; e.fy = e.y; e.ws = now; e.wd = step || 300; e.frame = e.frame === 1 ? 2 : 1; } else e.ws = 0; e.x = x; e.y = y; }
     Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl }); }
-  for (const id of [...S.ents.keys()]) if (!seen.has(id)) S.ents.delete(id);
-  S.ground = g;
+  for (const id of msg.r || []) S.ents.delete(id);
+  if (msg.g) S.ground = msg.g;
+  if (!msg.m) { onEvents(ev, now); return; }
+  const me = msg.m;
   const old = S.st; S.st = me; S.target = me.tgt;
   // reconciliação da posição prevista
   if (me.s >= S.seq && (me.x !== S.me.x || me.y !== S.me.y)) {
@@ -122,13 +124,16 @@ function onSnap([ents, g, me], ev) {
     S.me.x = me.x; S.me.y = me.y; S.path = null; reveal();
   }
   const self = S.ents.get(S.myId); if (self && performance.now() >= S.walkEnd) S.me.dir = self.dir;
+  if (S.travel && old && me.hp < old.hp) { toggleTravel(false); status('Viagem interrompida: você está sob ataque!'); }
+  onEvents(ev, now);
+  updateStats(old);
+}
+function onEvents(ev, now) {
   for (const e of ev || []) {
     if (e[0] === 'fx') S.fx.push({ x: e[1], y: e[2], t: e[3], s: now });
     else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
     else if (e[0] === 'tx') { const stack = S.texts.filter((q) => q.x === e[1] && q.y === e[2] && now - q.s < 300).length; S.texts.push({ x: e[1], y: e[2], txt: e[3], c: e[4], s: now + stack * 120 }); }
   }
-  if (S.travel && old && me.hp < old.hp) { toggleTravel(false); status('Viagem interrompida: você está sob ataque!'); }
-  updateStats(old);
 }
 
 // ------------------------------------------------------------------ previsão de movimento

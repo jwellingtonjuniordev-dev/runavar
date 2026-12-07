@@ -1,0 +1,19 @@
+# Blueprint do Render (alternativa à Koyeb). Render → New → Blueprint → escolha este repositório.
+# Preencha UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN quando o Render pedir.
+services:
+  - type: web
+    name: runavar
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: node build.js
+    startCommand: node server/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

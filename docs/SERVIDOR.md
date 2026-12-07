@@ -16,7 +16,9 @@ DEV=1 node server/server.js                 # reconstrói o cliente a cada acess
 | `HOST` | `0.0.0.0` | Interface de rede; `127.0.0.1` quando há proxy na frente |
 | `RUNAVAR_DATA` | `data/players` | Pasta dos personagens |
 | `RUNAVAR_CONFIG` | `server/config.json` | Arquivo de configuração |
-| `TRUST_PROXY` | — | `1` para confiar no `X-Forwarded-For` (atrás de Caddy/nginx) |
+| `TRUST_PROXY` | — | `1` para confiar no `X-Forwarded-For` (atrás de Caddy, nginx, Koyeb, Render) |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | — | Quando definidas, os personagens ficam no Upstash em vez da pasta (para hospedagens sem disco permanente) |
+| `RUNAVAR_PREFIX` | `rv` | Prefixo das chaves no Upstash (permite vários servidores no mesmo banco) |
 | `DEV` | — | `1` para recarregar o cliente e o site a cada acesso |
 
 O servidor também pode ser usado como módulo (é assim que o aplicativo desktop hospeda):
@@ -46,6 +48,7 @@ await srv.close();                        // salva todos e encerra
 | `fragsForRed` | 3 | Mortes injustas em 24 h para a Marca Rubra |
 | `pzLockMs` | 60000 | Bloqueio de zona de proteção e de saída após PvP (ms) |
 | `respawnMs`, `bossRespawnMs` | 60000, 300000 | Renascimento de monstros e chefes (ms) |
+| `autosaveSec` | 60 | Intervalo do salvamento automático; só grava quem mudou |
 | `downloadsUrl` | Releases do GitHub | Link dos botões de download do site |
 | `repoUrl` | Repositório | Link "Código-fonte" no rodapé do site |
 
@@ -67,9 +70,10 @@ Mudanças na configuração valem após reiniciar o servidor.
 
 ## Contas e dados
 
-- Cada personagem é um arquivo `data/players/<nome>.json`. Nome e senha são a conta (um personagem por nome).
+- Cada personagem é um arquivo `data/players/<nome>.json` ou, com Upstash, a chave `rv:p:<nome>` (mais um resumo em `rv:rank` para o ranking). Nome e senha são a conta (um personagem por nome).
+- Backup e migração entre disco e Upstash: `node tools/backup.js exportar|importar` (veja [HOSPEDAGEM.md](HOSPEDAGEM.md)).
 - Senhas são guardadas com **scrypt** e sal aleatório; a comparação é em tempo constante.
-- Gravação atômica (arquivo temporário + renomear), salvamento automático a cada 60 s, ao sair e ao desligar o servidor (Ctrl+C / `systemctl stop`).
+- As gravações passam por uma fila que junta mudanças do mesmo personagem e tenta de novo se o banco falhar. No disco a gravação é atômica (arquivo temporário + renomear). Salva a cada 60 s, ao sair, ao morrer e ao desligar o servidor (Ctrl+C, `systemctl stop` ou o SIGTERM das plataformas).
 - Para apagar um personagem: remova o arquivo com o personagem offline.
 - Senha esquecida: `node tools/senha.js "Nome" novaSenha` (no VPS: `sudo -u runavar RUNAVAR_DATA=/opt/runavar/data node /opt/runavar/app/tools/senha.js "Nome" novaSenha`).
 

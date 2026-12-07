@@ -22,13 +22,13 @@ npm start            # gera o cliente e liga o servidor na porta 7171
 | `http://localhost:7171/jogar` | O jogo no navegador |
 | `http://localhost:7171/status` | Situação do servidor em JSON |
 
-Amigos na mesma rede usam `http://SEU-IP:7171`. Para a internet, veja **[docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md)**.
+Amigos na mesma rede usam `http://SEU-IP:7171`. Para a internet sem VPS, veja **[docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md)** (Koyeb + Upstash, grátis e sem cartão).
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
-| [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md) | Opções gratuitas para deixar o jogo online e o passo a passo da recomendada (Oracle Cloud Always Free) |
+| [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md) | Como deixar o jogo online de graça, sem VPS (Koyeb + Upstash) ou com VPS |
 | [docs/INSTALADORES.md](docs/INSTALADORES.md) | Como gerar e publicar os instaladores de Windows, macOS e Linux; o aplicativo desktop |
 | [docs/SERVIDOR.md](docs/SERVIDOR.md) | Configuração, administração, API HTTP, segurança, backups |
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Como o código é organizado: motor, gerador de mapas, cliente, sprites |
