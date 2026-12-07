@@ -350,7 +350,8 @@ RV.generateMap = function (idx) {
       if (best) m.spawns.push({ m: mk, x: best[0], y: best[1], boss: 1 });
       return;
     }
-    for (let k = 0; k < count; k++) { const p = randomWalkable(m, r, (x, y) => dist2[m.i(x, y)] > 0 && !m.isPZ(x, y) && far(x, y, 7) && !(m.flags[m.i(x, y)] & 4)); if (p) m.spawns.push({ m: mk, x: p[0], y: p[1] }); }
+    const n = Math.round(count * (def.pvp === 'safe' ? 1.3 : RV.SPAWN_MULT || 1)); // mais monstros para caçar
+    for (let k = 0; k < n; k++) { const p = randomWalkable(m, r, (x, y) => dist2[m.i(x, y)] > 0 && !m.isPZ(x, y) && far(x, y, 6) && !(m.flags[m.i(x, y)] & 4)); if (p) m.spawns.push({ m: mk, x: p[0], y: p[1] }); }
   });
   // zona segura no mapa inteiro, se for o caso
   if (def.pvp === 'safe') for (let i = 0; i < m.flags.length; i++) m.flags[i] |= 2;

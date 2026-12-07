@@ -570,6 +570,7 @@ SP.item = (k) => {
     case 'hide': b.ell(16, 17, 11, 9, c); b.tri(5, 10, 9, 14, 4, 16, c); b.tri(27, 10, 23, 14, 28, 16, c); b.grain(0.4, 0.15); break;
     case 'tooth': b.tri(10, 8, 22, 8, 16, 27, c); b.ell(16, 9, 6, 3, c); break;
     case 'gem': b.tri(16, 6, 7, 15, 25, 15, shade(c, 1.3) && c); b.tri(7, 15, 25, 15, 16, 27, c); b.line(16, 6, 16, 27, '#ffffff', 1, 0.4); b.px(12, 12, '#ffffff'); break;
+    case 'scroll': b.rect(8, 8, 16, 17, c); b.ell(8, 16.5, 2.5, 8.5, shade(c, 0.8) && c); b.ell(24, 16.5, 2.5, 8.5, c); for (let y = 11; y < 23; y += 3) b.line(11, y, 21, y, '#8a7050'); b.ell(16, 24, 3, 2.5, c2); break;
     case 'bone': b.line(8, 22, 24, 10, c, 3); b.ell(7, 23, 2.6, 2.6, c); b.ell(25, 9, 2.6, 2.6, c); break;
     case 'orb': b.ell(16, 16, 9, 9, c); b.ell(13, 13, 3, 3, '#ffffff'); break;
     case 'fragment': b.tri(16, 3, 6, 18, 20, 28, c); b.tri(16, 3, 26, 14, 20, 28, shade(c, 1.3) && c); b.line(16, 4, 19, 26, '#ffffff', 1, 0.5); b.px(14, 10, '#ffffff'); break;
@@ -633,6 +634,7 @@ SP.icon = (k) => {
   if (k === 'light') { b.ell(6, 6, 3, 3, '#ffe060', { flat: 1 }); for (let a = 0; a < 6.3; a += 0.8) b.px(6 + Math.cos(a) * 5, 6 + Math.sin(a) * 5, '#ffe060'); }
   if (k === 'blessed') { b.line(6, 1, 6, 11, '#ffe060', 2); b.line(2, 4, 10, 4, '#ffe060', 2); }
   if (k === 'dove') { b.ell(6, 7, 4, 2.6, '#ffffff'); b.ell(9, 5, 2, 1.8, '#ffffff'); b.tri(1, 6, 5, 1, 6, 6, '#e0e0e0'); b.px(10, 5, '#000'); }
+  if (k === 'xp') { b.rect(2, 2, 8, 8, '#e8d8a8'); b.line(4, 4, 8, 4, '#c03020'); b.line(4, 6, 8, 6, '#8a7050'); b.line(4, 8, 8, 8, '#8a7050'); }
   if (k === 'swords') { b.line(2, 10, 10, 2, '#d0d0d8', 1.5); b.line(2, 2, 10, 10, '#d0d0d8', 1.5); }
   return (iconCache[k] = b.outline(0.3).canvas());
 };

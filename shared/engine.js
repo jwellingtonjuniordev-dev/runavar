@@ -16,6 +16,8 @@ RV.CONFIG = {
   partyMax: 8, partyInviteMs: 60e3, partyRange: 12, // grupo: membros, validade do convite, distância para dividir XP
   partyVocBonus: 0.1,        // +10% de XP por vocação diferente no grupo (além da primeira)
   attackMs: 2000,
+  farmXp: 2,                 // multiplicador da experiência dos monstros (caça)
+  farmRespawnMs: 25e3,       // tempo médio para um monstro comum renascer
   autoAttack: true,          // nas zonas de caça o personagem escolhe sozinho o monstro mais próximo
   autoAttackRange: 5,
   forceAutoloot: true,       // o saque vai sempre direto para a mochila
@@ -111,7 +113,7 @@ class World {
     this.partyLeave(p, true); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); return JSON.parse(JSON.stringify(o));
   }
   recalc(p) {
@@ -318,7 +320,7 @@ class World {
       pools.forEach((xp, pt) => { const near = this.partyNear(pt, t); const vocs = new Set(near.map((x) => x.voc)).size;
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
         near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
-      xpOf.forEach((xp, p) => this.gainExp(p, xp));
+      xpOf.forEach((xp, p) => this.gainExp(p, xp * (RV.CONFIG.farmXp || 1) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
       credited.forEach((p) => { const tk = p.quests.task; if (tk && tk.m === t.key && tk.p < tk.n) { tk.p++; p.dirty.stats = 1; if (tk.p === tk.n) this.msg(p, 'log', `Tarefa concluída: ${tk.n}x ${md.name}. Volte a quem te contratou.`); }
         p.kills++; if (p.target === t.id) { p.target = 0; p.autoT = 0; } });
       if (md.boss) this.broadcast({ t: 'msg', ch: 'world', text: `${md.name} foi derrotado(a) por ${top ? top.name : 'alguém'}!`, sys: 1 });
@@ -332,7 +334,7 @@ class World {
       }
       this.addCorpse(t.map, t.x, t.y, { corpse: 'm:' + t.key, items, gold, owner: top ? top.id : 0, ownerUntil: this.now + RV.CONFIG.lootLockMs, big: md.spr.big });
       this.removeEnt(t);
-      if (!t.summoned) this.respawnQ.push({ at: this.now + (md.boss ? RV.CONFIG.bossRespawnMs : RV.CONFIG.respawnMs * (0.7 + Math.random() * 0.6)), map: t.map, s: t.spawn });
+      if (!t.summoned) this.respawnQ.push({ at: this.now + (md.boss ? RV.CONFIG.bossRespawnMs : Math.min(RV.CONFIG.respawnMs, RV.CONFIG.farmRespawnMs || RV.CONFIG.respawnMs) * (0.7 + Math.random() * 0.6)), map: t.map, s: t.spawn });
       return;
     }
     if (t.kind === 'player') this.playerDeath(t, killer);
@@ -467,16 +469,16 @@ class World {
     const words = low.replace(/[!?.,]/g, ' ').split(/\s+/);
     const isHi = ['oi', 'olá', 'ola', 'hi', 'hello', 'saudações', 'salve'].some((w) => words.includes(w));
     let npc = p.talk && this.ents.get(p.talk);
-    if (npc && (npc.map !== p.map || cheb(npc, p) > 4)) { p.talk = null; npc = null; }
+    if (npc && (npc.map !== p.map || cheb(npc, p) > 4)) { p.talk = null; npc = null; this.sendTo(p, { t: 'npc', close: 1 }); }
     if (isHi) { let best = null, bd = 9; for (const e of this.ents.values()) if (e.kind === 'npc' && e.map === p.map && cheb(e, p) <= 4 && cheb(e, p) < bd) { bd = cheb(e, p); best = e; }
       if (!best) return; p.talk = best.id; const d = RV.NPCS[best.key]; best.dir = Math.abs(p.x - best.x) > Math.abs(p.y - best.y) ? (p.x > best.x ? 1 : 3) : (p.y > best.y ? 2 : 0);
       this.npcSay(best, p, d.greet); return; }
     if (!npc) return;
     const d = RV.NPCS[npc.key];
-    if (['tchau', 'adeus', 'bye'].some((w) => words.includes(w))) { this.npcSay(npc, p, 'Que a Chama te guarde.'); p.talk = null; if (p.open && p.open.type === 'npc') { p.open = null; } this.sendTo(p, { t: 'shop', close: 1 }); return; }
+    if (['tchau', 'adeus', 'bye'].some((w) => words.includes(w))) { this.npcSay(npc, p, 'Que a Chama te guarde.'); p.talk = null; this.sendTo(p, { t: 'npc', close: 1 }); if (p.open && p.open.type === 'npc') { p.open = null; } this.sendTo(p, { t: 'shop', close: 1 }); return; }
     if ((low.includes('trocar') || low.includes('trade') || low.includes('comércio') || low.includes('comprar')) && d.shop) { this.openShop(p, npc); this.npcSay(npc, p, 'Dê uma olhada.'); return; }
     if ((low.includes('missão') || low.includes('missao') || low.includes('quest')) && d.quest === 'main') return this.mainQuest(p, npc);
-    if ((low.includes('tarefa') || low.includes('task')) && d.task) return this.taskTalk(p, npc);
+    if ((low.includes('tarefa') || low.includes('task')) && d.task) return this.taskTalk(p, npc, low);
     if ((low.includes('abençoar') || low.includes('abencoar')) && d.bless) {
       if (p.blessed) return this.npcSay(npc, p, 'Sua Marca já está abençoada.');
       if (p.gold < d.bless) return this.npcSay(npc, p, `A bênção custa ${d.bless} moedas. Você não tem o suficiente.`);
@@ -493,7 +495,20 @@ class World {
     if (low.includes('nome')) return this.npcSay(npc, p, `Sou ${d.name}.`);
     this.npcSay(npc, p, 'Hm? Não entendi. Fale com mais clareza.');
   }
-  npcSay(npc, p, text) { const t = text.replace('{name}', p.name); this.sendTo(p, { t: 'msg', ch: 'npc', from: npc.name, text: t, x: npc.x, y: npc.y, npc: 1 }); }
+  npcSay(npc, p, text, extra) { const t = text.replace('{name}', p.name); this.sendTo(p, { t: 'msg', ch: 'npc', from: npc.name, text: t, x: npc.x, y: npc.y, npc: 1 }); if (p.talk === npc.id) this.sendTo(p, { t: 'npc', id: npc.id, name: npc.name, text: t.replace(/[{}]/g, ''), opts: this.npcOpts(npc, p, t, extra) }); }
+  // botões de conversa: o que o NPC sabe fazer + palavras destacadas na fala
+  npcOpts(npc, p, text, extra) {
+    const d = RV.NPCS[npc.key]; const o = []; const first = (l) => l.toLowerCase().split(' ')[0]; const add = (label, say) => { if (!o.some((x) => x[1] === say || first(x[0]) === first(label))) o.push([label, say]); };
+    (extra || []).forEach(([l, w]) => add(l, w));
+    if (d.quest === 'main') add('Missão', 'missão');
+    if (d.task) { const tk = p.quests.task; add(tk && tk.p >= tk.n ? 'Entregar tarefa' : 'Tarefa', 'tarefa'); }
+    if (d.shop) add('Comprar e vender', 'trocar');
+    if (d.bless) add(p.blessed ? 'Bênção (ativa)' : `Bênção (${d.bless} moedas)`, 'abençoar');
+    if (npc.key === 'yara') add(`Redistribuir pontos (${p.level * 100} moedas)`, 'redistribuir');
+    for (const m of text.matchAll(/\{([^}]+)\}/g)) { const w = m[1].toLowerCase(); if (['trocar', 'missão', 'tarefa', 'abençoar', 'redistribuir', 'tchau'].includes(w)) continue; add(w[0].toUpperCase() + w.slice(1), w); }
+    if (d.keys) for (const k in d.keys) add(k[0].toUpperCase() + k.slice(1), k);
+    add('Tchau', 'tchau'); return o.slice(0, 14);
+  }
   openShop(p, npc) {
     const d = RV.NPCS[npc.key]; p.open = { type: 'npc', npc: npc.id };
     this.sendTo(p, { t: 'shop', npc: d.name, buy: d.shop.buy.map((k) => [k, RV.ITEMS[k].buy || 0]).filter((x) => x[1] > 0), sell: d.shop.sell.map((k) => [k, RV.ITEMS[k].sell || 0]).filter((x) => x[1] > 0) });
@@ -524,13 +539,17 @@ class World {
     if (q.main === 2) return this.npcSay(npc, p, 'O Portal Selado nas Ruínas de Aldrath te espera. Vá!');
     this.npcSay(npc, p, 'Você salvou Runavar, Marcado. Mas a Marca ainda tem fome... a arena e as ruínas te aguardam.');
   }
-  taskTalk(p, npc) {
-    const q = p.quests; const tk = q.task;
-    if (tk && tk.p >= tk.n) { const def = RV.TASKS.find((t) => t.m === tk.m); this.gainExp(p, def.xp); p.gold += def.gold; if (def.item) this.addItem(p, def.item, 1, true); q.task = null; p.dirty.inv = 1; this.npcSay(npc, p, `Excelente caçada! Aqui está sua recompensa: ${def.gold} moedas${def.item ? ' e ' + RV.ITEMS[def.item].name : ''}.`); return; }
-    if (tk) { this.npcSay(npc, p, `Você matou ${tk.p} de ${tk.n} ${RV.MONSTERS[tk.m].name}. Continue.`); return; }
-    const opts = RV.TASKS.filter((t) => t.lvl <= p.level); const def = opts[opts.length - 1];
-    q.task = { m: def.m, n: def.n, p: 0 }; this.npcSay(npc, p, `Cace ${def.n} ${RV.MONSTERS[def.m].name}. Recompensa: ${def.xp} de experiência e ${def.gold} moedas.`); p.dirty.stats = 1;
+  taskTalk(p, npc, low = '') {
+    const q = p.quests; const tk = q.task; const name = (k) => RV.MONSTERS[k].name;
+    if (tk && tk.p >= tk.n) { const def = RV.TASKS.find((t) => t.m === tk.m) || { xp: 0, gold: 0 }; this.gainExp(p, def.xp); p.gold += def.gold; if (def.item) this.addItem(p, def.item, 1, true); q.task = null; p.dirty.inv = 1; p.dirty.stats = 1; this.npcSay(npc, p, `Excelente caçada! Aqui está sua recompensa: ${def.xp} de experiência e ${def.gold} moedas${def.item ? ' e ' + RV.ITEMS[def.item].name : ''}. Quer outra {tarefa}?`); return; }
+    if (tk && /cancel|desist/.test(low)) { q.task = null; p.dirty.stats = 1; this.npcSay(npc, p, 'Tudo bem. Volte quando quiser outra {tarefa}.'); return; }
+    if (tk) { this.npcSay(npc, p, `Você matou ${tk.p} de ${tk.n} ${name(tk.m)}. Continue. (Se preferir outra, posso {cancelar tarefa}.)`); return; }
+    const opts = RV.TASKS.filter((t) => t.lvl <= p.level).slice(-4).reverse();
+    const pick = opts.find((t) => low.includes(t.m.replace(/_/g, ' ')) || low.includes(name(t.m).toLowerCase()));
+    if (!pick) { this.npcSay(npc, p, 'Escolha sua caçada: ' + opts.map((t) => `${t.n} ${name(t.m)} (${t.xp} XP, ${t.gold} moedas${t.item ? ', ' + RV.ITEMS[t.item].name : ''})`).join('; ') + '.', opts.map((t) => [`Caçar ${name(t.m)}`, 'tarefa ' + t.m.replace(/_/g, ' ')])); return; }
+    q.task = { m: pick.m, n: pick.n, p: 0 }; p.dirty.stats = 1; this.npcSay(npc, p, `Combinado: cace ${pick.n} ${name(pick.m)}. Recompensa: ${pick.xp} de experiência e ${pick.gold} moedas${pick.item ? ' e ' + RV.ITEMS[pick.item].name : ''}. Volte aqui quando terminar.`);
   }
+
   // ------------------------------------------------------------ inventário
   count(p, k) { let n = 0; p.bp.forEach((it) => { if (it.k === k) n += it.n; }); return n; }
   canAdd(p, k, n) { const it = RV.ITEMS[k]; if (it.stack) { const free = p.bp.filter((x) => x.k === k).reduce((a, x) => a + (100 - x.n), 0); const slots = 20 - p.bp.length; return free + slots * 100 >= n; } return p.bp.length + n <= 20; }
@@ -551,6 +570,7 @@ class World {
       p.potCd = this.now + 1000;
       if (it.use === 'heal') this.heal(p, rnd(it.val[0], it.val[1]));
       else if (it.use === 'mana') { const v = rnd(it.val[0], it.val[1]); p.mp = Math.min(p.maxMp, p.mp + v); this.text(p.map, p.x, p.y, '+' + v, '#5a8aff'); this.fx(p.map, p.x, p.y, 'mana'); }
+      else if (it.use === 'xpboost') { p.xpBoostUntil = Math.max(p.xpBoostUntil || 0, this.now) + it.val * 60e3; this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `${it.name}: +50% de experiência dos monstros por mais ${it.val} minutos (total: ${Math.ceil((p.xpBoostUntil - this.now) / 60e3)} min).`); p.dirty.stats = 1; }
       else if (it.use === 'food') { if (p.food > this.now + 600e3) { this.msg(p, 'log', 'Você está satisfeito.'); return; } p.food = Math.max(p.food, this.now) + it.val * 1000; this.say(p, 'Munch.'); }
       s.n--; if (s.n <= 0) p.bp.splice(i, 1); p.dirty.inv = 1; p.dirty.stats = 1; return;
     }
@@ -800,7 +820,7 @@ class World {
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
-      pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
+      xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
     const msg = { t: 's' }; const a = [], seen = new Set();

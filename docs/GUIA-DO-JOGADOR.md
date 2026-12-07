@@ -28,11 +28,13 @@ No site (https://runavar.com), em **Cadastro**: escolha um nome, uma senha (mín
 - Na cidade (chão com brilho verde) ninguém pode atacar você, e a vida volta em dobro.
 
 ## 5. Subir de nível
+Os monstros dão o dobro de experiência e os mapas estão cheios. Para ir ainda mais rápido: pegue **tarefas** com Kaia ou o Ermitão e use o **Pergaminho da Caça** (+50% por 30 min).
+
 Cada nível dá 2 pontos. Abra **Habilidades** e clique em **+**:
 Vigor (vida), Espírito (mana), Força (dano corpo a corpo), Destreza (dano à distância), Foco (dano mágico).
 
 ## 6. NPCs e missões
-Chegue perto e diga `oi`. Depois: `missão`, `tarefa`, `trocar` (comprar e vender), `tchau`.
+Clique no NPC: abre uma janela com botões (**Missão**, **Tarefa**, **Comprar e vender**, **Tchau** e os assuntos que ele conhece).
 Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
 
 ## 7. Jogar em grupo
