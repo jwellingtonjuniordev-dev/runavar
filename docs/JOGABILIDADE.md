@@ -1,0 +1,76 @@
+# Como se joga
+
+## Controles
+
+| Ação | Como |
+|---|---|
+| Andar | Setas ou teclado numérico (diagonais 7/9/1/3); clique no chão ou no minimapa |
+| Virar sem andar | Ctrl + seta |
+| Atacar | Clique na criatura ou na lista de Batalha; Tab alterna alvos; Esc cancela |
+| Abrir / usar | Clique em corpos que brilham; botão direito em baús, depósitos, placas, escadas e altar |
+| Olhar | Shift + clique |
+| Itens | Clique na mochila para usar/equipar; arraste entre mochila, equipamento, corpo e depósito |
+| Magias | Digite as palavras (ex.: `sana`) ou use F1–F12 (botão direito no atalho para trocar) |
+| NPCs | Chegue perto e diga `oi`; depois `trocar`, `missão`, `tarefa`, `abençoar`, `redistribuir`, `tchau` |
+| Mensagem privada | `*Nome* texto` |
+| Comandos | `/online`, `/frags`, `/ajuda` |
+
+## Vocações e magias
+
+| Vocação | Estilo | Magias |
+|---|---|---|
+| Guardião | Corpo a corpo, muita vida | `kor sana` (8), `kor ash` (10), `kor vor` (15) |
+| Batedor | Arco, besta, lança | `sagitta` (10), `sagitta vor` (20) |
+| Arcanista | Varinhas, fogo e raio | `ignis` (8), `fulgor` (12), `ignis vor` (18), `cinis vor` (35) |
+| Ritualista | Cetros, gelo e cura | `ignis` (8), `gelu` (12), `gelu vor` (22), `sana kor` (20), `sana orbis` (28) |
+| Todas | — | `sana` (1), `lux` (1), `vento ash` (14); `sana vel` (11) para todas menos Guardião |
+
+O número é o nível mínimo. O Grimório (botão Magias) mostra mana e nível de cada uma.
+
+## Pontos de atributo
+
+Cada nível dá **2 pontos** para gastar na janela **Habilidades**:
+
+| Atributo | Por ponto |
+|---|---|
+| Vigor | +8 de vida máxima |
+| Espírito | +6 de mana máxima |
+| Força | +3% de dano corpo a corpo |
+| Destreza | +3% de dano à distância e +0,5% de acerto |
+| Foco | +3% de dano mágico, de varinhas e de curas |
+
+Yara das Runas devolve todos os pontos por nível × 100 moedas (diga `redistribuir`).
+
+## Saque
+
+A **coleta automática** fica sempre ligada: o saque dos monstros que você derrota vai direto para a mochila, com uma mensagem no chat. Se a mochila encher, o resto fica no corpo, que brilha enquanto tiver itens. O autor da morte tem 10 segundos de prioridade sobre o corpo. (Para desligar no servidor: `forceAutoloot: false` no `config.json`.)
+
+## Ataque automático
+
+Nas zonas de caça (tudo que não é cidade nem arena), quando você está sem alvo o personagem escolhe sozinho o monstro mais próximo a até 5 quadrados e com linha de visão, e se aproxima até o alcance da arma. Nunca escolhe jogadores. Clicar em outro monstro troca o alvo; Esc pausa por 4 segundos; andar com as setas pausa a perseguição. Configurável no servidor com `autoAttack` e `autoAttackRange`.
+
+## Velocidade
+
+O tempo de cada passo é `velocidade do chão × 1000 / velocidade do personagem` (diagonal ×1,5). A velocidade base é 260 + 2 por nível. Grama 110, areia 120, neve 130, lama 140, pântano 150, estradas e pisos 90–95: na grama, no nível 1, um passo leva cerca de 0,42 s.
+
+## PvP e Marcas
+
+| Situação | Regra |
+|---|---|
+| Nível abaixo de 8 | Ninguém ataca nem é atacado por outros jogadores |
+| Campos de Aurora | Zona segura no mapa inteiro |
+| Templos e depósitos (piso esverdeado) | Zona de proteção: sem combate |
+| Modo Seguro (padrão) | Impede atacar inocentes; desligue no botão "Seguro" |
+| Atacar um inocente | Marca Branca por 3 minutos; a vítima pode revidar; 60 s sem poder entrar em zona de proteção nem sair do jogo |
+| 3 mortes injustas em 24 h | Marca Rubra por 30 minutos; qualquer um pode atacar; ao morrer perde todos os itens e o ouro |
+| Dano entre jogadores | 60% do normal |
+| Morte comum | Perde 10% da experiência (3% abaixo do nível 8) e pode perder itens |
+| Bênção (Teodric, 2000 moedas) | Na próxima morte: sem perda de itens e só 5% da experiência |
+| Arena dos Marcados | Sem marcas e sem perdas |
+| Ruínas de Aldrath | Matar não dá marca, mas morrer custa normalmente |
+
+## Missões e guia
+
+O **Diário de Missões** lista os objetivos e o quadro no canto da tela mostra o atual: rota entre mapas, próximo passo (trilha, escada, barco ou portal) e distância. Uma seta dourada na tela e no minimapa aponta o caminho, e **Viajar até lá** anda sozinho até o destino (para quando você aperta uma seta, Esc ou toma dano).
+
+Missão principal **A Coroa Partida**: fale com Teodric, derrote os sete guardiões dos fragmentos, leve os sete a Teodric, atravesse o Portal Selado nas Ruínas de Aldrath e derrote Nhal'Zur. Tarefas de caça com Kaia (Oásis e Cidadela) e com o Ermitão Hollis (Bosque).

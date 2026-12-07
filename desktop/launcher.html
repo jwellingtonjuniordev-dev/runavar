@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Runavar</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#141210 radial-gradient(ellipse at top,#4a2a14 0,transparent 65%);color:#eadcbc;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+h1{font:bold 64px Georgia,serif;letter-spacing:8px;color:#ffb357;text-shadow:3px 3px 0 #3a1a08,0 0 30px #ff7a20;margin:0}
+.sub{font-style:italic;font-size:18px;margin:0 0 28px;color:#f0d8b0}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:980px;width:100%}
+@media(max-width:860px){.cards{grid-template-columns:1fr}}
+.card{background:#2a231d;border:2px solid #6b4a26;border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px #0008}
+.card h2{margin:0;font-size:22px;color:#ffcf8a}
+.card p{margin:0;color:#cbb994;font-size:14px;flex:1}
+input{font:15px Georgia,serif;padding:10px;border:2px solid #6b4a26;border-radius:4px;background:#14100c;color:#f4e6c8;width:100%}
+input:focus{outline:2px solid #ff9a3c}
+button{font:bold 15px Georgia,serif;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid #000;cursor:pointer;background:linear-gradient(#ff9a3c,#c4561a);color:#2a1004;box-shadow:inset 0 2px 0 #ffd29a}
+button.alt{background:linear-gradient(#5a4a3a,#2f261e);color:#f0e0c0;box-shadow:inset 0 2px 0 #8a7a62}
+button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.err{color:#ff8a70;min-height:1.2em;font-size:14px}
+.box{background:#14100c;border:1px solid #6b4a26;border-radius:4px;padding:8px 10px;font-size:14px;word-break:break-all}
+.ver{margin-top:22px;color:#8a7a62;font-size:13px}
+</style>
+</head>
+<body>
+<h1>RUNAVAR</h1>
+<p class="sub">A Marca da Cinza</p>
+<div class="cards">
+  <div class="card">
+    <h2>Jogar offline</h2>
+    <p>O mundo inteiro roda neste computador, com Marcados controlados pela máquina para treinar PvP. O progresso fica salvo aqui.</p>
+    <button id="off">Jogar offline</button>
+  </div>
+  <div class="card">
+    <h2>Jogar online</h2>
+    <p>Entre em um servidor com outros jogadores. Use o endereço que o dono do servidor te passou (por exemplo <i>runavar.exemplo.com</i> ou <i>192.168.0.10:7171</i>).</p>
+    <input id="addr" placeholder="Endereço do servidor" autocomplete="off">
+    <div class="err" id="onErr"></div>
+    <button id="on">Conectar</button>
+  </div>
+  <div class="card" id="hostCard">
+    <h2>Hospedar servidor</h2>
+    <p>Transforme este computador no servidor. Amigos na mesma rede (Wi‑Fi de casa, LAN) entram pelo endereço mostrado. Para a internet, veja o guia de hospedagem.</p>
+    <input id="port" type="number" min="1024" max="65535" value="7171" aria-label="Porta">
+    <div class="err" id="hostErr"></div>
+    <div id="hostInfo" hidden></div>
+    <div class="row"><button id="host">Ligar servidor</button></div>
+  </div>
+</div>
+<div class="ver" id="ver"></div>
+<script>
+const $ = (id) => document.getElementById(id); const R = window.runavar;
+const busy = (b, v) => { b.disabled = v; };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function showHost(info) {
+  const box = $('hostInfo'); box.hidden = false; const urls = [`http://localhost:${info.port}`, ...info.lan.map((a) => `http://${a}:${info.port}`)];
+  box.innerHTML = `<div class="box">Servidor ligado na porta <b>${info.port}</b>.<br>Na sua rede: ${urls.slice(1).map(esc).join('<br>') || '(sem rede local detectada)'}<br>Site e cadastro: ${esc(urls[1] || urls[0])}</div>
+    <div class="row" style="margin-top:8px"><button id="hp">Entrar no jogo</button><button class="alt" id="hs">Abrir site</button><button class="alt" id="hf">Pasta dos dados</button><button class="alt" id="hx">Desligar</button></div>`;
+  $('host').hidden = true; $('port').hidden = true;
+  $('hp').onclick = () => R.hostPlay(); $('hs').onclick = () => R.openExternal(urls[0]); $('hf').onclick = () => R.openFolder();
+  $('hx').onclick = async () => { await R.hostStop(); box.hidden = true; $('host').hidden = false; $('port').hidden = false; };
+}
+(async () => {
+  const c = await R.cfg(); $('addr').value = c.server || ''; $('port').value = c.port || 7171; $('ver').textContent = 'Versão ' + c.version; if (c.hosting) showHost(c.hosting);
+  $('off').onclick = () => R.playOffline();
+  const connect = async () => { $('onErr').textContent = ''; busy($('on'), true); try { await R.playOnline($('addr').value); } catch (e) { $('onErr').textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); } busy($('on'), false); };
+  $('on').onclick = connect; $('addr').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(); });
+  $('host').onclick = async () => { $('hostErr').textContent = ''; busy($('host'), true); try { showHost(await R.hostStart($('port').value)); } catch (e) { $('hostErr').textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); } busy($('host'), false); };
+})();
+</script>
+</body>
+</html>

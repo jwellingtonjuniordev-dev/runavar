@@ -1,0 +1,21 @@
+{
+  "port": 7171,
+  "maxPlayers": 200,
+  "testCommands": false,
+  "expRate": 1,
+  "lootRate": 1,
+  "pvpMinLevel": 8,
+  "whiteSkullMs": 180000,
+  "redSkullMs": 1800000,
+  "fragsForRed": 3,
+  "pzLockMs": 60000,
+  "respawnMs": 60000,
+  "bossRespawnMs": 300000,
+  "registrations": true,
+  "registerPerHour": 5,
+  "connectionsPerMinute": 20,
+  "trustProxy": false,
+  "downloadsUrl": "https://github.com/jwellingtonjuniordev-dev/runavar/releases/latest",
+  "repoUrl": "https://github.com/jwellingtonjuniordev-dev/runavar",
+  "loginsPerMinute": 30
+}

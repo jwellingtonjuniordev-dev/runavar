@@ -1,0 +1,132 @@
+{
+  "name": "runavar",
+  "productName": "Runavar",
+  "version": "1.2.0",
+  "description": "Runavar: A Marca da Cinza. MMORPG 2D PvP online.",
+  "main": "main.js",
+  "homepage": "https://github.com/jwellingtonjuniordev-dev/runavar",
+  "author": {
+    "name": "Runavar",
+    "email": "runavar@users.noreply.github.com"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^40.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "io.github.jwellingtonjuniordev.runavar",
+    "productName": "Runavar",
+    "copyright": "Runavar",
+    "artifactName": "Runavar-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "launcher.html",
+      "build/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "runavar/dist"
+      },
+      {
+        "from": "../shared",
+        "to": "runavar/shared"
+      },
+      {
+        "from": "../site",
+        "to": "runavar/site"
+      },
+      {
+        "from": "../server",
+        "to": "runavar/server",
+        "filter": [
+          "server.js",
+          "store.js",
+          "config.json"
+        ]
+      },
+      {
+        "from": "../client",
+        "to": "runavar/client",
+        "filter": [
+          "sprites.js"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "msi",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Runavar-windows-x64.${ext}"
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "menuCategory": "Jogos",
+      "shortcutName": "Runavar",
+      "upgradeCode": "032BFF23-D102-485C-9B8C-70701ABC3F1B"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.role-playing-games",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Runavar-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "Runavar ${version}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Game",
+      "synopsis": "MMORPG 2D PvP online",
+      "maintainer": "Runavar <runavar@users.noreply.github.com>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Runavar-linux-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+data/
+dist/
+desktop/release/
+*.zip
+*.tar.gz
+cloudflared
+cloudflared.exe
+e2e-capturas/
+.DS_Store

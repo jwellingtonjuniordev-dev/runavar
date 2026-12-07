@@ -1,0 +1,238 @@
+// Servidor online de Runavar: Node.js puro, sem dependências.
+// Uso: node server/server.js   (porta padrão 7171; PORT=8080 node server/server.js)
+// Também pode ser usado como módulo: require('./server').start({ port, dataDir })
+const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
+const { createStore } = require('./store.js');
+
+const NAME_RE = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/;
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+
+function start(opts = {}) {
+  const ROOT = opts.root || path.join(__dirname, '..');
+  for (const f of ['shared/data.js', 'shared/mapgen.js', 'shared/engine.js']) require(path.join(ROOT, f));
+  const RV = globalThis.RV;
+
+  // ------------------------------------------------------------ configuração
+  const cfgFile = opts.configFile || process.env.RUNAVAR_CONFIG || path.join(ROOT, 'server', 'config.json');
+  if (fs.existsSync(cfgFile)) Object.assign(RV.CONFIG, JSON.parse(fs.readFileSync(cfgFile, 'utf8')));
+  if (opts.config) Object.assign(RV.CONFIG, opts.config);
+  if (process.env.TRUST_PROXY === '1') RV.CONFIG.trustProxy = true;
+  const PORT = opts.port ?? (+process.env.PORT || RV.CONFIG.port || 7171);
+  const HOST = opts.host || process.env.HOST || '0.0.0.0';
+  const DATA = opts.dataDir || process.env.RUNAVAR_DATA || path.join(ROOT, 'data', 'players');
+  const MAX_PLAYERS = RV.CONFIG.maxPlayers || 200;
+  const log = opts.quiet ? () => {} : (...a) => console.log(new Date().toISOString().slice(0, 19).replace('T', ' '), ...a);
+
+  // ------------------------------------------------------------ persistência
+  const store = createStore({ dataDir: DATA, log });
+  const hashPass = (pass, salt) => crypto.scryptSync(pass, salt, 32).toString('hex');
+  const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  async function createChar(name, pass, voc, outfit) {
+    name = String(name || '').trim().replace(/\s+/g, ' '); pass = String(pass || '');
+    if (!NAME_RE.test(name)) return { error: 'Nome inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
+    if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
+    if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
+    const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
+    const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet) });
+    save.salt = crypto.randomBytes(12).toString('hex'); save.pass = hashPass(pass, save.salt); await store.writeNow(save); log('novo personagem', name, save.voc);
+    return { save };
+  }
+
+  const world = new RV.World({ onSave: (s) => store.save(s) });
+
+  // ------------------------------------------------------------ limites por IP
+  const buckets = new Map();
+  const limited = (key, max, windowMs) => { const now = Date.now(); const b = buckets.get(key) || { n: 0, t: now }; if (now - b.t > windowMs) { b.n = 0; b.t = now; } b.n++; buckets.set(key, b); return b.n > max; };
+  setInterval(() => { const now = Date.now(); for (const [k, b] of buckets) if (now - b.t > 3600e3) buckets.delete(k); }, 600e3).unref();
+  const ipOf = (req) => (RV.CONFIG.trustProxy && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) ? String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress) || '?';
+
+  // ------------------------------------------------------------ páginas
+  const cache = {};
+  const readCached = (k, fn) => { if (!cache[k] || process.env.DEV) cache[k] = fn(); return cache[k]; };
+  function gamePage() {
+    return readCached('game', () => {
+      const dist = path.join(ROOT, 'dist', 'index.html');
+      if ((!fs.existsSync(dist) || process.env.DEV) && fs.existsSync(path.join(ROOT, 'build.js'))) require(path.join(ROOT, 'build.js'));
+      return fs.readFileSync(dist, 'utf8').replace('<script>', '<script>window.RV_ONLINE=true;</script><script>');
+    });
+  }
+  const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8'));
+  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/mapgen.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n'));
+
+  // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
+  let rankCache = { t: 0, list: [] };
+  async function allChars() {
+    if (Date.now() - rankCache.t > (store.kind === 'upstash' ? 120e3 : 30e3)) { try { rankCache = { t: Date.now(), list: await store.list() }; } catch (e) { log('erro no ranking', e.message); rankCache.t = Date.now(); } }
+    const map = new Map(rankCache.list.map((c) => [c.name.toLowerCase(), c]));
+    for (const p of world.players.values()) map.set(p.name.toLowerCase(), { name: p.name, voc: p.voc, level: p.level, exp: p.exp, pvpKills: p.pvpKills || 0, deaths: p.deaths || 0, main: p.quests.main, outfit: p.outfit, online: !!p.send });
+    return [...map.values()];
+  }
+
+  const send = (res, code, body, type = 'application/json; charset=utf-8', extra = {}) => {
+    res.writeHead(code, Object.assign({ 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'cache-control': 'no-cache' }, extra));
+    res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  };
+  const readBody = (req, max = 4096) => new Promise((resolve, reject) => { let n = 0; const chunks = []; req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject); });
+  const status = () => ({ ok: true, name: RV.GAME_NAME, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, storage: store.kind, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
+
+  // ------------------------------------------------------------ downloads dos instaladores
+  // /download/<plataforma>: entrega o arquivo da pasta local de downloads, se existir;
+  // senão redireciona direto para o arquivo da última Release do GitHub (o download começa sem abrir o GitHub).
+  const DL_DIR = opts.downloadsDir || process.env.RUNAVAR_DOWNLOADS || path.join(DATA, '..', 'downloads');
+  const PLATS = {
+    windows: { ext: '.msi', label: 'Windows (.msi)' },
+    mac: { ext: '.dmg', arch: /arm64|aarch64/i, label: 'macOS Apple Silicon (.dmg)' },
+    'mac-intel': { ext: '.dmg', arch: /x64|x86_64|intel/i, not: /arm64/i, label: 'macOS Intel (.dmg)' },
+    linux: { ext: '.AppImage', label: 'Linux (.AppImage)' },
+    deb: { ext: '.deb', label: 'Ubuntu/Debian (.deb)' },
+  };
+  const pick = (names, pl) => names.find((n) => n.toLowerCase().endsWith(pl.ext.toLowerCase()) && (!pl.arch || pl.arch.test(n)) && (!pl.not || !pl.not.test(n)))
+    || (pl.ext === '.dmg' ? names.find((n) => n.toLowerCase().endsWith('.dmg')) : undefined);
+  const localFiles = () => { try { return fs.readdirSync(DL_DIR).filter((n) => !n.startsWith('.')); } catch (e) { return []; } };
+  let relCache = { t: 0, assets: [], tag: '' };
+  async function releaseAssets() {
+    const m = /github\.com\/([^/]+)\/([^/#?]+)/.exec(RV.CONFIG.repoUrl || RV.CONFIG.downloadsUrl || ''); if (!m || typeof fetch !== 'function') return relCache;
+    if (Date.now() - relCache.t < (relCache.assets.length ? 600e3 : 120e3)) return relCache;
+    relCache.t = Date.now();
+    try {
+      const r = await fetch(`https://api.github.com/repos/${m[1]}/${m[2].replace(/\.git$/, '')}/releases/latest`, { headers: { 'user-agent': 'runavar-server', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+      if (r.ok) { const j = await r.json(); relCache = { t: Date.now(), tag: j.tag_name || '', assets: (j.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })) }; }
+    } catch (e) { log('downloads: não consegui consultar o GitHub', e.message); }
+    return relCache;
+  }
+  async function downloads() {
+    const local = localFiles(); const rel = await releaseAssets(); const out = {};
+    for (const [k, pl] of Object.entries(PLATS)) {
+      const ln = pick(local, pl); if (ln) { out[k] = { label: pl.label, file: ln, size: fs.statSync(path.join(DL_DIR, ln)).size, from: 'local' }; continue; }
+      const an = pick(rel.assets.map((a) => a.name), pl); if (an) { const a = rel.assets.find((x) => x.name === an); out[k] = { label: pl.label, file: an, size: a.size, url: a.url, from: 'github' }; }
+    }
+    return { version: rel.tag || RV.VERSION, files: out };
+  }
+  const dlMissing = (label) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runavar: download</title><body style="background:#14100c;color:#e8dcc0;font:16px system-ui;max-width:560px;margin:60px auto;padding:0 20px;line-height:1.5"><h1 style="color:#e0b850">Instalador ainda não disponível</h1><p>O instalador para <b>${label}</b> desta versão ainda está sendo gerado. Volte daqui a alguns minutos.</p><p>Enquanto isso, você pode jogar direto no navegador, sem instalar nada.</p><p><a style="color:#e0b850" href="/jogar">Jogar no navegador</a> · <a style="color:#e0b850" href="/">Voltar ao site</a></p></body>`;
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://x'); const p = url.pathname;
+      if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, sitePage(), 'text/html; charset=utf-8');
+      if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return send(res, 200, gamePage(), 'text/html; charset=utf-8');
+      if (req.method === 'GET' && p === '/core.js') return send(res, 200, coreJs(), 'text/javascript; charset=utf-8', { 'cache-control': 'public, max-age=300' });
+      if (req.method === 'GET' && (p === '/status' || p === '/api/status')) return send(res, 200, status(), undefined, { 'access-control-allow-origin': '*' });
+      if (req.method === 'GET' && p === '/api/downloads') return send(res, 200, await downloads(), undefined, { 'access-control-allow-origin': '*' });
+      if (req.method === 'GET' && p.startsWith('/download/')) {
+        const k = decodeURIComponent(p.slice(10)).replace(/\/$/, ''); const pl = Object.prototype.hasOwnProperty.call(PLATS, k) ? PLATS[k] : null;
+        if (!pl) return send(res, 404, 'plataforma desconhecida', 'text/plain; charset=utf-8');
+        const ln = pick(localFiles(), pl);
+        if (ln) { const fp = path.join(DL_DIR, ln); const st = fs.statSync(fp); res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': st.size, 'content-disposition': `attachment; filename="${ln.replace(/"/g, '')}"`, 'x-content-type-options': 'nosniff' }); return fs.createReadStream(fp).pipe(res); }
+        const rel = await releaseAssets(); const an = pick(rel.assets.map((a) => a.name), pl);
+        if (an) { res.writeHead(302, { location: rel.assets.find((a) => a.name === an).url, 'cache-control': 'no-cache' }); return res.end(); }
+        return send(res, 404, dlMissing(pl.label), 'text/html; charset=utf-8');
+      }
+      if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, tickMs: world.lastTickMs || 0 });
+      if (req.method === 'GET' && p === '/api/ranking') {
+        const by = url.searchParams.get('by') === 'pvp' ? 'pvp' : 'level'; const all = await allChars();
+        all.sort(by === 'pvp' ? (a, b) => b.pvpKills - a.pvpKills || b.level - a.level : (a, b) => b.exp - a.exp);
+        return send(res, 200, { by, total: all.length, top: all.slice(0, 25).map(({ exp, ...c }) => c) }, undefined, { 'access-control-allow-origin': '*' });
+      }
+      if (req.method === 'GET' && p === '/api/check-name') { const n = String(url.searchParams.get('name') || '').trim(); const valid = NAME_RE.test(n); return send(res, 200, { valid, free: valid && !world.findOnline(n) && !(await store.load(n)) }); }
+      if (req.method === 'POST' && p === '/api/register') {
+        if (RV.CONFIG.registrations === false) return send(res, 403, { error: 'Cadastros fechados no momento.' });
+        const ip = ipOf(req); if (limited('reg:' + ip, RV.CONFIG.registerPerHour || 5, 3600e3)) return send(res, 429, { error: 'Muitos cadastros deste endereço. Tente de novo mais tarde.' });
+        let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return send(res, 400, { error: 'Pedido inválido.' }); }
+        if (!b || typeof b !== 'object' || b.website) return send(res, 400, { error: 'Pedido inválido.' }); // campo-isca contra robôs
+        const r = await createChar(b.name, b.pass, b.voc, b.outfit); if (r.error) return send(res, 400, { error: r.error });
+        rankCache.t = 0; return send(res, 201, { ok: true, name: r.save.name, voc: r.save.voc });
+      }
+      send(res, 404, 'não encontrado', 'text/plain; charset=utf-8');
+    } catch (e) { console.error('erro HTTP', e); try { send(res, 500, { error: 'erro interno' }); } catch (e2) {} }
+  });
+
+  // ------------------------------------------------------------ WebSocket (RFC 6455, mínimo necessário)
+  const conns = new Set();
+  server.on('upgrade', (req, socket) => {
+    if (!req.url.startsWith('/ws') || (req.headers.upgrade || '').toLowerCase() !== 'websocket') return socket.destroy();
+    const key = req.headers['sec-websocket-key']; if (!key) return socket.destroy();
+    const ip = ipOf(req); if (limited('ws:' + ip, RV.CONFIG.connectionsPerMinute || 20, 60e3)) return socket.destroy();
+    const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.setNoDelay(true); conns.add(new Conn(socket, ip));
+  });
+  function frame(str, op = 1) {
+    const p = Buffer.from(str); let h;
+    if (p.length < 126) { h = Buffer.alloc(2); h[1] = p.length; } else if (p.length < 65536) { h = Buffer.alloc(4); h[1] = 126; h.writeUInt16BE(p.length, 2); } else { h = Buffer.alloc(10); h[1] = 127; h.writeBigUInt64BE(BigInt(p.length), 2); }
+    h[0] = 0x80 | op; return Buffer.concat([h, p]);
+  }
+  class Conn {
+    constructor(sock, ip) {
+      this.sock = sock; this.ip = ip; this.buf = Buffer.alloc(0); this.player = null; this.rate = 0; this.rateT = Date.now(); this.frag = []; this.seen = Date.now(); this.loginTries = 0;
+      sock.on('data', (d) => { this.seen = Date.now(); this.buf = Buffer.concat([this.buf, d]); if (this.buf.length > 1 << 20) return this.close(); try { this.parse(); } catch (e) { this.close(); } });
+      sock.on('close', () => this.onClose()); sock.on('error', () => this.onClose());
+    }
+    parse() {
+      while (this.buf.length >= 2) {
+        const b0 = this.buf[0], b1 = this.buf[1], op = b0 & 15, masked = b1 & 128; let len = b1 & 127, off = 2;
+        if (!masked) return this.close(); // clientes sempre mascaram (RFC 6455)
+        if (len === 126) { if (this.buf.length < 4) return; len = this.buf.readUInt16BE(2); off = 4; } else if (len === 127) { if (this.buf.length < 10) return; len = Number(this.buf.readBigUInt64BE(2)); off = 10; }
+        if (len > 65536) return this.close();
+        const need = off + 4 + len; if (this.buf.length < need) return;
+        const mk = this.buf.subarray(off, off + 4); const payload = Buffer.from(this.buf.subarray(off + 4, need)); for (let i = 0; i < payload.length; i++) payload[i] ^= mk[i & 3];
+        this.buf = this.buf.subarray(need);
+        if (op === 8) return this.close();
+        if (op === 9) { this.sock.write(frame(payload, 10)); continue; }
+        if (op === 10) continue;
+        if (op === 0 || op === 1) { this.frag.push(payload); if (this.frag.length > 64) return this.close(); if (b0 & 128) { const txt = Buffer.concat(this.frag).toString('utf8'); this.frag = []; this.onText(txt); } }
+      }
+    }
+    send(o) { if (!this.sock.destroyed && this.sock.writable) this.sock.write(frame(JSON.stringify(o))); }
+    ping() { if (!this.sock.destroyed) this.sock.write(frame('', 9)); }
+    close() { try { this.sock.end(Buffer.from([0x88, 0])); } catch (e) {} this.sock.destroy(); this.onClose(); }
+    onText(txt) {
+      const now = Date.now(); if (now - this.rateT > 1000) { this.rateT = now; this.rate = 0; } if (++this.rate > 60) return; // limite de mensagens
+      let m; try { m = JSON.parse(txt); } catch (e) { return; } if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+      if (!this.player) { if (m.t === 'login' && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
+      if (m.t === 'login') return;
+      world.handle(this.player, m);
+      if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; this.close(); }
+    }
+    async login(m) {
+      if (++this.loginTries > 8 || limited('login:' + this.ip, RV.CONFIG.loginsPerMinute || 30, 60e3)) { this.send({ t: 'loginErr', msg: 'Tentativas demais. Aguarde um minuto.' }); return this.close(); }
+      const name = String(m.name || '').trim().replace(/\s+/g, ' '), pass = String(m.pass || '');
+      let save;
+      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; }
+      else {
+        if (!NAME_RE.test(name)) return this.send({ t: 'loginErr', msg: 'Nome inválido.' });
+        const on0 = world.findOnline(name); save = on0 ? world.serialize(on0) : await store.load(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado. Crie um no site ou em "Criar personagem".' });
+        if (!safeEq(hashPass(pass, save.salt), save.pass)) return this.send({ t: 'loginErr', msg: 'Senha incorreta.' });
+      }
+      const on = world.findOnline(name);
+      if (this.closed) return;
+      if (on) { if (on.send) return this.send({ t: 'loginErr', msg: 'Este personagem já está online.' }); this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); return; }
+      if ([...world.players.values()].filter((p) => p.send).length >= MAX_PLAYERS) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' });
+      this.player = world.addPlayer(save, (o) => this.send(o)); log('entrou', save.name, 'nível', save.level);
+    }
+    onClose() { if (this.closed) return; this.closed = true; conns.delete(this); if (this.player) { log('saiu', this.player.name); world.removePlayer(this.player); this.player = null; } }
+  }
+
+  // ------------------------------------------------------------ laços
+  const tick = setInterval(() => { const t0 = Date.now(); try { world.tick(t0); } catch (e) { console.error('erro no tick', e); } world.lastTickMs = Date.now() - t0; }, RV.CONFIG.tickMs);
+  const autosave = setInterval(() => { for (const p of world.players.values()) store.save(world.serialize(p)); }, (RV.CONFIG.autosaveSec || 60) * 1000);
+  const keepalive = setInterval(() => { const now = Date.now(); for (const c of conns) { if (now - c.seen > 90e3) c.close(); else c.ping(); } }, 25e3);
+  const saveAll = () => { for (const p of world.players.values()) store.save(world.serialize(p)); return store.flush(); };
+  const close = async () => { clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
+
+  const ready = new Promise((resolve) => server.listen(PORT, HOST, () => {
+    const port = server.address().port; const lan = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+    log(`Personagens salvos em: ${store.kind} (${store.where})`); if (store.ping) store.ping().then(() => log('Upstash conectado.'), (e) => log('ATENÇÃO: falha ao falar com o Upstash:', e.message));
+    log(`Runavar online: site http://localhost:${port}  jogo http://localhost:${port}/jogar  (${RV.MAPS.length} mapas)`);
+    if (lan.length) log('Na rede local: ' + lan.map((a) => `http://${a}:${port}`).join('  '));
+    resolve({ port, lan });
+  }));
+  return { server, world, ready, close, saveAll, store, dataDir: DATA };
+}
+
+module.exports = { start };
+
+if (require.main === module) {
+  const s = start();
+  const shutdown = () => { console.log('salvando todos...'); s.close().then(() => process.exit(0)); setTimeout(() => process.exit(0), 20000).unref(); };
+  process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
+}

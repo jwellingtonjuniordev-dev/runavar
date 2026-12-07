@@ -1,0 +1,46 @@
+# Guia rápido do jogador
+
+Para quem nunca jogou. Leva 2 minutos. O mesmo guia aparece dentro do jogo no primeiro acesso (botão **Guia**, ao lado do chat) e no site, em **Como jogar**.
+
+## 1. Criar o personagem
+No site (https://runavar.com), em **Cadastro**: escolha um nome, uma senha (mínimo 6 caracteres), a vocação e as cores. Depois clique em **Jogar no navegador** ou baixe o aplicativo.
+
+| Vocação | Para quem gosta de |
+|---|---|
+| Guardião | Ficar na frente, aguentar pancada, espada e escudo |
+| Batedor | Atacar de longe com arco |
+| Arcanista | Magias de fogo e muito dano |
+| Ritualista | Curar, gelo e natureza |
+
+## 2. Andar
+- Setas do teclado ou clique no chão.
+- A **seta dourada** aponta para a próxima missão. O botão **Viajar até lá** leva você sozinho, mesmo para outro mapa.
+
+## 3. Lutar e pegar o saque
+- Fora das cidades o personagem **ataca sozinho** o monstro mais próximo.
+- O saque (ouro e itens) **vai direto para a mochila**.
+- Clique num monstro para trocar de alvo. **Esc** para de atacar por alguns segundos.
+
+## 4. Cuidar da vida
+- Barra vermelha = vida; azul = mana.
+- Poções: clique nelas na mochila ou use os atalhos F1–F12.
+- Diga `sana` no chat para se curar. Pão faz a vida voltar mais rápido.
+- Na cidade (chão com brilho verde) ninguém pode atacar você, e a vida volta em dobro.
+
+## 5. Subir de nível
+Cada nível dá 2 pontos. Abra **Habilidades** e clique em **+**:
+Vigor (vida), Espírito (mana), Força (dano corpo a corpo), Destreza (dano à distância), Foco (dano mágico).
+
+## 6. NPCs e missões
+Chegue perto e diga `oi`. Depois: `missão`, `tarefa`, `trocar` (comprar e vender), `tchau`.
+Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
+
+## 7. Outros jogadores (PvP)
+- A partir do nível 8 dá para lutar contra outros jogadores.
+- Com o modo **Seguro** ligado, você não ataca inocentes por engano.
+- Matar inocentes dá **Marca Branca**; três mortes injustas em 24 h dão **Marca Rubra**, e quem tem Marca Rubra perde tudo ao morrer.
+
+## Dúvidas comuns
+- **Morri, e agora?** Você volta no templo. Sem a bênção (NPC, palavra `abençoar`) perde um pouco de experiência e alguns itens.
+- **Mochila cheia?** Venda o saque para os mercadores (`trocar`) ou guarde no depósito da cidade.
+- **Lento para andar?** Pântano e lama são mais lentos; estradas e pisos de pedra são os mais rápidos.

@@ -1,0 +1,32 @@
+## Runavar — A Marca da Cinza
+
+**Downloads**
+
+| Sistema | Arquivo |
+|---|---|
+| Windows 10/11 | `Runavar-windows-x64.msi` |
+| macOS Apple Silicon | `Runavar-mac-arm64.dmg` |
+| macOS Intel | `Runavar-mac-x64.dmg` |
+| Linux (qualquer) | `Runavar-linux-x86_64.AppImage` (o nome exato depende do empacotador) |
+| Ubuntu/Debian | `Runavar-linux-amd64.deb` |
+| Servidor (VPS) | `runavar-servidor-<versão>.tar.gz` |
+
+Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
+
+**Novidades da 1.2**
+
+- Personagens redesenhados: mais detalhados, com contorno escuro e roupa própria por vocação (Guardião com armadura, escudo e capa; Batedor com capuz, aljava e arco; Arcanista com chapéu de aba larga e cajado; Ritualista com tiara e cajado de cristal). NPCs e monstros humanoides também foram refeitos.
+- Movimento cerca de 40% mais rápido em todos os chãos (grama, areia, neve, pântano...), e diagonais menos lentas.
+- Ataque automático nas zonas de caça e coleta automática do saque sempre ligada.
+- Guia rápido para novos jogadores no jogo, no site e em `docs/GUIA-DO-JOGADOR.md`.
+- Botões de download do site agora baixam o instalador direto (`/download/windows`, `/download/mac`, `/download/mac-intel`, `/download/linux`, `/download/deb`), sem abrir o GitHub. Os arquivos têm nome fixo.
+
+**Novidades da 1.1**
+
+- Aplicativo desktop com três modos: jogar offline, conectar a um servidor e hospedar um servidor na rede local.
+- Site de cadastro com ranking, status do servidor, mapas e downloads.
+- Pontos de atributo, coleta automática de saque e guia de missões com viagem automática.
+- Hospedagem sem VPS: personagens podem ficar no Upstash (Koyeb e Render prontos para usar), `render.yaml` e ferramenta de backup/migração.
+- Tráfego de rede ~60% menor (o servidor envia só o que mudou).
+- Scripts de hospedagem em VPS (Oracle Cloud, Docker, túnel Cloudflare) e publicação automática.
+- Correções de segurança no tratamento de mensagens do cliente.

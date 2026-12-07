@@ -1,0 +1,548 @@
+// Cliente de Runavar: rede, previsão de movimento, renderização e interface
+(function () {
+const RV = globalThis.RV, SP = RV.SP;
+const $ = (id) => document.getElementById(id);
+const T = 32, VW = 15, VH = 11;
+const DX = RV.DX, DY = RV.DY, FACE = RV.FACE;
+const store = { get(k, d) { try { const v = localStorage.getItem('rv_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ------------------------------------------------------------------ estado
+const S = {
+  net: null, online: false, myId: 0, name: '', voc: 'guardiao', mapIdx: -1, map: null, maps: {},
+  me: { x: 0, y: 0, dir: 2, fx: 0, fy: 0, ws: 0, wd: 0, frame: 0 }, seq: 0, walkEnd: 0,
+  ents: new Map(), ground: [], st: null, inv: { eq: {}, bp: [], gold: 0 }, cont: null, shop: null, target: 0,
+  fx: [], projs: [], texts: [], speech: [], keys: {}, path: null, onArrive: null,
+  tab: 'default', tabs: {}, explored: {}, opts: store.get('opts', { names: 1, bars: 1, light: 1 }), hot: null, wins: store.get('wins', { battle: 1, bp: 1, skills: 0, quest: 0, spells: 0 }),
+};
+
+// ------------------------------------------------------------------ rede
+class WSNet {
+  constructor(url) { this.url = url; this.q = []; }
+  open() { return new Promise((res, rej) => { this.ws = new WebSocket(this.url); this.ws.onopen = () => res(); this.ws.onerror = () => rej(new Error('Não foi possível conectar ao servidor.')); this.ws.onmessage = (e) => onMsg(JSON.parse(e.data)); this.ws.onclose = () => { if (S.myId) { showModal('Conexão perdida', '<p>A conexão com o servidor caiu.</p>', [['Recarregar', () => location.reload()]]); } }; }); }
+  send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
+}
+class LocalNet {
+  constructor() { RV.CONFIG.testCommands = true; this.world = new RV.World({ onSave: (s) => store.set('save_' + s.name.toLowerCase(), s) }); this.timer = setInterval(() => { this.world.tick(Date.now()); this.bots(); }, RV.CONFIG.tickMs); this.addBots(); }
+  open() { return Promise.resolve(); }
+  login(name, pass, create) {
+    let save = store.get('save_' + name.toLowerCase(), null);
+    if (create) { if (save) return onMsg({ t: 'loginErr', msg: 'Já existe um personagem com esse nome neste navegador.' }); save = RV.newCharacter(name, create.voc, create.outfit); }
+    if (!save) return onMsg({ t: 'loginErr', msg: 'Personagem não encontrado neste navegador. Crie um novo.' });
+    this.p = this.world.addPlayer(save, (o) => queueMicrotask(() => onMsg(JSON.parse(JSON.stringify(o)))));
+    if (create) setTimeout(showLore, 400);
+  }
+  send(o) { if (o.t === 'login') return this.login(o.name, o.pass, o.create); if (o.t === 'logout') { if (this.p.pzLock > Date.now()) return onMsg({ t: 'msg', ch: 'log', text: 'Você não pode sair logo após lutar contra um Marcado.' }); this.world.removePlayer(this.p, true); location.reload(); return; } this.world.handle(this.p, o); }
+  // Marcados controlados pelo computador (para testar PvP no modo offline)
+  addBots() {
+    const W = this.world; this.botList = [];
+    const mk = (name, voc, lv, mapId, aggressive, outfit) => { const c = RV.newCharacter(name, voc, outfit); c.level = lv; c.exp = RV.expForLevel(lv); c.skills.melee.lv = 10 + lv; c.skills.dist.lv = 10 + lv; c.ml = Math.floor(lv / 2); c.map = RV.MAP_INDEX[mapId]; const m = W.maps[c.map]; const p = (() => { for (let i = 0; i < 400; i++) { const x = 6 + Math.floor(Math.random() * (m.w - 12)), y = 6 + Math.floor(Math.random() * (m.h - 12)); if (W.free(c.map, x, y)) return [x, y]; } return m.temple; })(); c.x = p[0]; c.y = p[1];
+      const b = W.addPlayer(c, null); b.bot = { aggressive, home: [c.x, c.y], map: c.map, eq: JSON.parse(JSON.stringify(c.eq)) }; b.secure = !aggressive; b.chase = true; if (aggressive) { b.redUntil = Date.now() + 864e5; } this.botList.push(b); };
+    mk('Lyra Brasa', 'batedor', 12, 'bosque_sussurrante', false, { head: '#2a6a2a', body: '#4a8a3a', legs: '#5a4020', feet: '#3a2a14' });
+    mk('Tomas Ferro', 'guardiao', 16, 'vale_ventos', false, { head: '#8a8a8a', body: '#7a1a1a', legs: '#4a4a4a', feet: '#2a2a2a' });
+    mk('Kael Rubro', 'guardiao', 20, 'vale_ventos', true, { head: '#3a1010', body: '#2a2a2a', legs: '#5a1010', feet: '#1a1a1a' });
+    mk('Ysolde', 'ritualista', 30, 'ruinas_aldrath', true, { head: '#e0e0e0', body: '#3a3a8a', legs: '#2a2a5a', feet: '#1a1a2a' });
+  }
+  bots() {
+    const W = this.world, now = Date.now(); if (now < (this.nextBot || 0)) return; this.nextBot = now + 600;
+    for (const b of this.botList) { if (!W.ents.has(b.id)) continue;
+      if (b.map !== b.bot.map) { b.eq = JSON.parse(JSON.stringify(b.bot.eq)); W.recalc(b); const [x, y] = W.findFree(b.bot.map, ...b.bot.home); W.place(b, b.bot.map, x, y); if (b.bot.aggressive) b.redUntil = now + 864e5; continue; }
+      if (b.hp < b.maxHp * 0.45 && now > b.potCd) { const i = b.bp.findIndex((x) => x.k === 'pocao_vida'); if (i >= 0) W.handle(b, { t: 'useInv', i }); else W.castSpell(b, b.voc === 'ritualista' ? 'sana kor' : 'sana'); b.mp = b.maxMp; }
+      const retaliate = [...b.dmgBy.keys()].map((id) => W.ents.get(id)).find((e) => e && e.kind === 'player' && e.map === b.map && Math.abs(e.x - b.x) < 8);
+      const near = (pred) => { let best = null, bd = 99; for (const e of W.ents.values()) if (e.map === b.map && e !== b && pred(e)) { const d = Math.max(Math.abs(e.x - b.x), Math.abs(e.y - b.y)); if (d < bd) { bd = d; best = e; } } return bd < 8 ? best : null; };
+      let t = retaliate || (b.bot.aggressive && near((e) => e.kind === 'player' && W.canAttack(b, e, true))) || (!b.target && near((e) => e.kind === 'mon'));
+      if (t && t.id !== b.target) W.setTarget(b, t.id);
+      if (!b.target && now >= b.nextMove) { const d = Math.floor(Math.random() * 4); const [hx, hy] = b.bot.home; const dd = Math.abs(b.x - hx) + Math.abs(b.y - hy) > 10 ? W.greedyStep(b, hx, hy) : d; if (dd >= 0) W.moveEnt(b, dd); }
+      if (b.target && b.voc !== 'guardiao' && Math.random() < 0.3) W.castSpell(b, b.voc === 'batedor' ? 'sagitta' : 'gelu');
+      if (b.target && b.voc === 'guardiao' && Math.random() < 0.25) W.castSpell(b, 'kor ash');
+      if (b.dead === undefined && b.hp <= 0) continue;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ mapa e minimapa
+function loadMap(idx) {
+  if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
+  S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.path = null;
+  buildMiniBase(); const m = S.map; $('mapName').textContent = m.name;
+  showCenter(m.name, m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
+}
+const MINI_COL = {};
+function buildMiniBase() {
+  const m = S.map; if (m._mini) return; const c = SP.mkCanvas(m.w, m.h), ctx = c.getContext('2d'); const id = ctx.createImageData(m.w, m.h);
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const i = (y * m.w + x) * 4; let col = RV.GROUNDS[m.g(x, y)].c[0]; const ob = m.o(x, y);
+    if (ob) { const od = RV.OBJECTS[ob]; if (od.w) col = '#5a5a5a'; else if (od.big) col = '#1f4a1a'; else if (od.b) col = '#4a4a3a'; if (od.exit) col = '#ffe040'; }
+    const n = parseInt(col.slice(1), 16); id.data[i] = n >> 16; id.data[i + 1] = (n >> 8) & 255; id.data[i + 2] = n & 255; id.data[i + 3] = 255; }
+  ctx.putImageData(id, 0, 0); m._mini = c;
+  const ex = SP.mkCanvas(m.w, m.h); m._exp = ex; const saved = store.get('exp_' + m.id, null);
+  if (saved) { const img = new Image(); img.onload = () => ex.getContext('2d').drawImage(img, 0, 0); img.src = saved; }
+}
+function reveal() { const m = S.map; if (!m || !m._exp) return; const ctx = m._exp.getContext('2d'); const x0 = Math.max(0, S.me.x - 8), y0 = Math.max(0, S.me.y - 6), w = Math.min(m.w - x0, 17), h = Math.min(m.h - y0, 13); ctx.drawImage(m._mini, x0, y0, w, h, x0, y0, w, h);
+  if (!S._expSave || Date.now() - S._expSave > 5000) { S._expSave = Date.now(); try { store.set('exp_' + m.id, m._exp.toDataURL()); } catch (e) {} } }
+function drawMini() {
+  const c = $('mini'), ctx = c.getContext('2d'), m = S.map; if (!m) return; ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
+  const z = 2, vw = c.width / z, vh = c.height / z; const sx = S.me.x - vw / 2, sy = S.me.y - vh / 2;
+  ctx.drawImage(m._exp, sx, sy, vw, vh, 0, 0, c.width, c.height);
+  ctx.fillStyle = '#fff'; ctx.fillRect(c.width / 2 - 3, c.height / 2, 7, 1); ctx.fillRect(c.width / 2, c.height / 2 - 3, 1, 7);
+  const tg = trackTarget(); if (tg && !tg.here) { let px = (tg.x - sx) * z, py = (tg.y - sy) * z; px = Math.max(3, Math.min(c.width - 4, px)); py = Math.max(3, Math.min(c.height - 4, py)); ctx.fillStyle = '#000'; ctx.fillRect(px - 3, py - 3, 7, 7); ctx.fillStyle = (performance.now() / 300 | 0) % 2 ? '#ffd040' : '#ff8020'; ctx.fillRect(px - 2, py - 2, 5, 5); }
+  for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { ctx.fillStyle = e.skull === 2 ? '#ff3030' : '#60c0ff'; ctx.fillRect((e.x - sx) * z, (e.y - sy) * z, 2, 2); }
+}
+$('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.getBoundingClientRect(); const z = 2; const tx = Math.floor(S.me.x - c.width / z / 2 + (ev.clientX - r.left) / z), ty = Math.floor(S.me.y - c.height / z / 2 + (ev.clientY - r.top) / z); walkTo(tx, ty); });
+
+// ------------------------------------------------------------------ mensagens do servidor
+function onMsg(m) {
+  switch (m.t) {
+    case 'loginErr': $('loginErr').textContent = m.msg; break;
+    case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (!store.get('guiaVisto') && !$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
+    case 'map': loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
+    case 's': onSnap(m); break;
+    case 'inv': S.inv = m; renderInv(); break;
+    case 'msg': onChat(m); break;
+    case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
+    case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
+    case 'target': S.target = m.id; break;
+    case 'death': showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
+    case 'bye': location.reload(); break;
+  }
+}
+function onSnap(msg) {
+  const now = performance.now(); const ev = msg.ev;
+  for (const row of msg.a || []) { const [id, kind, name, x, y, dir, hp, look, skull, step, lvl] = row;
+    let e = S.ents.get(id);
+    if (!e) { e = { id, x, y, fx: x, fy: y, ws: 0, wd: 0, frame: 0 }; S.ents.set(id, e); }
+    else if (e.x !== x || e.y !== y) { if (Math.abs(e.x - x) <= 1 && Math.abs(e.y - y) <= 1) { e.fx = e.x; e.fy = e.y; e.ws = now; e.wd = step || 300; e.frame = e.frame === 1 ? 2 : 1; } else e.ws = 0; e.x = x; e.y = y; }
+    Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl }); }
+  for (const id of msg.r || []) S.ents.delete(id);
+  if (msg.g) S.ground = msg.g;
+  if (!msg.m) { onEvents(ev, now); return; }
+  const me = msg.m;
+  const old = S.st; S.st = me; S.target = me.tgt;
+  // reconciliação da posição prevista
+  if (me.s >= S.seq && (me.x !== S.me.x || me.y !== S.me.y)) {
+    if (Math.abs(me.x - S.me.x) <= 1 && Math.abs(me.y - S.me.y) <= 1 && performance.now() >= S.walkEnd - 30) { const self = S.ents.get(S.myId); S.me.fx = S.me.x; S.me.fy = S.me.y; S.me.ws = now; S.me.wd = (self && self.step) || 300; S.walkEnd = now + S.me.wd; S.me.frame = S.me.frame === 1 ? 2 : 1; }
+    else { S.me.ws = 0; S.walkEnd = 0; }
+    S.me.x = me.x; S.me.y = me.y; S.path = null; reveal();
+  }
+  const self = S.ents.get(S.myId); if (self && performance.now() >= S.walkEnd) S.me.dir = self.dir;
+  if (S.travel && old && me.hp < old.hp) { toggleTravel(false); status('Viagem interrompida: você está sob ataque!'); }
+  onEvents(ev, now);
+  updateStats(old);
+}
+function onEvents(ev, now) {
+  for (const e of ev || []) {
+    if (e[0] === 'fx') S.fx.push({ x: e[1], y: e[2], t: e[3], s: now });
+    else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
+    else if (e[0] === 'tx') { const stack = S.texts.filter((q) => q.x === e[1] && q.y === e[2] && now - q.s < 300).length; S.texts.push({ x: e[1], y: e[2], txt: e[3], c: e[4], s: now + stack * 120 }); }
+  }
+}
+
+// ------------------------------------------------------------------ previsão de movimento
+function occupied(x, y) { for (const e of S.ents.values()) if (e.id !== S.myId && e.x === x && e.y === y) return true; return false; }
+function canStep() { return performance.now() >= S.walkEnd - 40 && S.st; }
+function step(d) {
+  if (!canStep()) return false; const m = S.map; const nx = S.me.x + DX[d], ny = S.me.y + DY[d];
+  if (FACE[d] !== S.me.dir) { S.me.dir = FACE[d]; }
+  if (!m.walkable(nx, ny) || occupied(nx, ny)) { if (!S.path) { S.net.send({ t: 'turn', d: FACE[d] }); status('Não há espaço.'); } S.walkEnd = performance.now() + 150; return false; }
+  if (m.isPZ(nx, ny) && !m.isPZ(S.me.x, S.me.y) && S.st.pz) { status('Você está em combate: não pode entrar na zona de proteção.'); S.path = null; return false; }
+  const ms = RV.stepTime(m.groundSpeed(nx, ny), S.st.speed, d >= 4); const now = performance.now();
+  S.me.fx = S.me.x; S.me.fy = S.me.y; S.me.ws = now; S.me.wd = ms; S.me.frame = S.me.frame === 1 ? 2 : 1; S.me.x = nx; S.me.y = ny; S.walkEnd = now + ms;
+  S.seq++; S.net.send({ t: 'move', d, s: S.seq }); reveal(); return true;
+}
+function rpos(e, now) { if (e.ws && now < e.ws + e.wd) { const t = (now - e.ws) / e.wd; return [e.fx + (e.x - e.fx) * t, e.fy + (e.y - e.fy) * t, true]; } return [e.x, e.y, false]; }
+function findPath(tx, ty, adj) {
+  const m = S.map, sx = S.me.x, sy = S.me.y; if (!m.inb(tx, ty)) return null; const W = m.w, N = m.w * m.h; const key = (x, y) => y * W + x;
+  const g = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), cdir = new Int8Array(N), closed = new Uint8Array(N);
+  const heap = []; const push = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const pa = (i - 1) >> 1; if (heap[pa][0] <= heap[i][0]) break; [heap[pa], heap[i]] = [heap[i], heap[pa]]; i = pa; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let mn = i; if (l < heap.length && heap[l][0] < heap[mn][0]) mn = l; if (r < heap.length && heap[r][0] < heap[mn][0]) mn = r; if (mn === i) break; [heap[mn], heap[i]] = [heap[i], heap[mn]]; i = mn; } } return top; };
+  g[key(sx, sy)] = 0; push(0, key(sx, sy)); let n = 0;
+  while (heap.length && n++ < 20000) { const [, ck] = pop(); if (closed[ck]) continue; closed[ck] = 1; const cx = ck % W, cy = (ck / W) | 0;
+    if (adj ? Math.max(Math.abs(cx - tx), Math.abs(cy - ty)) <= 1 : cx === tx && cy === ty) { const path = []; let k = ck; while (came[k] >= 0) { path.unshift(cdir[k]); k = came[k]; } return path; }
+    for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny) || (occupied(nx, ny) && !goal)) continue; if (m.exitAt(nx, ny) && !goal) continue; if (d >= 4 && (!m.walkable(cx + DX[d], cy) || !m.walkable(cx, cy + DY[d]))) continue;
+      const k = key(nx, ny); const ng = g[ck] + (d >= 4 ? 1.6 : 1); if (ng < g[k]) { g[k] = ng; came[k] = ck; cdir[k] = d; push(ng + Math.max(Math.abs(nx - tx), Math.abs(ny - ty)), k); } } }
+  return null;
+}
+function walkTo(x, y, adj, then) { if (x === S.me.x && y === S.me.y && !adj) return; if (adj && Math.max(Math.abs(x - S.me.x), Math.abs(y - S.me.y)) <= 1) { then && then(); return; } const p = findPath(x, y, adj); if (!p) { status('Não há caminho.'); return; } S.path = p; S.onArrive = then || null; }
+
+// ------------------------------------------------------------------ guia de missões
+const LINKG = {}; RV.LINKS.forEach(([a, , b]) => { (LINKG[a] = LINKG[a] || []).push(b); (LINKG[b] = LINKG[b] || []).push(a); });
+function routeMaps(fi, ti) { const from = RV.MAPS[fi].id, to = RV.MAPS[ti].id; const prev = { [from]: null }; const q = [from];
+  while (q.length) { const c = q.shift(); if (c === to) break; for (const nb of LINKG[c] || []) if (!(nb in prev)) { prev[nb] = c; q.push(nb); } }
+  if (!(to in prev)) return null; const r = []; let c = to; while (c) { r.unshift(RV.MAP_INDEX[c]); c = prev[c]; } return r; }
+const gmap = (i) => S.maps[i] || (S.maps[i] = RV.generateMap(i));
+const BOSS_OF = { frag_ferro: 'boss_grakk', frag_lodo: 'boss_morvena', frag_sal: 'boss_akhet', frag_gelo: 'boss_hjalmor', frag_selva: 'boss_ixquema', frag_chama: 'boss_vorrak', frag_lua: 'boss_selenyth' };
+const BOSS_LVL = { boss_grakk: 25, boss_morvena: 30, boss_akhet: 40, boss_hjalmor: 50, boss_ixquema: 55, boss_selenyth: 60, boss_vorrak: 65, boss_nhalzur: 90 };
+const HUNT = [[1, 'campos_aurora'], [7, 'bosque_sussurrante'], [12, 'pantano_morvena'], [15, 'costa_naufragios'], [18, 'vale_ventos'], [22, 'deserto_kahrsun'], [26, 'recifes_coral'], [30, 'tumbas_sal'], [34, 'selva_ixtal'], [38, 'catacumbas'], [42, 'ermos_cinza'], [48, 'floresta_lunar'], [55, 'caldeirao'], [65, 'abismo_cristal'], [75, 'ruinas_aldrath']];
+function nearestMap(list) { let best = null, bl = 1e9; for (const i of list) { const r = routeMaps(S.mapIdx, i); if (r && r.length < bl) { bl = r.length; best = i; } } return best; }
+const mapsWith = (pred) => RV.MAPS.map((_, i) => i).filter((i) => pred(RV.MAPS[i]));
+function npcGoal(id, keys, title, desc) { const mi = nearestMap(mapsWith((d) => (d.npcs || []).some((n) => keys.includes(n[0])))); if (mi == null) return null; const n = (gmap(mi).npcs || []).find((n) => keys.includes(n.key)); return { id, title, desc, map: mi, x: n.x, y: n.y, near: 1 }; }
+function spawnGoal(id, mk, title, desc) { const mi = nearestMap(mapsWith((d) => d.mons.some(([k]) => k === mk))); if (mi == null) return null; const sp = gmap(mi).spawns.find((x) => x.m === mk); return { id, title, desc, map: mi, x: sp.x, y: sp.y, near: 1 }; }
+function objectives() {
+  const st = S.st; if (!st) return []; const q = st.q; const out = [];
+  if (q.main === 0) out.push(npcGoal('main', ['teodric'], 'Fale com o Ancião Teodric', 'No templo, diga "oi" e depois "missão" para começar A Coroa Partida.'));
+  else if (q.main === 1) { const missing = RV.FRAGMENTS.filter((f) => !q.frags.includes(f));
+    if (!missing.length) out.push(npcGoal('main', ['teodric'], 'Leve os 7 fragmentos a Teodric', 'Diga "oi" e "missão" para fundir a Coroa de Cinza.'));
+    missing.map((f) => BOSS_OF[f]).sort((a, b) => BOSS_LVL[a] - BOSS_LVL[b]).forEach((bk) => { const f = Object.keys(BOSS_OF).find((k) => BOSS_OF[k] === bk); out.push(spawnGoal('frag:' + f, bk, 'Derrote ' + RV.MONSTERS[bk].name, `Guarda o ${RV.ITEMS[f].name}. Nível sugerido: ${BOSS_LVL[bk]}+ (melhor em grupo).`)); }); }
+  else if (q.main === 2) { const ri = RV.MAP_INDEX.ruinas_aldrath; if (S.mapIdx !== RV.MAP_INDEX.trono_eclipse) { const ex = gmap(ri).exits.find((e) => e.sealed); out.push({ id: 'main', title: 'Atravesse o Portal Selado', desc: 'Use a Coroa de Cinza. As Ruínas são Terra sem Lei: cuidado com emboscadas.', map: ri, x: ex.x, y: ex.y }); }
+    else out.push(spawnGoal('main', 'boss_nhalzur', "Derrote Nhal'Zur", 'O Devorador do Eclipse. Leve um grupo.')); }
+  const tk = q.task;
+  if (tk && tk.p < tk.n) out.push(spawnGoal('task', tk.m, `Tarefa: ${RV.MONSTERS[tk.m].name} ${tk.p}/${tk.n}`, 'Cace nesta região e depois volte a quem te contratou.'));
+  else if (tk) out.push(npcGoal('task', ['caçadora', 'ermitao'], 'Entregue sua tarefa', 'Diga "oi" e "tarefa" a Kaia ou ao Ermitão Hollis para receber a recompensa.'));
+  else if (st.lv >= 2) out.push(npcGoal('task', ['caçadora', 'ermitao'], 'Pegue uma tarefa de caça', 'Diga "oi" e "tarefa". Recompensa em experiência e ouro.'));
+  const h = HUNT.filter(([l]) => l <= st.lv).pop(); const hm = RV.MAP_INDEX[h[1]]; out.push({ id: 'hunt', title: 'Caça recomendada: ' + RV.MAPS[hm].name, desc: 'Região adequada ao seu nível ' + st.lv + '.', map: hm, x: -1, y: -1 });
+  return out.filter(Boolean);
+}
+const SIDE_TXT = (e) => (e.sealed ? 'Portal Selado' : e.side === 'down' ? 'escada para baixo' : e.side === 'up' ? 'escada para cima' : e.side.startsWith('boat') ? 'barco no cais' : e.side.startsWith('portal') ? 'portal' : 'trilha ' + { n: 'ao norte', s: 'ao sul', e: 'a leste', w: 'a oeste' }[e.side]);
+function tracked() { if (!S.st) return null; const list = objectives(); if (!list.length) return null; return list.find((o) => o.id === S.trackId) || list[0]; }
+function trackTarget() {
+  const o = S._obj; if (!o || !S.map) return null;
+  if (o.map === S.mapIdx) return { final: 1, x: o.x, y: o.y, near: o.near, here: o.x < 0, label: o.title };
+  const r = routeMaps(S.mapIdx, o.map); if (!r) return null; const next = r[1]; const ex = S.map.exits.find((e) => e.to === next); if (!ex) return null;
+  return { final: 0, x: ex.x, y: ex.y, label: 'Rumo a ' + RV.MAPS[next].name, via: SIDE_TXT(ex), route: r };
+}
+function updateTracker() {
+  S._obj = tracked(); const el = $('tracker'); const o = S._obj; if (!o) { el.style.display = 'none'; return; }
+  const t = trackTarget(); let line2 = '';
+  if (t && !t.final) line2 = `Rota: ${t.route.map((i) => esc(RV.MAPS[i].name)).join(' → ')}<br>Próximo passo: ${esc(t.via)} · ${Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y))} casas`;
+  else if (t && t.here) line2 = 'Você está na região certa.';
+  else if (t) line2 = `${esc(RV.MAPS[o.map].name)} · ${Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y))} casas daqui`;
+  const h = `<b>◆ ${esc(o.title)}</b><br><span class="dim">${esc(o.desc)}</span><br>${line2}<div style="margin-top:3px;display:flex;gap:3px"><button data-tr="go">${S.travel ? 'Parar viagem' : 'Viajar até lá'}</button><button data-tr="list">Missões</button><button data-tr="hide">Ocultar</button></div>`;
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+  el.style.display = S.opts.tracker === 0 ? 'none' : 'block';
+}
+function setTrack(id) { S.trackId = id; store.set('track_' + S.name, id); S._obj = tracked(); updateTracker(); }
+function toggleTravel(on) { S.travel = on == null ? !S.travel : on; S.path = null; if (S.travel) status('Viajando até: ' + (S._obj ? S._obj.title : '?') + '. Use as setas ou Esc para parar.'); updateTracker(); }
+$('tracker').addEventListener('click', (ev) => { const a = ev.target.dataset.tr; if (a === 'go') toggleTravel(); if (a === 'list') { S.wins.quest = 1; store.set('wins', S.wins); renderSide(); } if (a === 'hide') { S.opts.tracker = 0; store.set('opts', S.opts); updateTracker(); status('Guia oculto. Reative em Opções ou no Diário de Missões.'); } });
+function drawGuide(now, ox, oy, sc) {
+  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width, H = view.height; const pad = 26 * sc / 2;
+  vctx.save();
+  if (cxp > pad && cxp < W - pad && cyp > pad && cyp < H - pad) { const b = Math.sin(now / 180) * 4 * sc / 2; const y = cyp - 30 * sc / 2 + b; vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(cxp - 9, y - 10); vctx.lineTo(cxp + 9, y - 10); vctx.lineTo(cxp, y + 2); vctx.closePath(); vctx.fill(); vctx.stroke(); }
+  else { const mx = W / 2, my = H / 2; const ang = Math.atan2(cyp - my, cxp - mx); const rx = W / 2 - 30, ry = H / 2 - 30; const k = Math.min(Math.abs(rx / Math.cos(ang)), Math.abs(ry / Math.sin(ang))); const ax = mx + Math.cos(ang) * k, ay = my + Math.sin(ang) * k;
+    vctx.translate(ax, ay); vctx.rotate(ang); const pu = 1 + Math.sin(now / 200) * 0.1; vctx.scale(pu, pu); vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(16, 0); vctx.lineTo(-8, -11); vctx.lineTo(-3, 0); vctx.lineTo(-8, 11); vctx.closePath(); vctx.fill(); vctx.stroke(); }
+  vctx.restore();
+}
+
+// ------------------------------------------------------------------ renderização
+const view = $('view'), vctx = view.getContext('2d');
+const nat = SP.mkCanvas(VW * T, VH * T), nctx = nat.getContext('2d');
+const light = SP.mkCanvas(VW * T, VH * T), lctx = light.getContext('2d');
+let scale = 2;
+function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(1, Math.min(aw / (VW * T), ah / (VH * T))); if (scale > 1.5) scale = Math.floor(scale * 4) / 4; view.width = Math.floor(VW * T * scale); view.height = Math.floor(VH * T * scale); }
+window.addEventListener('resize', resize);
+const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
+const PZ_TINT = 'rgba(60,200,60,0.08)';
+function render(now) {
+  const m = S.map; if (!m || !S.st) return;
+  const [cx, cy] = rpos(S.me, now); const ox = Math.round((cx - 7) * T), oy = Math.round((cy - 5) * T);
+  nctx.imageSmoothingEnabled = false; nctx.fillStyle = '#000'; nctx.fillRect(0, 0, nat.width, nat.height);
+  const x0 = Math.floor(cx) - 8, y0 = Math.floor(cy) - 6, x1 = x0 + 18, y1 = y0 + 14; const tms = Date.now();
+  const outG = RV.G[m.def.base] || 1, outO = m._outO || (m._outO = (() => { if (m.def.wall && m.def.kind !== 'town') return m.def.wall; const big = (m.def.deco || []).find((d) => RV.OBJECTS[RV.O[d]].big); return big || 'boulder'; })());
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x * T - ox, py = y * T - oy; if (!m.inb(x, y)) { nctx.drawImage(SP.ground(outG, x, y, tms), px, py); continue; } const g = m.g(x, y); nctx.drawImage(SP.ground(g, x, y, tms), px, py);
+    const p = RV.GROUNDS[g].p; const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
+    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && RV.GROUNDS[g2].p > p) nctx.drawImage(SP.border(g2, sd), px, py); }
+    if (m.isPZ(x, y) && m.def.pvp !== 'safe') { nctx.fillStyle = PZ_TINT; nctx.fillRect(px, py, T, T); } }
+  // criaturas por tile
+  const byTile = new Map(); const add = (k, e) => { const a = byTile.get(k); a ? a.push(e) : byTile.set(k, [e]); };
+  for (const e of S.ents.values()) if (e.id !== S.myId) add(e.x + ',' + e.y, e);
+  const meEnt = S.ents.get(S.myId); if (meEnt) add(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
+  const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
+  const labels = [];
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); nctx.drawImage(SP.obj(outO), px + dx, py + dy); } continue; }
+    const it = gi.get(k); if (it) { const [key, , loot] = it; nctx.drawImage(key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
+    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); nctx.drawImage(SP.obj(od.k), px + dx, py + dy);
+      if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
+      if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
+    const cs = byTile.get(k); if (cs) for (const e of cs) {
+      const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const frame = walking ? e.frame || 1 : 0;
+      const spx = Math.round(rx * T - ox) - 8 - (sz - 32), spy = Math.round(ry * T - oy) - 8 - (sz - 32);
+      if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
+      nctx.drawImage(SP.creature(e.look, e.dir & 3, frame), spx, spy);
+      labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
+    } }
+  // efeitos
+  S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85); for (const f of S.fx) { const fr = Math.min(SP.fxFrames - 1, Math.floor((now - f.s) / 85)); nctx.drawImage(SP.fx(f.t, fr), f.x * T - ox, f.y * T - oy); }
+  S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
+  // luz
+  const amb = m.def.light; if (S.opts.light && amb < 250) {
+    lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, light.width, light.height); lctx.fillStyle = `rgba(4,2,10,${(1 - amb / 255) * 0.96})`; lctx.fillRect(0, 0, light.width, light.height);
+    lctx.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r) => { const g = lctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = g; lctx.fillRect(x - r, y - r, r * 2, r * 2); };
+    hole(cx * T - ox + 16, cy * T - oy + 8, (S.st.light ? 6.5 : 3) * T);
+    for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { const [rx, ry] = rpos(e, now); hole(rx * T - ox + 16, ry * T - oy + 8, 2.5 * T); }
+    for (const [lx, ly, r] of m.lights) if (Math.abs(lx - cx) < 14 && Math.abs(ly - cy) < 11) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
+    for (const f of S.fx) hole(f.x * T - ox + 16, f.y * T - oy + 16, 1.6 * T);
+    nctx.drawImage(light, 0, 0);
+    nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of m.lights) if (Math.abs(lx - cx) < 12 && Math.abs(ly - cy) < 9) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
+  }
+  // compõe na tela
+  vctx.imageSmoothingEnabled = false; vctx.drawImage(nat, 0, 0, view.width, view.height);
+  const sc = scale; const fs = sc >= 2 ? 12 : 11; vctx.textAlign = 'center'; vctx.lineJoin = 'round';
+  for (const { e, sx, sy } of labels) {
+    if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y = sy * sc; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp);
+    if (S.opts.names) { vctx.font = `bold ${fs}px Verdana`; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; vctx.strokeText(e.name, X, Y - 6); vctx.fillStyle = e.isMe ? col : col; vctx.fillText(e.name, X, Y - 6);
+      if (e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); } }
+    if (S.opts.bars && e.kind !== 2) { vctx.fillStyle = '#000'; vctx.fillRect(X - 14, Y - 2, 28, 4); vctx.fillStyle = col; vctx.fillRect(X - 13, Y - 1, 26 * e.hp / 100, 2); }
+  }
+  S.texts = S.texts.filter((q) => now - q.s < 1100); vctx.font = `bold ${fs}px Verdana`;
+  for (const q of S.texts) { if (now < q.s) continue; const t = (now - q.s) / 1100; const X = (q.x * T - ox + 16) * sc, Y = (q.y * T - oy - 4 - t * 26) * sc; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; vctx.strokeText(q.txt, X, Y); vctx.fillStyle = q.c; vctx.fillText(q.txt, X, Y); }
+  if (S.opts.tracker !== 0) drawGuide(now, ox, oy, sc);
+  S.speech = S.speech.filter((q) => now - q.s < q.d);
+  for (const q of S.speech) { const e = q.id && S.ents.get(q.id); let wx = q.x, wy = q.y; if (e) { const [rx, ry] = e.id === S.myId ? rpos(S.me, now) : rpos(e, now); wx = rx; wy = ry; }
+    const X = (wx * T - ox + 8) * sc, Y = (wy * T - oy - 30) * sc; const lines = wrap(q.txt, 34); vctx.font = `bold ${fs}px Verdana`; const all = [q.who + (q.who ? ':' : ''), ...lines].filter(Boolean);
+    all.forEach((ln, i) => { const yy = Y - (all.length - 1 - i) * (fs + 2); vctx.lineWidth = 3; vctx.strokeStyle = '#000'; vctx.strokeText(ln, X, yy); vctx.fillStyle = q.c; vctx.fillText(ln, X, yy); }); }
+}
+function wrap(t, n) { const out = []; let line = ''; for (const w of t.split(' ')) { if ((line + ' ' + w).trim().length > n) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out.slice(0, 5); }
+
+// ------------------------------------------------------------------ laço do jogo
+const KEYDIR = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, Numpad8: 0, Numpad6: 1, Numpad2: 2, Numpad4: 3, Numpad9: 4, Numpad3: 5, Numpad1: 6, Numpad7: 7 };
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!S.map || !S.st) return;
+  let dir = -1; for (const k in S.keys) if (S.keys[k] && KEYDIR[k] != null) dir = KEYDIR[k];
+  if (dir >= 0 && S.travel) toggleTravel(false);
+  if (S.travel && dir < 0 && !S.path && canStep()) { const t = trackTarget(); if (!t) toggleTravel(false); else if (t.final && (t.here || Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y)) <= 1)) { toggleTravel(false); status('Você chegou: ' + t.label); showCenter('Destino alcançado', t.label); } else { const pth = findPath(t.x, t.y, t.final && t.near ? 1 : 0); if (pth && pth.length) S.path = pth; else { toggleTravel(false); status('Caminho bloqueado. Tente andar um pouco e viajar de novo.'); } } }
+  if (dir >= 0 && !S.keys.ctrl) { S.path = null; if (canStep()) step(dir); }
+  else if (S.path && canStep()) { if (S.path.length) { const d = S.path.shift(); if (!step(d)) { S.path = null; } } else { S.path = null; const f = S.onArrive; S.onArrive = null; f && f(); } }
+  render(now); if (!S._mt || now - S._mt > 250) { S._mt = now; drawMini(); renderBattle(); renderSkills(); updateHotbar(); updateTracker(); }
+}
+
+// ------------------------------------------------------------------ chat / console
+const CHANNELS = [['default', 'Padrão'], ['log', 'Servidor'], ['world', 'Mundo'], ['trade', 'Comércio'], ['npc', 'NPCs']];
+function initTabs() { CHANNELS.forEach(([k, n]) => (S.tabs[k] = { name: n, lines: [], unread: 0 })); renderTabs(); }
+function renderTabs() { const el = $('tabs'); el.innerHTML = ''; for (const k in S.tabs) { const t = S.tabs[k]; const d = document.createElement('div'); d.className = 'tab' + (k === S.tab ? ' on' : '') + (t.unread && k !== S.tab ? ' unread' : ''); d.textContent = t.name; d.onclick = () => { S.tab = k; t.unread = 0; renderTabs(); renderLog(); }; if (k.startsWith('pm:')) d.ondblclick = () => { delete S.tabs[k]; S.tab = 'default'; renderTabs(); renderLog(); }; el.appendChild(d); } }
+function renderLog() { const el = $('chatlog'); const t = S.tabs[S.tab]; el.innerHTML = t.lines.map((l) => `<div style="color:${l.c}">${esc(l.txt)}</div>`).join(''); el.scrollTop = el.scrollHeight; }
+function addLine(tab, txt, c) { const t = S.tabs[tab]; if (!t) return; const hh = new Date(); const ts = String(hh.getHours()).padStart(2, '0') + ':' + String(hh.getMinutes()).padStart(2, '0'); t.lines.push({ txt: ts + ' ' + txt, c }); if (t.lines.length > 300) t.lines.shift(); if (tab === S.tab) { const el = $('chatlog'); const d = document.createElement('div'); d.style.color = c; d.textContent = ts + ' ' + txt; el.appendChild(d); el.scrollTop = el.scrollHeight; } else { t.unread = 1; renderTabs(); } }
+function onChat(m) {
+  if (m.ch === 'log') { addLine('log', m.text, '#ffffff'); status(m.text); if (/avançou|Missão|Marca|despertou|concluída/.test(m.text)) addLine('default', m.text, '#ffffff'); return; }
+  if (m.ch === 'local' || m.ch === 'npc') { const isSpell = RV.SPELLS[String(m.text).toLowerCase()]; const c = m.npc ? '#5ff7f7' : isSpell ? '#fe6500' : '#ffff00';
+    addLine(m.npc ? 'npc' : 'default', `${m.from}${m.lvl ? ' [' + m.lvl + ']' : ''}: ${m.text}`, c); if (m.npc) addLine('default', `${m.from}: ${m.text}`, c);
+    const e = [...S.ents.values()].find((x) => x.name === m.from); S.speech = S.speech.filter((q) => q.who !== m.from || isSpell); S.speech.push({ id: e && e.id, x: m.x, y: m.y, who: isSpell ? '' : m.from + (m.npc ? '' : ' diz'), txt: m.text, c, s: performance.now(), d: 2500 + m.text.length * 60 }); return; }
+  if (m.ch === 'world' || m.ch === 'trade') { addLine(m.ch, m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#ffa040' : m.ch === 'trade' ? '#c0e0ff' : '#f0f0a0'); if (m.sys) addLine('log', m.text, '#ffa040'); return; }
+  if (m.ch === 'pm') { const k = 'pm:' + m.peer; if (!S.tabs[k]) { S.tabs[k] = { name: m.peer, lines: [], unread: 0 }; renderTabs(); } addLine(k, `${m.from}: ${m.text}`, '#9ad0ff'); if (m.from !== S.name) status(`${m.from}: ${m.text}`); }
+}
+let statusT = 0; function status(t) { $('statusMsg').textContent = t; clearTimeout(statusT); statusT = setTimeout(() => ($('statusMsg').textContent = ''), 3500); }
+let centerT = 0; function showCenter(a, b) { const el = $('centerMsg'); el.innerHTML = esc(a) + (b ? `<small>${esc(b)}</small>` : ''); el.style.opacity = 1; clearTimeout(centerT); centerT = setTimeout(() => (el.style.opacity = 0), 3200); }
+function sendChat() {
+  const inp = $('chatInput'); let txt = inp.value.trim(); inp.value = ''; if (!txt) return;
+  const pm = txt.match(/^\*([^*]+)\*\s*(.+)$/); if (pm) { S.net.send({ t: 'say', ch: 'pm', to: pm[1].trim(), text: pm[2] }); return; }
+  let ch = S.tab; if (ch.startsWith('pm:')) return S.net.send({ t: 'say', ch: 'pm', to: ch.slice(3), text: txt });
+  if (ch === 'world' || ch === 'trade') return S.net.send({ t: 'say', ch, text: txt });
+  S.net.send({ t: 'say', ch: 'local', text: txt });
+}
+
+// ------------------------------------------------------------------ painéis
+const SLOTS = [['neck', 'Amuleto'], ['head', 'Cabeça'], ['back', 'Mochila'], ['rhand', 'Arma'], ['body', 'Armadura'], ['lhand', 'Escudo'], ['ring', 'Anel'], ['legs', 'Pernas'], ['ammo', 'Munição'], [null], ['feet', 'Pés'], [null]];
+const SLOT_PH = { neck: 'amuleto_brasa', head: 'elmo_ferro', back: 'mochila', rhand: 'espada_curta', body: 'cota_malha', lhand: 'escudo_madeira', ring: 'anel_vigor', legs: 'calca_malha', ammo: 'flecha', feet: 'botas_couro' };
+function itemEl(k, n, ph) { const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'it' + (ph ? ' ph' : ''); c.getContext('2d').drawImage(SP.item(k), 0, 0); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } return f; }
+function renderInv() {
+  const g = $('eqGrid'); g.innerHTML = '';
+  for (const [s, label] of SLOTS) { const d = document.createElement('div'); if (!s) { g.appendChild(d); continue; } d.className = 'slot inset'; d.title = label; const it = S.inv.eq[s];
+    d.appendChild(it ? itemEl(it.k, it.n) : itemEl(SLOT_PH[s], 1, true));
+    if (it) { d.onclick = () => S.net.send({ t: 'useEq', slot: s }); d.oncontextmenu = (ev) => { ev.preventDefault(); ctxMenu(ev, [['Olhar', () => status(itemDesc(it))], ['Desequipar', () => S.net.send({ t: 'useEq', slot: s })]]); }; d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'eq:' + s); }
+    d.ondragover = (ev) => ev.preventDefault(); d.ondrop = (ev) => { ev.preventDefault(); const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) S.net.send({ t: 'useInv', i: +v.slice(3) }); };
+    g.appendChild(d); }
+  $('goldLine').textContent = 'Ouro: ' + S.inv.gold; renderSide();
+}
+function itemDesc(it) { const d = RV.ITEMS[it.k]; const p = []; if (d.atk) p.push('Atq ' + d.atk); if (d.dmg) p.push('Dano ' + d.dmg.join('-')); if (d.def) p.push('Def ' + d.def); if (d.arm) p.push('Arm ' + d.arm); if (d.mlv) p.push('NM +' + d.mlv); if (d.lvl) p.push('Nv ' + d.lvl); if (d.voc) p.push(d.voc.map((v) => RV.VOCATIONS[v].name).join('/')); return `${it.n > 1 ? it.n + 'x ' : ''}${d.name}${p.length ? ' (' + p.join(', ') + ')' : ''}`; }
+function updateStats(old) {
+  const s = S.st; if (!s) return;
+  $('hpBar').firstChild.style.width = (100 * s.hp / s.mhp) + '%'; $('hpBar').lastChild.textContent = `${s.hp} / ${s.mhp}`;
+  $('mpBar').firstChild.style.width = (100 * s.mp / s.mmp) + '%'; $('mpBar').lastChild.textContent = `${s.mp} / ${s.mmp}`;
+  $('xpBar').firstChild.style.width = Math.max(0, Math.min(100, 100 * (s.xp - s.xpA) / (s.xpB - s.xpA))) + '%';
+  $('lvLine').textContent = 'Nível ' + s.lv; $('goldLine').textContent = 'Ouro: ' + s.gold;
+  const ic = $('icons'); const want = []; if (s.skull) want.push('skull' + s.skull); if (s.inPZ) want.push('pz'); if (s.pz) want.push('pzlock'); if (s.poison) want.push('poison'); if (s.haste) want.push('haste'); if (s.fed) want.push('fed'); if (s.light) want.push('light'); if (s.blessed) want.push('blessed');
+  const key = want.join(','); if (ic.dataset.k !== key) { ic.dataset.k = key; ic.innerHTML = ''; const TT = { skull1: 'Marca Branca', skull2: 'Marca Rubra', pz: 'Zona de proteção', pzlock: 'Em combate PvP (não pode entrar em zona de proteção nem sair do jogo)', poison: 'Envenenado', haste: 'Acelerado', fed: 'Alimentado (regenera mais rápido)', light: 'Luz da Brasa', blessed: 'Abençoado' }; want.forEach((w) => { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.title = TT[w]; c.getContext('2d').drawImage(SP.icon(w), 0, 0); ic.appendChild(c); }); }
+  document.querySelectorAll('#combat [data-mode]').forEach((b) => b.classList.toggle('on', +b.dataset.mode === s.mode)); $('chaseBtn').classList.toggle('on', !!s.chase); $('secureBtn').classList.toggle('on', !!s.secure); $('secureBtn').textContent = s.secure ? 'Seguro' : 'PvP!';
+  if (!old || old.lv !== s.lv || old.ml !== s.ml || old.sk.join() !== s.sk.join() || old.q.main !== s.q.main || JSON.stringify(old.q.task) !== JSON.stringify(s.q.task) || old.q.frags.length !== s.q.frags.length ) renderSide();
+  if (old && s.lv > old.lv) { showCenter('Você avançou para o nível ' + s.lv + '!', `+${(s.lv - old.lv) * RV.POINTS_PER_LEVEL} pontos de atributo: abra Habilidades`); if (!S.wins.skills) { S.wins.skills = 1; store.set('wins', S.wins); renderSide(); } }
+  const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
+}
+function win(id, title, bodyFn) {
+  const w = document.createElement('div'); w.className = 'win tw'; w.innerHTML = `<div class="tb">${esc(title)}<span><button data-a="min">–</button><button data-a="x">×</button></span></div><div class="body"></div>`;
+  w.querySelector('[data-a=x]').onclick = () => { if (id === 'cont') { S.cont = null; S.net.send({ t: 'closeCont' }); } else S.wins[id] = 0; store.set('wins', S.wins); renderSide(); };
+  w.querySelector('[data-a=min]').onclick = () => w.classList.toggle('min'); bodyFn(w.querySelector('.body')); return w;
+}
+function renderSide() {
+  const sw = $('sideWins'); if (!S.st) return; sw.innerHTML = '';
+  if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n], i) => { const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc({ k, n }); d.appendChild(itemEl(k, n)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
+    for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
+    g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
+    b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
+  if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
+  if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/20)`, (b) => { const g = document.createElement('div'); g.className = 'grid4';
+    for (let i = 0; i < 20; i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n)); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onclick = () => S.net.send({ t: 'useInv', i });
+        d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => S.net.send({ t: 'drop', i })]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => S.net.send({ t: 'store', i })]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
+        d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
+      g.appendChild(d); }
+    g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('eq:')) S.net.send({ t: 'useEq', slot: v.slice(3) }); if (v.startsWith('ct:')) S.net.send({ t: 'take', i: +v.slice(3) }); };
+    b.appendChild(g); }));
+  if (S.wins.skills) sw.appendChild(win('skills', 'Habilidades', (b) => { b.id = 'skillsBody'; renderSkills(); }));
+  if (S.wins.quest) sw.appendChild(win('quest', 'Diário de Missões', (b) => { const q = S.st.q; let h = '<div class="q"><b>A Coroa Partida</b><br>';
+    h += q.main === 0 ? '<span class="no">Ainda não começou.</span>' : q.main === 1 ? RV.FRAGMENTS.map((f) => `<span class="${q.frags.includes(f) ? 'ok' : 'no'}">${q.frags.includes(f) ? '✔' : '○'} ${esc(RV.ITEMS[f].name)}</span>`).join('<br>') : q.main === 2 ? 'Coroa restaurada!' : '<span class="ok">Concluída: o Devorador foi selado.</span>';
+    h += '<br><br><b>Objetivos</b> <span class="dim">(clique para seguir)</span></div>'; b.innerHTML = h;
+    for (const o of objectives()) { const d = document.createElement('div'); d.className = 'spl'; const r = routeMaps(S.mapIdx, o.map); const cur = S._obj && S._obj.id === o.id && S._obj.title === o.title;
+      d.innerHTML = `<span><b style="color:${cur ? '#ffd040' : '#fff'}">${cur ? '◆ ' : ''}${esc(o.title)}</b><br><span class="dim">${esc(RV.MAPS[o.map].name)}${r && r.length > 1 ? ' · ' + (r.length - 1) + ' mapa(s) de distância' : ' · você está aqui'}</span></span>`;
+      d.onclick = () => { setTrack(o.id); S.opts.tracker = 1; store.set('opts', S.opts); renderSide(); }; b.appendChild(d); }
+    const tg = document.createElement('div'); tg.style.marginTop = '4px'; tg.innerHTML = `<button>${S.travel ? 'Parar viagem' : 'Viajar até o objetivo'}</button>`; tg.firstChild.onclick = () => { S.opts.tracker = 1; toggleTravel(); renderSide(); }; b.appendChild(tg); }));
+  if (S.wins.spells) sw.appendChild(win('spells', 'Grimório', (b) => { for (const w in RV.SPELLS) { const sp = RV.SPELLS[w]; if (sp.voc && !sp.voc.includes(S.voc)) continue; const d = document.createElement('div'); d.className = 'spl' + (S.st.lv < sp.lvl ? ' no' : ''); d.innerHTML = `<span><b>${esc(sp.name)}</b><br><span class="dim">"${esc(w)}"</span></span><span style="text-align:right">Nv ${sp.lvl}<br>${sp.mana} mana</span>`; d.title = 'Clique para lançar. Botão direito: atalho.'; d.onclick = () => castWords(w); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkeyFor({ spell: w }); }; b.appendChild(d); } }));
+  renderBattle();
+}
+function renderSkills() { const b = document.getElementById('skillsBody'); if (!b || !S.st) return; const s = S.st; const rows = [['Nível', s.lv], ['Experiência', s.xp], ['Próximo nível', Math.max(0, s.xpB - s.xp)], ['Vida', `${s.hp}/${s.mhp}`], ['Mana', `${s.mp}/${s.mmp}`], ['Nível Mágico', s.ml], ['Combate', s.sk[0]], ['Distância', s.sk[1]], ['Escudo', s.sk[2]], ['Velocidade', s.speed], ['Vocação', RV.VOCATIONS[S.voc].name], ['Marca', ['Limpa', 'Branca', 'Rubra'][s.skull]]];
+  let h = rows.map(([a, v]) => `<div class="sk"><span>${a}</span><b>${esc(v)}</b></div>`).join('');
+  h += `<div class="sk" style="margin-top:5px;border-top:1px solid #555;padding-top:4px"><span><b style="color:${s.pts ? '#ffd040' : '#ddd'}">Pontos de atributo</b></span><b style="color:${s.pts ? '#ffd040' : '#fff'}">${s.pts}</b></div>`;
+  for (const k in RV.ATTRS) h += `<div class="sk" title="${esc(RV.ATTRS[k].desc)} por ponto"><span>${RV.ATTRS[k].name} <span class="dim">(${esc(RV.ATTRS[k].desc)})</span></span><span><b>${s.at[k]}</b> <button data-attr="${k}" ${s.pts ? '' : 'disabled'} style="padding:0 5px">+</button></span></div>`;
+  if (!s.pts && Object.values(s.at).some(Boolean)) h += '<div class="dim" style="font-size:9px;margin-top:2px">Para redistribuir, fale "redistribuir" com Yara das Runas.</div>';
+  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (!b.onclick) b.onclick = (ev) => { const k = ev.target.dataset && ev.target.dataset.attr; if (k) S.net.send({ t: 'attr', k }); }; }
+function renderBattle() {
+  const b = document.getElementById('battleBody'); if (!b) return; const list = [...S.ents.values()].filter((e) => e.id !== S.myId && e.kind !== 2).sort((a, c) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(c.x - S.me.x), Math.abs(c.y - S.me.y)));
+  const key = list.map((e) => e.id + ':' + e.hp + ':' + (e.id === S.target)).join('|'); if (b.dataset.k === key) return; b.dataset.k = key; b.innerHTML = '';
+  if (!list.length) b.innerHTML = '<div class="dim" style="padding:2px">Nenhuma criatura à vista.</div>';
+  for (const e of list) { const d = document.createElement('div'); d.className = 'bl' + (e.id === S.target ? ' tg' : ''); const c = document.createElement('canvas'); const sz = SP.creatureSize(e.look); c.width = sz; c.height = sz; c.getContext('2d').drawImage(SP.creature(e.look, 2, 0), 0, 0); d.appendChild(c);
+    const r = document.createElement('div'); r.style.flex = '1'; r.innerHTML = `<div class="nm" style="color:${e.kind === 0 ? '#9ad0ff' : '#ddd'}">${esc(e.name)}${e.kind === 0 ? ' [' + e.lvl + ']' : ''}${e.skull ? (e.skull === 2 ? ' ☠' : ' ☐') : ''}</div><div class="hb"><div style="width:${e.hp}%;background:${HPCOL(e.hp)}"></div></div>`; d.appendChild(r);
+    d.onclick = () => attack(e.id); d.oncontextmenu = (ev) => { ev.preventDefault(); entMenu(ev, e); }; b.appendChild(d); }
+}
+function attack(id) { if (S.target === id) { S.target = 0; S.net.send({ t: 'attack', id: 0 }); return; } S.target = id; S.net.send({ t: 'attack', id }); }
+function castWords(w) { S.net.send({ t: 'say', ch: 'local', text: w }); }
+
+// ------------------------------------------------------------------ atalhos (F1–F12)
+function defaultHot() { const atk = { guardiao: 'kor ash', batedor: 'sagitta', arcanista: 'ignis', ritualista: 'gelu' }[S.voc], area = { guardiao: 'kor vor', batedor: 'sagitta vor', arcanista: 'ignis vor', ritualista: 'gelu vor' }[S.voc], heal2 = S.voc === 'guardiao' ? 'kor sana' : 'sana vel';
+  return [{ spell: 'sana' }, { spell: atk }, { spell: area }, { spell: heal2 }, { item: 'pocao_vida' }, { item: 'pocao_mana' }, { spell: 'vento ash' }, { spell: 'lux' }, { item: 'pao' }, {}, {}, {}]; }
+function initHotbar() { S.hot = store.get('hot_' + S.voc, null) || defaultHot(); const hb = $('hotbar'); hb.innerHTML = ''; S.hot.forEach((h, i) => { const d = document.createElement('div'); d.className = 'hk inset'; d.onclick = () => useHot(i); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkey(i); }; hb.appendChild(d); }); updateHotbar(true); }
+function updateHotbar(force) {
+  const els = $('hotbar').children; if (!S.hot) return; S.hot.forEach((h, i) => { const d = els[i]; if (!d) return; let key = 'F' + (i + 1) + JSON.stringify(h); let cnt = ''; if (h.item) { cnt = S.inv.bp.filter((x) => x.k === h.item).reduce((a, x) => a + x.n, 0); key += cnt; }
+    if (d.dataset.k !== key || force) { d.dataset.k = key; d.innerHTML = `<b>F${i + 1}</b>`; if (h.item) { const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.getContext('2d').drawImage(SP.item(h.item), 0, 0); d.appendChild(c); const n = document.createElement('i'); n.textContent = cnt; d.appendChild(n); d.title = RV.ITEMS[h.item].name; } else if (h.spell) { const sp = RV.SPELLS[h.spell]; d.innerHTML += `<span>${esc(sp ? sp.name : h.spell)}</span>`; d.title = `"${h.spell}" — ${sp ? sp.mana + ' mana, nível ' + sp.lvl : ''}`; } else { d.title = 'Botão direito para configurar'; } }
+    const sp = h.spell && RV.SPELLS[h.spell]; d.classList.toggle('cd', !!(sp && S.st && (S.st.lv < sp.lvl || S.st.mp < sp.mana || (sp.voc && !sp.voc.includes(S.voc))))); });
+}
+function useHot(i) { const h = S.hot[i]; if (!h) return; if (h.spell) castWords(h.spell); else if (h.item) S.net.send({ t: 'hotkeyItem', k: h.item }); }
+function pickHotkey(i) {
+  const opts = Object.keys(RV.SPELLS).filter((w) => !RV.SPELLS[w].voc || RV.SPELLS[w].voc.includes(S.voc)).map((w) => `<div class="spl" data-s="${esc(w)}"><span>${esc(RV.SPELLS[w].name)} <span class="dim">"${esc(w)}"</span></span><span>Nv ${RV.SPELLS[w].lvl}</span></div>`).join('') +
+    ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pao', 'carne'].map((k) => `<div class="spl" data-i="${k}"><span>${esc(RV.ITEMS[k].name)}</span><span>item</span></div>`).join('') + '<div class="spl" data-c="1"><span>(limpar)</span></div>';
+  showModal(`Configurar F${i + 1}`, opts, [['Fechar', closeModal]]);
+  $('mBody').querySelectorAll('.spl').forEach((el) => (el.onclick = () => { S.hot[i] = el.dataset.s ? { spell: el.dataset.s } : el.dataset.i ? { item: el.dataset.i } : {}; store.set('hot_' + S.voc, S.hot); closeModal(); updateHotbar(true); }));
+}
+function pickHotkeyFor(h) { const body = S.hot.map((x, i) => `<button data-i="${i}" style="margin:2px">F${i + 1}</button>`).join(''); showModal('Escolha a tecla', body, [['Cancelar', closeModal]]); $('mBody').querySelectorAll('button').forEach((b) => (b.onclick = () => { S.hot[+b.dataset.i] = h; store.set('hot_' + S.voc, S.hot); closeModal(); updateHotbar(true); })); }
+
+// ------------------------------------------------------------------ loja
+function openShop(m) {
+  S.shop = m; let tab = 'buy', sel = null; const draw = () => {
+    const list = tab === 'buy' ? m.buy : m.sell; const have = (k) => S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
+    $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button><span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px"></div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div>`;
+    const sl = $('sl'); list.forEach(([k, pr]) => { const d = document.createElement('div'); d.className = 'shopRow' + (sel === k ? ' sel' : ''); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.getContext('2d').drawImage(SP.item(k), 0, 0); d.appendChild(c); const it = RV.ITEMS[k];
+      d.insertAdjacentHTML('beforeend', `<span class="nm">${esc(it.name)}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}</span><span class="pr">${pr}</span>`); d.title = itemDesc({ k, n: 1 }); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
+    $('sb').onclick = () => { tab = 'buy'; sel = null; draw(); }; $('ss').onclick = () => { tab = 'sell'; sel = null; draw(); };
+    const upd = () => { const p = (list.find((x) => x[0] === sel) || [0, 0])[1]; $('st').textContent = sel ? `Total: ${p * (+$('sq').value || 1)} moedas` : 'Selecione um item'; }; $('sq').oninput = upd; upd();
+  };
+  showModal('Comércio com ' + m.npc, '', [['Confirmar', () => { if (!sel) return; S.net.send({ t: tab, k: sel, n: +$('sq').value || 1 }); setTimeout(draw, 150); }], ['Fechar', () => { closeModal(); S.shop = null; }]]); draw();
+  S._shopRedraw = draw;
+}
+
+// ------------------------------------------------------------------ modais e menus
+function showModal(title, html, btns) { $('mTitle').textContent = title; $('mBody').innerHTML = html; const f = $('mFoot'); f.innerHTML = ''; (btns || []).forEach(([t, fn]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; f.appendChild(b); }); $('modalBg').classList.add('on'); }
+function closeModal() { $('modalBg').classList.remove('on'); setTimeout(() => $('chatInput').focus(), 0); }
+function ctxMenu(ev, items) { const m = $('ctx'); m.innerHTML = ''; items.forEach(([t, fn]) => { const d = document.createElement('div'); d.textContent = t; d.onclick = () => { m.style.display = 'none'; fn(); }; m.appendChild(d); }); m.style.display = 'block'; m.style.left = Math.min(ev.clientX, innerWidth - 180) + 'px'; m.style.top = Math.min(ev.clientY, innerHeight - items.length * 22 - 10) + 'px'; }
+document.addEventListener('click', (ev) => { if (!$('ctx').contains(ev.target)) $('ctx').style.display = 'none'; });
+function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, diga "oi" ao Ancião Teodric e depois "missão". Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', () => (store.get('guiaVisto') ? closeModal() : showGuide(0))]]); }
+function showGuide(i = 0) {
+  const g = RV.GUIDE, n = g.length; i = Math.max(0, Math.min(n - 1, i)); const it = g[i];
+  const dots = g.map((_, k) => `<span style="color:${k === i ? '#e0b850' : '#5a4a3a'}">●</span>`).join(' ');
+  const btns = []; if (i > 0) btns.push(['Voltar', () => showGuide(i - 1)]);
+  btns.push(i < n - 1 ? ['Próximo', () => showGuide(i + 1)] : ['Vamos jogar!', () => { store.set('guiaVisto', 1); closeModal(); }]);
+  if (i < n - 1) btns.push(['Pular guia', () => { store.set('guiaVisto', 1); closeModal(); }]);
+  showModal(`Guia rápido (${i + 1}/${n})`, `<h3 style="margin:0 0 8px;color:#e0b850">${esc(it.t)}</h3><p style="line-height:1.5">${esc(it.d)}</p><p style="text-align:center">${dots}</p><p class="dim">Você pode abrir este guia de novo pelo botão "Guia", ao lado do chat.</p>`, btns);
+}
+function showHelp() { showModal('Controles', `<div class="q">
+<b>Movimento</b>: setas ou teclado numérico (diagonais 7/9/1/3). Ctrl+seta vira sem andar. Clique no chão ou no minimapa para caminhar.<br>
+<b>Atacar</b>: clique na criatura (ou na lista de Batalha). Tab alterna alvos. Esc cancela.<br>
+<b>Usar / abrir</b>: botão direito em corpos, baús, depósitos, escadas, placas e no altar. Shift+clique para olhar.<br>
+<b>Itens</b>: clique na mochila para usar/equipar; arraste entre mochila, equipamento, corpo e depósito.<br>
+<b>Magias</b>: digite as palavras no chat (ex.: <i>sana</i>) ou use F1–F12. Botão direito num atalho para trocar.<br>
+<b>NPCs</b>: chegue perto e diga <i>oi</i>; depois use palavras-chave (trocar, missão, tarefa, abençoar, tchau).<br>
+<b>Mensagem privada</b>: <i>*Nome* texto</i>. Comandos: /online, /frags, /ajuda.<br>
+<b>PvP</b>: desligue o modo Seguro para atacar Marcados inocentes. Isso dá Marca Branca; 3 mortes injustas em 24h dão Marca Rubra (perde tudo ao morrer). Zona protegida (verde) bloqueia combate.</div>`, [['Ok', closeModal]]); }
+function showWorld() { const rows = RV.MAPS.map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
+  showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
+function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><br><br><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
+  $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; }
+
+// ------------------------------------------------------------------ entrada
+function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - 7), Math.floor(ny / T + cy - 5)]; }
+function entAt(x, y) { for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
+function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
+function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([S.target === e.id ? 'Parar ataque' : 'Atacar', () => attack(e.id)]); if (e.kind === 0) o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); $('chatInput').focus(); }]); ctxMenu(ev, o); }
+view.addEventListener('mousedown', (ev) => { if (ev.button !== 0) return; ev.preventDefault(); const [x, y] = tileAt(ev);
+  if (ev.shiftKey) return S.net.send({ t: 'look', x, y });
+  if (ev.ctrlKey) return useAt(x, y);
+  const e = entAt(x, y); if (e) { if (e.kind === 2) walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' })); else attack(e.id); return; }
+  if (S.ground.some((g) => g[0] === x && g[1] === y)) return useAt(x, y);
+  const m = S.map; const ob = m.inb(x, y) && m.o(x, y); if (ob && RV.OBJECTS[ob].use && !RV.OBJECTS[ob].exit) return useAt(x, y);
+  walkTo(x, y); setTimeout(() => $('chatInput').focus(), 0); });
+view.addEventListener('contextmenu', (ev) => { ev.preventDefault(); const [x, y] = tileAt(ev); const e = entAt(x, y); if (e) return entMenu(ev, e); const has = S.ground.some((g) => g[0] === x && g[1] === y); const ob = S.map.inb(x, y) && S.map.o(x, y);
+  const o = [['Olhar', () => S.net.send({ t: 'look', x, y })]]; if (has) o.unshift(['Abrir', () => useAt(x, y)]); else if (ob && (RV.OBJECTS[ob].use || RV.OBJECTS[ob].exit)) o.unshift(['Usar', () => useAt(x, y)]); o.push(['Andar até aqui', () => walkTo(x, y)]);
+  if (has || (ob && RV.OBJECTS[ob].use)) { useAt(x, y); return; } ctxMenu(ev, o); });
+view.addEventListener('dragover', (ev) => ev.preventDefault());
+view.addEventListener('drop', (ev) => { ev.preventDefault(); const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) S.net.send({ t: 'drop', i: +v.slice(3) }); });
+document.addEventListener('keydown', (ev) => {
+  if (!S.myId) return; const inModal = $('modalBg').classList.contains('on');
+  if (ev.key === 'Escape') { if (S.travel) toggleTravel(false); if (inModal) { closeModal(); if (S.shop) S.shop = null; } else { S.target = 0; S.net.send({ t: 'attack', id: 0 }); S.path = null; } $('ctx').style.display = 'none'; return; }
+  if (inModal && ev.target.tagName === 'INPUT') return;
+  if (/^F([1-9]|1[0-2])$/.test(ev.key)) { ev.preventDefault(); useHot(+ev.key.slice(1) - 1); return; }
+  if (KEYDIR[ev.code] != null || KEYDIR[ev.key] != null) { ev.preventDefault(); const k = KEYDIR[ev.code] != null ? ev.code : ev.key; if (ev.ctrlKey) { S.net.send({ t: 'turn', d: KEYDIR[k] & 3 }); S.me.dir = KEYDIR[k] & 3; return; } S.keys[k] = true; return; }
+  if (ev.key === 'Tab') { ev.preventDefault(); const list = [...S.ents.values()].filter((e) => e.kind === 1 && e.id !== S.myId).sort((a, b) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(b.x - S.me.x), Math.abs(b.y - S.me.y))); if (list.length) { const i = list.findIndex((e) => e.id === S.target); attack(list[(i + 1) % list.length].id); } return; }
+  if (ev.key === 'Enter' && !inModal) { ev.preventDefault(); sendChat(); return; }
+  if (!inModal && document.activeElement !== $('chatInput') && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) $('chatInput').focus();
+});
+document.addEventListener('keyup', (ev) => { delete S.keys[ev.code]; delete S.keys[ev.key]; });
+window.addEventListener('blur', () => (S.keys = {}));
+
+// ------------------------------------------------------------------ entrar no jogo
+function enterGame() {
+  $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); resize(); initHotbar(); renderInv();
+  document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
+  $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
+  document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; store.set('wins', S.wins); renderSide(); }));
+  $('optBtn').onclick = showOptions; $('loreBtn').onclick = showLore; $('worldBtn').onclick = showWorld; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  S.trackId = store.get('track_' + S.name, null);
+  $('chatInput').focus(); addLine('default', 'Bem-vindo a Runavar! Clique em "Controles" para ver os comandos.', '#ffffff');
+  requestAnimationFrame(loop); setTimeout(resize, 50);
+}
+
+// ------------------------------------------------------------------ tela de login
+const PALETTE = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '#f0d0a0', '#e0a060', '#b07040', '#7a4a1a', '#5a3010', '#3a1a08', '#ff8080', '#e03030', '#a01818', '#6a0a0a', '#ffd040', '#e0a020', '#a07010', '#80e080', '#40a040', '#2a6a2a', '#1a4a1a', '#80d0ff', '#4a90e0', '#2a5a9a', '#1a3060', '#c080ff', '#8040c0', '#4a2080', '#ff80d0', '#c04090', '#40e0d0', '#208a80', '#e0e080', '#7a7a30'];
+function loginScreen() {
+  // fundo: a própria Vila de Brasa renderizada
+  try { const m = RV.generateMap(0), bg = $('loginBg'); bg.width = 30 * T; bg.height = 18 * T; const ctx = bg.getContext('2d'); const ox = (m.temple[0] - 12) * T, oy = (m.temple[1] - 6) * T;
+    for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); }
+  $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
+  const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a' }, part = 'body';
+  const draw = () => {
+    const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastName', ''), keepP = $('lPass') ? $('lPass').value : ''; $('loginTitle').textContent = mode === 'login' ? 'Entrar no Jogo' : 'Criar Personagem';
+    let h = `<div id="loginErr"></div>`;
+    if (!online) h += `<div class="dim" style="margin-bottom:4px">Modo offline (demonstração): o mundo roda neste navegador, com Marcados controlados pelo computador. Para jogar online com amigos, rode o servidor (veja LEIA-ME).</div>`;
+    else h += `<div class="dim" style="margin-bottom:4px">Servidor online: ${esc(location.host)}</div>`;
+    h += `<label>Personagem <input id="lName" maxlength="18" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="40" value="${esc(keepP)}"></label>`;
+    if (mode === 'create') { h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
+      <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:64px;height:64px;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${['head', 'body', 'legs', 'feet'].map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${{ head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' }[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
+    b.innerHTML = h; f.innerHTML = '';
+    const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
+    if (mode === 'login') { btn('Criar personagem', () => { mode = 'create'; draw(); }); btn('Entrar', () => go(false)); }
+    else { btn('Voltar', () => { mode = 'login'; draw(); }); btn('Criar e entrar', () => go(true)); }
+    b.querySelectorAll('.voc').forEach((el) => { el.querySelector('canvas').getContext('2d').drawImage(SP.creature(`p:${el.dataset.v}:${outfit.head},${outfit.body},${outfit.legs},${outfit.feet}`, 2, 0), 0, 0); el.onclick = () => { voc = el.dataset.v; draw(); }; });
+    b.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { part = el.dataset.p; draw(); })); b.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { outfit[part] = el.dataset.c; draw(); }));
+    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const c = pv.getContext('2d'); c.clearRect(0, 0, 32, 32); c.drawImage(SP.creature(`p:${voc}:${outfit.head},${outfit.body},${outfit.legs},${outfit.feet}`, d, 0), 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
+    b.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(mode === 'create'); }));
+  };
+  const go = async (create) => {
+    const name = $('lName').value.trim(), pass = $('lPass').value; if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/.test(name)) { $('loginErr').textContent = 'Nome inválido (3 a 18 letras).'; return; }
+    if (online && create && pass.length < 6) { $('loginErr').textContent = 'A senha precisa de pelo menos 6 caracteres.'; return; } if (online && !pass) { $('loginErr').textContent = 'Digite a senha.'; return; }
+    store.set('lastName', name);
+    try { if (!S.net) { S.net = online ? new WSNet((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws') : new LocalNet(); await S.net.open(); S.online = online; }
+      S.net.send({ t: 'login', name, pass, create: create ? { voc, outfit } : null }); if (create && online) setTimeout(showLore, 600);
+    } catch (e) { $('loginErr').textContent = e.message; S.net = null; }
+  };
+  draw();
+}
+const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
+document.documentElement.style.setProperty('--stone', `url(${stone})`);
+RV._S = S;
+loginScreen();
+})();

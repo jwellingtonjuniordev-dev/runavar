@@ -1,0 +1,88 @@
+# Gera os instaladores (Windows .msi, macOS .dmg, Linux .AppImage/.deb) e publica numa Release.
+# Dispare criando uma tag (git tag v1.1.0 && git push --tags) ou pela aba Actions → Instaladores → Run workflow.
+name: Instaladores
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão (ex.: 1.1.0). Vazio = versão do desktop/package.json'
+        required: false
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    outputs:
+      versao: ${{ steps.v.outputs.versao }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: v
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; elif [[ -n "${{ inputs.versao }}" ]]; then V="${{ inputs.versao }}"; else V=$(node -p "require('./desktop/package.json').version"); fi
+          echo "versao=$V" >> "$GITHUB_OUTPUT"; echo "tag=v$V" >> "$GITHUB_OUTPUT"
+      - name: Testes antes de empacotar
+        run: node build.js && node --test
+      - name: Pacote do servidor (para VPS)
+        run: |
+          mkdir -p pacote/runavar-servidor && cp -r package.json build.js shared client server site deploy dist docs README.md NARRATIVA.md TESTES.md pacote/runavar-servidor/ 2>/dev/null || true
+          tar -czf runavar-servidor-${{ steps.v.outputs.versao }}.tar.gz -C pacote runavar-servidor
+      - name: Criar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=${{ steps.v.outputs.tag }}
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "Runavar $TAG" --notes-file docs/NOTAS-DA-VERSAO.md
+          gh release upload "$TAG" runavar-servidor-*.tar.gz --clobber
+  instaladores:
+    needs: preparar
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            alvo: --win
+          - os: macos-latest
+            alvo: --mac
+          - os: ubuntu-latest
+            alvo: --linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Gerar o cliente
+        run: node build.js
+      - name: Instalar Electron e electron-builder
+        working-directory: desktop
+        run: |
+          npm version ${{ needs.preparar.outputs.versao }} --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+      - name: Empacotar
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder ${{ matrix.alvo }} --publish never
+      - name: Enviar para a Release
+        working-directory: desktop/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la
+          shopt -s nullglob
+          FILES=( *.msi *.dmg *.AppImage *.deb )
+          [[ ${#FILES[@]} -gt 0 ]] || { echo "Nenhum instalador gerado"; exit 1; }
+          gh release upload "${{ needs.preparar.outputs.tag }}" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"

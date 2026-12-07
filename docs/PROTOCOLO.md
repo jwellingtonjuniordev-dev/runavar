@@ -1,0 +1,50 @@
+# Protocolo WebSocket
+
+Conexão em `ws(s)://servidor/ws`. Cada mensagem é um objeto JSON com o campo `t` (tipo).
+
+## Cliente → servidor
+
+| `t` | Campos | Efeito |
+|---|---|---|
+| `login` | `name`, `pass`, `create?: { voc, outfit: { head, body, legs, feet } }` | Entra (ou cria e entra) |
+| `move` | `d` (0 N, 1 L, 2 S, 3 O, 4 NE, 5 SE, 6 SO, 7 NO), `s` (sequência) | Anda uma casa |
+| `turn` | `d` (0–3) | Vira sem andar |
+| `attack` | `id` (0 cancela) | Define o alvo |
+| `say` | `text`, `ch` (`local`, `world`, `trade`, `pm`), `to?` | Fala; palavras mágicas lançam magias; `/comandos` |
+| `useInv` / `lookInv` / `drop` / `store` | `i` (índice na mochila) | Usar/equipar, olhar, largar, guardar no depósito |
+| `useEq` | `slot` | Desequipar |
+| `use` / `look` | `x`, `y` | Usar/abrir tile adjacente; olhar |
+| `take` | `i` | Pegar item do contêiner aberto |
+| `closeCont` | — | Fechar contêiner |
+| `buy` / `sell` | `k` (item), `n` (1–100) | Comprar/vender com o NPC da conversa |
+| `secure` / `chase` / `autoloot` | `v` (booleano) | Modo seguro, perseguir, coleta automática |
+| `mode` | `v` (0 ofensivo, 1 equilibrado, 2 defensivo) | Postura de combate |
+| `attr` | `k` (`vig`, `esp`, `forca`, `des`, `foco`) | Gasta um ponto de atributo |
+| `hotkeyItem` | `k` | Usa o primeiro item desse tipo da mochila |
+| `logout` | — | Sai (recusado durante o bloqueio de combate) |
+
+## Servidor → cliente
+
+| `t` | Conteúdo |
+|---|---|
+| `loginErr` | `msg` |
+| `welcome` | `id`, `map`, `x`, `y`, `name`, `voc` |
+| `map` | `map`, `x`, `y` (troca de mapa ou renascimento) |
+| `s` | Mudanças a cada 100 ms: `a` (entidades novas ou alteradas), `r` (ids que saíram de vista), `g` (chão visível, só se mudou), `m` (seu estado, só se mudou), `ev` (eventos). Ao trocar de mapa ou renascer, o servidor reenvia tudo. |
+| `inv` | `eq`, `bp`, `gold` |
+| `msg` | `ch` (`log`, `local`, `npc`, `world`, `trade`, `pm`), `from`, `text`, `x?`, `y?`, `lvl?`, `sys?`, `peer?` |
+| `cont` | `title`, `kind` (`tile`/`depot`), `items[[k,n]]`, `gold` — ou `close: 1` |
+| `shop` | `npc`, `buy[[k,preço]]`, `sell[[k,preço]]` — ou `close: 1` |
+| `target` | `id` (alvo cancelado pelo servidor) |
+| `death` | `text`, `arena?` |
+| `bye` | Saída confirmada |
+
+### Conteúdo de `s`
+
+- `a`: lista de `[id, tipo (0 jogador, 1 monstro, 2 NPC), nome, x, y, direção, vida %, visual, marca (0/1/2), duração do passo ms, nível]`. Visual: `p:<vocação>:<cabeça>,<tronco>,<pernas>,<pés>`, `m:<monstro>` ou `n:<npc>`.
+- `g`: `[x, y, sprite, grande, tem saque]` (corpos e itens visíveis).
+- `m`: posição, sequência processada `s`, vida, mana, nível, experiência, nível mágico, habilidades, velocidade, alvo, marca, bloqueio de PvP, condições, ouro, missão, pontos e atributos, modo de PvP do mapa.
+
+### Eventos (`s.ev`)
+
+`['fx', x, y, tipo]` efeito visual · `['pr', x0, y0, x1, y1, tipo]` projétil · `['tx', x, y, texto, cor]` número flutuante.
