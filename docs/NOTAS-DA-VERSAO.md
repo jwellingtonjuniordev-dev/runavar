@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.4**
+
+- Conversa com NPCs por botões: clique no NPC e escolha Missão, Tarefa, Comprar e vender, Bênção, os assuntos que ele conhece e Tchau. Ninguém precisa mais digitar.
+- Tarefas de caça: escolha entre as 4 melhores para o seu nível; 14 tarefas no total, recompensas dobradas e algumas dão pergaminhos. Dá para cancelar a tarefa atual.
+- Experiência dos monstros em dobro (`farmXp: 2`).
+- Cerca de 70% mais monstros nos mapas de caça e renascimento em cerca de 25 segundos.
+- Pergaminho da Caça (+50% de experiência por 30 min, vendido por Mirela e Kaia, cai raramente de monstros) e Pergaminho do Mestre Caçador (2 horas, cai de chefes e de tarefas avançadas).
+- Botões em Opções para ver quem está online, suas mortes injustas, o guia e os controles.
+
 **Novidades da 1.3**
 
 - Sistema de grupo (party): convite pelo botão direito ou `/convidar`, experiência dividida com bônus de +10% por vocação diferente, ouro repartido, saque compartilhado, proteção entre membros, aba de chat e janela **Grupo** com a vida e a mana de cada um.

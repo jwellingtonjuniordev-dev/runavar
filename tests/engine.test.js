@@ -105,7 +105,9 @@ test('Terra sem Lei não dá Marca', () => {
 test('corpo de monstro: dono tem prioridade e saque automático', () => {
   const w = world(); const a = player(w, 'Dono'), b = player(w, 'Ladrao'); a.autoloot = false;
   const mi = RV.MAP_INDEX.bosque_sussurrante; const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'bandido' || e.kind === 'mon' && e.map === mi && e.key === 'goblin');
-  w.changeMap(a, mi, ...w.findFree(mi, mon.x + 1, mon.y)); w.changeMap(b, mi, ...w.findFree(mi, mon.x - 1, mon.y));
+  for (const e of [...w.ents.values()]) if (e.kind === 'mon' && e.map === mi && e !== mon && Math.abs(e.x - mon.x) <= 3 && Math.abs(e.y - mon.y) <= 3) w.removeEnt(e);
+  const adj = () => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (w.free(mi, mon.x + dx, mon.y + dy)) return [mon.x + dx, mon.y + dy]; throw new Error('sem vaga'); };
+  w.changeMap(a, mi, ...adj()); w.changeMap(b, mi, ...adj());
   const mx = mon.x, my = mon.y; RV.CONFIG.lootRate = 100; w.damage(a, mon, 99999, 'phys', { pierce: 1 }); RV.CONFIG.lootRate = 1;
   w.handle(b, { t: 'use', x: mx, y: my }); assert.match(b.last(), /ainda não pode saquear/);
   w.handle(a, { t: 'use', x: mx, y: my }); assert.equal(a.open.type, 'tile'); const n = a.bp.length; w.handle(a, { t: 'take', i: 0 }); assert.equal(a.bp.length, n + 1);
@@ -168,8 +170,11 @@ test('missão principal: fragmentos → coroa → Portal Selado', () => {
 test('tarefa de caça: atribui, conta e paga uma vez', () => {
   const w = world(); const p = player(w, 'Cacadora', { level: 5 }); const bos = RV.MAP_INDEX.bosque_sussurrante;
   const her = [...w.ents.values()].find((e) => e.kind === 'npc' && e.map === bos); w.changeMap(p, bos, ...w.findFree(bos, her.x, her.y + 1));
-  w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'tarefa' }); assert.equal(p.quests.task.m, 'lobo');
-  p.quests.task.p = p.quests.task.n; const g = p.gold; w.handle(p, { t: 'say', text: 'tarefa' }); assert.equal(p.gold, g + 120); assert.equal(p.quests.task, null);
+  w.handle(p, { t: 'say', text: 'oi' }); assert.ok(p.inbox.some((o) => o.t === 'npc' && o.opts.some((x) => x[1] === 'tarefa')), 'botões do NPC');
+  w.handle(p, { t: 'say', text: 'tarefa' }); assert.equal(p.quests.task, null); const menu = p.inbox.filter((o) => o.t === 'npc').pop(); assert.ok(menu.opts.some((x) => x[1] === 'tarefa lobo'));
+  w.handle(p, { t: 'say', text: 'tarefa lobo' }); assert.equal(p.quests.task.m, 'lobo');
+  p.quests.task.p = p.quests.task.n; const g = p.gold; w.handle(p, { t: 'say', text: 'tarefa' }); assert.equal(p.gold, g + 150); assert.equal(p.quests.task, null); assert.ok(p.bp.some((i) => i.k === 'pergaminho_caca'));
+  w.handle(p, { t: 'say', text: 'tchau' }); assert.ok(p.inbox.some((o) => o.t === 'npc' && o.close));
 });
 
 test('pontos de atributo: 2 por nível, só gasta o que tem, Yara redistribui', () => {
@@ -248,4 +253,17 @@ test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e
   // comandos de texto e saída ao deslogar
   w.handle(a, { t: 'say', ch: 'local', text: '/convidar estranho' }); w.handle(c, { t: 'say', ch: 'local', text: '/aceitar' }); assert.ok(w.sameParty(a, c));
   w.removePlayer(c, true); assert.equal(a.party, 0); assert.equal(w.parties.size, 0);
+});
+
+test('caça: XP dos monstros multiplicada e Pergaminho da Caça dá +50%', () => {
+  const w = world(); const p = player(w, 'Farmador'); const mi = RV.MAP_INDEX.bosque_sussurrante;
+  const kill = () => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
+  const base = RV.MONSTERS.lobo.xp; const g1 = kill(); assert.equal(g1, Math.floor(base * RV.CONFIG.farmXp));
+  w.addItem(p, 'pergaminho_caca', 1, true); w.handle(p, { t: 'useInv', i: p.bp.findIndex((i) => i.k === 'pergaminho_caca') }); assert.ok(p.xpBoostUntil > w.now);
+  const g2 = kill(); assert.equal(g2, Math.floor(base * RV.CONFIG.farmXp * 1.5));
+});
+
+test('mapas têm mais monstros do que a lista original', () => {
+  const def = RV.MAPS.find((m) => m.id === 'bosque_sussurrante'); const orig = def.mons.filter(([k]) => !RV.MONSTERS[k].boss).reduce((a, [, n]) => a + n, 0);
+  const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; const n = [...w.ents.values()].filter((e) => e.kind === 'mon' && e.map === mi).length; assert.ok(n >= orig * 1.4, `${n} >= ${orig}*1.4`);
 });

@@ -57,6 +57,18 @@ Nas zonas de caça (tudo que não é cidade nem arena), quando você está sem a
 
 O tempo de cada passo é `velocidade do chão × 1000 / velocidade do personagem` (diagonal ×1,5). A velocidade base é 260 + 2 por nível. Grama 110, areia 120, neve 130, lama 140, pântano 150, estradas e pisos 90–95: na grama, no nível 1, um passo leva cerca de 0,42 s.
 
+## Conversar com NPCs
+
+Clique no NPC (ou botão direito → Conversar): o personagem anda até ele e abre uma janela com botões. Os botões mostram o que o NPC faz (Missão, Tarefa, Comprar e vender, Bênção, Redistribuir pontos) e os assuntos que ele conhece; **Tchau** encerra. Digitar no chat continua funcionando.
+
+## Subir de nível mais rápido
+
+- Cada monstro dá **2×** a experiência base (`farmXp` no `config.json` do servidor).
+- Os mapas de caça têm cerca de **70% mais monstros**, e os comuns renascem em cerca de **25 s** (`farmRespawnMs`).
+- **Pergaminho da Caça**: +50% de experiência dos monstros por 30 minutos (400 moedas com Mirela ou Kaia; cai raramente de monstros). **Pergaminho do Mestre Caçador**: 2 horas (cai de chefes e de tarefas avançadas). O tempo de vários pergaminhos se soma; o ícone ao lado da vida mostra quanto falta.
+- **Tarefas**: Kaia e o Ermitão oferecem as 4 melhores tarefas para o seu nível, com experiência, ouro e às vezes pergaminhos.
+- Em **grupo**, +10% por vocação diferente.
+
 ## Grupo (party)
 
 Jogar em grupo divide a experiência e protege os membros entre si.

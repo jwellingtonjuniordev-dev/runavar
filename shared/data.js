@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.3.0';
+RV.VERSION = '1.4.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -135,6 +135,8 @@ RV.ITEMS = {
   pocao_vida_forte:I({ name: 'Poção de Vida Forte', stack: 1, use: 'heal', val: [200, 300], lvl: 30, spr: { k: 'potion', c: '#ff3a3a', s: 1.15 }, buy: 120 }),
   pocao_mana:      I({ name: 'Poção de Mana', stack: 1, use: 'mana', val: [70, 130], spr: { k: 'potion', c: '#2040d0' }, buy: 50, sell: 0 }),
   pocao_mana_forte:I({ name: 'Poção de Mana Forte', stack: 1, use: 'mana', val: [150, 250], lvl: 30, spr: { k: 'potion', c: '#4a6aff', s: 1.15 }, buy: 110 }),
+  pergaminho_caca: I({ name: 'Pergaminho da Caça', stack: 1, use: 'xpboost', val: 30, spr: { k: 'scroll', c: '#e8d8a8', c2: '#c03020' }, buy: 400, sell: 0 }),
+  pergaminho_mestre: I({ name: 'Pergaminho do Mestre Caçador', stack: 1, use: 'xpboost', val: 120, spr: { k: 'scroll', c: '#f0e0b0', c2: '#e0b030' }, sell: 500 }),
   pao:             I({ name: 'Pão de Centeio', stack: 1, use: 'food', val: 120, spr: { k: 'food', c: '#c08a40' }, buy: 3 }),
   carne:           I({ name: 'Carne', stack: 1, use: 'food', val: 180, spr: { k: 'meat', c: '#a03a2a' }, sell: 2 }),
   // espólios para vender
@@ -261,6 +263,8 @@ RV.MONSTERS = {
   boss_vigia:   M({ name: 'O Vigia Cristalino', boss: 1, hp: 6000, xp: 5500, atk: 120, arm: 40, spells: [{ k: 'aoe', ch: 0.15, d: [100, 180], el: 'energy', r: 2 }], spr: { t: 'golem', c: '#b0a0ff', d: '#5040a0', ice: 1, big: 1 }, loot: [['$', 1, 2500], ['ametista', 1, 5], ['anel_mana', 0.4, 1]] }),
   boss_nhalzur: M({ name: "Nhal'Zur, o Devorador do Eclipse", boss: 1, final: 1, hp: 30000, xp: 40000, atk: 220, arm: 45, speed: 170, ranged: { r: 5, d: [150, 300], el: 'death', p: 'death', ch: 0.35 }, spells: [{ k: 'wave', ch: 0.15, d: [200, 400], el: 'fire' }, { k: 'aoe', ch: 0.1, d: [150, 300], el: 'death', r: 3 }, { k: 'summon', ch: 0.05, m: 'arauto' }], spr: { t: 'dragon', c: '#2a1a3a', w: '#4a1a6a', b: '#ff8a30', big: 1, eclipse: 1 }, loot: [['$', 1, 20000], ['lamina_eclipse', 0.5, 1], ['essencia', 1, 5]] }),
 };
+// pergaminhos de caça: chefes deixam o do Mestre; monstros comuns, raramente, o da Caça
+for (const k in RV.MONSTERS) { const md = RV.MONSTERS[k]; if (md.boss) md.loot.push(['pergaminho_mestre', 0.35, 1]); else if (md.xp >= 30) md.loot.push(['pergaminho_caca', 0.008, 1]); }
 
 // ---------------------------------------------------------------- NPCs
 const SHOP_BASIC = ['pocao_vida', 'pocao_mana', 'pao', 'flecha', 'mochila'];
@@ -277,7 +281,7 @@ RV.NPCS = {
     },
     quest: 'main', bless: 2000 },
   mirela: { name: 'Mirela, a Mercadora', look: { skin: '#e8c0a0', hk: 'hair', head: '#a03a1a', body: '#2a7a4a', legs: '#5a3a1a', feet: '#3a2a1a' },
-    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pao', 'mochila', 'anel_vigor', 'anel_mana'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
+    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pao', 'pergaminho_caca', 'mochila', 'anel_vigor', 'anel_mana'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
   borin: { name: 'Borin, o Ferreiro', look: { skin: '#d8a070', hk: 'hair', head: '#5a3010', body: '#4a4a4a', legs: '#3a2a1a', feet: '#2a1a10', beard: 1 },
     greet: 'Hmpf. Armas e armaduras. Diga {trocar}.', shop: { buy: ['faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'flecha'], sell: ['faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'espada_cinza', 'machado_runico', 'armadura_placas', 'escudo_glacial', 'besta', 'martelo_jarl', 'armadura_draconica', 'arco_lunar', 'lamina_eclipse'] } },
   yara: { name: 'Yara das Runas', look: { skin: '#c89060', hk: 'wizard', head: '#3a2a6a', body: '#4a3a8a', legs: '#2a1a4a', feet: '#1a1a2a' },
@@ -287,7 +291,7 @@ RV.NPCS = {
     greet: 'Ahoy, {name}! Meu barco está no cais. Pise na prancha para viajar. Pergunte sobre {destinos}.',
     keys: { destinos: 'Do Porto Salgado saio para os Recifes de Coral Partido, para as areias de Kahr\'Sun e para a Selva de Ixtal. Cuidado com piratas na Costa dos Naufrágios.' } },
   'caçadora': { name: 'Kaia, a Caçadora', look: { skin: '#b07848', hk: 'hood', head: '#2a5a2a', body: '#3a6a2a', legs: '#5a4020', feet: '#3a2a14' },
-    greet: 'Shh... {name}. Procuro bons caçadores. Quer uma {tarefa}?', task: 1, shop: { buy: ['arco', 'flecha', 'lanca', 'besta', 'flecha_flamejante'], sell: ['pele_lobo', 'presa', 'carne'] } },
+    greet: 'Shh... {name}. Procuro bons caçadores. Quer uma {tarefa}? Também vendo o Pergaminho da Caça: diga {trocar}.', task: 1, shop: { buy: ['arco', 'flecha', 'lanca', 'besta', 'flecha_flamejante', 'pergaminho_caca'], sell: ['pele_lobo', 'presa', 'carne'] } },
   sentinela: { name: 'Sentinela Varga', look: { skin: '#d8a878', hk: 'helm', head: '#a0a0a8', body: '#7a1a1a', legs: '#5a5a60', feet: '#3a3a40' },
     greet: 'Alto, {name}. Esta é a Cidadela. Quer entrar na {arena}? Lá, Marcados lutam sem perder nada. Ou pergunte sobre as {caveiras}.',
     keys: { arena: 'Pise no portal da arena ao leste da praça. Mortes na arena não tiram itens nem experiência, e não mancham sua Marca.',
@@ -302,20 +306,26 @@ RV.NPCS = {
 
 // tarefas de caça (ofertadas por NPCs com task:1, por faixa de nível)
 RV.TASKS = [
-  { m: 'rato', n: 15, lvl: 1, xp: 150, gold: 50 },
-  { m: 'lobo', n: 20, lvl: 4, xp: 500, gold: 120 },
-  { m: 'goblin', n: 25, lvl: 8, xp: 1200, gold: 300 },
-  { m: 'gnoll_mineiro', n: 30, lvl: 15, xp: 3000, gold: 600, item: 'elmo_ferro' },
-  { m: 'pirata', n: 30, lvl: 20, xp: 5000, gold: 900 },
-  { m: 'mumia', n: 40, lvl: 30, xp: 10000, gold: 1500, item: 'anel_vigor' },
-  { m: 'guerreiro_gelo', n: 40, lvl: 40, xp: 18000, gold: 2500 },
-  { m: 'cao_infernal', n: 50, lvl: 50, xp: 30000, gold: 4000, item: 'botas_vento' },
-  { m: 'cavaleiro_caido', n: 50, lvl: 70, xp: 60000, gold: 8000 },
+  { m: 'rato', n: 15, lvl: 1, xp: 300, gold: 60 },
+  { m: 'coelho', n: 15, lvl: 1, xp: 250, gold: 50 },
+  { m: 'cobra', n: 20, lvl: 3, xp: 600, gold: 90 },
+  { m: 'lobo', n: 20, lvl: 4, xp: 1000, gold: 150, item: 'pergaminho_caca' },
+  { m: 'aranha', n: 25, lvl: 6, xp: 1600, gold: 200 },
+  { m: 'goblin', n: 25, lvl: 8, xp: 2400, gold: 350, item: 'pergaminho_caca' },
+  { m: 'sapo', n: 30, lvl: 10, xp: 3000, gold: 400 },
+  { m: 'gnoll_mineiro', n: 30, lvl: 15, xp: 6000, gold: 700, item: 'elmo_ferro' },
+  { m: 'crocodilo', n: 30, lvl: 18, xp: 8000, gold: 900, item: 'pergaminho_caca' },
+  { m: 'pirata', n: 30, lvl: 20, xp: 10000, gold: 1100 },
+  { m: 'mumia', n: 40, lvl: 30, xp: 20000, gold: 1800, item: 'anel_vigor' },
+  { m: 'guerreiro_gelo', n: 40, lvl: 40, xp: 36000, gold: 3000, item: 'pergaminho_mestre' },
+  { m: 'cao_infernal', n: 50, lvl: 50, xp: 60000, gold: 4500, item: 'botas_vento' },
+  { m: 'cavaleiro_caido', n: 50, lvl: 70, xp: 120000, gold: 9000, item: 'pergaminho_mestre' },
 ];
 
 // ---------------------------------------------------------------- MUNDO
 // kind: town | outdoor | cave | dungeon | arena | throne
 // pvp: 'safe' (sem PvP) | 'normal' (com caveiras) | 'open' (sem penalidade de caveira) | 'arena' (sem perdas)
+RV.SPAWN_MULT = 1.7; // quantidade de monstros em cada mapa (1 = original)
 const MAP = (o) => Object.assign({ w: 64, h: 64, pvp: 'normal', light: 255, mons: [], npcs: [] }, o);
 RV.MAPS = [
   MAP({ id: 'vila_brasa', name: 'Vila de Brasa', kind: 'town', w: 56, h: 52, temple: 1, pvp: 'normal',
@@ -412,10 +422,10 @@ RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join
 RV.GUIDE = [
   { t: 'Bem-vindo a Runavar', d: 'Você é um Marcado: alguém que sobreviveu ao Eclipse e pode ser trazido de volta pelos templos. Seu objetivo é ficar mais forte, completar as missões do Ancião Teodric e sobreviver aos outros jogadores.' },
   { t: 'Andar', d: 'Use as setas do teclado ou clique no chão para andar. A seta dourada na tela aponta para a próxima missão; o botão "Viajar até lá" leva você sozinho até o destino, mesmo em outro mapa.' },
-  { t: 'Lutar e pegar o saque', d: 'Fora das cidades, seu personagem ataca sozinho o monstro mais próximo e o saque vai direto para a mochila. Para escolher outro alvo, clique no monstro. Para parar de atacar por alguns segundos, aperte Esc.' },
+  { t: 'Lutar e pegar o saque', d: 'Fora das cidades, seu personagem ataca sozinho o monstro mais próximo e o saque vai direto para a mochila. Para escolher outro alvo, clique no monstro. Para parar de atacar por alguns segundos, aperte Esc. Cada monstro dá o dobro da experiência de antes, e o Pergaminho da Caça (vendido por Mirela e Kaia) dá mais 50% por 30 minutos.' },
   { t: 'Cuidar da vida', d: 'Fique de olho na barra vermelha (vida) e na azul (mana). Beba poções clicando nelas na mochila ou use F1–F12. Diga "sana" no chat para se curar. Comer pão faz a vida voltar mais rápido. Na cidade (chão verde) ninguém pode atacar você.' },
   { t: 'Subir de nível', d: 'Cada nível dá 2 pontos de atributo. Abra "Habilidades" e clique em + para escolher: Vigor (vida), Espírito (mana), Força, Destreza ou Foco (dano).' },
-  { t: 'Conversar com NPCs', d: 'Chegue perto de um NPC e diga "oi" no chat. Depois use as palavras que ele mostrar: "missão", "tarefa", "trocar" (comprar e vender) e "tchau". Comece pelo Ancião Teodric, no templo.' },
+  { t: 'Conversar com NPCs', d: 'Clique em um NPC (nome em azul-claro): você anda até ele e uma janela de conversa abre com botões, como Missão, Tarefa, Comprar e vender e Tchau. Comece pelo Ancião Teodric, no templo.' },
   { t: 'Jogar em grupo', d: 'Clique com o botão direito em outro jogador e escolha "Convidar para o grupo". No grupo a experiência é dividida (com bônus para vocações diferentes), o ouro é repartido e ninguém fere os amigos. Use a aba Grupo do chat e o botão Grupo para ver a vida de todos.' },
   { t: 'Outros jogadores (PvP)', d: 'A partir do nível 8 é possível lutar contra outros jogadores. Com o modo Seguro ligado você não ataca inocentes por engano. Quem mata inocentes ganha Marca Branca e depois Marca Rubra, e perde tudo ao morrer.' },
 ];
