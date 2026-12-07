@@ -49,7 +49,7 @@ WantedBy=multi-user.target
 EOF
 cat > /usr/local/bin/runavar-endereco <<'EOF'
 #!/bin/sh
-URL=$(journalctl -u runavar-tunel --no-pager -o cat 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1)
+URL=$(journalctl -u runavar-tunel --no-pager -o cat 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | grep -v '//api\.' | tail -1)
 if [ -n "$URL" ]; then echo "Site e cadastro: $URL"; echo "Jogo:            $URL/jogar"; else echo "O túnel ainda não informou o endereço. Tente em alguns segundos (sudo systemctl status runavar-tunel)."; fi
 EOF
 chmod +x /usr/local/bin/runavar-endereco
