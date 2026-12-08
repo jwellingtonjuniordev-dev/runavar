@@ -2,7 +2,7 @@
 (function () {
 const RV = globalThis.RV, SP = RV.SP;
 const $ = (id) => document.getElementById(id);
-const T = 32, VW = 15, VH = 11;
+const T = 32; let VW = 15, VH = 11, HX = 7, HY = 5;
 const DX = RV.DX, DY = RV.DY, FACE = RV.FACE;
 const store = { get(k, d) { try { const v = localStorage.getItem('rv_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +13,7 @@ const S = {
   me: { x: 0, y: 0, dir: 2, fx: 0, fy: 0, ws: 0, wd: 0, frame: 0 }, seq: 0, walkEnd: 0,
   ents: new Map(), ground: [], st: null, inv: { eq: {}, bp: [], gold: 0 }, cont: null, shop: null, target: 0,
   fx: [], projs: [], texts: [], speech: [], keys: {}, path: null, onArrive: null,
-  tab: 'default', tabs: {}, explored: {}, opts: store.get('opts', { names: 1, bars: 1, light: 1 }), hot: null, wins: store.get('wins', { battle: 1, bp: 1, skills: 0, quest: 0, spells: 0 }),
+  tab: 'default', tabs: {}, explored: {}, opts: store.get('opts', { names: 1, bars: 1, light: 1 }), hot: null, wins: {},
 };
 
 // ------------------------------------------------------------------ rede
@@ -217,7 +217,7 @@ function setTrack(id) { S.trackId = id; store.set('track_' + S.name, id); S._obj
 function toggleTravel(on) { S.travel = on == null ? !S.travel : on; S.path = null; if (S.travel) status('Viajando até: ' + (S._obj ? S._obj.title : '?') + '. Use as setas ou Esc para parar.'); updateTracker(); }
 $('tracker').addEventListener('click', (ev) => { const a = ev.target.dataset.tr; if (a === 'go') toggleTravel(); if (a === 'list') { S.wins.quest = 1; store.set('wins', S.wins); renderSide(); } if (a === 'hide') { S.opts.tracker = 0; store.set('opts', S.opts); updateTracker(); status('Guia oculto. Reative em Opções ou no Diário de Missões.'); } });
 function drawGuide(now, ox, oy, sc) {
-  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width, H = view.height; const pad = 26 * sc / 2;
+  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2;
   vctx.save();
   if (cxp > pad && cxp < W - pad && cyp > pad && cyp < H - pad) { const b = Math.sin(now / 180) * 4 * sc / 2; const y = cyp - 30 * sc / 2 + b; vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(cxp - 9, y - 10); vctx.lineTo(cxp + 9, y - 10); vctx.lineTo(cxp, y + 2); vctx.closePath(); vctx.fill(); vctx.stroke(); }
   else { const mx = W / 2, my = H / 2; const ang = Math.atan2(cyp - my, cxp - mx); const rx = W / 2 - 30, ry = H / 2 - 30; const k = Math.min(Math.abs(rx / Math.cos(ang)), Math.abs(ry / Math.sin(ang))); const ax = mx + Math.cos(ang) * k, ay = my + Math.sin(ang) * k;
@@ -227,20 +227,33 @@ function drawGuide(now, ox, oy, sc) {
 
 // ------------------------------------------------------------------ renderização
 const view = $('view'), vctx = view.getContext('2d');
-const nat = SP.mkCanvas(VW * T, VH * T), nctx = nat.getContext('2d');
-const light = SP.mkCanvas(VW * T, VH * T), lctx = light.getContext('2d');
+let nat = SP.mkCanvas(VW * T, VH * T), nctx = nat.getContext('2d');
+let light = SP.mkCanvas(VW * T, VH * T), lctx = light.getContext('2d');
 let scale = 2;
-function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(0.4, Math.min(aw / (VW * T), ah / (VH * T))); if (scale > 1.5) scale = Math.floor(scale * 4) / 4; view.width = Math.floor(VW * T * scale); view.height = Math.floor(VH * T * scale); }
-window.addEventListener('resize', resize);
+// ---------------------------------------------------------------- tela: área visível, qualidade e tamanho
+const VIEWS = { normal: [15, 11], ampla: [17, 13], maxima: [19, 13] };
+function screenOpts() { return Object.assign({ view: 'auto', q: 'auto', chat: 'm', side: 1 }, S.opts.screen || {}); }
+function applyScreen() {
+  const o = screenOpts(); document.body.dataset.chat = o.chat; document.body.classList.toggle('sideOff', !o.side);
+  let key = o.view; if (!VIEWS[key]) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : 'normal'; }
+  const [vw, vh] = VIEWS[key]; VW = vw; VH = vh; HX = (VW - 1) / 2; HY = (VH - 1) / 2; S.viewKey = key; resize();
+}
+function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(0.4, Math.min(aw / (VW * T), ah / (VH * T)));
+  const dpr = Math.min(3, window.devicePixelRatio || 1); S.dpr = dpr;
+  view.style.width = Math.floor(VW * T * scale) + 'px'; view.style.height = Math.floor(VH * T * scale) + 'px'; view.width = Math.floor(VW * T * scale * dpr); view.height = Math.floor(VH * T * scale * dpr);
+  // qualidade automática: quanto maior a tela (e a densidade de pixels), mais detalhados os desenhos
+  const o = screenOpts(); const q = o.q === 'auto' ? Math.max(1, Math.min(3, Math.round(scale * dpr * 0.85))) : +o.q; SP.setQuality(q); S.Q = SP.Q;
+  if (nat.width !== VW * T * SP.Q || nat.height !== VH * T * SP.Q) { nat = SP.mkCanvas(VW * T * SP.Q, VH * T * SP.Q); nctx = nat.getContext('2d'); light = SP.mkCanvas(VW * T, VH * T); lctx = light.getContext('2d'); } }
+window.addEventListener('resize', () => (S.myId ? applyScreen() : resize()));
 const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
 const PZ_TINT = 'rgba(60,200,60,0.08)';
 function render(now) {
   const m = S.map; if (!m || !S.st) return;
-  const [cx, cy] = rpos(S.me, now); const ox = Math.round((cx - 7) * T), oy = Math.round((cy - 5) * T);
-  nctx.imageSmoothingEnabled = false; nctx.fillStyle = '#000'; nctx.fillRect(0, 0, nat.width, nat.height);
-  const x0 = Math.floor(cx) - 8, y0 = Math.floor(cy) - 6, x1 = x0 + 18, y1 = y0 + 14; const tms = Date.now();
+  const [cx, cy] = rpos(S.me, now); const ox = Math.round((cx - HX) * T), oy = Math.round((cy - HY) * T);
+  nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.imageSmoothingEnabled = false; nctx.fillStyle = '#000'; nctx.fillRect(0, 0, nat.width, nat.height); nctx.setTransform(SP.Q, 0, 0, SP.Q, 0, 0);
+  const x0 = Math.floor(cx) - HX - 1, y0 = Math.floor(cy) - HY - 1, x1 = x0 + VW + 3, y1 = y0 + VH + 3; const tms = Date.now();
   const outG = RV.G[m.def.base] || 1, outO = m._outO || (m._outO = (() => { if (m.def.wall && m.def.kind !== 'town') return m.def.wall; const big = (m.def.deco || []).find((d) => RV.OBJECTS[RV.O[d]].big); return big || 'boulder'; })());
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x * T - ox, py = y * T - oy; if (!m.inb(x, y)) { nctx.drawImage(SP.ground(outG, x, y, tms), px, py); continue; } const g = m.g(x, y); nctx.drawImage(SP.ground(g, x, y, tms), px, py);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x * T - ox, py = y * T - oy; if (!m.inb(x, y)) { SP.draw(nctx, SP.ground(outG, x, y, tms), px, py); continue; } const g = m.g(x, y); SP.draw(nctx, SP.ground(g, x, y, tms), px, py);
     const p = RV.GROUNDS[g].p; const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
     for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && RV.GROUNDS[g2].p > p) nctx.drawImage(SP.border(g2, sd), px, py); }
     if (m.isPZ(x, y) && m.def.pvp !== 'safe') { nctx.fillStyle = PZ_TINT; nctx.fillRect(px, py, T, T); } }
@@ -250,16 +263,16 @@ function render(now) {
   const meEnt = S.ents.get(S.myId); if (meEnt) add(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
   const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
   const labels = [];
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); nctx.drawImage(SP.obj(outO), px + dx, py + dy); } continue; }
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO), px + dx, py + dy); } continue; }
     const it = gi.get(k); if (it) { const [key, , loot] = it; nctx.drawImage(key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
-    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); nctx.drawImage(SP.obj(od.k), px + dx, py + dy);
+    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); SP.draw(nctx, SP.obj(od.k), px + dx, py + dy);
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
       const img = SP.creature(e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx, spy = Math.round(ry * T - oy) + cdy;
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
-      nctx.drawImage(img, spx, spy);
+      SP.draw(nctx, img, spx, spy);
       labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
     } }
   // efeitos
@@ -278,8 +291,8 @@ function render(now) {
     nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of m.lights) if (Math.abs(lx - cx) < 12 && Math.abs(ly - cy) < 9) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
   }
   // compõe na tela
-  vctx.imageSmoothingEnabled = false; vctx.drawImage(nat, 0, 0, view.width, view.height);
-  const sc = scale; const fs = sc >= 2 ? 12 : 11; vctx.textAlign = 'center'; vctx.lineJoin = 'round';
+  nctx.setTransform(1, 0, 0, 1, 0, 0); vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.imageSmoothingEnabled = false; vctx.drawImage(nat, 0, 0, view.width, view.height);
+  vctx.setTransform(S.dpr || 1, 0, 0, S.dpr || 1, 0, 0); const sc = scale; const fs = Math.round(Math.min(17, 9 + sc * 2)); vctx.textAlign = 'center'; vctx.lineJoin = 'round';
   const ptIds = new Map(); if (S.st && S.st.pt) for (const x of S.st.pt.m) ptIds.set(x[0], x[0] === S.st.pt.l);
   for (const { e, sx, sy } of labels) {
     if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y = sy * sc; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp);
@@ -542,12 +555,26 @@ function showMapView(i) {
 }
 function showWorld() { const rows = RV.MAPS.map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
-function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div class="cmdrow"><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
-  $('c1').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/online' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c2').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/frags' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c3').onclick = () => showGuide(0); $('c4').onclick = showHelp;
+function setScreen(k, v) { S.opts.screen = Object.assign(screenOpts(), { [k]: v }); store.set('opts', S.opts); applyScreen(); }
+function showScreen() {
+  const o = screenOpts(); const mob = document.body.classList.contains('mobile');
+  const row = (k, label, list) => `<div>${label}</div><div class="parts">${list.map(([v, n]) => `<button data-sk="${k}" data-sv="${v}" class="${String(o[k]) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  showModal('Tela do jogo', `<div class="scr">
+    ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13']])}
+    ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
+    ${row('chat', 'Chat', [['g', 'Grande'], ['m', 'Médio'], ['p', 'Pequeno'], ['o', 'Oculto']])}
+    ${mob ? '' : row('side', 'Painel lateral', [[1, 'Visível'], [0, 'Recolhido']])}
+    <div>Tela cheia</div><div><button id="fsBtn">${document.fullscreenElement ? 'Sair da tela cheia' : 'Entrar em tela cheia'}</button></div></div>
+    <p class="dim" style="margin-top:8px">Qualidade atual: ${['', 'baixa (32 px)', 'média (64 px)', 'alta (96 px)'][S.Q || 1]} por quadrado. Na Automática, quanto maior a janela do jogo, mais detalhados ficam heróis, monstros, NPCs e cenário. A área Ampla e a Máxima mostram mais do mapa.</p>`, [['Fechar', closeModal]]);
+  document.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => { const v = b.dataset.sv; setScreen(b.dataset.sk, b.dataset.sk === 'side' ? +v : v); showScreen(); }));
+  $('fsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement); setTimeout(() => { applyScreen(); closeModal(); }, 300); };
+}
+function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
+  $('c1').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/online' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c2').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/frags' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c3').onclick = () => showGuide(0); $('c5').onclick = showScreen; $('c4').onclick = showHelp;
   $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; }
 
 // ------------------------------------------------------------------ entrada
-function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - 7), Math.floor(ny / T + cy - 5)]; }
+function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - HX), Math.floor(ny / T + cy - HY)]; }
 view.addEventListener('mousemove', (ev) => { if (!S.myId) return; const [x, y] = tileAt(ev); const e = entAt(x, y); view.classList.toggle('atk', !!(e && e.kind === 1)); });
 function entAt(x, y) { for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
 function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
@@ -583,11 +610,11 @@ window.addEventListener('blur', () => (S.keys = {}));
 
 // ------------------------------------------------------------------ entrar no jogo
 function enterGame() {
-  $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); resize(); initHotbar(); renderInv();
+  $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); S.wins = {}; applyScreen(); initHotbar(); renderInv();
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }));
-  $('optBtn').onclick = showOptions; $('loreBtn').onclick = showLore; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   $('chatInput').focus(); addLine('default', 'Bem-vindo a Runavar! Clique em "Controles" para ver os comandos.', '#ffffff');
   requestAnimationFrame(loop); setTimeout(resize, 50);

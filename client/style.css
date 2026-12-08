@@ -135,3 +135,10 @@ body.mobile #floatWins .slot{width:44px;height:44px}
 #view{cursor:default}
 #view.atk{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Cpath d='M22 1h1v3h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1V12h1v-1h1v-1h1V9h1V8h1V7h1V6h1V5h1V4h1V3h1V2h1z' fill='%23e8ecf4' stroke='%23101010'/%3E%3Cpath d='M5 13h2v2h2v2h-2v2H5v-2H3v-2h2zM2 20h2v2H2z' fill='%23c89020' stroke='%23101010'/%3E%3C/svg%3E") 3 21,crosshair}
 .atlas-it{display:flex;gap:6px;padding:4px;border-bottom:1px solid #2a2a2a;font-size:10px;line-height:1.35}.atlas-it canvas{width:64px;height:64px;image-rendering:pixelated;flex:0 0 64px;border:1px solid #444}.atlas-it.here{background:#2a3a2a}#floatWins .win[data-id=atlas]{width:320px}body.mobile #floatWins .win[data-id=atlas]{width:min(94vw,360px)}
+
+/* configurações de tela */
+body[data-chat=p] #console{height:96px}body[data-chat=g] #console{height:220px}body[data-chat=o] #console{display:none}
+body.sideOff:not(.mobile) #right{display:none}
+#sideShow{display:none;position:fixed;right:6px;top:6px;z-index:31}body.sideOff:not(.mobile) #sideShow{display:block}
+.scr{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;font-size:11px}.scr .parts{flex-wrap:wrap}
+body[data-chat=m]:not(.mobile) #console{height:130px}

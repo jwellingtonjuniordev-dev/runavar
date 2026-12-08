@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.9**
+
+- Janelas flutuantes começam sempre fechadas a cada entrada no jogo e só abrem quando o jogador clica.
+- Área de jogo maior: a área visível se ajusta ao formato da tela (15×11, 17×13 ou 19×13 quadrados) e o chat padrão ficou mais baixo.
+- Nova janela **Tela** (botão Tela, em Opções ou no Menu do celular): área visível, qualidade dos desenhos, tamanho do chat (ou oculto), painel lateral recolhível e tela cheia.
+- Qualidade automática: quanto maior a janela do jogo e a densidade de pixels da tela, mais detalhados ficam heróis, monstros, NPCs, árvores, objetos e o chão (32, 64 ou 96 pixels por quadrado). Nomes e textos também crescem com a tela.
+- Caça automática não fica mais indo e voltando em spots limpos.
+- Goblins voltaram a ser desenhados corretamente.
+
 **Novidades da 1.8**
 
 - Janelas flutuantes: Mochila, Habilidades, Missões, Magias, Grupo, Batalha, Atlas e contêineres abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição. No celular abre uma janela por vez, centralizada, e o menu lateral fecha sozinho.

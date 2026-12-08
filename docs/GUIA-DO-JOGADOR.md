@@ -50,6 +50,9 @@ Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
 ## Celular
 Abra https://runavar.com/jogar no navegador do celular. Use o direcional para andar, **Atacar** para o monstro mais próximo, **Auto** para a caça automática e **Menu** para inventário e missões. Para instalar: menu do navegador → *Adicionar à tela inicial*.
 
+## Ajustar a tela
+Botão **Tela** (no celular: Menu → Tela): escolha quanto do mapa ver, a qualidade dos desenhos, o tamanho do chat, recolha o painel lateral ou entre em tela cheia. No modo Automático o jogo usa o melhor para o tamanho da sua tela.
+
 ## Dúvidas comuns
 - **Morri, e agora?** Você volta no templo. Sem a bênção (NPC, palavra `abençoar`) perde um pouco de experiência e alguns itens.
 - **Mochila cheia?** Venda o saque para os mercadores (`trocar`) ou guarde no depósito da cidade.
