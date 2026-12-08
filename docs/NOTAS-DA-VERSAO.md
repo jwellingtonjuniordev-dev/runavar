@@ -13,6 +13,10 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.12**
+
+- Bônus de iniciante na experiência dos monstros: 4× até o nível 9, 3× do 10 ao 19, 2,5× do 20 ao 29, 2× do 30 ao 39, 1,5× do 40 ao 49 e 1,25× do 50 ao 69. Soma-se aos demais bônus (3× da caça, região, pergaminho e grupo). A janela Habilidades mostra o bônus atual. Para desligar no servidor: `"lowLevelXp": false` no `config.json`.
+
 **Novidades da 1.11.1**
 
 - A morte nunca tira nível: a perda de experiência (10%, 5% com bênção, 3% abaixo do nível 8) agora é calculada sobre o nível atual e para no começo dele.

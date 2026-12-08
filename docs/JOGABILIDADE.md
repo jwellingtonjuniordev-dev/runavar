@@ -122,7 +122,7 @@ Ligado por padrão em personagens novos (Habilidades → *Distribuir pontos auto
 
 ## Experiência
 
-Cada monstro dá 3× a experiência base (`farmXp`), vezes o bônus da região (+3% por mapa na ordem do mundo, até +75%), vezes 1,5 com Pergaminho da Caça, mais o bônus de grupo.
+Cada monstro dá 3× a experiência base (`farmXp`), vezes o bônus de iniciante (4× até o nível 9, 3× até o 19, 2,5× até o 29, 2× até o 39, 1,5× até o 49 e 1,25× até o 69), vezes o bônus da região (+3% por mapa na ordem do mundo, até +75%), vezes 1,5 com Pergaminho da Caça, mais o bônus de grupo.
 
 ## Spots de caça
 

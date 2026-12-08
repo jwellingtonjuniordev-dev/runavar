@@ -331,7 +331,7 @@ class World {
       pools.forEach((xp, pt) => { const near = this.partyNear(pt, t); const vocs = new Set(near.map((x) => x.voc)).size;
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
         near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
-      const zone = RV.mapXpBonus(t.map); xpOf.forEach((xp, p) => this.gainExp(p, xp * (RV.CONFIG.farmXp || 1) * zone * (p.xpBoostUntil > this.now ? 1.5 : 1)));
+      const zone = RV.mapXpBonus(t.map); xpOf.forEach((xp, p) => this.gainExp(p, xp * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
       credited.forEach((p) => { this.sideKill(p, t.key); const tk = p.quests.task; if (tk && tk.m === t.key && tk.p < tk.n) { tk.p++; p.dirty.stats = 1; if (tk.p === tk.n) this.msg(p, 'log', `Tarefa concluída: ${tk.n}x ${md.name}. Volte a quem te contratou.`); }
         p.kills++; if (p.target === t.id) { p.target = 0; p.autoT = 0; } });
       if (md.boss) this.broadcast({ t: 'msg', ch: 'world', text: `${md.name} foi derrotado(a) por ${top ? top.name : 'alguém'}!`, sys: 1 });

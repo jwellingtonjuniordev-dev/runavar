@@ -262,7 +262,7 @@ test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e
 test('caça: XP dos monstros multiplicada e Pergaminho da Caça dá +50%', () => {
   const w = world(); const p = player(w, 'Farmador'); const mi = RV.MAP_INDEX.bosque_sussurrante;
   const kill = () => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
-  const base = RV.MONSTERS.lobo.xp * RV.mapXpBonus(mi); const g1 = kill(); assert.equal(g1, Math.floor(base * RV.CONFIG.farmXp));
+  const base = RV.MONSTERS.lobo.xp * RV.mapXpBonus(mi) * RV.lowLevelXp(p.level); const g1 = kill(); assert.equal(g1, Math.floor(base * RV.CONFIG.farmXp));
   w.addItem(p, 'pergaminho_caca', 1, true); w.handle(p, { t: 'useInv', i: p.bp.findIndex((i) => i.k === 'pergaminho_caca') }); assert.ok(p.xpBoostUntil > w.now);
   const g2 = kill(); assert.equal(g2, Math.floor(base * RV.CONFIG.farmXp * 1.5));
 });
@@ -360,4 +360,11 @@ test('negociação: botão ao se aproximar, oferta, confirmação dupla e troca 
   // itens de missão não entram; afastar cancela
   w.handle(a, { t: 'treq', id: b.id }); w.handle(b, { t: 'tacc', id: a.id }); w.addItem(a, 'frag_ferro', 1); w.handle(a, { t: 'toffer', add: a.bp.findIndex((x) => x.k === 'frag_ferro') }); assert.match(a.last(), /missão/);
   w.changeMap(b, a.map, ...w.findFree(a.map, a.x + 9, a.y)); w.run(1200); assert.equal(a.trade, 0); assert.equal(b.trade, 0);
+});
+
+test('bônus de experiência para níveis baixos', () => {
+  assert.equal(RV.lowLevelXp(1), 4); assert.equal(RV.lowLevelXp(15), 3); assert.equal(RV.lowLevelXp(45), 1.5); assert.equal(RV.lowLevelXp(100), 1);
+  const w = world(); const lo = player(w, 'Novico', { level: 5 }), hi = player(w, 'Veterano', { level: 80 }); const mi = RV.MAP_INDEX.bosque_sussurrante;
+  const kill = (p) => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
+  const a = kill(lo), b = kill(hi); assert.ok(a >= b * 3.9 && a <= b * 4.1, `nível 5 ganha ~4x: ${a} vs ${b}`);
 });

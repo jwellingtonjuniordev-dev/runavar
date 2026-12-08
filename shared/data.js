@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.11.1';
+RV.VERSION = '1.12.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -348,6 +348,10 @@ RV.itemStat = (inst, f) => { const it = inst && RV.ITEMS[inst.k]; const v = it &
 // sorte: 1 = monstro comum; chefes usam 4
 RV.rollRarity = (luck = 1) => { const x = Math.random() / luck; return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
 RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = (inst.r | 0); return it ? (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) : inst.k; };
+
+// bônus de experiência dos monstros para níveis baixos (sobe mais rápido no começo)
+RV.LOW_LEVEL_XP = [[10, 4], [20, 3], [30, 2.5], [40, 2], [50, 1.5], [70, 1.25]]; // [até o nível (exclusivo), multiplicador]
+RV.lowLevelXp = (lv) => { for (const [max, m] of RV.LOW_LEVEL_XP) if (lv < max) return m; return 1; };
 
 // nível mínimo para entrar (e caçar) em cada região; cidades e arena ficam abertas
 RV.MAP_LEVEL = { campos_aurora: 1, bosque_sussurrante: 3, minas_ferro: 8, pantano_morvena: 10, costa_naufragios: 14, vale_ventos: 18, recifes_coral: 20, deserto_kahrsun: 22, covil_morvena: 25, tumbas_sal: 28,
