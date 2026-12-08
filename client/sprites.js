@@ -573,7 +573,8 @@ SP.creature = (look, dir, frame) => {
   if (ROTATED[spec.t]) { fn(b, o, 2, frame); b.tf(1, 0, 0); const rotBy = { 0: 2, 1: 3, 2: 0, 3: 1 }[dir]; b.rot(rotBy); }
   else if (dir === 3) { fn(b, o, 1, frame); b.flipX(); }
   else fn(b, o, dir, frame);
-  if (spec.o.small) { const nb = new Buf(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const sx = Math.floor((x - S * 0.15) / 0.8), sy = Math.floor((y - S * 0.2) / 0.8); nb.d[y * S + x] = b.get(sx, sy); } b.d = nb.d; }
+  // criaturas pequenas (goblins): encolhe 80% mantendo os pés no chão e o corpo centralizado
+  if (spec.o.small) { const W = b.w, H = b.h; const nb = new Buf(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = Math.floor((x - W * 0.1) / 0.8), sy = Math.floor((y - H * 0.2) / 0.8); nb.d[y * W + x] = b.get(sx, sy); } b.d = nb.d; }
   b.grain(0.08, 0.08); b.outline(spec.t === 'hum' || spec.t === 'skel' ? 0.12 : 0.28); if (spec.ghost) b.alpha(0.78);
   return (creatureCache[key] = b.canvas());
 };
