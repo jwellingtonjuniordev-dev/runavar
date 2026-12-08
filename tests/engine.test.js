@@ -439,3 +439,43 @@ test('lojas: qualquer mercador compra o que tem preço de venda; itens de missã
   g = p.gold; w.handle(p, { t: 'sell', k: 'frag_ferro', n: 1 }); assert.equal(p.gold, g); assert.ok(p.bp.some((x) => x.k === 'frag_ferro'));
   for (const [k, n] of Object.entries(RV.NPCS)) if (n.shop) assert.ok(n.shop.buy.filter((x) => RV.ITEMS[x] && RV.ITEMS[x].buy > 0).length >= 5, k + ' vende pelo menos 5 itens');
 });
+
+test('1.15: masmorra de dois pisos com Z, missão A Chama Fria em grupo do início ao fim', () => {
+  const w = world(); const vi = RV.MAP_INDEX.vila_brasa, c1 = RV.MAP_INDEX.cripta_brasa, c2 = RV.MAP_INDEX.cripta_brasa_2;
+  assert.equal(RV.mapZ(vi), 0); assert.equal(RV.mapZ(c1), -1); assert.equal(RV.mapZ(c2), -2);
+  const down = w.maps[vi].exits.find((e) => e.to === c1); assert.ok(down, 'escada da vila para a cripta'); assert.equal(RV.OBJECTS[w.maps[vi].o(down.x, down.y)].k, 'stairs_down');
+  assert.ok(w.maps[c1].exits.some((e) => e.to === c2 && e.side === 'down'), 'escada do piso 1 para o piso 2');
+  const a = player(w, 'Tocha', { voc: 'guardiao', level: 8 }), b = player(w, 'Brasa', { voc: 'ritualista', level: 8 });
+  const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'lucena'); assert.ok(npc && npc.map === vi, 'Irmã Lucena na vila');
+  for (const p of [a, b]) { w.changeMap(p, vi, ...w.findFree(vi, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'aceitar chama_fria' }); assert.equal(p.quests.side.chama_fria.s, 1); }
+  w.partyInvite(a, b); w.partyAccept(b, b.pendingParty); assert.ok(a.party && a.party === b.party);
+  // descem pela escada da vila (usando a saída de verdade)
+  for (const p of [a, b]) { w.place(p, vi, ...w.findFree(vi, down.x + 1, down.y)); w.useExit(p, down); assert.equal(p.map, c1); assert.equal(w.serialize(p).z, -1); }
+  assert.equal(a.quests.side.chama_fria.step, 1);
+  // acólitos mortos pelo guardião contam para a ritualista do grupo que está perto
+  clearMonsters(w, c1); const [sx, sy] = openSpot(w, 'cripta_brasa'); w.place(a, c1, sx, sy); w.place(b, c1, ...w.findFree(c1, sx, sy + 1));
+  for (let i = 0; i < 6; i++) { const m = w.spawnMonster(c1, { m: 'acolito_cinza', x: sx + 2, y: sy }); w.damage(a, m, 1e6, 'phys', { pierce: 1 }); }
+  assert.equal(a.quests.side.chama_fria.step, 2); assert.equal(b.quests.side.chama_fria.step, 2, 'grupo recebeu as mortes');
+  const down2 = w.maps[c1].exits.find((e) => e.to === c2);
+  for (const p of [a, b]) { w.place(p, c1, ...w.findFree(c1, down2.x + 1, down2.y)); w.useExit(p, down2); assert.equal(p.map, c2); assert.equal(w.serialize(p).z, -2); }
+  assert.equal(a.quests.side.chama_fria.step, 3);
+  clearMonsters(w, c2); const [bx, by] = openSpot(w, 'cripta_brasa_2'); w.place(a, c2, bx, by); w.place(b, c2, ...w.findFree(c2, bx, by + 1));
+  const boss = w.spawnMonster(c2, { m: 'boss_oco', x: bx + 2, y: by }); w.damage(a, boss, 400, 'phys', { pierce: 1 }); w.damage(b, boss, 1e6, 'ice');
+  assert.equal(a.quests.side.chama_fria.step, 4); assert.equal(b.quests.side.chama_fria.step, 4);
+  // voltam à vila e entregam
+  for (const p of [a, b]) { const xp0 = p.exp, g0 = p.gold; w.changeMap(p, vi, ...w.findFree(vi, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'entregar chama_fria' }); assert.equal(p.quests.side.chama_fria.s, 2); assert.ok(p.exp > xp0 && p.gold > g0); }
+  assert.ok(a.bp.some((x) => x.k === 'espada_longa') && b.bp.some((x) => x.k === 'cetro_orvalho'), 'recompensa da vocação');
+});
+
+test('1.15: monstros preparam ataques visíveis (dá para desviar) e fogem com pouca vida', () => {
+  const w = world(); const c1 = RV.MAP_INDEX.cripta_brasa; clearMonsters(w, c1); const p = player(w, 'Esquiva', { level: 10 });
+  const [sx, sy] = openSpot(w, 'cripta_brasa'); w.changeMap(p, c1, sx, sy); p.outbox.length = 0;
+  const m = w.spawnMonster(c1, { m: 'acolito_cinza', x: sx + 3, y: sy }); m.target = p.id;
+  assert.ok(w.monsterSpell(m, p, RV.MONSTERS.acolito_cinza.spells[0]), 'começou a preparar'); assert.ok(m.charge && m.charge.tiles.some(([x, y]) => x === p.x && y === p.y));
+  assert.ok(p.outbox.some((e) => Array.isArray(e) && e[0] === 'wn'), 'cliente recebeu as casas marcadas');
+  const hp = p.hp; const [ex, ey] = [...[[0, 3], [0, -3], [-3, 0], [3, 3]]].map(([dx, dy]) => [sx + dx, sy + dy]).find(([x, y]) => w.free(c1, x, y)) || [sx, sy + 3]; w.place(p, c1, ex, ey);
+  w.run(1200); assert.equal(p.hp >= hp - 20, true, 'saiu de cima e não levou a explosão');
+  // fuga
+  const f = w.spawnMonster(c1, { m: 'acolito_cinza', x: ex + 1, y: ey }); f.target = p.id; f.hp = Math.floor(f.maxHp * 0.1); const d0 = Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)); w.run(2500);
+  assert.ok(f.fled, 'avisou que fugiu'); assert.ok(f.dead || Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)) >= d0, 'se afastou');
+});

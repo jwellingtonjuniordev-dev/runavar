@@ -9,7 +9,7 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 function start(opts = {}) {
   const ROOT = opts.root || path.join(__dirname, '..');
-  for (const f of ['shared/data.js', 'shared/mapgen.js', 'shared/engine.js']) require(path.join(ROOT, f));
+  for (const f of ['shared/data.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js']) require(path.join(ROOT, f));
   const RV = globalThis.RV;
 
   // ------------------------------------------------------------ configuração
@@ -106,7 +106,7 @@ function start(opts = {}) {
   const coreTag = () => readCached('coreTag', () => crypto.createHash('sha1').update(coreJs()).digest('hex').slice(0, 10));
   const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').replace('<script src="/core.js"></script>', `<script src="/core.js?v=${coreTag()}"></script>`));
   const { artScript } = require(path.join(ROOT, 'client', 'assets-build.js'));
-  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/mapgen.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT));
+  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/historia.js', 'shared/mapgen.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT));
 
   // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
   let rankCache = { t: 0, list: [] };

@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.14.1';
+RV.VERSION = '1.15.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -275,6 +275,15 @@ RV.MONSTERS = {
   harpia:     M({ name: 'Harpia', hp: 150, xp: 90, atk: 32, speed: 250, spr: { t: 'wing', c: '#c8a070', w: '#8a6a4a', beak: 1 }, loot: [['$', 0.8, 40]] }),
   grifo:      M({ name: 'Grifo', hp: 380, xp: 230, atk: 55, arm: 12, speed: 260, spr: { t: 'wing', c: '#d0b070', w: '#f0e8d8', beak: 1, big: 1 }, loot: [['$', 1, 100], ['botas_vento', 0.01, 1]] }),
   cavaleiro_errante: M({ name: 'Cavaleiro Errante', hp: 300, xp: 200, atk: 50, arm: 20, spr: { t: 'hum', skin: '#d8a878', hk: 'helm', head: '#a0a0a8', body: '#c0c0c8', legs: '#7a7a84', feet: '#4a4a50', wpn: 'sword' }, loot: [['$', 1, 120], ['cota_malha', 0.05, 1], ['escudo_ferro', 0.05, 1]] }),
+  // 1.15: criaturas da Cripta da Chama Velha (comportamentos visíveis: recuar, fugir e preparar ataques)
+  acolito_cinza: M({ name: 'Acólito Cinzento', hp: 60, xp: 38, atk: 10, keep: 3, flee: 0.25, ranged: { r: 5, d: [6, 16], el: 'fire', p: 'fire', ch: 0.5 },
+    spells: [{ k: 'blast', ch: 0.14, d: [14, 28], el: 'fire', r: 1, cast: 'Cinza, desça!' }], spr: { t: 'hum', skin: '#c8b8b0', hk: 'hood', head: '#4a4652', body: '#6c6676', legs: '#3c3844', feet: '#24202a', wpn: 'staff' },
+    loot: [['$', 0.9, 14], ['pocao_mana', 0.06, 1], ['pao', 0.2, 1], ['osso', 0.2, 1]] }),
+  sentinela_ossea: M({ name: 'Sentinela Óssea', hp: 140, xp: 70, atk: 22, arm: 8, speed: 150, spells: [{ k: 'wave', ch: 0.12, d: [16, 30], el: 'phys', cast: 'Varre!' }],
+    spr: { t: 'skel', c: '#d0c8b4', wpn: 'axe' }, loot: [['$', 0.9, 30], ['osso', 0.5, 1], ['escudo_madeira', 0.05, 1]] }),
+  boss_oco: M({ name: 'Guardião Oco', boss: 1, hp: 750, xp: 700, atk: 28, arm: 10, speed: 160, look: 6, spr: { t: 'golem', c: '#5c5466', d: '#2c2634', big: 1 },
+    spells: [{ k: 'wave', ch: 0.16, d: [24, 44], el: 'fire', cast: 'A Chama Fria varre!' }, { k: 'blast', ch: 0.14, d: [20, 40], el: 'ice', r: 1, cast: 'Gela!' }, { k: 'summon', m: 'acolito_cinza', ch: 0.05 }],
+    loot: [['$', 1, 220], ['pocao_vida', 0.6, 3], ['espada_longa', 0.12, 1], ['arco_longo', 0.12, 1], ['varinha_fagulha', 0.12, 1], ['cetro_orvalho', 0.12, 1]] }),
   esqueleto:  M({ name: 'Esqueleto', hp: 80, xp: 40, atk: 24, arm: 6, spr: { t: 'skel', c: '#e0dccc', wpn: 'sword' }, loot: [['$', 0.8, 25], ['osso', 0.4, 1], ['espada_curta', 0.03, 1]] }),
   zumbi:      M({ name: 'Carniçal', hp: 160, xp: 90, atk: 34, poison: 4, speed: 130, spr: { t: 'hum', skin: '#7a8a6a', hk: 'none', head: '#4a5a3a', body: '#4a4a3a', legs: '#3a3a2a', feet: '#2a2a1a' }, loot: [['$', 0.9, 40], ['osso', 0.3, 1]] }),
   espectro:   M({ name: 'Espectro', hp: 220, xp: 160, atk: 38, ranged: { r: 4, d: [20, 45], el: 'death', p: 'death', ch: 0.3 }, ghost: 1, spr: { t: 'ghost', c: '#c8d8e8', glow: '#80a0c0' }, loot: [['$', 1, 70], ['essencia', 0.01, 1]] }),
@@ -392,8 +401,10 @@ RV.LOW_LEVEL_XP = [[10, 4], [20, 3], [30, 2.5], [40, 2], [50, 1.5], [70, 1.25]];
 RV.lowLevelXp = (lv) => { for (const [max, m] of RV.LOW_LEVEL_XP) if (lv < max) return m; return 1; };
 
 // nível mínimo para entrar (e caçar) em cada região; cidades e arena ficam abertas
-RV.MAP_LEVEL = { campos_aurora: 1, bosque_sussurrante: 3, minas_ferro: 8, pantano_morvena: 10, costa_naufragios: 14, vale_ventos: 18, recifes_coral: 20, deserto_kahrsun: 22, covil_morvena: 25, tumbas_sal: 28,
+RV.MAP_LEVEL = { campos_aurora: 1, cripta_brasa: 3, cripta_brasa_2: 5, bosque_sussurrante: 3, minas_ferro: 8, pantano_morvena: 10, costa_naufragios: 14, vale_ventos: 18, recifes_coral: 20, deserto_kahrsun: 22, covil_morvena: 25, tumbas_sal: 28,
   picos_gelo: 30, catacumbas: 35, fortaleza_glacial: 38, selva_ixtal: 40, templo_esmeralda: 48, ermos_cinza: 50, caldeirao: 58, abismo_cristal: 62, floresta_lunar: 66, ruinas_aldrath: 72, trono_eclipse: 80 };
+// andar (Z) de cada mapa: 0 na superfície; cavernas e masmorras ficam abaixo (-1, -2...)
+RV.mapZ = (mi) => { const d = RV.MAPS[mi]; if (!d) return 0; if (d.z != null) return d.z; return d.kind === 'cave' || d.kind === 'dungeon' ? -1 : 0; };
 RV.mapLevel = (mi) => { const d = RV.MAPS[mi]; return (d && RV.MAP_LEVEL[d.id]) || 0; };
 
 // bônus de experiência de cada mapa: regiões mais distantes rendem mais
@@ -428,7 +439,7 @@ const MAP = (o) => Object.assign({ w: 64, h: 64, pvp: 'normal', light: 255, mons
 RV.MAPS = [
   MAP({ id: 'vila_brasa', name: 'Vila de Brasa', kind: 'town', w: 56, h: 52, temple: 1, pvp: 'normal',
         base: 'grass', alt: ['dirt'], wall: 'w_wood', floor: 'wood', deco: ['tree', 'flowers', 'tuft', 'bush'],
-        npcs: [['teodric', 'temple'], ['mirela', 'shop'], ['borin', 'shop'], ['yara', 'shop']],
+        npcs: [['teodric', 'temple'], ['mirela', 'shop'], ['borin', 'shop'], ['yara', 'shop'], ['lucena', 'plaza']],
         desc: 'A última vila onde a Chama do templo ainda arde. Todo Marcado desperta aqui.' }),
   MAP({ id: 'campos_aurora', name: 'Campos de Aurora', kind: 'outdoor', pvp: 'safe', base: 'grass', alt: ['dirt', 'flowers'], water: 0.12, deco: ['tree', 'flowers', 'tuft', 'bush', 'rock'], density: 0.08,
         mons: [['rato', 14], ['coelho', 8], ['cobra', 6], ['lobo', 4]], desc: 'Planícies douradas. Zona protegida: aqui a Marca ainda dorme e ninguém pode ferir outro Marcado.' }),
@@ -479,6 +490,11 @@ RV.MAPS = [
         mons: [['arauto', 6], ['boss_nhalzur', 1]], desc: 'O lugar onde o céu foi comido.' }),
   MAP({ id: 'covil_morvena', name: 'Covil de Morvena', kind: 'cave', base: 'mud', wall: 'w_cave', light: 50, deco: ['mushroom', 'bones', 'reed', 'web'], density: 0.06, water: 0.1,
         mons: [['lodo_toxico', 10], ['bruxa_pantano', 6], ['sapo', 8], ['boss_morvena', 1]], desc: 'Debaixo do pântano, a Mãe do Lodo gesta seus filhos.' }),
+  // 1.15: masmorra inicial de dois pisos, ligada à Vila de Brasa por escadas (z = andar: 0 superfície, -1 e -2 abaixo)
+  MAP({ id: 'cripta_brasa', name: 'Cripta da Chama Velha', kind: 'dungeon', z: -1, w: 48, h: 48, base: 'darkstone', wall: 'w_ruin', light: 45, deco: ['tomb', 'bones', 'torch', 'column', 'web'], density: 0.05,
+        mons: [['rato', 6], ['morcego', 4], ['esqueleto', 4], ['acolito_cinza', 9]], desc: 'Sob a vila, os primeiros Marcados guardavam a Chama. Agora os Acólitos Cinzentos rezam ao frio.' }),
+  MAP({ id: 'cripta_brasa_2', name: 'Cripta da Chama Velha, Piso 2', kind: 'dungeon', z: -2, w: 48, h: 48, base: 'darkstone', wall: 'w_ruin', light: 32, deco: ['tomb', 'skullpile', 'brazier', 'bones', 'statue'], density: 0.05,
+        mons: [['esqueleto', 6], ['acolito_cinza', 7], ['sentinela_ossea', 4], ['boss_oco', 1]], desc: 'O fundo da cripta. O Guardião Oco segura a Chama Fria entre as costelas.' }),
 ];
 RV.MAP_INDEX = {}; RV.MAPS.forEach((m, i) => (RV.MAP_INDEX[m.id] = i));
 
@@ -510,6 +526,8 @@ RV.LINKS = [
   ['ermos_cinza', 'n', 'ruinas_aldrath', 's'],
   ['ruinas_aldrath', 'sealed', 'trono_eclipse', 'portal'],
   ['oasis_ammar', 'portal', 'cidadela_pedra', 'portal2'],
+  ['vila_brasa', 'down2', 'cripta_brasa', 'up'],
+  ['cripta_brasa', 'down', 'cripta_brasa_2', 'up'],
 ];
 
 // ---------------------------------------------------------------- NARRATIVA (exibida no jogo)

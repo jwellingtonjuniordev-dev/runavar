@@ -13,6 +13,24 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.15**
+
+- **Cripta da Chama Velha**: masmorra de dois pisos sob a Vila de Brasa, ligados por escadas. A escada fica perto do centro da vila. O piso 1 é para o nível 3 em diante e o piso 2 para o nível 5. Os mapas agora têm andar (Z): 0 na superfície, -1 e -2 na cripta. A posição salva inclui X, Y e Z, e o andar aparece embaixo do minimapa.
+- **Missão em grupo A Chama Fria** (nível 2+), com a nova **Irmã Lucena**, da Vigília de Brasa, na praça. Etapas: descer à cripta, derrotar 6 Acólitos Cinzentos, descer ao piso 2, derrotar o Guardião Oco e voltar. As mortes do grupo por perto contam para todos. A recompensa é uma arma rara da sua vocação. O guia de missões leva até cada etapa com **Viajar até lá**.
+- **Monstros com comportamento visível**:
+  - Os Acólitos Cinzentos mantêm distância e **fogem** quando ficam com pouca vida (aparece "foge!").
+  - Ataques especiais de monstros e chefes agora são **preparados**: um "!" aparece sobre o monstro, ele grita o ataque e as casas atingidas ficam vermelhas por quase um segundo. Quem sai de cima não leva o golpe.
+  - Criaturas novas: Acólito Cinzento, Sentinela Óssea e o chefe Guardião Oco (desenho maior que uma casa; a colisão continua sendo de uma casa).
+- **Som original**: efeitos (golpe, arco, varinha, acerto, dano, magias, cura, aviso de ataque, moedas, saque, escadas, nível, missão, morte) e música ambiente gerada para cada tipo de região. Tudo é sintetizado pelo próprio jogo, sem arquivos de áudio. O volume fica em **Opções → Som**.
+- **Escala inteira**: em **Tela → Escala inteira**, cada pixel da arte vira um bloco exato de pixels da tela, sem borrar. Na opção Automática, ela é usada quando custa no máximo 20% do tamanho.
+- **Minimapa** com 1 pixel por casa no zoom 1× (botão ao lado do nome do mapa: 1×, 2×, 4×), revelado conforme você explora.
+- Textos da história num arquivo próprio, fácil de editar: `shared/historia.js` (veja `docs/HISTORIA-DO-AUTOR.md`).
+- Arte do protótipo exportada em PNG: `assets/prototipo/`, gerada por `python tools/exportar_arte.py`.
+- Demonstração automática com duas sessões: `python tools/demo_duas_sessoes.py`. O relatório fica em `docs/demo/RELATORIO.md`.
+- O diálogo de um NPC fecha ao trocar de mapa.
+- Chefes: a morte conta para as missões de todo o grupo que estiver no mesmo mapa, mesmo quem estava longe da luta.
+- Monstros gritam o nome do ataque no máximo uma vez a cada 6 segundos.
+
 **Novidades da 1.14.1**
 
 - Lojas corrigidas: a aba **Vender** mostra tudo o que está na sua mochila e tem preço, e qualquer mercador compra (antes cada um só aceitava uma lista curta, e itens de outra vocação ficavam sem comprador). Itens de missão continuam fora.

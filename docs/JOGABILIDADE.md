@@ -21,6 +21,26 @@ Heróis atravessam a natureza: árvores, arbustos, pedregulhos, cactos, cristais
 ## Contas e personagens
 Cada conta guarda até 5 personagens (`maxCharsPerAccount` no `config.json`). Depois de entrar com conta e senha, escolha o personagem na lista ou crie outro. Sair do jogo volta para a lista sem pedir a senha de novo por 30 minutos naquela aba. Personagens criados antes das contas viram conta na primeira entrada (nome do personagem como conta, mesma senha).
 
+## Começo em grupo: A Chama Fria
+Na praça da Vila de Brasa, a Irmã Lucena oferece **A Chama Fria** a partir do nível 2. Etapas:
+
+1. Desça pela escada perto do centro da vila até a **Cripta da Chama Velha** (andar -1).
+2. Derrote 6 Acólitos Cinzentos.
+3. Desça ao piso 2 (andar -2).
+4. Derrote o **Guardião Oco**.
+5. Volte à Irmã Lucena.
+
+Em grupo, as mortes de quem está por perto contam para todos.
+
+## Comportamento dos monstros
+- **Perseguir**: a maioria vem até você.
+- **Manter distância**: arqueiros e conjuradores recuam para atirar.
+- **Fugir**: Acólitos e outros monstros fracos correm quando ficam com pouca vida.
+- **Preparar ataque**: antes de um golpe especial, o monstro mostra "!", grita o golpe e o chão atingido fica vermelho. Saia de cima antes de acabar o tempo.
+
+## Andares (Z)
+Cada mapa tem um andar: 0 na superfície e números negativos abaixo da terra. A posição salva é mapa + X, Y e Z, e o andar aparece embaixo do minimapa.
+
 ## Itens por vocação
 Armas e armaduras servem só para a vocação certa: Guardião (espadas, machados, maças, escudos), Batedor (arcos, bestas, lanças, flechas), Arcanista (varinhas, chapéu e manto arcanos), Ritualista (cetros, tiara e túnica). Armaduras pesadas (ferro, malha e placas) servem para Guardiões e Batedores. Anéis, amuletos e roupas de couro servem para todos. Passe o mouse ou toque num item para ver o que ele dá; ▲/▼ comparam com o equipado.
 

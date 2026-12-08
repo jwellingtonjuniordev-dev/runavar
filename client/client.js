@@ -69,7 +69,7 @@ class LocalNet {
 function loadMap(idx) { if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
   S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.path = null;
-  buildMiniBase(); const m = S.map; $('mapName').textContent = m.name;
+  buildMiniBase(); const m = S.map; { const z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
   showCenter(m.name, m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
 }
 const MINI_COL = {};
@@ -87,13 +87,15 @@ function reveal() { const m = S.map; if (!m || !m._exp) return; const ctx = m._e
   if (!S._expSave || Date.now() - S._expSave > 5000) { S._expSave = Date.now(); try { store.set('exp_' + m.id, m._exp.toDataURL()); } catch (e) {} } }
 function drawMini() {
   const c = $('mini'), ctx = c.getContext('2d'), m = S.map; if (!m) return; ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
-  const z = 2, vw = c.width / z, vh = c.height / z; const sx = S.me.x - vw / 2, sy = S.me.y - vh / 2;
+  const z = S.miniZ || 1, vw = c.width / z, vh = c.height / z; const sx = S.me.x - vw / 2, sy = S.me.y - vh / 2;
   ctx.drawImage(m._exp, sx, sy, vw, vh, 0, 0, c.width, c.height);
   ctx.fillStyle = '#fff'; ctx.fillRect(c.width / 2 - 3, c.height / 2, 7, 1); ctx.fillRect(c.width / 2, c.height / 2 - 3, 1, 7);
   const tg = trackTarget(); if (tg && !tg.here) { let px = (tg.x - sx) * z, py = (tg.y - sy) * z; px = Math.max(3, Math.min(c.width - 4, px)); py = Math.max(3, Math.min(c.height - 4, py)); ctx.fillStyle = '#000'; ctx.fillRect(px - 3, py - 3, 7, 7); ctx.fillStyle = (performance.now() / 300 | 0) % 2 ? '#ffd040' : '#ff8020'; ctx.fillRect(px - 2, py - 2, 5, 5); }
   for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { ctx.fillStyle = e.skull === 2 ? '#ff3030' : '#60c0ff'; ctx.fillRect((e.x - sx) * z, (e.y - sy) * z, 2, 2); }
 }
-$('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.getBoundingClientRect(); const z = 2; const tx = Math.floor(S.me.x - c.width / z / 2 + (ev.clientX - r.left) / z), ty = Math.floor(S.me.y - c.height / z / 2 + (ev.clientY - r.top) / z); walkTo(tx, ty); });
+$('miniZoom').onclick = () => { S.miniZ = { 1: 2, 2: 4, 4: 1 }[S.miniZ || 1]; $('miniZoom').textContent = S.miniZ + '×'; store.set('miniZ', S.miniZ); };
+S.miniZ = store.get('miniZ', 1); $('miniZoom').textContent = S.miniZ + '×';
+$('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.getBoundingClientRect(); const z = S.miniZ || 1, k = c.width / r.width; const tx = Math.floor(S.me.x - c.width / z / 2 + (ev.clientX - r.left) * k / z), ty = Math.floor(S.me.y - c.height / z / 2 + (ev.clientY - r.top) * k / z); walkTo(tx, ty); });
 
 // animação de ataque: o herói avança um pouco na direção do alvo e mexe a arma (espada gira, arco puxa, cajado e varinha apontam com brilho)
 function drawSwing(e, t, cx, cy) {
@@ -114,10 +116,10 @@ function onMsg(m) {
     case 'chars': if (S.onChars) S.onChars(m); break;
     case 'acct': if (S.onAcct) S.onAcct(m); break;
     case 'created': setTimeout(showLore, 600); break;
-    case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && S.st.fl.guia) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto')) { guideDone(); return; } if (!$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
-    case 'map': loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
+    case 'welcome': SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && S.st.fl.guia) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto')) { guideDone(); return; } if (!$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
+    case 'map': showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
-    case 'inv': S.inv = m; renderInv(); if (S.shop && S._shopRedraw && $('sl')) { const sc = $('sl').scrollTop; S._shopRedraw(); if ($('sl')) $('sl').scrollTop = sc; } break;
+    case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.shop && S._shopRedraw && $('sl')) { const sc = $('sl').scrollTop; S._shopRedraw(); if ($('sl')) $('sl').scrollTop = sc; } break;
     case 'msg': onChat(m); break;
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
@@ -126,7 +128,7 @@ function onMsg(m) {
     case 'treq': showModal('Pedido de negociação', `<p><b>${esc(m.from)}</b> quer negociar com você.</p><p class="dim">Cada um escolhe itens e ouro; a troca só acontece quando os dois aceitam.</p>`, [['Aceitar', () => { S.net.send({ t: 'tacc', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'tdec', id: m.id }); closeModal(); }]]); break;
     case 'trade': if (m.close) { S.trade = null; S.wins.trade = 0; } else { S.trade = m; S.wins.trade = 1; S.topWin = 'trade'; } renderSide(); break;
     case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
-    case 'death': showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
+    case 'death': SFX.play('death'); showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
   }
 }
@@ -155,10 +157,12 @@ function onSnap(msg) {
 }
 function onEvents(ev, now) {
   for (const e of ev || []) {
-    if (e[0] === 'fx') S.fx.push({ x: e[1], y: e[2], t: e[3], s: now });
-    else if (e[0] === 'sw') { const en = S.ents.get(e[1]); if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
+    if (e[0] === 'fx') { S.fx.push({ x: e[1], y: e[2], t: e[3], s: now }); const sn = { heal: 'heal', holy: 'spell', fire: 'fire', firearea: 'fire', ice: 'ice', energy: 'spell', teleport: 'spell', mana: 'heal' }[e[3]]; if (sn) SFX.play(sn); }
+    else if (e[0] === 'wn') { (S.warns = S.warns || []).push({ x: e[1], y: e[2], s: now, d: e[3] }); if (Math.abs(e[1] - S.me.x) <= 1 && Math.abs(e[2] - S.me.y) <= 1) SFX.play('warn'); }
+    else if (e[0] === 'sw') { const en = S.ents.get(e[1]); { const wk = e[4] && RV.ITEMS[e[4]] ? RV.ITEMS[e[4]].wk : 'melee'; SFX.play(wk === 'dist' ? 'bow' : wk === 'wand' ? 'wand' : 'swing'); } if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
     else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
-    else if (e[0] === 'tx') { const stack = S.texts.filter((q) => q.x === e[1] && q.y === e[2] && now - q.s < 300).length; S.texts.push({ x: e[1], y: e[2], txt: e[3], c: e[4], s: now + stack * 120 }); }
+    else if (e[0] === 'tx') { if (/^\d+$/.test(String(e[3])) && e[4] !== '#ffffff') SFX.play(e[1] === S.me.x && e[2] === S.me.y ? 'hurt' : 'hit'); }
+    if (e[0] === 'tx') { const stack = S.texts.filter((q) => q.x === e[1] && q.y === e[2] && now - q.s < 300).length; S.texts.push({ x: e[1], y: e[2], txt: e[3], c: e[4], s: now + stack * 120 }); }
   }
 }
 
@@ -197,7 +201,7 @@ function routeMaps(fi, ti) { const from = RV.MAPS[fi].id, to = RV.MAPS[ti].id; c
 const gmap = (i) => S.maps[i] || (S.maps[i] = RV.generateMap(i));
 const BOSS_OF = { frag_ferro: 'boss_grakk', frag_lodo: 'boss_morvena', frag_sal: 'boss_akhet', frag_gelo: 'boss_hjalmor', frag_selva: 'boss_ixquema', frag_chama: 'boss_vorrak', frag_lua: 'boss_selenyth' };
 const BOSS_LVL = { boss_grakk: 25, boss_morvena: 30, boss_akhet: 40, boss_hjalmor: 50, boss_ixquema: 55, boss_selenyth: 60, boss_vorrak: 65, boss_nhalzur: 90 };
-const HUNT = [[1, 'campos_aurora'], [7, 'bosque_sussurrante'], [12, 'pantano_morvena'], [15, 'costa_naufragios'], [18, 'vale_ventos'], [22, 'deserto_kahrsun'], [26, 'recifes_coral'], [30, 'tumbas_sal'], [34, 'selva_ixtal'], [38, 'catacumbas'], [42, 'ermos_cinza'], [48, 'floresta_lunar'], [55, 'caldeirao'], [65, 'abismo_cristal'], [75, 'ruinas_aldrath']];
+const HUNT = [[1, 'campos_aurora'], [4, 'cripta_brasa'], [7, 'bosque_sussurrante'], [12, 'pantano_morvena'], [15, 'costa_naufragios'], [18, 'vale_ventos'], [22, 'deserto_kahrsun'], [26, 'recifes_coral'], [30, 'tumbas_sal'], [34, 'selva_ixtal'], [38, 'catacumbas'], [42, 'ermos_cinza'], [48, 'floresta_lunar'], [55, 'caldeirao'], [65, 'abismo_cristal'], [75, 'ruinas_aldrath']];
 function nearestMap(list) { let best = null, bl = 1e9; for (const i of list) { const r = routeMaps(S.mapIdx, i); if (r && r.length < bl) { bl = r.length; best = i; } } return best; }
 const mapsWith = (pred) => RV.MAPS.map((_, i) => i).filter((i) => pred(RV.MAPS[i]));
 function npcGoal(id, keys, title, desc) { const mi = nearestMap(mapsWith((d) => (d.npcs || []).some((n) => keys.includes(n[0])))); if (mi == null) return null; const n = (gmap(mi).npcs || []).find((n) => keys.includes(n.key)); return { id, title, desc, map: mi, x: n.x, y: n.y, near: 1 }; }
@@ -211,6 +215,14 @@ function objectives() {
     missing.map((f) => BOSS_OF[f]).sort((a, b) => BOSS_LVL[a] - BOSS_LVL[b]).forEach((bk) => { const f = Object.keys(BOSS_OF).find((k) => BOSS_OF[k] === bk); out.push(spawnGoal('frag:' + f, bk, 'Derrote ' + RV.MONSTERS[bk].name, `Guarda o ${RV.ITEMS[f].name}. Nível sugerido: ${BOSS_LVL[bk]}+ (melhor em grupo).`)); }); }
   else if (q.main === 2) { const ri = RV.MAP_INDEX.ruinas_aldrath; if (S.mapIdx !== RV.MAP_INDEX.trono_eclipse) { const ex = gmap(ri).exits.find((e) => e.sealed); out.push({ id: 'main', title: 'Atravesse o Portal Selado', desc: 'Use a Coroa de Cinza. As Ruínas são Terra sem Lei: cuidado com emboscadas.', map: ri, x: ex.x, y: ex.y }); }
     else out.push(spawnGoal('main', 'boss_nhalzur', "Derrote Nhal'Zur", 'O Devorador do Eclipse. Leve um grupo.')); }
+  // missões em etapas (ex.: A Chama Fria): a seta leva à escada certa, ao monstro ou de volta ao NPC
+  const sd = st.side || {};
+  for (const x of RV.SIDEQUESTS) { if (x.type !== 'steps') continue; const s0 = sd[x.id];
+    if (!s0) { if (st.lv >= x.lvl && x.id === 'chama_fria') out.push(npcGoal('side:' + x.id, [x.npc], 'Missão em grupo: ' + x.name, 'Fale com ' + RV.NPCS[x.npc].name + ' e escolha Missões extras.')); continue; }
+    if (s0.s !== 1) continue; const c = x.steps[s0.step | 0]; if (!c) continue; const title = `${x.name} (${(s0.step | 0) + 1}/${x.steps.length})`;
+    if (c.t === 'reach') out.push({ id: 'side:' + x.id, title, desc: c.d, map: RV.MAP_INDEX[c.map], x: -1, y: -1 });
+    else if (c.t === 'kill') { const mi = RV.MAP_INDEX[c.map]; const sp = gmap(mi).spawns.find((z) => z.m === c.m); out.push({ id: 'side:' + x.id, title: title + ` ${s0.p | 0}/${c.n}`, desc: c.d, map: mi, x: sp ? sp.x : -1, y: sp ? sp.y : -1, near: 1 }); }
+    else out.push(npcGoal('side:' + x.id, [x.npc], title, c.d)); }
   const tk = q.task;
   if (tk && tk.p < tk.n) out.push(spawnGoal('task', tk.m, `Tarefa: ${RV.MONSTERS[tk.m].name} ${tk.p}/${tk.n}`, 'Cace nesta região e depois volte a quem te contratou.'));
   else if (tk) out.push(npcGoal('task', ['caçadora', 'ermitao'], 'Entregue sua tarefa', 'Clique em Kaia ou no Ermitão Hollis e escolha Entregar tarefa para receber a recompensa.'));
@@ -255,7 +267,7 @@ let light = SP.mkCanvas(VW * T, VH * T), lctx = light.getContext('2d');
 let scale = 2;
 // ---------------------------------------------------------------- tela: área visível, qualidade e tamanho
 const VIEWS = { normal: [15, 11], ampla: [17, 13], maxima: [19, 13] };
-function screenOpts() { return Object.assign({ view: 'auto', q: 'auto', chat: 'm', side: 1 }, S.opts.screen || {}); }
+function screenOpts() { return Object.assign({ view: 'auto', q: 'auto', chat: 'm', side: 1, int: 'auto' }, S.opts.screen || {}); }
 function applyScreen() {
   const o = screenOpts(); document.body.dataset.chat = o.chat; document.body.classList.toggle('sideOff', !o.side);
   let key = o.view; if (!VIEWS[key]) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : 'normal'; }
@@ -263,9 +275,13 @@ function applyScreen() {
 }
 function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(0.4, Math.min(aw / (VW * T), ah / (VH * T)));
   const dpr = Math.min(3, window.devicePixelRatio || 1); S.dpr = dpr;
+  // escala inteira: cada pixel da arte vira um bloco exato de pixels da tela (sem borrar nem distorcer)
+  const o0 = screenOpts(); let qForce = 0; S.intScale = 0;
+  { let si = Math.floor(scale * dpr); const ok = o0.int === '1' || (o0.int !== '0' && si >= 1 && si / (scale * dpr) >= 0.8);
+    if (ok && si >= 1) { if (o0.q !== 'auto') { const qq = +o0.q; if (si >= qq) si -= si % qq; qForce = si % qq === 0 ? qq : 1; } else { if (si >= 4 && si % 2 && si % 3) si -= 1; qForce = si % 3 === 0 ? 3 : si % 2 === 0 ? 2 : 1; } scale = si / dpr; S.intScale = si; } }
   view.style.width = Math.floor(VW * T * scale) + 'px'; view.style.height = Math.floor(VH * T * scale) + 'px'; view.width = Math.floor(VW * T * scale * dpr); view.height = Math.floor(VH * T * scale * dpr);
   // qualidade automática: quanto maior a tela (e a densidade de pixels), mais detalhados os desenhos
-  const o = screenOpts(); const q = o.q === 'auto' ? Math.max(1, Math.min(3, Math.round(scale * dpr * 0.85))) : +o.q; SP.setQuality(q); S.Q = SP.Q;
+  const o = screenOpts(); const q = qForce || (o.q === 'auto' ? Math.max(1, Math.min(3, Math.round(scale * dpr * 0.85))) : +o.q); SP.setQuality(q); S.Q = SP.Q;
   if (nat.width !== VW * T * SP.Q || nat.height !== VH * T * SP.Q) { nat = SP.mkCanvas(VW * T * SP.Q, VH * T * SP.Q); nctx = nat.getContext('2d'); light = SP.mkCanvas(VW * T, VH * T); lctx = light.getContext('2d'); } }
 window.addEventListener('resize', () => (S.myId ? applyScreen() : resize()));
 const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
@@ -299,6 +315,8 @@ function render(now) {
       labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
     } }
   for (const sw of swings) drawSwing(...sw);
+  // casas marcadas por um ataque que o monstro está preparando: saia de cima antes de acabar o tempo
+  if (S.warns && S.warns.length) { S.warns = S.warns.filter((w) => now - w.s < w.d); for (const w of S.warns) { const k = (now - w.s) / w.d; const px = w.x * T - ox, py = w.y * T - oy; nctx.save(); nctx.globalAlpha = 0.18 + 0.32 * k + 0.12 * Math.sin(now / 60); nctx.fillStyle = '#ff2a10'; nctx.fillRect(px + 1, py + 1, T - 2, T - 2); nctx.globalAlpha = 0.9; nctx.strokeStyle = '#ffd040'; nctx.lineWidth = 1; nctx.strokeRect(px + 1.5 + (1 - k) * 6, py + 1.5 + (1 - k) * 6, T - 3 - (1 - k) * 12, T - 3 - (1 - k) * 12); nctx.restore(); } }
   // efeitos
   S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85); for (const f of S.fx) { const fr = Math.min(SP.fxFrames - 1, Math.floor((now - f.s) / 85)); nctx.drawImage(SP.fx(f.t, fr), f.x * T - ox, f.y * T - oy); }
   S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
@@ -421,6 +439,8 @@ function updateStats(old) {
   const key = want.join(',') + (s.xb ? ':' + s.xb : ''); if (ic.dataset.k !== key) { ic.dataset.k = key; ic.innerHTML = ''; const TT = { skull1: 'Marca Branca', skull2: 'Marca Rubra', pz: 'Zona de proteção', pzlock: 'Em combate PvP (não pode entrar em zona de proteção nem sair do jogo)', poison: 'Envenenado', haste: 'Acelerado', fed: 'Alimentado (regenera mais rápido)', light: 'Luz da Brasa', blessed: 'Abençoado', xp: `Pergaminho da Caça: +50% de experiência (${s.xb} min)` }; want.forEach((w) => { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.title = TT[w]; c.getContext('2d').drawImage(SP.icon(w), 0, 0); ic.appendChild(c); }); }
   document.querySelectorAll('#combat [data-mode]').forEach((b) => b.classList.toggle('on', +b.dataset.mode === s.mode)); $('chaseBtn').classList.toggle('on', !!s.chase); $('huntBtn').classList.toggle('on', !!s.ah); { const mb = document.getElementById('mHunt'); if (mb) mb.classList.toggle('on', !!s.ah); } $('secureBtn').classList.toggle('on', !!s.secure); $('secureBtn').textContent = s.secure ? 'Seguro' : 'PvP!';
   if (!old || old.lv !== s.lv || old.ml !== s.ml || old.sk.join() !== s.sk.join() || old.q.main !== s.q.main || JSON.stringify(old.q.task) !== JSON.stringify(s.q.task) || old.q.frags.length !== s.q.frags.length ) renderSide();
+  if (old && JSON.stringify(old.side) !== JSON.stringify(s.side)) { renderSide(); if (Object.keys(s.side || {}).some((k) => s.side[k] && (s.side[k].step | 0) > ((old.side || {})[k] || {}).step)) SFX.play('quest'); }
+  if (old && s.lv > old.lv) SFX.play('level');
   if (old && s.lv > old.lv) showCenter('Você avançou para o nível ' + s.lv + '!', s.ap ? '' : `+${(s.lv - old.lv) * RV.POINTS_PER_LEVEL} pontos de atributo em Habilidades`);
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
@@ -469,7 +489,7 @@ function renderSide() {
   if (S.wins.quest) sw.appendChild(win('quest', 'Diário de Missões', (b) => { const q = S.st.q; let h = '<div class="q"><b>A Coroa Partida</b><br>';
     h += q.main === 0 ? '<span class="no">Ainda não começou.</span>' : q.main === 1 ? RV.FRAGMENTS.map((f) => `<span class="${q.frags.includes(f) ? 'ok' : 'no'}">${q.frags.includes(f) ? '✔' : '○'} ${esc(RV.ITEMS[f].name)}</span>`).join('<br>') : q.main === 2 ? 'Coroa restaurada!' : '<span class="ok">Concluída: o Devorador foi selado.</span>';
     { const sd = S.st.side || {}; const act = RV.SIDEQUESTS.filter((x) => sd[x.id] && sd[x.id].s === 1); const done = RV.SIDEQUESTS.filter((x) => sd[x.id] && sd[x.id].s === 2).length;
-      h += `<br><br><b>Missões extras</b> <span class="dim">(${done}/${RV.SIDEQUESTS.length} feitas)</span><br>` + (act.length ? act.map((x) => { const pr = x.type === 'kill' ? `${sd[x.id].p || 0}/${x.n} ${RV.MONSTERS[x.m].name}` : `${Math.min(countItem(x.k), x.n)}/${x.n} ${RV.ITEMS[x.k].name}`; return `<span class="no">○ ${esc(x.name)}: ${esc(pr)} · ${esc(RV.NPCS[x.npc].name)}</span>`; }).join('<br>') : '<span class="dim">Nenhuma ativa. Procure o botão Missões extras nos NPCs.</span>'); }
+      h += `<br><br><b>Missões extras</b> <span class="dim">(${done}/${RV.SIDEQUESTS.length} feitas)</span><br>` + (act.length ? act.map((x) => { const pr = x.type === 'steps' ? (() => { const c = x.steps[sd[x.id].step | 0] || {}; return `etapa ${(sd[x.id].step | 0) + 1}/${x.steps.length}: ${c.d || ''}${c.t === 'kill' ? ` (${sd[x.id].p | 0}/${c.n})` : ''}`; })() : x.type === 'kill' ? `${sd[x.id].p || 0}/${x.n} ${RV.MONSTERS[x.m].name}` : `${Math.min(countItem(x.k), x.n)}/${x.n} ${RV.ITEMS[x.k].name}`; return `<span class="no">○ ${esc(x.name)}: ${esc(pr)} · ${esc(RV.NPCS[x.npc].name)}</span>`; }).join('<br>') : '<span class="dim">Nenhuma ativa. Procure o botão Missões extras nos NPCs.</span>'); }
     h += '<br><br><b>Objetivos</b> <span class="dim">(clique para seguir)</span></div>'; b.innerHTML = h;
     for (const o of objectives()) { const d = document.createElement('div'); d.className = 'spl'; const r = routeMaps(S.mapIdx, o.map); const cur = S._obj && S._obj.id === o.id && S._obj.title === o.title;
       d.innerHTML = `<span><b style="color:${cur ? '#ffd040' : '#fff'}">${cur ? '◆ ' : ''}${esc(o.title)}</b><br><span class="dim">${esc(RV.MAPS[o.map].name)}${r && r.length > 1 ? ' · ' + (r.length - 1) + ' mapa(s) de distância' : ' · você está aqui'}</span></span>`;
@@ -654,15 +674,17 @@ function showScreen() {
   showModal('Tela do jogo', `<div class="scr">
     ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13']])}
     ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
+    ${row('int', 'Escala inteira', [['auto', 'Automática'], ['1', 'Sempre'], ['0', 'Desligada']])}
     ${row('chat', 'Chat', [['g', 'Grande'], ['m', 'Médio'], ['p', 'Pequeno'], ['o', 'Oculto']])}
     ${mob ? '' : row('side', 'Painel lateral', [[1, 'Visível'], [0, 'Recolhido']])}
     <div>Tela cheia</div><div><button id="fsBtn">${document.fullscreenElement ? 'Sair da tela cheia' : 'Entrar em tela cheia'}</button></div></div>
-    <p class="dim" style="margin-top:8px">Qualidade atual: ${['', 'baixa (32 px)', 'média (64 px)', 'alta (96 px)'][S.Q || 1]} por quadrado. Na Automática, quanto maior a janela do jogo, mais detalhados ficam heróis, monstros, NPCs e cenário. A área Ampla e a Máxima mostram mais do mapa.</p>`, [['Fechar', closeModal]]);
+    <p class="dim" style="margin-top:8px">Qualidade atual: ${['', 'baixa (32 px)', 'média (64 px)', 'alta (96 px)'][S.Q || 1]} por quadrado${S.intScale ? `, escala inteira ×${S.intScale / (S.Q || 1)} (pixels nítidos)` : ''}. Na Automática, quanto maior a janela do jogo, mais detalhados ficam heróis, monstros, NPCs e cenário. A área Ampla e a Máxima mostram mais do mapa.</p>`, [['Fechar', closeModal]]);
   document.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => { const v = b.dataset.sv; setScreen(b.dataset.sk, b.dataset.sk === 'side' ? +v : v); showScreen(); }));
   $('fsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement); setTimeout(() => { applyScreen(); closeModal(); }, 300); };
 }
-function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
+function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div style="margin:6px 0"><b>Som</b> (sintetizado pelo próprio jogo)<br><label>Efeitos <input type="range" id="aS" min="0" max="1" step="0.05" value="${SFX.opts.sfx}"></label> <label>Música <input type="range" id="aM" min="0" max="1" step="0.05" value="${SFX.opts.music}"></label></div><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
   $('c1').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/online' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c2').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/frags' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c3').onclick = () => showGuide(0); $('c5').onclick = showScreen; $('c4').onclick = showHelp;
+  $('aS').oninput = (ev) => { SFX.set('sfx', +ev.target.value); SFX.play('hit'); }; $('aM').oninput = (ev) => SFX.set('music', +ev.target.value);
   $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot2_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; }
 
 // ------------------------------------------------------------------ entrada
@@ -780,7 +802,7 @@ function loginScreen() {
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
-RV._S = S; RV._ui = { openShop: (m) => openShop(m) };
+RV._S = S; RV._ui = { openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true) }; // ganchos para testes automáticos
 // ---------------------------------------------------------------- celular: controles de toque
 const IS_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820 || /[?&]mobile=1/.test(location.search);
 if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) document.body.classList.add('chatOff'); }

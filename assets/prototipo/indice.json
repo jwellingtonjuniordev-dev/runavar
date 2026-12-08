@@ -1,0 +1,8167 @@
+{
+ "herois": [
+  {
+   "nome": "guardiao-m-sul-0",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-sul-1",
+   "x": 48,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-sul-2",
+   "x": 96,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-oeste-0",
+   "x": 144,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-oeste-1",
+   "x": 192,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-oeste-2",
+   "x": 240,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-norte-0",
+   "x": 288,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-norte-1",
+   "x": 336,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-norte-2",
+   "x": 384,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-leste-0",
+   "x": 432,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-leste-1",
+   "x": 480,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-m-leste-2",
+   "x": 528,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-sul-0",
+   "x": 0,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-sul-1",
+   "x": 48,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-sul-2",
+   "x": 96,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-oeste-0",
+   "x": 144,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-oeste-1",
+   "x": 192,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-oeste-2",
+   "x": 240,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-norte-0",
+   "x": 288,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-norte-1",
+   "x": 336,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-norte-2",
+   "x": 384,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-leste-0",
+   "x": 432,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-leste-1",
+   "x": 480,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "guardiao-f-leste-2",
+   "x": 528,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-sul-0",
+   "x": 0,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-sul-1",
+   "x": 48,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-sul-2",
+   "x": 96,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-oeste-0",
+   "x": 144,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-oeste-1",
+   "x": 192,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-oeste-2",
+   "x": 240,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-norte-0",
+   "x": 288,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-norte-1",
+   "x": 336,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-norte-2",
+   "x": 384,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-leste-0",
+   "x": 432,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-leste-1",
+   "x": 480,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-m-leste-2",
+   "x": 528,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-sul-0",
+   "x": 0,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-sul-1",
+   "x": 48,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-sul-2",
+   "x": 96,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-oeste-0",
+   "x": 144,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-oeste-1",
+   "x": 192,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-oeste-2",
+   "x": 240,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-norte-0",
+   "x": 288,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-norte-1",
+   "x": 336,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-norte-2",
+   "x": 384,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-leste-0",
+   "x": 432,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-leste-1",
+   "x": 480,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "batedor-f-leste-2",
+   "x": 528,
+   "y": 144,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-sul-0",
+   "x": 0,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-sul-1",
+   "x": 48,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-sul-2",
+   "x": 96,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-oeste-0",
+   "x": 144,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-oeste-1",
+   "x": 192,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-oeste-2",
+   "x": 240,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-norte-0",
+   "x": 288,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-norte-1",
+   "x": 336,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-norte-2",
+   "x": 384,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-leste-0",
+   "x": 432,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-leste-1",
+   "x": 480,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-m-leste-2",
+   "x": 528,
+   "y": 192,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-sul-0",
+   "x": 0,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-sul-1",
+   "x": 48,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-sul-2",
+   "x": 96,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-oeste-0",
+   "x": 144,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-oeste-1",
+   "x": 192,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-oeste-2",
+   "x": 240,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-norte-0",
+   "x": 288,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-norte-1",
+   "x": 336,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-norte-2",
+   "x": 384,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-leste-0",
+   "x": 432,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-leste-1",
+   "x": 480,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "arcanista-f-leste-2",
+   "x": 528,
+   "y": 240,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-sul-0",
+   "x": 0,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-sul-1",
+   "x": 48,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-sul-2",
+   "x": 96,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-oeste-0",
+   "x": 144,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-oeste-1",
+   "x": 192,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-oeste-2",
+   "x": 240,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-norte-0",
+   "x": 288,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-norte-1",
+   "x": 336,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-norte-2",
+   "x": 384,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-leste-0",
+   "x": 432,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-leste-1",
+   "x": 480,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-m-leste-2",
+   "x": 528,
+   "y": 288,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-sul-0",
+   "x": 0,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-sul-1",
+   "x": 48,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-sul-2",
+   "x": 96,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-oeste-0",
+   "x": 144,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-oeste-1",
+   "x": 192,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-oeste-2",
+   "x": 240,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-norte-0",
+   "x": 288,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-norte-1",
+   "x": 336,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-norte-2",
+   "x": 384,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-leste-0",
+   "x": 432,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-leste-1",
+   "x": 480,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "nome": "ritualista-f-leste-2",
+   "x": 528,
+   "y": 336,
+   "w": 48,
+   "h": 48
+  }
+ ],
+ "criaturas": [
+  {
+   "nome": "rato-sul-0",
+   "x": 0,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-sul-1",
+   "x": 64,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-sul-2",
+   "x": 128,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-oeste-0",
+   "x": 192,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-oeste-1",
+   "x": 256,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-oeste-2",
+   "x": 320,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-norte-0",
+   "x": 384,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-norte-1",
+   "x": 448,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-norte-2",
+   "x": 512,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-leste-0",
+   "x": 576,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-leste-1",
+   "x": 640,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rato-leste-2",
+   "x": 704,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-sul-0",
+   "x": 0,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-sul-1",
+   "x": 64,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-sul-2",
+   "x": 128,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-oeste-0",
+   "x": 192,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-oeste-1",
+   "x": 256,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-oeste-2",
+   "x": 320,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-norte-0",
+   "x": 384,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-norte-1",
+   "x": 448,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-norte-2",
+   "x": 512,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-leste-0",
+   "x": 576,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-leste-1",
+   "x": 640,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coelho-leste-2",
+   "x": 704,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-sul-0",
+   "x": 0,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-sul-1",
+   "x": 64,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-sul-2",
+   "x": 128,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-oeste-0",
+   "x": 192,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-oeste-1",
+   "x": 256,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-oeste-2",
+   "x": 320,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-norte-0",
+   "x": 384,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-norte-1",
+   "x": 448,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-norte-2",
+   "x": 512,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-leste-0",
+   "x": 576,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-leste-1",
+   "x": 640,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra-leste-2",
+   "x": 704,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-sul-0",
+   "x": 0,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-sul-1",
+   "x": 64,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-sul-2",
+   "x": 128,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-oeste-0",
+   "x": 192,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-oeste-1",
+   "x": 256,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-oeste-2",
+   "x": 320,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-norte-0",
+   "x": 384,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-norte-1",
+   "x": 448,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-norte-2",
+   "x": 512,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-leste-0",
+   "x": 576,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-leste-1",
+   "x": 640,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo-leste-2",
+   "x": 704,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-sul-0",
+   "x": 0,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-sul-1",
+   "x": 64,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-sul-2",
+   "x": 128,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-oeste-0",
+   "x": 192,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-oeste-1",
+   "x": 256,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-oeste-2",
+   "x": 320,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-norte-0",
+   "x": 384,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-norte-1",
+   "x": 448,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-norte-2",
+   "x": 512,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-leste-0",
+   "x": 576,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-leste-1",
+   "x": 640,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "javali-leste-2",
+   "x": 704,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-sul-0",
+   "x": 0,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-sul-1",
+   "x": 64,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-sul-2",
+   "x": 128,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-oeste-0",
+   "x": 192,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-oeste-1",
+   "x": 256,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-oeste-2",
+   "x": 320,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-norte-0",
+   "x": 384,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-norte-1",
+   "x": 448,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-norte-2",
+   "x": 512,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-leste-0",
+   "x": 576,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-leste-1",
+   "x": 640,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bandido-leste-2",
+   "x": 704,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-sul-0",
+   "x": 0,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-sul-1",
+   "x": 64,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-sul-2",
+   "x": 128,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-oeste-0",
+   "x": 192,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-oeste-1",
+   "x": 256,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-oeste-2",
+   "x": 320,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-norte-0",
+   "x": 384,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-norte-1",
+   "x": 448,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-norte-2",
+   "x": 512,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-leste-0",
+   "x": 576,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-leste-1",
+   "x": 640,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha-leste-2",
+   "x": 704,
+   "y": 384,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-sul-0",
+   "x": 0,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-sul-1",
+   "x": 64,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-sul-2",
+   "x": 128,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-oeste-0",
+   "x": 192,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-oeste-1",
+   "x": 256,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-oeste-2",
+   "x": 320,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-norte-0",
+   "x": 384,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-norte-1",
+   "x": 448,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-norte-2",
+   "x": 512,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-leste-0",
+   "x": 576,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-leste-1",
+   "x": 640,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "urso-leste-2",
+   "x": 704,
+   "y": 448,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-sul-0",
+   "x": 0,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-sul-1",
+   "x": 64,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-sul-2",
+   "x": 128,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-oeste-0",
+   "x": 192,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-oeste-1",
+   "x": 256,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-oeste-2",
+   "x": 320,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-norte-0",
+   "x": 384,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-norte-1",
+   "x": 448,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-norte-2",
+   "x": 512,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-leste-0",
+   "x": 576,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-leste-1",
+   "x": 640,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin-leste-2",
+   "x": 704,
+   "y": 512,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-sul-0",
+   "x": 0,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-sul-1",
+   "x": 64,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-sul-2",
+   "x": 128,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-oeste-0",
+   "x": 192,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-oeste-1",
+   "x": 256,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-oeste-2",
+   "x": 320,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-norte-0",
+   "x": 384,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-norte-1",
+   "x": 448,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-norte-2",
+   "x": 512,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-leste-0",
+   "x": 576,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-leste-1",
+   "x": 640,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "goblin_arqueiro-leste-2",
+   "x": 704,
+   "y": 576,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-sul-0",
+   "x": 0,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-sul-1",
+   "x": 64,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-sul-2",
+   "x": 128,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-oeste-0",
+   "x": 192,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-oeste-1",
+   "x": 256,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-oeste-2",
+   "x": 320,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-norte-0",
+   "x": 384,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-norte-1",
+   "x": 448,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-norte-2",
+   "x": 512,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-leste-0",
+   "x": 576,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-leste-1",
+   "x": 640,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_jovem-leste-2",
+   "x": 704,
+   "y": 640,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-sul-0",
+   "x": 0,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-sul-1",
+   "x": 64,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-sul-2",
+   "x": 128,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-oeste-0",
+   "x": 192,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-oeste-1",
+   "x": 256,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-oeste-2",
+   "x": 320,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-norte-0",
+   "x": 384,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-norte-1",
+   "x": 448,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-norte-2",
+   "x": 512,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-leste-0",
+   "x": 576,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-leste-1",
+   "x": 640,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_mineiro-leste-2",
+   "x": 704,
+   "y": 704,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-sul-0",
+   "x": 0,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-sul-1",
+   "x": 64,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-sul-2",
+   "x": 128,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-oeste-0",
+   "x": 192,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-oeste-1",
+   "x": 256,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-oeste-2",
+   "x": 320,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-norte-0",
+   "x": 384,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-norte-1",
+   "x": 448,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-norte-2",
+   "x": 512,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-leste-0",
+   "x": 576,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-leste-1",
+   "x": 640,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "gnoll_guerreiro-leste-2",
+   "x": 704,
+   "y": 768,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-sul-0",
+   "x": 0,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-sul-1",
+   "x": 64,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-sul-2",
+   "x": 128,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-oeste-0",
+   "x": 192,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-oeste-1",
+   "x": 256,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-oeste-2",
+   "x": 320,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-norte-0",
+   "x": 384,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-norte-1",
+   "x": 448,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-norte-2",
+   "x": 512,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-leste-0",
+   "x": 576,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-leste-1",
+   "x": 640,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "morcego-leste-2",
+   "x": 704,
+   "y": 832,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-sul-0",
+   "x": 0,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-sul-1",
+   "x": 64,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-sul-2",
+   "x": 128,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-oeste-0",
+   "x": 192,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-oeste-1",
+   "x": 256,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-oeste-2",
+   "x": 320,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-norte-0",
+   "x": 384,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-norte-1",
+   "x": 448,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-norte-2",
+   "x": 512,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-leste-0",
+   "x": 576,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-leste-1",
+   "x": 640,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_pedra-leste-2",
+   "x": 704,
+   "y": 896,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-sul-0",
+   "x": 0,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-sul-1",
+   "x": 64,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-sul-2",
+   "x": 128,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-oeste-0",
+   "x": 192,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-oeste-1",
+   "x": 256,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-oeste-2",
+   "x": 320,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-norte-0",
+   "x": 384,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-norte-1",
+   "x": 448,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-norte-2",
+   "x": 512,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-leste-0",
+   "x": 576,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-leste-1",
+   "x": 640,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sapo-leste-2",
+   "x": 704,
+   "y": 960,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-sul-0",
+   "x": 0,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-sul-1",
+   "x": 64,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-sul-2",
+   "x": 128,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-oeste-0",
+   "x": 192,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-oeste-1",
+   "x": 256,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-oeste-2",
+   "x": 320,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-norte-0",
+   "x": 384,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-norte-1",
+   "x": 448,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-norte-2",
+   "x": 512,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-leste-0",
+   "x": 576,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-leste-1",
+   "x": 640,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo-leste-2",
+   "x": 704,
+   "y": 1024,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-sul-0",
+   "x": 0,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-sul-1",
+   "x": 64,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-sul-2",
+   "x": 128,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-oeste-0",
+   "x": 192,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-oeste-1",
+   "x": 256,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-oeste-2",
+   "x": 320,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-norte-0",
+   "x": 384,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-norte-1",
+   "x": 448,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-norte-2",
+   "x": 512,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-leste-0",
+   "x": 576,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-leste-1",
+   "x": 640,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crocodilo-leste-2",
+   "x": 704,
+   "y": 1088,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-sul-0",
+   "x": 0,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-sul-1",
+   "x": 64,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-sul-2",
+   "x": 128,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-oeste-0",
+   "x": 192,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-oeste-1",
+   "x": 256,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-oeste-2",
+   "x": 320,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-norte-0",
+   "x": 384,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-norte-1",
+   "x": 448,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-norte-2",
+   "x": 512,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-leste-0",
+   "x": 576,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-leste-1",
+   "x": 640,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bruxa_pantano-leste-2",
+   "x": 704,
+   "y": 1152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-sul-0",
+   "x": 0,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-sul-1",
+   "x": 64,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-sul-2",
+   "x": 128,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-oeste-0",
+   "x": 192,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-oeste-1",
+   "x": 256,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-oeste-2",
+   "x": 320,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-norte-0",
+   "x": 384,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-norte-1",
+   "x": 448,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-norte-2",
+   "x": 512,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-leste-0",
+   "x": 576,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-leste-1",
+   "x": 640,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lodo_toxico-leste-2",
+   "x": 704,
+   "y": 1216,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-sul-0",
+   "x": 0,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-sul-1",
+   "x": 64,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-sul-2",
+   "x": 128,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-oeste-0",
+   "x": 192,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-oeste-1",
+   "x": 256,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-oeste-2",
+   "x": 320,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-norte-0",
+   "x": 384,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-norte-1",
+   "x": 448,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-norte-2",
+   "x": 512,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-leste-0",
+   "x": 576,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-leste-1",
+   "x": 640,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo-leste-2",
+   "x": 704,
+   "y": 1280,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-sul-0",
+   "x": 0,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-sul-1",
+   "x": 64,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-sul-2",
+   "x": 128,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-oeste-0",
+   "x": 192,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-oeste-1",
+   "x": 256,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-oeste-2",
+   "x": 320,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-norte-0",
+   "x": 384,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-norte-1",
+   "x": 448,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-norte-2",
+   "x": 512,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-leste-0",
+   "x": 576,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-leste-1",
+   "x": 640,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "caranguejo_gigante-leste-2",
+   "x": 704,
+   "y": 1344,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-sul-0",
+   "x": 0,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-sul-1",
+   "x": 64,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-sul-2",
+   "x": 128,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-oeste-0",
+   "x": 192,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-oeste-1",
+   "x": 256,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-oeste-2",
+   "x": 320,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-norte-0",
+   "x": 384,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-norte-1",
+   "x": 448,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-norte-2",
+   "x": 512,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-leste-0",
+   "x": 576,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-leste-1",
+   "x": 640,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata-leste-2",
+   "x": 704,
+   "y": 1408,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-sul-0",
+   "x": 0,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-sul-1",
+   "x": 64,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-sul-2",
+   "x": 128,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-oeste-0",
+   "x": 192,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-oeste-1",
+   "x": 256,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-oeste-2",
+   "x": 320,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-norte-0",
+   "x": 384,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-norte-1",
+   "x": 448,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-norte-2",
+   "x": 512,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-leste-0",
+   "x": 576,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-leste-1",
+   "x": 640,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pirata_atirador-leste-2",
+   "x": 704,
+   "y": 1472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-sul-0",
+   "x": 0,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-sul-1",
+   "x": 64,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-sul-2",
+   "x": 128,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-oeste-0",
+   "x": 192,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-oeste-1",
+   "x": 256,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-oeste-2",
+   "x": 320,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-norte-0",
+   "x": 384,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-norte-1",
+   "x": 448,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-norte-2",
+   "x": 512,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-leste-0",
+   "x": 576,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-leste-1",
+   "x": 640,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tritao-leste-2",
+   "x": 704,
+   "y": 1536,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-sul-0",
+   "x": 0,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-sul-1",
+   "x": 64,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-sul-2",
+   "x": 128,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-oeste-0",
+   "x": 192,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-oeste-1",
+   "x": 256,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-oeste-2",
+   "x": 320,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-norte-0",
+   "x": 384,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-norte-1",
+   "x": 448,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-norte-2",
+   "x": 512,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-leste-0",
+   "x": 576,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-leste-1",
+   "x": 640,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpente_marinha-leste-2",
+   "x": 704,
+   "y": 1600,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-sul-0",
+   "x": 0,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-sul-1",
+   "x": 64,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-sul-2",
+   "x": 128,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-oeste-0",
+   "x": 192,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-oeste-1",
+   "x": 256,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-oeste-2",
+   "x": 320,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-norte-0",
+   "x": 384,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-norte-1",
+   "x": 448,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-norte-2",
+   "x": 512,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-leste-0",
+   "x": 576,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-leste-1",
+   "x": 640,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escorpiao-leste-2",
+   "x": 704,
+   "y": 1664,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-sul-0",
+   "x": 0,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-sul-1",
+   "x": 64,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-sul-2",
+   "x": 128,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-oeste-0",
+   "x": 192,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-oeste-1",
+   "x": 256,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-oeste-2",
+   "x": 320,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-norte-0",
+   "x": 384,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-norte-1",
+   "x": 448,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-norte-2",
+   "x": 512,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-leste-0",
+   "x": 576,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-leste-1",
+   "x": 640,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hiena-leste-2",
+   "x": 704,
+   "y": 1728,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-sul-0",
+   "x": 0,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-sul-1",
+   "x": 64,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-sul-2",
+   "x": 128,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-oeste-0",
+   "x": 192,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-oeste-1",
+   "x": 256,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-oeste-2",
+   "x": 320,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-norte-0",
+   "x": 384,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-norte-1",
+   "x": 448,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-norte-2",
+   "x": 512,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-leste-0",
+   "x": 576,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-leste-1",
+   "x": 640,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "nomade-leste-2",
+   "x": 704,
+   "y": 1792,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-sul-0",
+   "x": 0,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-sul-1",
+   "x": 64,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-sul-2",
+   "x": 128,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-oeste-0",
+   "x": 192,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-oeste-1",
+   "x": 256,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-oeste-2",
+   "x": 320,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-norte-0",
+   "x": 384,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-norte-1",
+   "x": 448,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-norte-2",
+   "x": 512,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-leste-0",
+   "x": 576,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-leste-1",
+   "x": 640,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "verme_areia-leste-2",
+   "x": 704,
+   "y": 1856,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-sul-0",
+   "x": 0,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-sul-1",
+   "x": 64,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-sul-2",
+   "x": 128,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-oeste-0",
+   "x": 192,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-oeste-1",
+   "x": 256,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-oeste-2",
+   "x": 320,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-norte-0",
+   "x": 384,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-norte-1",
+   "x": 448,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-norte-2",
+   "x": 512,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-leste-0",
+   "x": 576,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-leste-1",
+   "x": 640,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mumia-leste-2",
+   "x": 704,
+   "y": 1920,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-sul-0",
+   "x": 0,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-sul-1",
+   "x": 64,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-sul-2",
+   "x": 128,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-oeste-0",
+   "x": 192,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-oeste-1",
+   "x": 256,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-oeste-2",
+   "x": 320,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-norte-0",
+   "x": 384,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-norte-1",
+   "x": 448,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-norte-2",
+   "x": 512,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-leste-0",
+   "x": 576,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-leste-1",
+   "x": 640,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "escaravelho-leste-2",
+   "x": 704,
+   "y": 1984,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-sul-0",
+   "x": 0,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-sul-1",
+   "x": 64,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-sul-2",
+   "x": 128,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-oeste-0",
+   "x": 192,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-oeste-1",
+   "x": 256,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-oeste-2",
+   "x": 320,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-norte-0",
+   "x": 384,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-norte-1",
+   "x": 448,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-norte-2",
+   "x": 512,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-leste-0",
+   "x": 576,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-leste-1",
+   "x": 640,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guardiao_tumba-leste-2",
+   "x": 704,
+   "y": 2048,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-sul-0",
+   "x": 0,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-sul-1",
+   "x": 64,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-sul-2",
+   "x": 128,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-oeste-0",
+   "x": 192,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-oeste-1",
+   "x": 256,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-oeste-2",
+   "x": 320,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-norte-0",
+   "x": 384,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-norte-1",
+   "x": 448,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-norte-2",
+   "x": 512,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-leste-0",
+   "x": 576,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-leste-1",
+   "x": 640,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_gelido-leste-2",
+   "x": 704,
+   "y": 2112,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-sul-0",
+   "x": 0,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-sul-1",
+   "x": 64,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-sul-2",
+   "x": 128,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-oeste-0",
+   "x": 192,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-oeste-1",
+   "x": 256,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-oeste-2",
+   "x": 320,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-norte-0",
+   "x": 384,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-norte-1",
+   "x": 448,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-norte-2",
+   "x": 512,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-leste-0",
+   "x": 576,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-leste-1",
+   "x": 640,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brutamontes-leste-2",
+   "x": 704,
+   "y": 2176,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-sul-0",
+   "x": 0,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-sul-1",
+   "x": 64,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-sul-2",
+   "x": 128,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-oeste-0",
+   "x": 192,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-oeste-1",
+   "x": 256,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-oeste-2",
+   "x": 320,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-norte-0",
+   "x": 384,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-norte-1",
+   "x": 448,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-norte-2",
+   "x": 512,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-leste-0",
+   "x": 576,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-leste-1",
+   "x": 640,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_gelo-leste-2",
+   "x": 704,
+   "y": 2240,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-sul-0",
+   "x": 0,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-sul-1",
+   "x": 64,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-sul-2",
+   "x": 128,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-oeste-0",
+   "x": 192,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-oeste-1",
+   "x": 256,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-oeste-2",
+   "x": 320,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-norte-0",
+   "x": 384,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-norte-1",
+   "x": 448,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-norte-2",
+   "x": 512,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-leste-0",
+   "x": 576,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-leste-1",
+   "x": 640,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_gelo-leste-2",
+   "x": 704,
+   "y": 2304,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-sul-0",
+   "x": 0,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-sul-1",
+   "x": 64,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-sul-2",
+   "x": 128,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-oeste-0",
+   "x": 192,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-oeste-1",
+   "x": 256,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-oeste-2",
+   "x": 320,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-norte-0",
+   "x": 384,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-norte-1",
+   "x": 448,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-norte-2",
+   "x": 512,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-leste-0",
+   "x": 576,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-leste-1",
+   "x": 640,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "harpia-leste-2",
+   "x": 704,
+   "y": 2368,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-sul-0",
+   "x": 0,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-sul-1",
+   "x": 64,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-sul-2",
+   "x": 128,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-oeste-0",
+   "x": 192,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-oeste-1",
+   "x": 256,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-oeste-2",
+   "x": 320,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-norte-0",
+   "x": 384,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-norte-1",
+   "x": 448,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-norte-2",
+   "x": 512,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-leste-0",
+   "x": 576,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-leste-1",
+   "x": 640,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "grifo-leste-2",
+   "x": 704,
+   "y": 2432,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-sul-0",
+   "x": 0,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-sul-1",
+   "x": 64,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-sul-2",
+   "x": 128,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-oeste-0",
+   "x": 192,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-oeste-1",
+   "x": 256,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-oeste-2",
+   "x": 320,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-norte-0",
+   "x": 384,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-norte-1",
+   "x": 448,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-norte-2",
+   "x": 512,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-leste-0",
+   "x": 576,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-leste-1",
+   "x": 640,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_errante-leste-2",
+   "x": 704,
+   "y": 2496,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-sul-0",
+   "x": 0,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-sul-1",
+   "x": 64,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-sul-2",
+   "x": 128,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-oeste-0",
+   "x": 192,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-oeste-1",
+   "x": 256,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-oeste-2",
+   "x": 320,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-norte-0",
+   "x": 384,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-norte-1",
+   "x": 448,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-norte-2",
+   "x": 512,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-leste-0",
+   "x": 576,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-leste-1",
+   "x": 640,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "acolito_cinza-leste-2",
+   "x": 704,
+   "y": 2560,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-sul-0",
+   "x": 0,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-sul-1",
+   "x": 64,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-sul-2",
+   "x": 128,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-oeste-0",
+   "x": 192,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-oeste-1",
+   "x": 256,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-oeste-2",
+   "x": 320,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-norte-0",
+   "x": 384,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-norte-1",
+   "x": 448,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-norte-2",
+   "x": 512,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-leste-0",
+   "x": 576,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-leste-1",
+   "x": 640,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sentinela_ossea-leste-2",
+   "x": 704,
+   "y": 2624,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-sul-0",
+   "x": 0,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-sul-1",
+   "x": 64,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-sul-2",
+   "x": 128,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-oeste-0",
+   "x": 192,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-oeste-1",
+   "x": 256,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-oeste-2",
+   "x": 320,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-norte-0",
+   "x": 384,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-norte-1",
+   "x": 448,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-norte-2",
+   "x": 512,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-leste-0",
+   "x": 576,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-leste-1",
+   "x": 640,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_oco-leste-2",
+   "x": 704,
+   "y": 2688,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-sul-0",
+   "x": 0,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-sul-1",
+   "x": 64,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-sul-2",
+   "x": 128,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-oeste-0",
+   "x": 192,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-oeste-1",
+   "x": 256,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-oeste-2",
+   "x": 320,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-norte-0",
+   "x": 384,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-norte-1",
+   "x": 448,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-norte-2",
+   "x": 512,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-leste-0",
+   "x": 576,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-leste-1",
+   "x": 640,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "esqueleto-leste-2",
+   "x": 704,
+   "y": 2752,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-sul-0",
+   "x": 0,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-sul-1",
+   "x": 64,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-sul-2",
+   "x": 128,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-oeste-0",
+   "x": 192,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-oeste-1",
+   "x": 256,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-oeste-2",
+   "x": 320,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-norte-0",
+   "x": 384,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-norte-1",
+   "x": 448,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-norte-2",
+   "x": 512,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-leste-0",
+   "x": 576,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-leste-1",
+   "x": 640,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "zumbi-leste-2",
+   "x": 704,
+   "y": 2816,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-sul-0",
+   "x": 0,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-sul-1",
+   "x": 64,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-sul-2",
+   "x": 128,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-oeste-0",
+   "x": 192,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-oeste-1",
+   "x": 256,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-oeste-2",
+   "x": 320,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-norte-0",
+   "x": 384,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-norte-1",
+   "x": 448,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-norte-2",
+   "x": 512,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-leste-0",
+   "x": 576,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-leste-1",
+   "x": 640,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "espectro-leste-2",
+   "x": 704,
+   "y": 2880,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-sul-0",
+   "x": 0,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-sul-1",
+   "x": 64,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-sul-2",
+   "x": 128,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-oeste-0",
+   "x": 192,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-oeste-1",
+   "x": 256,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-oeste-2",
+   "x": 320,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-norte-0",
+   "x": 384,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-norte-1",
+   "x": 448,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-norte-2",
+   "x": 512,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-leste-0",
+   "x": 576,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-leste-1",
+   "x": 640,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "necromante-leste-2",
+   "x": 704,
+   "y": 2944,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-sul-0",
+   "x": 0,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-sul-1",
+   "x": 64,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-sul-2",
+   "x": 128,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-oeste-0",
+   "x": 192,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-oeste-1",
+   "x": 256,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-oeste-2",
+   "x": 320,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-norte-0",
+   "x": 384,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-norte-1",
+   "x": 448,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-norte-2",
+   "x": 512,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-leste-0",
+   "x": 576,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-leste-1",
+   "x": 640,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "simio-leste-2",
+   "x": 704,
+   "y": 3008,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-sul-0",
+   "x": 0,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-sul-1",
+   "x": 64,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-sul-2",
+   "x": 128,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-oeste-0",
+   "x": 192,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-oeste-1",
+   "x": 256,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-oeste-2",
+   "x": 320,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-norte-0",
+   "x": 384,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-norte-1",
+   "x": 448,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-norte-2",
+   "x": 512,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-leste-0",
+   "x": 576,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-leste-1",
+   "x": 640,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "jaguar-leste-2",
+   "x": 704,
+   "y": 3072,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-sul-0",
+   "x": 0,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-sul-1",
+   "x": 64,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-sul-2",
+   "x": 128,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-oeste-0",
+   "x": 192,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-oeste-1",
+   "x": 256,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-oeste-2",
+   "x": 320,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-norte-0",
+   "x": 384,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-norte-1",
+   "x": 448,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-norte-2",
+   "x": 512,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-leste-0",
+   "x": 576,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-leste-1",
+   "x": 640,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cobra_venenosa-leste-2",
+   "x": 704,
+   "y": 3136,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-sul-0",
+   "x": 0,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-sul-1",
+   "x": 64,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-sul-2",
+   "x": 128,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-oeste-0",
+   "x": 192,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-oeste-1",
+   "x": 256,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-oeste-2",
+   "x": 320,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-norte-0",
+   "x": 384,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-norte-1",
+   "x": 448,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-norte-2",
+   "x": 512,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-leste-0",
+   "x": 576,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-leste-1",
+   "x": 640,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "guerreiro_ixtal-leste-2",
+   "x": 704,
+   "y": 3200,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-sul-0",
+   "x": 0,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-sul-1",
+   "x": 64,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-sul-2",
+   "x": 128,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-oeste-0",
+   "x": 192,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-oeste-1",
+   "x": 256,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-oeste-2",
+   "x": 320,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-norte-0",
+   "x": 384,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-norte-1",
+   "x": 448,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-norte-2",
+   "x": 512,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-leste-0",
+   "x": 576,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-leste-1",
+   "x": 640,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "serpentiforme-leste-2",
+   "x": 704,
+   "y": 3264,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-sul-0",
+   "x": 0,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-sul-1",
+   "x": 64,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-sul-2",
+   "x": 128,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-oeste-0",
+   "x": 192,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-oeste-1",
+   "x": 256,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-oeste-2",
+   "x": 320,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-norte-0",
+   "x": 384,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-norte-1",
+   "x": 448,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-norte-2",
+   "x": 512,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-leste-0",
+   "x": 576,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-leste-1",
+   "x": 640,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cao_infernal-leste-2",
+   "x": 704,
+   "y": 3328,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-sul-0",
+   "x": 0,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-sul-1",
+   "x": 64,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-sul-2",
+   "x": 128,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-oeste-0",
+   "x": 192,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-oeste-1",
+   "x": 256,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-oeste-2",
+   "x": 320,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-norte-0",
+   "x": 384,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-norte-1",
+   "x": 448,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-norte-2",
+   "x": 512,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-leste-0",
+   "x": 576,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-leste-1",
+   "x": 640,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cinzento-leste-2",
+   "x": 704,
+   "y": 3392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-sul-0",
+   "x": 0,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-sul-1",
+   "x": 64,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-sul-2",
+   "x": 128,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-oeste-0",
+   "x": 192,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-oeste-1",
+   "x": 256,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-oeste-2",
+   "x": 320,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-norte-0",
+   "x": 384,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-norte-1",
+   "x": 448,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-norte-2",
+   "x": 512,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-leste-0",
+   "x": 576,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-leste-1",
+   "x": 640,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "elemental_fogo-leste-2",
+   "x": 704,
+   "y": 3456,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-sul-0",
+   "x": 0,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-sul-1",
+   "x": 64,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-sul-2",
+   "x": 128,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-oeste-0",
+   "x": 192,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-oeste-1",
+   "x": 256,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-oeste-2",
+   "x": 320,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-norte-0",
+   "x": 384,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-norte-1",
+   "x": 448,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-norte-2",
+   "x": 512,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-leste-0",
+   "x": 576,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-leste-1",
+   "x": 640,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "salamandra-leste-2",
+   "x": 704,
+   "y": 3520,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-sul-0",
+   "x": 0,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-sul-1",
+   "x": 64,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-sul-2",
+   "x": 128,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-oeste-0",
+   "x": 192,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-oeste-1",
+   "x": 256,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-oeste-2",
+   "x": 320,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-norte-0",
+   "x": 384,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-norte-1",
+   "x": 448,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-norte-2",
+   "x": 512,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-leste-0",
+   "x": 576,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-leste-1",
+   "x": 640,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao_jovem-leste-2",
+   "x": 704,
+   "y": 3584,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-sul-0",
+   "x": 0,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-sul-1",
+   "x": 64,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-sul-2",
+   "x": 128,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-oeste-0",
+   "x": 192,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-oeste-1",
+   "x": 256,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-oeste-2",
+   "x": 320,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-norte-0",
+   "x": 384,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-norte-1",
+   "x": 448,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-norte-2",
+   "x": 512,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-leste-0",
+   "x": 576,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-leste-1",
+   "x": 640,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "golem_cristal-leste-2",
+   "x": 704,
+   "y": 3648,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-sul-0",
+   "x": 0,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-sul-1",
+   "x": 64,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-sul-2",
+   "x": 128,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-oeste-0",
+   "x": 192,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-oeste-1",
+   "x": 256,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-oeste-2",
+   "x": 320,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-norte-0",
+   "x": 384,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-norte-1",
+   "x": 448,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-norte-2",
+   "x": 512,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-leste-0",
+   "x": 576,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-leste-1",
+   "x": 640,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "aranha_cristal-leste-2",
+   "x": 704,
+   "y": 3712,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-sul-0",
+   "x": 0,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-sul-1",
+   "x": 64,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-sul-2",
+   "x": 128,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-oeste-0",
+   "x": 192,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-oeste-1",
+   "x": 256,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-oeste-2",
+   "x": 320,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-norte-0",
+   "x": 384,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-norte-1",
+   "x": 448,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-norte-2",
+   "x": 512,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-leste-0",
+   "x": 576,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-leste-1",
+   "x": 640,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fada_sombria-leste-2",
+   "x": 704,
+   "y": 3776,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-sul-0",
+   "x": 0,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-sul-1",
+   "x": 64,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-sul-2",
+   "x": 128,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-oeste-0",
+   "x": 192,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-oeste-1",
+   "x": 256,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-oeste-2",
+   "x": 320,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-norte-0",
+   "x": 384,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-norte-1",
+   "x": 448,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-norte-2",
+   "x": 512,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-leste-0",
+   "x": 576,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-leste-1",
+   "x": 640,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lobo_lunar-leste-2",
+   "x": 704,
+   "y": 3840,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-sul-0",
+   "x": 0,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-sul-1",
+   "x": 64,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-sul-2",
+   "x": 128,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-oeste-0",
+   "x": 192,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-oeste-1",
+   "x": 256,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-oeste-2",
+   "x": 320,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-norte-0",
+   "x": 384,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-norte-1",
+   "x": 448,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-norte-2",
+   "x": 512,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-leste-0",
+   "x": 576,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-leste-1",
+   "x": 640,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ent_anciao-leste-2",
+   "x": 704,
+   "y": 3904,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-sul-0",
+   "x": 0,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-sul-1",
+   "x": 64,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-sul-2",
+   "x": 128,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-oeste-0",
+   "x": 192,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-oeste-1",
+   "x": 256,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-oeste-2",
+   "x": 320,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-norte-0",
+   "x": 384,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-norte-1",
+   "x": 448,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-norte-2",
+   "x": 512,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-leste-0",
+   "x": 576,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-leste-1",
+   "x": 640,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cavaleiro_caido-leste-2",
+   "x": 704,
+   "y": 3968,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-sul-0",
+   "x": 0,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-sul-1",
+   "x": 64,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-sul-2",
+   "x": 128,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-oeste-0",
+   "x": 192,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-oeste-1",
+   "x": 256,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-oeste-2",
+   "x": 320,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-norte-0",
+   "x": 384,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-norte-1",
+   "x": 448,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-norte-2",
+   "x": 512,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-leste-0",
+   "x": 576,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-leste-1",
+   "x": 640,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "dragao-leste-2",
+   "x": 704,
+   "y": 4032,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-sul-0",
+   "x": 0,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-sul-1",
+   "x": 64,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-sul-2",
+   "x": 128,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-oeste-0",
+   "x": 192,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-oeste-1",
+   "x": 256,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-oeste-2",
+   "x": 320,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-norte-0",
+   "x": 384,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-norte-1",
+   "x": 448,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-norte-2",
+   "x": 512,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-leste-0",
+   "x": 576,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-leste-1",
+   "x": 640,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "arauto-leste-2",
+   "x": 704,
+   "y": 4096,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-sul-0",
+   "x": 0,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-sul-1",
+   "x": 64,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-sul-2",
+   "x": 128,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-oeste-0",
+   "x": 192,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-oeste-1",
+   "x": 256,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-oeste-2",
+   "x": 320,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-norte-0",
+   "x": 384,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-norte-1",
+   "x": 448,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-norte-2",
+   "x": 512,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-leste-0",
+   "x": 576,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-leste-1",
+   "x": 640,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_grakk-leste-2",
+   "x": 704,
+   "y": 4160,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-sul-0",
+   "x": 0,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-sul-1",
+   "x": 64,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-sul-2",
+   "x": 128,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-oeste-0",
+   "x": 192,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-oeste-1",
+   "x": 256,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-oeste-2",
+   "x": 320,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-norte-0",
+   "x": 384,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-norte-1",
+   "x": 448,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-norte-2",
+   "x": 512,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-leste-0",
+   "x": 576,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-leste-1",
+   "x": 640,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_morvena-leste-2",
+   "x": 704,
+   "y": 4224,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-sul-0",
+   "x": 0,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-sul-1",
+   "x": 64,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-sul-2",
+   "x": 128,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-oeste-0",
+   "x": 192,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-oeste-1",
+   "x": 256,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-oeste-2",
+   "x": 320,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-norte-0",
+   "x": 384,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-norte-1",
+   "x": 448,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-norte-2",
+   "x": 512,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-leste-0",
+   "x": 576,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-leste-1",
+   "x": 640,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_akhet-leste-2",
+   "x": 704,
+   "y": 4288,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-sul-0",
+   "x": 0,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-sul-1",
+   "x": 64,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-sul-2",
+   "x": 128,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-oeste-0",
+   "x": 192,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-oeste-1",
+   "x": 256,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-oeste-2",
+   "x": 320,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-norte-0",
+   "x": 384,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-norte-1",
+   "x": 448,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-norte-2",
+   "x": 512,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-leste-0",
+   "x": 576,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-leste-1",
+   "x": 640,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_hjalmor-leste-2",
+   "x": 704,
+   "y": 4352,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-sul-0",
+   "x": 0,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-sul-1",
+   "x": 64,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-sul-2",
+   "x": 128,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-oeste-0",
+   "x": 192,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-oeste-1",
+   "x": 256,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-oeste-2",
+   "x": 320,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-norte-0",
+   "x": 384,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-norte-1",
+   "x": 448,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-norte-2",
+   "x": 512,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-leste-0",
+   "x": 576,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-leste-1",
+   "x": 640,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_ixquema-leste-2",
+   "x": 704,
+   "y": 4416,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-sul-0",
+   "x": 0,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-sul-1",
+   "x": 64,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-sul-2",
+   "x": 128,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-oeste-0",
+   "x": 192,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-oeste-1",
+   "x": 256,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-oeste-2",
+   "x": 320,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-norte-0",
+   "x": 384,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-norte-1",
+   "x": 448,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-norte-2",
+   "x": 512,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-leste-0",
+   "x": 576,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-leste-1",
+   "x": 640,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vorrak-leste-2",
+   "x": 704,
+   "y": 4480,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-sul-0",
+   "x": 0,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-sul-1",
+   "x": 64,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-sul-2",
+   "x": 128,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-oeste-0",
+   "x": 192,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-oeste-1",
+   "x": 256,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-oeste-2",
+   "x": 320,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-norte-0",
+   "x": 384,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-norte-1",
+   "x": 448,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-norte-2",
+   "x": 512,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-leste-0",
+   "x": 576,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-leste-1",
+   "x": 640,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_selenyth-leste-2",
+   "x": 704,
+   "y": 4544,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-sul-0",
+   "x": 0,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-sul-1",
+   "x": 64,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-sul-2",
+   "x": 128,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-oeste-0",
+   "x": 192,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-oeste-1",
+   "x": 256,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-oeste-2",
+   "x": 320,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-norte-0",
+   "x": 384,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-norte-1",
+   "x": 448,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-norte-2",
+   "x": 512,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-leste-0",
+   "x": 576,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-leste-1",
+   "x": 640,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_velthar-leste-2",
+   "x": 704,
+   "y": 4608,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-sul-0",
+   "x": 0,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-sul-1",
+   "x": 64,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-sul-2",
+   "x": 128,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-oeste-0",
+   "x": 192,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-oeste-1",
+   "x": 256,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-oeste-2",
+   "x": 320,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-norte-0",
+   "x": 384,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-norte-1",
+   "x": 448,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-norte-2",
+   "x": 512,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-leste-0",
+   "x": 576,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-leste-1",
+   "x": 640,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_vigia-leste-2",
+   "x": 704,
+   "y": 4672,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-sul-0",
+   "x": 0,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-sul-1",
+   "x": 64,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-sul-2",
+   "x": 128,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-oeste-0",
+   "x": 192,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-oeste-1",
+   "x": 256,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-oeste-2",
+   "x": 320,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-norte-0",
+   "x": 384,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-norte-1",
+   "x": 448,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-norte-2",
+   "x": 512,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-leste-0",
+   "x": 576,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-leste-1",
+   "x": 640,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boss_nhalzur-leste-2",
+   "x": 704,
+   "y": 4736,
+   "w": 64,
+   "h": 64
+  }
+ ],
+ "chao": [
+  {
+   "nome": "grass",
+   "x": 0,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "dirt",
+   "x": 32,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "road",
+   "x": 64,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "sand",
+   "x": 96,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "water",
+   "x": 128,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "wood",
+   "x": 160,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "stone",
+   "x": 192,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "marble",
+   "x": 224,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "snow",
+   "x": 0,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "ice",
+   "x": 32,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "swamp",
+   "x": 64,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "cave",
+   "x": 96,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "lava",
+   "x": 128,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "ash",
+   "x": 160,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "crystal",
+   "x": 192,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "jungle",
+   "x": 224,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "mud",
+   "x": 0,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "darkstone",
+   "x": 32,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "moon",
+   "x": 64,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "deepwater",
+   "x": 96,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "sandstone",
+   "x": 128,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "void",
+   "x": 160,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  }
+ ],
+ "objetos": [
+  {
+   "nome": "tree",
+   "x": 0,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pine",
+   "x": 64,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "palm",
+   "x": 128,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "deadtree",
+   "x": 192,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bush",
+   "x": 256,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "rock",
+   "x": 320,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boulder",
+   "x": 384,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "cactus",
+   "x": 448,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crystal",
+   "x": 512,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "mushroom",
+   "x": 576,
+   "y": 0,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "flowers",
+   "x": 0,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tuft",
+   "x": 64,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "stalagmite",
+   "x": 128,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bones",
+   "x": 192,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "torch",
+   "x": 256,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "fountain",
+   "x": 320,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "barrel",
+   "x": 384,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "crate",
+   "x": 448,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "table",
+   "x": 512,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "chest",
+   "x": 576,
+   "y": 64,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "statue",
+   "x": 0,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "column",
+   "x": 64,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tomb",
+   "x": 128,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "coral",
+   "x": 192,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "reed",
+   "x": 256,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "icicle",
+   "x": 320,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "altar",
+   "x": 384,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sign",
+   "x": 448,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "depot",
+   "x": 512,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bookshelf",
+   "x": 576,
+   "y": 128,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "brazier",
+   "x": 0,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "web",
+   "x": 64,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_stone",
+   "x": 128,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_wood",
+   "x": 192,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_cave",
+   "x": 256,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_ice",
+   "x": 320,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_brick",
+   "x": 384,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_sand",
+   "x": 448,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_obsidian",
+   "x": 512,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_hedge",
+   "x": 576,
+   "y": 192,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_ruin",
+   "x": 0,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_crystal",
+   "x": 64,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "w_jungle",
+   "x": 128,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "door",
+   "x": 192,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "stairs_down",
+   "x": 256,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "stairs_up",
+   "x": 320,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "ladder",
+   "x": 384,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "portal",
+   "x": 448,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "boat",
+   "x": 512,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "pathway",
+   "x": 576,
+   "y": 256,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "hole",
+   "x": 0,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "sealed_portal",
+   "x": 64,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lamp",
+   "x": 128,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "bed",
+   "x": 192,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "anvil",
+   "x": 256,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "skullpile",
+   "x": 320,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "banner",
+   "x": 384,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "tent",
+   "x": 448,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "moonflower",
+   "x": 512,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "nome": "lavarock",
+   "x": 576,
+   "y": 320,
+   "w": 64,
+   "h": 64
+  }
+ ],
+ "itens": [
+  {
+   "nome": "faca",
+   "x": 0,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "espada_curta",
+   "x": 32,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "machado_mao",
+   "x": 64,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "maca",
+   "x": 96,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "espada_cinza",
+   "x": 128,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "machado_runico",
+   "x": 160,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "martelo_jarl",
+   "x": 192,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "lamina_eclipse",
+   "x": 224,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "arco",
+   "x": 256,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "besta",
+   "x": 288,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "arco_lunar",
+   "x": 320,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "lanca",
+   "x": 352,
+   "y": 0,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "flecha",
+   "x": 0,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "flecha_flamejante",
+   "x": 32,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "varinha_brasa",
+   "x": 64,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "varinha_raio",
+   "x": 96,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "cetro_gelo",
+   "x": 128,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "cetro_raiz",
+   "x": 160,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "escudo_madeira",
+   "x": 192,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "escudo_ferro",
+   "x": 224,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "escudo_glacial",
+   "x": 256,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "elmo_couro",
+   "x": 288,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "elmo_ferro",
+   "x": 320,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "chapeu_mago",
+   "x": 352,
+   "y": 32,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "armadura_couro",
+   "x": 0,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "cota_malha",
+   "x": 32,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "manto_cinza",
+   "x": 64,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "armadura_placas",
+   "x": 96,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "armadura_draconica",
+   "x": 128,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "calca_couro",
+   "x": 160,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "calca_malha",
+   "x": 192,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "botas_couro",
+   "x": 224,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "botas_vento",
+   "x": 256,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "anel_vigor",
+   "x": 288,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "anel_mana",
+   "x": 320,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "amuleto_brasa",
+   "x": 352,
+   "y": 64,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "amuleto_lua",
+   "x": 0,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "espada_longa",
+   "x": 32,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "machado_guerra",
+   "x": 64,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "maca_estrela",
+   "x": 96,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "escudo_torre",
+   "x": 128,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "elmo_guerreiro",
+   "x": 160,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "arco_longo",
+   "x": 192,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "arco_composto",
+   "x": 224,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "flecha_perfurante",
+   "x": 256,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "capuz_cacador",
+   "x": 288,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "gibao_rastreador",
+   "x": 320,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "botas_rastreador",
+   "x": 352,
+   "y": 96,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "varinha_fagulha",
+   "x": 0,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "varinha_rubra",
+   "x": 32,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "chapeu_arcano",
+   "x": 64,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "manto_arcano",
+   "x": 96,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "cetro_orvalho",
+   "x": 128,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "cetro_glacial",
+   "x": 160,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "tiara_aurora",
+   "x": 192,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "tunica_ritual",
+   "x": 224,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "anel_forca",
+   "x": 256,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "anel_vento",
+   "x": 288,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "amuleto_guarda",
+   "x": 320,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "mochila",
+   "x": 352,
+   "y": 128,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pocao_vida",
+   "x": 0,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pocao_vida_forte",
+   "x": 32,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pocao_mana",
+   "x": 64,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pocao_mana_forte",
+   "x": 96,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pergaminho_caca",
+   "x": 128,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pergaminho_mestre",
+   "x": 160,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pao",
+   "x": 192,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "carne",
+   "x": 224,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "pele_lobo",
+   "x": 256,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "presa",
+   "x": 288,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "seda_aranha",
+   "x": 320,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "minerio",
+   "x": 352,
+   "y": 160,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "escama",
+   "x": 0,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "osso",
+   "x": 32,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "cristal_gelo",
+   "x": 64,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "rubi",
+   "x": 96,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "esmeralda",
+   "x": 128,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "ametista",
+   "x": 160,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "essencia",
+   "x": 192,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "frag_ferro",
+   "x": 224,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "frag_lodo",
+   "x": 256,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "frag_sal",
+   "x": 288,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "frag_gelo",
+   "x": 320,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "frag_selva",
+   "x": 352,
+   "y": 192,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "frag_chama",
+   "x": 0,
+   "y": 224,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "frag_lua",
+   "x": 32,
+   "y": 224,
+   "w": 32,
+   "h": 32
+  },
+  {
+   "nome": "coroa_cinza",
+   "x": 64,
+   "y": 224,
+   "w": 32,
+   "h": 32
+  }
+ ]
+}

@@ -77,7 +77,7 @@ function bfs(m, sx, sy) {
   return dist;
 }
 function randomWalkable(m, r, test, tries = 3000) { for (let t = 0; t < tries; t++) { const x = 2 + Math.floor(r() * (m.w - 4)), y = 2 + Math.floor(r() * (m.h - 4)); if (m.walkable(x, y) && !m.o(x, y) && (!test || test(x, y))) return [x, y]; } return null; }
-const exitObj = (side) => { if (side.startsWith('boat')) return 'boat'; if (side.startsWith('portal')) return 'portal'; if (side === 'sealed') return 'sealed_portal'; if (side === 'down') return 'stairs_down'; if (side === 'up') return 'stairs_up'; return 'pathway'; };
+const exitObj = (side) => { if (side.startsWith('boat')) return 'boat'; if (side.startsWith('portal')) return 'portal'; if (side === 'sealed') return 'sealed_portal'; if (side.startsWith('down')) return 'stairs_down'; if (side === 'up') return 'stairs_up'; return 'pathway'; };
 const EDGE = { n: 1, s: 1, e: 1, w: 1 };
 
 function placeEdgeExit(m, r, side, extra) {
