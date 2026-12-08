@@ -363,8 +363,9 @@ class World {
     }
     const red = this.skullOf(p) === 2; const blessed = p.blessed && !red;
     const lossPct = p.level < 8 ? 0.03 : blessed ? 0.05 : 0.1;
-    const lost = Math.floor(p.exp * lossPct); p.exp -= lost; let lvDown = false;
-    while (p.level > 1 && p.exp < RV.expForLevel(p.level)) { p.level--; lvDown = true; }
+    // a morte nunca tira nível: perde-se só parte do progresso dentro do nível atual
+    const floorXp = RV.expForLevel(p.level), span = Math.max(1, RV.expForLevel(p.level + 1) - floorXp);
+    const lost = Math.max(0, Math.min(p.exp - floorXp, Math.floor(span * lossPct))); p.exp -= lost; const lvDown = false;
     // itens
     const dropped = [];
     if (red) { for (const s in p.eq) { dropped.push(p.eq[s]); } p.eq = {}; dropped.push(...p.bp); p.bp = []; }

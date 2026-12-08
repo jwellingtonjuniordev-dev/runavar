@@ -199,8 +199,8 @@ Regras:
 | Atacar um inocente | Marca Branca por 3 minutos; a vítima pode revidar; 60 s sem poder entrar em zona de proteção nem sair do jogo |
 | 3 mortes injustas em 24 h | Marca Rubra por 30 minutos; qualquer um pode atacar; ao morrer perde todos os itens e o ouro |
 | Dano entre jogadores | 60% do normal |
-| Morte comum | Perde 10% da experiência (3% abaixo do nível 8) e pode perder itens |
-| Bênção (Teodric, 2000 moedas) | Na próxima morte: sem perda de itens e só 5% da experiência |
+| Morte comum | Perde 10% da experiência do nível atual (3% abaixo do nível 8), **nunca cai de nível**, e pode perder itens |
+| Bênção (Teodric, 2000 moedas) | Na próxima morte: sem perda de itens e só 5% da experiência do nível atual |
 | Arena dos Marcados | Sem marcas e sem perdas |
 | Ruínas de Aldrath | Matar não dá marca, mas morrer custa normalmente |
 

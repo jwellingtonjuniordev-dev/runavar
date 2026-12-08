@@ -56,6 +56,6 @@ Abra https://runavar.com/jogar no navegador do celular. Use o direcional para an
 Botão **Tela** (no celular: Menu → Tela): escolha quanto do mapa ver, a qualidade dos desenhos, o tamanho do chat, recolha o painel lateral ou entre em tela cheia. No modo Automático o jogo usa o melhor para o tamanho da sua tela.
 
 ## Dúvidas comuns
-- **Morri, e agora?** Você volta no templo. Sem a bênção (NPC, palavra `abençoar`) perde um pouco de experiência e alguns itens.
+- **Morri, e agora?** Você volta no templo. Sem a bênção (NPC, palavra `abençoar`) perde um pouco do progresso do nível atual (nunca o nível) e pode perder alguns itens.
 - **Mochila cheia?** Venda o saque para os mercadores (`trocar`) ou guarde no depósito da cidade.
 - **Lento para andar?** Pântano e lama são mais lentos; estradas e pisos de pedra são os mais rápidos.

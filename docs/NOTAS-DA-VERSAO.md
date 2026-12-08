@@ -13,6 +13,10 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.11.1**
+
+- A morte nunca tira nível: a perda de experiência (10%, 5% com bênção, 3% abaixo do nível 8) agora é calculada sobre o nível atual e para no começo dele.
+
 **Novidades da 1.11**
 
 - Ao subir de nível nenhuma janela abre: com a distribuição automática ligada, os pontos são aplicados em silêncio (aparece só o aviso de nível).

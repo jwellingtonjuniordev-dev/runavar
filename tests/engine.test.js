@@ -90,9 +90,12 @@ test('mortes injustas: 3 em 24h dão Marca Rubra; morte com Marca Rubra perde tu
 test('morte normal, abençoada e na arena', () => {
   const w = world(); const k = player(w, 'Matador', { level: 50 }); k.secure = false;
   const v = player(w, 'Morto', { level: 30 }); clearMonsters(w, RV.MAP_INDEX.vale_ventos); pair(w, k, v, 'vale_ventos');
-  const xp = v.exp; w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.equal(v.exp, xp - Math.floor(xp * 0.1), 'perde 10%');
+  // quem morre nunca cai de nível; perde parte do progresso dentro do nível
+  const span = (lv) => RV.expForLevel(lv + 1) - RV.expForLevel(lv);
+  v.exp = RV.expForLevel(30) + Math.floor(span(30) * 0.5); const xp = v.exp; w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.equal(v.level, 30); assert.equal(v.exp, xp - Math.floor(span(30) * 0.1), 'perde 10% do nível');
+  const z = player(w, 'Recem', { level: 30 }); z.exp = RV.expForLevel(30) + 5; pair(w, k, z, 'vale_ventos'); w.damage(k, z, 99999, 'phys', { pierce: 1 }); assert.equal(z.level, 30, 'não cai de nível'); assert.equal(z.exp, RV.expForLevel(30));
   const b = player(w, 'Abencoado', { level: 30 }); b.blessed = true; pair(w, k, b, 'vale_ventos'); const bxp = b.exp, nItems = Object.keys(b.eq).length + b.bp.length;
-  w.damage(k, b, 99999, 'phys', { pierce: 1 }); assert.equal(b.exp, bxp - Math.floor(bxp * 0.05)); assert.equal(Object.keys(b.eq).length + b.bp.length, nItems); assert.equal(b.blessed, false, 'bênção consumida');
+  w.damage(k, b, 99999, 'phys', { pierce: 1 }); assert.equal(b.level, 30); assert.equal(b.exp, Math.max(RV.expForLevel(30), bxp - Math.floor(span(30) * 0.05))); assert.equal(Object.keys(b.eq).length + b.bp.length, nItems); assert.equal(b.blessed, false, 'bênção consumida');
   k.whiteUntil = 0; k.redUntil = 0; const ar = player(w, 'Duelista', { level: 30 }); pair(w, k, ar, 'arena_marcados'); const axp = ar.exp;
   w.damage(k, ar, 99999, 'phys', { pierce: 1 }); assert.equal(ar.exp, axp); assert.equal(ar.map, RV.MAP_INDEX.arena_marcados); assert.equal(ar.hp, ar.maxHp); assert.equal(w.skullOf(k), 0);
 });
