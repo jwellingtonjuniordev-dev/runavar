@@ -6,12 +6,12 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.13.0';
+RV.VERSION = '1.14.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
   guardiao:  { name: 'Guardião',  desc: 'Muralha viva. Espadas, machados e escudos; muita vida, pouca mana.',
-               hpLv: 15, mpLv: 5,  meleeMul: 1.1, distMul: 2.0, magicMul: 3.0, regenHp: 3, regenMp: 1, head: 'helm' },
+               hpLv: 15, mpLv: 5,  meleeMul: 1.1, distMul: 2.0, magicMul: 3.0, regenHp: 8, regenMp: 1, head: 'helm', areaMana: 0.5, melee: 1 },
   batedor:   { name: 'Batedor',   desc: 'Caçador das fronteiras. Arcos, lanças e magias sagradas.',
                hpLv: 10, mpLv: 15, meleeMul: 1.2, distMul: 1.1, magicMul: 1.4, regenHp: 2, regenMp: 2, head: 'hood' },
   arcanista: { name: 'Arcanista', desc: 'Domador da chama e do raio. Varinhas e magias de destruição.',
@@ -21,6 +21,8 @@ RV.VOCATIONS = {
 };
 
 // fórmula de experiência no estilo clássico
+// mana de uma magia para a vocação: heróis corpo a corpo gastam menos nas magias de área
+RV.spellMana = (voc, sp) => { const v = RV.VOCATIONS[voc]; return Math.ceil(sp.mana * (v && v.areaMana && ['aoe', 'wave', 'ball'].includes(sp.kind) ? v.areaMana : 1)); };
 RV.expForLevel = (L) => Math.floor((50 / 3) * (L * L * L - 6 * L * L + 17 * L - 12));
 
 // ---------------------------------------------------------------- CHÃOS / OBJETOS
@@ -129,6 +131,29 @@ RV.ITEMS = {
   anel_mana:       I({ name: 'Anel da Mente', slot: 'ring', mpRegen: 4, spr: { k: 'ring', c: '#d0a030', c2: '#3060e0' }, buy: 1500, sell: 300 }),
   amuleto_brasa:   I({ name: 'Amuleto da Brasa', slot: 'neck', arm: 1, resist: { fire: 0.2 }, spr: { k: 'amulet', c: '#c09030', c2: '#ff6020' }, buy: 2000, sell: 400 }),
   amuleto_lua:     I({ name: 'Amuleto Lunar', slot: 'neck', arm: 2, mlv: 2, spr: { k: 'amulet', c: '#c0c0d0', c2: '#a0d8ff' }, sell: 4000 }),
+  // novidades da 1.14: equipamentos para cada vocação
+  espada_longa:    I({ name: 'Espada Longa', slot: 'rhand', wk: 'melee', atk: 18, lvl: 8, spr: { k: 'sword', c: '#d0d0d8', c2: '#5a3a20', s: 1.05 }, buy: 700, sell: 170 }),
+  machado_guerra:  I({ name: 'Machado de Guerra', slot: 'rhand', wk: 'melee', atk: 21, lvl: 14, spr: { k: 'axe', c: '#b8b8c0', c2: '#4a3020', s: 1.1 }, buy: 1300, sell: 320 }),
+  maca_estrela:    I({ name: 'Maça Estrelada', slot: 'rhand', wk: 'melee', atk: 28, lvl: 28, spr: { k: 'club', c: '#9aa0b0', c2: '#e0c040', s: 1.1 }, buy: 5200, sell: 1300 }),
+  escudo_torre:    I({ name: 'Escudo Torre', slot: 'lhand', def: 26, lvl: 20, spr: { k: 'shield', c: '#7a7a84', c2: '#c0a030' }, buy: 3200, sell: 800 }),
+  elmo_guerreiro:  I({ name: 'Elmo do Guerreiro', slot: 'head', arm: 6, lvl: 20, spr: { k: 'helmet', c: '#c0c0c8', c2: '#c03030' }, buy: 2600, sell: 650 }),
+  arco_longo:      I({ name: 'Arco Longo', slot: 'rhand', wk: 'dist', atk: 6, range: 7, ammo: 'flecha', lvl: 10, spr: { k: 'bow', c: '#6a4a24', c2: '#f0e8d0', s: 1.1 }, buy: 800, sell: 200 }),
+  arco_composto:   I({ name: 'Arco Composto', slot: 'rhand', wk: 'dist', atk: 11, range: 7, ammo: 'flecha', lvl: 30, spr: { k: 'bow', c: '#3a2a1a', c2: '#e0c040', s: 1.1 }, buy: 6500, sell: 1600 }),
+  flecha_perfurante: I({ name: 'Flecha Perfurante', slot: 'ammo', stack: 1, atk: 24, lvl: 12, spr: { k: 'arrow', c: '#5a4a3a', c2: '#e0e0f0' }, buy: 5 }),
+  capuz_cacador:   I({ name: 'Capuz do Caçador', slot: 'head', arm: 3, lvl: 10, spr: { k: 'helmet', c: '#3a6a2a', c2: '#2a4a1a' }, buy: 900, sell: 220 }),
+  gibao_rastreador:I({ name: 'Gibão do Rastreador', slot: 'body', arm: 6, lvl: 15, speed: 10, spr: { k: 'armor', c: '#4a6a2a', c2: '#8a6a3a' }, buy: 2400, sell: 600 }),
+  botas_rastreador:I({ name: 'Botas do Rastreador', slot: 'feet', arm: 2, speed: 15, lvl: 12, spr: { k: 'boots', c: '#4a5a2a', c2: '#2a3a1a' }, buy: 1600, sell: 400 }),
+  varinha_fagulha: I({ name: 'Varinha das Fagulhas', slot: 'rhand', wk: 'wand', voc: ['arcanista'], dmg: [15, 30], mana: 3, range: 5, el: 'fire', lvl: 10, spr: { k: 'wand', c: '#8a3a1a', c2: '#ffb040' }, buy: 1600, sell: 400 }),
+  varinha_rubra:   I({ name: 'Varinha Rubra', slot: 'rhand', wk: 'wand', voc: ['arcanista'], dmg: [38, 62], mana: 8, range: 5, el: 'energy', lvl: 30, spr: { k: 'wand', c: '#5a1a2a', c2: '#ff4060' }, buy: 11000, sell: 2600 }),
+  chapeu_arcano:   I({ name: 'Chapéu Arcano', slot: 'head', arm: 2, mlv: 2, lvl: 20, spr: { k: 'hat', c: '#7a1a1a', c2: '#ffb040' }, buy: 3500, sell: 800 }),
+  manto_arcano:    I({ name: 'Manto Arcano', slot: 'body', arm: 6, mlv: 2, lvl: 25, spr: { k: 'robe', c: '#6a1a2a', c2: '#ffcc40' }, buy: 6000, sell: 1400 }),
+  cetro_orvalho:   I({ name: 'Cetro do Orvalho', slot: 'rhand', wk: 'wand', voc: ['ritualista'], dmg: [15, 30], mana: 3, range: 5, el: 'ice', lvl: 10, spr: { k: 'rod', c: '#3a5a7a', c2: '#c0f0ff' }, buy: 1600, sell: 400 }),
+  cetro_glacial:   I({ name: 'Cetro Glacial', slot: 'rhand', wk: 'wand', voc: ['ritualista'], dmg: [38, 62], mana: 8, range: 5, el: 'ice', lvl: 30, spr: { k: 'rod', c: '#a0d8f0', c2: '#ffffff' }, buy: 11000, sell: 2600 }),
+  tiara_aurora:    I({ name: 'Tiara da Aurora', slot: 'head', arm: 2, mlv: 2, hpRegen: 2, lvl: 20, spr: { k: 'crown', c: '#e0e0f0', c2: '#80e0a0' }, buy: 3500, sell: 800 }),
+  tunica_ritual:   I({ name: 'Túnica Ritual', slot: 'body', arm: 6, mlv: 2, mpRegen: 2, lvl: 25, spr: { k: 'robe', c: '#2a5a7a', c2: '#a0f0ff' }, buy: 6000, sell: 1400 }),
+  anel_forca:      I({ name: 'Anel da Força', slot: 'ring', voc: ['guardiao'], hpRegen: 3, arm: 1, lvl: 10, spr: { k: 'ring', c: '#a0a0a8', c2: '#c03030' }, buy: 2200, sell: 450 }),
+  anel_vento:      I({ name: 'Anel do Vento', slot: 'ring', speed: 15, lvl: 15, spr: { k: 'ring', c: '#c0c0d0', c2: '#80e0ff' }, buy: 3000, sell: 600 }),
+  amuleto_guarda:  I({ name: 'Amuleto da Guarda', slot: 'neck', arm: 3, lvl: 15, spr: { k: 'amulet', c: '#8a8a90', c2: '#3060c0' }, buy: 2800, sell: 600 }),
   mochila:         I({ name: 'Mochila', slot: 'back', spr: { k: 'backpack', c: '#8a6a3a', c2: '#5a4020' }, buy: 20 }),
   // consumíveis
   pocao_vida:      I({ name: 'Poção de Vida', stack: 1, use: 'heal', val: [70, 110], spr: { k: 'potion', c: '#d02020' }, buy: 45, sell: 0 }),
@@ -161,14 +186,23 @@ RV.ITEMS = {
   frag_lua:        I({ name: 'Fragmento da Lua', quest: 1, spr: { k: 'fragment', c: '#c0d8ff' } }),
   coroa_cinza:     I({ name: 'Coroa de Cinza Restaurada', slot: 'head', arm: 6, mlv: 3, spr: { k: 'crown', c: '#8a8a8a', c2: '#ff8a30' } }),
 };
+// a quem cada equipamento serve (armas por vocação, armaduras pesadas para guerreiros e caçadores, mantos para magos)
+{ const G = ['guardiao'], B = ['batedor'], GB = ['guardiao', 'batedor'], M2 = ['arcanista', 'ritualista'];
+  for (const [k, it] of Object.entries(RV.ITEMS)) { if (it.voc || !it.slot) continue;
+    if (it.wk === 'melee') it.voc = G; else if (it.wk === 'dist' || it.slot === 'ammo') it.voc = B; else if (it.slot === 'lhand') it.voc = G;
+    else if (['elmo_ferro', 'cota_malha', 'calca_malha', 'armadura_placas', 'armadura_draconica', 'elmo_guerreiro'].includes(k)) it.voc = G.concat(B);
+    else if (['capuz_cacador', 'gibao_rastreador', 'botas_rastreador'].includes(k)) it.voc = B;
+    else if (['chapeu_mago', 'manto_cinza', 'amuleto_lua'].includes(k)) it.voc = M2; else if (['chapeu_arcano', 'manto_arcano'].includes(k)) it.voc = ['arcanista']; else if (['tiara_aurora', 'tunica_ritual'].includes(k)) it.voc = ['ritualista']; } }
+RV.canUse = (voc, k) => { const it = RV.ITEMS[k]; return !it || !it.voc || it.voc.includes(voc); };
 RV.FRAGMENTS = ['frag_ferro', 'frag_lodo', 'frag_sal', 'frag_gelo', 'frag_selva', 'frag_chama', 'frag_lua'];
 
 // ---------------------------------------------------------------- MAGIAS (palavras em "cinzálico")
 // kind: heal | strike | wave | aoe | ball | haste | light | healarea
 RV.SPELLS = {
-  'sana':        { name: 'Cura Leve', kind: 'heal', lvl: 1, mana: 20, cd: 1000, f: [1.4, 8, 1.8, 15], voc: null },
+  'sana':        { name: 'Cura Leve', kind: 'heal', lvl: 1, mana: 20, cd: 1000, f: [1.4, 8, 1.8, 15], voc: ['ritualista'] },
   'lux':         { name: 'Luz da Brasa', kind: 'light', lvl: 1, mana: 20, cd: 2000, voc: null },
-  'sana vel':    { name: 'Cura Intensa', kind: 'heal', lvl: 11, mana: 70, cd: 1000, f: [3.2, 20, 5.4, 40], voc: ['batedor', 'arcanista', 'ritualista'] },
+  'sana vel':    { name: 'Cura Intensa', kind: 'heal', lvl: 11, mana: 70, cd: 1000, f: [3.2, 20, 5.4, 40], voc: ['ritualista'] },
+  'sana grex':   { name: 'Cura do Grupo', kind: 'healparty', lvl: 12, mana: 120, cd: 3000, r: 8, f: [2.6, 16, 4.2, 30], voc: ['ritualista'] },
   'sana kor':    { name: 'Cura Ritual', kind: 'heal', lvl: 20, mana: 160, cd: 1000, f: [7, 60, 10, 90], voc: ['ritualista'] },
   'sana orbis':  { name: 'Cura em Círculo', kind: 'healarea', lvl: 28, mana: 200, cd: 2000, r: 3, f: [4, 40, 6, 60], voc: ['ritualista'] },
   'vento ash':   { name: 'Passo do Vento', kind: 'haste', lvl: 14, mana: 60, cd: 2000, voc: null },
@@ -180,7 +214,6 @@ RV.SPELLS = {
   'cinis vor':   { name: 'Explosão de Cinza', kind: 'aoe', el: 'fire', lvl: 35, mana: 600, cd: 8000, r: 4, f: [4, 30, 7, 50], voc: ['arcanista'] },
   'kor ash':     { name: 'Golpe Brutal', kind: 'strike', el: 'phys', lvl: 10, mana: 30, cd: 2000, range: 1, melee: 1, f: [0.6, 15, 1.2, 25], voc: ['guardiao'] },
   'kor vor':     { name: 'Redemoinho de Aço', kind: 'aoe', el: 'phys', lvl: 8, mana: 60, cd: 3000, r: 1, melee: 1, f: [0.7, 15, 1.4, 30], voc: ['guardiao'] },
-  'kor sana':    { name: 'Fôlego do Guardião', kind: 'heal', lvl: 8, mana: 40, cd: 1000, f: [1.2, 20, 1.8, 35], voc: ['guardiao'] },
   'sagitta':     { name: 'Flecha Etérea', kind: 'strike', el: 'holy', lvl: 10, mana: 30, cd: 2000, range: 6, dist: 1, f: [0.8, 10, 1.6, 20], voc: ['batedor'] },
   'kor orbis':   { name: 'Furacão de Lâminas', kind: 'aoe', el: 'phys', lvl: 25, mana: 150, cd: 5000, r: 2, melee: 1, f: [1.0, 25, 2.0, 45], voc: ['guardiao'] },
   'terra kor':   { name: 'Abalo Sísmico', kind: 'wave', el: 'earth', lvl: 18, mana: 90, cd: 4000, melee: 1, f: [0.9, 18, 1.6, 34], voc: ['guardiao'] },
@@ -190,6 +223,11 @@ RV.SPELLS = {
   'fulgor vor':  { name: 'Tempestade Rubra', kind: 'aoe', el: 'energy', lvl: 26, mana: 220, cd: 5000, r: 3, f: [2.0, 18, 3.4, 34], voc: ['arcanista'] },
   'terra orbis': { name: 'Espinhos da Terra', kind: 'ball', el: 'earth', lvl: 16, mana: 90, cd: 3000, range: 5, r: 2, f: [1.3, 10, 2.2, 20], voc: ['ritualista'] },
   'gelu orbis':  { name: 'Nevasca', kind: 'aoe', el: 'ice', lvl: 30, mana: 300, cd: 6000, r: 4, f: [2.6, 22, 4.4, 40], voc: ['ritualista'] },
+  // controle de grupo e lentidão (arcanistas e batedores)
+  'fulgor tardus':   { name: 'Correntes Arcanas', kind: 'ball', el: 'energy', lvl: 9, mana: 50, cd: 8000, range: 5, r: 2, slow: 6000, f: [0.6, 4, 1.0, 8], voc: ['arcanista'] },
+  'fulgor nexus':    { name: 'Prisão de Raios', kind: 'ball', el: 'energy', lvl: 14, mana: 100, cd: 14000, range: 5, r: 2, stun: 2500, f: [0.8, 6, 1.3, 12], voc: ['arcanista'] },
+  'sagitta tardus':  { name: 'Flecha Gélida', kind: 'ball', el: 'ice', lvl: 9, mana: 40, cd: 8000, range: 6, r: 1, dist: 1, slow: 6000, f: [0.6, 8, 1.1, 15], voc: ['batedor'] },
+  'sagitta laqueus': { name: 'Flecha de Rede', kind: 'ball', el: 'phys', lvl: 14, mana: 80, cd: 14000, range: 6, r: 2, dist: 1, stun: 2500, f: [0.5, 6, 0.9, 12], voc: ['batedor'] },
   'sagitta vor': { name: 'Chuva de Flechas', kind: 'ball', el: 'phys', lvl: 10, mana: 90, cd: 4000, range: 6, r: 2, dist: 1, f: [0.8, 15, 1.5, 30], voc: ['batedor'] },
 };
 
@@ -289,17 +327,17 @@ RV.NPCS = {
     },
     quest: 'main', bless: 2000 },
   mirela: { name: 'Mirela, a Mercadora', look: { skin: '#e8c0a0', hk: 'hair', head: '#a03a1a', body: '#2a7a4a', legs: '#5a3a1a', feet: '#3a2a1a' },
-    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pao', 'pergaminho_caca', 'mochila', 'anel_vigor', 'anel_mana'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
+    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pao', 'pergaminho_caca', 'mochila', 'anel_vigor', 'anel_mana', 'anel_vento', 'amuleto_guarda', 'amuleto_brasa'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
   borin: { name: 'Borin, o Ferreiro', look: { skin: '#d8a070', hk: 'hair', head: '#5a3010', body: '#4a4a4a', legs: '#3a2a1a', feet: '#2a1a10', beard: 1 },
-    greet: 'Hmpf. Armas e armaduras. Diga {trocar}.', shop: { buy: ['faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'flecha'], sell: ['faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'espada_cinza', 'machado_runico', 'armadura_placas', 'escudo_glacial', 'besta', 'martelo_jarl', 'armadura_draconica', 'arco_lunar', 'lamina_eclipse'] } },
+    greet: 'Hmpf. Armas e armaduras. Diga {trocar}.', shop: { buy: ['faca', 'espada_curta', 'machado_mao', 'maca', 'espada_longa', 'machado_guerra', 'maca_estrela', 'espada_cinza', 'escudo_madeira', 'escudo_ferro', 'escudo_torre', 'elmo_couro', 'elmo_ferro', 'elmo_guerreiro', 'armadura_couro', 'cota_malha', 'armadura_placas', 'calca_couro', 'calca_malha', 'botas_couro', 'anel_forca', 'arco', 'arco_longo', 'besta', 'lanca', 'flecha', 'flecha_perfurante', 'capuz_cacador'], sell: ['espada_longa', 'machado_guerra', 'maca_estrela', 'escudo_torre', 'elmo_guerreiro', 'anel_forca', 'arco_longo', 'arco_composto', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador', 'amuleto_guarda', 'anel_vento', 'faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'espada_cinza', 'machado_runico', 'armadura_placas', 'escudo_glacial', 'besta', 'martelo_jarl', 'armadura_draconica', 'arco_lunar', 'lamina_eclipse'] } },
   yara: { name: 'Yara das Runas', look: { skin: '#c89060', hk: 'wizard', head: '#3a2a6a', body: '#4a3a8a', legs: '#2a1a4a', feet: '#1a1a2a' },
-    greet: 'O véu vibra com sua chegada, {name}. Varinhas e cetros: diga {trocar}. Quer saber de {magias}? Posso também {redistribuir} seus pontos de atributo.', shop: { buy: ['varinha_brasa', 'cetro_gelo', 'varinha_raio', 'cetro_raiz', 'chapeu_mago', 'manto_cinza', 'pocao_mana', 'pocao_mana_forte', 'amuleto_brasa'], sell: ['varinha_brasa', 'cetro_gelo', 'varinha_raio', 'cetro_raiz', 'chapeu_mago', 'manto_cinza', 'amuleto_lua', 'amuleto_brasa'] },
-    keys: { magias: 'Palavras de poder em cinzálico. Todos conhecem {sana} (cura) e {lux} (luz). Guardiões: kor ash, kor vor, kor sana. Batedores: sagitta, sagitta vor. Arcanistas: ignis, fulgor, ignis vor, cinis vor. Ritualistas: gelu, gelu vor, sana kor, sana orbis. Abra o grimório (botão Magias) para ver níveis.' } },
+    greet: 'O véu vibra com sua chegada, {name}. Varinhas e cetros: diga {trocar}. Quer saber de {magias}? Posso também {redistribuir} seus pontos de atributo.', shop: { buy: ['varinha_brasa', 'varinha_fagulha', 'varinha_raio', 'varinha_rubra', 'cetro_gelo', 'cetro_orvalho', 'cetro_raiz', 'cetro_glacial', 'chapeu_mago', 'chapeu_arcano', 'tiara_aurora', 'manto_cinza', 'manto_arcano', 'tunica_ritual', 'anel_mana', 'pocao_mana', 'pocao_mana_forte', 'amuleto_brasa'], sell: ['varinha_fagulha', 'varinha_rubra', 'cetro_orvalho', 'cetro_glacial', 'chapeu_arcano', 'tiara_aurora', 'manto_arcano', 'tunica_ritual', 'varinha_brasa', 'cetro_gelo', 'varinha_raio', 'cetro_raiz', 'chapeu_mago', 'manto_cinza', 'amuleto_lua', 'amuleto_brasa'] },
+    keys: { magias: 'Palavras de poder em cinzálico. Todos conhecem {lux} (luz) e vento ash (pressa). Só Ritualistas curam: sana, sana vel, sana grex (grupo), sana kor e sana orbis. Guardiões: kor ash, kor vor, terra kor, kor orbis. Batedores: sagitta, sagitta vor, sagitta tardus (lentidão), sagitta laqueus (rede). Arcanistas: ignis, fulgor, ignis vor, fulgor tardus (lentidão), fulgor nexus (atordoa), cinis vor. Ritualistas: gelu, gelu vor, gelu orbis. Abra o grimório (botão Magias) para ver níveis.' } },
   capitao: { name: 'Capitã Ondina', look: { skin: '#c89868', hk: 'hat', head: '#1a2a4a', body: '#2a3a6a', legs: '#e0d8c8', feet: '#2a1a10' },
     greet: 'Ahoy, {name}! Meu barco está no cais. Pise na prancha para viajar. Pergunte sobre {destinos}.',
     keys: { destinos: 'Do Porto Salgado saio para os Recifes de Coral Partido, para as areias de Kahr\'Sun e para a Selva de Ixtal. Cuidado com piratas na Costa dos Naufrágios.' } },
   'caçadora': { name: 'Kaia, a Caçadora', look: { skin: '#b07848', hk: 'hood', head: '#2a5a2a', body: '#3a6a2a', legs: '#5a4020', feet: '#3a2a14' },
-    greet: 'Shh... {name}. Procuro bons caçadores. Quer uma {tarefa}? Também vendo o Pergaminho da Caça: diga {trocar}.', task: 1, shop: { buy: ['arco', 'flecha', 'lanca', 'besta', 'flecha_flamejante', 'pergaminho_caca'], sell: ['pele_lobo', 'presa', 'carne'] } },
+    greet: 'Shh... {name}. Procuro bons caçadores. Quer uma {tarefa}? Também vendo o Pergaminho da Caça: diga {trocar}.', task: 1, shop: { buy: ['arco', 'arco_longo', 'besta', 'arco_composto', 'lanca', 'flecha', 'flecha_perfurante', 'flecha_flamejante', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador', 'anel_vento', 'pergaminho_caca'], sell: ['pele_lobo', 'presa', 'carne', 'arco_longo', 'arco_composto', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador'] } },
   sentinela: { name: 'Sentinela Varga', look: { skin: '#d8a878', hk: 'helm', head: '#a0a0a8', body: '#7a1a1a', legs: '#5a5a60', feet: '#3a3a40' },
     greet: 'Alto, {name}. Esta é a Cidadela. Quer entrar na {arena}? Lá, Marcados lutam sem perder nada. Ou pergunte sobre as {caveiras}.',
     keys: { arena: 'Pise no portal da arena ao leste da praça. Mortes na arena não tiram itens nem experiência, e não mancham sua Marca.',
@@ -483,7 +521,7 @@ RV.GUIDE = [
   { t: 'Bem-vindo a Runavar', d: 'Você é um Marcado: alguém que sobreviveu ao Eclipse e pode ser trazido de volta pelos templos. Seu objetivo é ficar mais forte, completar as missões do Ancião Teodric e sobreviver aos outros jogadores.' },
   { t: 'Andar', d: 'Use W A S D, as setas do teclado ou clique no chão para andar (Enter abre o chat). A seta dourada na tela aponta para a próxima missão; o botão "Viajar até lá" leva você sozinho até o destino, mesmo em outro mapa.' },
   { t: 'Lutar e pegar o saque', d: 'Fora das cidades, seu personagem ataca sozinho o monstro mais próximo e o saque vai direto para a mochila. Para escolher outro alvo, clique no monstro. Para parar de atacar por alguns segundos, aperte Esc. Cada monstro dá o dobro da experiência de antes, e o Pergaminho da Caça (vendido por Mirela e Kaia) dá mais 50% por 30 minutos.' },
-  { t: 'Cuidar da vida', d: 'Fique de olho na barra vermelha (vida) e na azul (mana). Beba poções clicando nelas na mochila ou use F1–F12. Diga "sana" no chat para se curar. Comer pão faz a vida voltar mais rápido. Na cidade (chão verde) ninguém pode atacar você.' },
+  { t: 'Cuidar da vida', d: 'Fique de olho na barra vermelha (vida) e na azul (mana). Beba poções clicando nelas na mochila ou use F1–F12. A Ritualista cura com "sana" (e o grupo com "sana grex"); as outras vocações usam poções. Comer pão faz a vida voltar mais rápido. Na cidade (chão verde) ninguém pode atacar você.' },
   { t: 'Subir de nível', d: 'Cada nível dá 2 pontos de atributo. Abra "Habilidades" e clique em + para escolher: Vigor (vida), Espírito (mana), Força, Destreza ou Foco (dano).' },
   { t: 'Conversar com NPCs', d: 'Clique em um NPC (nome em azul-claro): você anda até ele e uma janela de conversa abre com botões, como Missão, Tarefa, Comprar e vender e Tchau. Comece pelo Ancião Teodric, no templo.' },
   { t: 'Jogar em grupo', d: 'Chegue perto de outro jogador e toque em "Convidar para grupo" ou "Negociar" na barra que aparece. No grupo a experiência é dividida (com bônus para vocações diferentes), o ouro é repartido e ninguém fere os amigos. Use a aba Grupo do chat e o botão Grupo para ver a vida de todos.' },

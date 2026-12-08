@@ -148,8 +148,10 @@ test('magias: nível, mana, vocação e exaustão', () => {
   const w = world(); const p = player(w, 'Mago', { voc: 'arcanista', level: 20 });
   w.handle(p, { t: 'say', text: 'kor ash' }); assert.match(p.last(), /vocação não domina/);
   w.handle(p, { t: 'say', text: 'cinis vor' }); assert.match(p.last(), /nível 35/);
-  p.mp = 0; w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /Mana insuficiente/);
-  p.mp = p.maxMp; p.hp = 10; w.handle(p, { t: 'say', text: 'sana' }); assert.ok(p.hp > 10); w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /exausto/);
+  w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /vocação não domina/, 'só a Ritualista cura');
+  const r = player(w, 'Curandeira', { voc: 'ritualista', level: 20 });
+  r.mp = 0; w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /Mana insuficiente/);
+  r.mp = r.maxMp; r.hp = 10; w.handle(r, { t: 'say', text: 'sana' }); assert.ok(r.hp > 10); w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /exausto/);
 });
 
 test('equipamento respeita vocação e nível; poções têm exaustão', () => {
@@ -386,4 +388,44 @@ test('heróis atravessam árvores, arbustos e pedras; monstros, água e paredes 
   // monstro não entra na árvore
   m.setO(x + 1, y, O.tree); const mon = [...w.ents.values()].find((e) => e.kind === 'mon'); w.place(p, mi, ...w.findFree(mi, ...m.temple)); w.place(mon, mi, x, y);
   assert.equal(w.moveEnt(mon, 1), false, 'monstro fica preso fora da árvore');
+});
+
+
+test('1.14: cura só da Ritualista (individual e em grupo), mana menor para guardião e regeneração maior', () => {
+  const w = world(); const r = player(w, 'Sacerdotisa', { voc: 'ritualista', level: 30 }); const g = player(w, 'Escudeiro', { voc: 'guardiao', level: 30 }); const b = player(w, 'Arqueira', { voc: 'batedor', level: 30 });
+  for (const v of ['guardiao', 'batedor', 'arcanista']) for (const [k, sp] of Object.entries(RV.SPELLS)) if (/^heal/.test(sp.kind)) assert.ok(!sp.voc || !sp.voc.includes(v), k + ' não deve curar ' + v);
+  pair(w, r, g, 'campos_aurora'); { const [x, y] = w.findFree(r.map, r.x, r.y + 1); w.changeMap(b, r.map, x, y); }
+  w.partyInvite(r, g); w.partyAccept(g, g.pendingParty); w.partyInvite(r, b); w.partyAccept(b, b.pendingParty);
+  assert.ok(r.party && r.party === g.party && g.party === b.party, 'grupo formado');
+  // cura individual no aliado selecionado
+  g.hp = 50; r.target = g.id; r.mp = r.maxMp; w.handle(r, { t: 'say', text: 'sana vel' }); assert.ok(g.hp > 50, 'curou o aliado selecionado');
+  // cura do grupo
+  w.run(3500); g.hp = 50; b.hp = 50; r.mp = r.maxMp; w.handle(r, { t: 'say', text: 'sana grex' }); assert.ok(g.hp > 50 && b.hp > 50, 'curou o grupo');
+  // guardião gasta metade da mana nas magias de área
+  assert.equal(RV.spellMana('guardiao', RV.SPELLS['kor vor']), 30); assert.equal(RV.spellMana('guardiao', RV.SPELLS['kor ash']), 30); assert.equal(RV.spellMana('arcanista', RV.SPELLS['ignis vor']), 80);
+  assert.ok(RV.VOCATIONS.guardiao.regenHp >= 2 * Math.max(RV.VOCATIONS.batedor.regenHp, RV.VOCATIONS.arcanista.regenHp, RV.VOCATIONS.ritualista.regenHp));
+});
+
+test('1.14: itens só da própria vocação, lojas com itens para todas e equipamento antigo guardado', () => {
+  const w = world(); const b = player(w, 'Caçadora', { voc: 'batedor', level: 40 });
+  b.bp.push({ k: 'espada_longa', n: 1 }); w.handle(b, { t: 'useInv', i: b.bp.length - 1 }); assert.match(b.last(), /vocação/);
+  b.bp.push({ k: 'arco_longo', n: 1 }); w.handle(b, { t: 'useInv', i: b.bp.length - 1 }); assert.equal(b.eq.rhand.k, 'arco_longo');
+  for (const v of Object.keys(RV.VOCATIONS)) { const sold = new Set(); for (const n of Object.values(RV.NPCS)) if (n.shop) n.shop.buy.forEach((k) => { if (RV.ITEMS[k].slot && RV.ITEMS[k].voc && RV.ITEMS[k].voc.includes(v)) sold.add(k); }); assert.ok(sold.size >= 6, v + ' tem ' + sold.size + ' itens próprios à venda'); }
+  // personagem antigo com arma de outra vocação
+  const save = RV.newCharacter('Antigo', 'arcanista'); save.eq.rhand = { k: 'espada_curta', n: 1 }; const p = w.addPlayer(save, () => {}); assert.ok(!p.eq.rhand, 'tirou a espada'); assert.ok(p.bp.some((x) => x.k === 'espada_curta'));
+});
+
+test('1.14: magias de área miram no grupo maior e controle deixa monstros lentos ou atordoados', () => {
+  const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; const m = w.maps[mi]; clearMonsters(w, mi);
+  const a = player(w, 'Mira', { voc: 'arcanista', level: 40 });
+  let sx = 0, sy = 0; find: for (let y = 4; y < m.h - 4; y++) for (let x = 6; x < m.w - 4; x++) { let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -5; dx <= 3 && ok; dx++) if (!w.free(mi, x + dx, y + dy) || m.isPZ(x + dx, y + dy) || m.exitAt(x + dx, y + dy) || m.blocksProjectile(x + dx, y + dy)) ok = false; if (ok) { sx = x; sy = y; break find; } }
+  assert.ok(sx, 'achou campo aberto'); w.changeMap(a, mi, sx, sy);
+  const mk = (x, y) => w.spawnMonster(mi, { m: 'urso', x, y });
+  const lone = mk(a.x + 2, a.y); const pack = [mk(a.x - 3, a.y), mk(a.x - 3, a.y + 1), mk(a.x - 4, a.y), mk(a.x - 3, a.y - 1)].filter((e) => e.x <= a.x - 3);
+  a.target = lone.id; const hp0 = pack.map((e) => e.hp); a.mp = a.maxMp; w.handle(a, { t: 'say', text: 'ignis orbis' });
+  assert.ok(pack.filter((e, i) => e.hp < hp0[i]).length >= 3, 'acertou o grupo, não o monstro sozinho');
+  w.run(4000); a.mp = a.maxMp; w.handle(a, { t: 'say', text: 'fulgor tardus' }); assert.ok(pack.some((e) => e.slowUntil > w.now), 'lentidão');
+  w.run(1100); a.mp = a.maxMp; w.handle(a, { t: 'say', text: 'fulgor nexus' }); const st = pack.find((e) => e.stunUntil > w.now); assert.ok(st, 'atordoou');
+  const pos = [st.x, st.y]; w.run(1500); assert.deepEqual([st.x, st.y], pos, 'atordoado não anda');
+  for (const v of ['arcanista', 'batedor']) { const own = Object.values(RV.SPELLS).filter((s) => s.voc && s.voc.includes(v)); assert.ok(own.some((s) => s.stun) && own.some((s) => s.slow), v + ' tem controle e lentidão'); }
 });

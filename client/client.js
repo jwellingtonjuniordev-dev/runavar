@@ -52,7 +52,7 @@ class LocalNet {
     const W = this.world, now = Date.now(); if (now < (this.nextBot || 0)) return; this.nextBot = now + 600;
     for (const b of this.botList) { if (!W.ents.has(b.id)) continue;
       if (b.map !== b.bot.map) { b.eq = JSON.parse(JSON.stringify(b.bot.eq)); W.recalc(b); const [x, y] = W.findFree(b.bot.map, ...b.bot.home); W.place(b, b.bot.map, x, y); if (b.bot.aggressive) b.redUntil = now + 864e5; continue; }
-      if (b.hp < b.maxHp * 0.45 && now > b.potCd) { const i = b.bp.findIndex((x) => x.k === 'pocao_vida'); if (i >= 0) W.handle(b, { t: 'useInv', i }); else W.castSpell(b, b.voc === 'ritualista' ? 'sana kor' : 'sana'); b.mp = b.maxMp; }
+      if (b.hp < b.maxHp * 0.45 && now > b.potCd) { const i = b.bp.findIndex((x) => x.k === 'pocao_vida'); if (i >= 0) W.handle(b, { t: 'useInv', i }); else if (b.voc === 'ritualista') W.castSpell(b, 'sana kor'); b.mp = b.maxMp; }
       const retaliate = [...b.dmgBy.keys()].map((id) => W.ents.get(id)).find((e) => e && e.kind === 'player' && e.map === b.map && Math.abs(e.x - b.x) < 8);
       const near = (pred) => { let best = null, bd = 99; for (const e of W.ents.values()) if (e.map === b.map && e !== b && pred(e)) { const d = Math.max(Math.abs(e.x - b.x), Math.abs(e.y - b.y)); if (d < bd) { bd = d; best = e; } } return bd < 8 ? best : null; };
       let t = retaliate || (b.bot.aggressive && near((e) => e.kind === 'player' && W.canAttack(b, e, true))) || (!b.target && near((e) => e.kind === 'mon'));
@@ -94,6 +94,18 @@ function drawMini() {
   for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { ctx.fillStyle = e.skull === 2 ? '#ff3030' : '#60c0ff'; ctx.fillRect((e.x - sx) * z, (e.y - sy) * z, 2, 2); }
 }
 $('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.getBoundingClientRect(); const z = 2; const tx = Math.floor(S.me.x - c.width / z / 2 + (ev.clientX - r.left) / z), ty = Math.floor(S.me.y - c.height / z / 2 + (ev.clientY - r.top) / z); walkTo(tx, ty); });
+
+// animação de ataque: o herói avança um pouco na direção do alvo e mexe a arma (espada gira, arco puxa, cajado e varinha apontam com brilho)
+function drawSwing(e, t, cx, cy) {
+  const dx = Math.sign((e.swTx ?? e.x) - e.x), dy = Math.sign((e.swTy ?? e.y) - e.y); const lunge = Math.sin(t * Math.PI) * 4;
+  const w = e.wpn; const it = w && RV.ITEMS[w]; const wk = it ? it.wk : 'melee'; const ice = it && (it.el === 'ice' || it.spr.k === 'rod');
+  const ang0 = Math.atan2(dy || (dx ? 0 : 1), dx || (dy ? 0 : 1)); const px = cx + 16 + dx * (6 + lunge), py = cy + 14 + dy * (6 + lunge); const icon = it ? SP.item(w) : null;
+  nctx.save(); nctx.translate(px, py);
+  if (wk === 'melee') { const a = ang0 - 1.4 + t * 2.8; nctx.rotate(a + Math.PI / 4); if (icon) nctx.drawImage(icon, -8, -32, 30, 30); nctx.restore(); nctx.save(); nctx.globalAlpha = 0.75 * (1 - t * 0.6); nctx.strokeStyle = '#ffffff'; nctx.lineWidth = 3; nctx.beginPath(); nctx.arc(px, py, 20, ang0 - 1.4 + Math.max(0, t - 0.45) * 2.8, ang0 - 1.4 + t * 2.8); nctx.stroke(); }
+  else if (wk === 'dist') { const pull = t < 0.6 ? t / 0.6 : 1 - (t - 0.6) / 0.4; nctx.rotate(ang0); if (icon) nctx.drawImage(icon, -12 - pull * 4, -14, 28, 28); nctx.strokeStyle = '#e8e0c8'; nctx.lineWidth = 1; nctx.beginPath(); nctx.moveTo(-2 - pull * 6, -9); nctx.lineTo(-6 - pull * 8, 0); nctx.lineTo(-2 - pull * 6, 9); nctx.stroke(); }
+  else { const lift = Math.sin(t * Math.PI); nctx.rotate(ang0 - 0.9 + lift * 0.9); if (icon) nctx.drawImage(icon, -4, -22 - lift * 3, 26, 26); nctx.globalAlpha = lift; nctx.fillStyle = ice ? '#a0e8ff' : '#ffb040'; nctx.beginPath(); nctx.arc(14, -14 - lift * 3, 2 + lift * 3, 0, 7); nctx.fill(); }
+  nctx.restore();
+}
 
 // ------------------------------------------------------------------ mensagens do servidor
 function onMsg(m) {
@@ -144,6 +156,7 @@ function onSnap(msg) {
 function onEvents(ev, now) {
   for (const e of ev || []) {
     if (e[0] === 'fx') S.fx.push({ x: e[1], y: e[2], t: e[3], s: now });
+    else if (e[0] === 'sw') { const en = S.ents.get(e[1]); if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
     else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
     else if (e[0] === 'tx') { const stack = S.texts.filter((q) => q.x === e[1] && q.y === e[2] && now - q.s < 300).length; S.texts.push({ x: e[1], y: e[2], txt: e[3], c: e[4], s: now + stack * 120 }); }
   }
@@ -272,7 +285,7 @@ function render(now) {
   for (const e of S.ents.values()) if (e.id !== S.myId) add(e.x + ',' + e.y, e);
   const meEnt = S.ents.get(S.myId); if (meEnt) add(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
   const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
-  const labels = [];
+  const labels = [], swings = [];
   for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO), px + dx, py + dy); } continue; }
     const it = gi.get(k); if (it) { const [key, , loot] = it; nctx.drawImage(key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
     const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k), px + dx, py + dy); if (see) nctx.restore();
@@ -282,9 +295,10 @@ function render(now) {
       const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
       const img = SP.creature(e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx, spy = Math.round(ry * T - oy) + cdy;
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
-      SP.draw(nctx, img, spx, spy);
+      const swT = e.swing ? now - e.swing : 1e9; if (swT < 320) { const sdx = Math.sign((e.swTx ?? e.x) - e.x), sdy = Math.sign((e.swTy ?? e.y) - e.y), lg = Math.sin(swT / 320 * Math.PI) * 4; SP.draw(nctx, img, spx + sdx * lg, spy + sdy * lg); swings.push([e, swT / 320, Math.round(rx * T - ox), Math.round(ry * T - oy)]); } else SP.draw(nctx, img, spx, spy);
       labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
     } }
+  for (const sw of swings) drawSwing(...sw);
   // efeitos
   S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85); for (const f of S.fx) { const fr = Math.min(SP.fxFrames - 1, Math.floor((now - f.s) / 85)); nctx.drawImage(SP.fx(f.t, fr), f.x * T - ox, f.y * T - oy); }
   S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
@@ -379,12 +393,28 @@ function renderInv() {
     g.appendChild(d); }
   $('goldLine').textContent = 'Ouro: ' + S.inv.gold; renderSide();
 }
-function itemDesc(it) { const d = RV.ITEMS[it.k]; const p = []; const st = (f) => RV.itemStat(it, f); const rr = RV.rarityOf(it); if (d.atk) p.push('Atq ' + st('atk')); if (d.dmg) p.push('Dano ' + st('dmg').join('-')); if (d.def) p.push('Def ' + st('def')); if (d.arm) p.push('Arm ' + st('arm')); if (rr.hp) p.push(`+${rr.hp} vida, +${rr.mp} mana`); if (d.mlv) p.push('NM +' + d.mlv); if (d.lvl) p.push('Nv ' + d.lvl); if (d.voc) p.push(d.voc.map((v) => RV.VOCATIONS[v].name).join('/')); return `${it.n > 1 ? it.n + 'x ' : ''}${RV.itemName(it)}${(it.r | 0) ? ' [' + rr.name + ']' : ''}${p.length ? ' (' + p.join(', ') + ')' : ''}`; }
+// atributos de um item e quanto mudam em relação ao que está equipado no mesmo lugar
+const STAT_LABEL = { atk: 'Ataque', dmg: 'Dano', def: 'Defesa', arm: 'Armadura', speed: 'Mobilidade', mlv: 'Nível mágico', hpRegen: 'Regeneração de vida', mpRegen: 'Regeneração de mana', range: 'Alcance' };
+function itemStats(it) {
+  const d = RV.ITEMS[it.k]; if (!d) return []; const st = (inst, f) => { const v = inst && RV.ITEMS[inst.k] && RV.itemStat(inst, f); return Array.isArray(v) ? (v[0] + v[1]) / 2 : v || 0; };
+  const slot = d.slot === 'ring' || d.slot === 'neck' || d.slot ? d.slot : null; const cur = slot && S.inv && S.inv.eq[slot] && S.inv.eq[slot] !== it ? S.inv.eq[slot] : null; const out = [];
+  for (const f of Object.keys(STAT_LABEL)) { if (!d[f]) continue; const v = RV.itemStat(it, f); const txt = Array.isArray(v) ? v.join('–') : (f === 'range' ? v + ' casas' : '+' + v); const diff = slot && slot !== 'ammo' && f !== 'range' && S.inv && S.inv.eq[slot] !== it ? st(it, f) - st(cur, f) : 0; out.push([STAT_LABEL[f], txt, Math.round(diff)]); }
+  const rr = RV.rarityOf(it); if (rr.hp) out.push(['Vida e mana', `+${rr.hp} / +${rr.mp}`, 0]);
+  if (d.resist) for (const [el, v] of Object.entries(d.resist)) out.push(['Resistência a ' + ({ fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', holy: 'sagrado', poison: 'veneno' }[el] || el), Math.round(v * 100) + '%', 0]);
+  if (d.use === 'heal' || d.use === 'mana') out.push([d.use === 'heal' ? 'Recupera vida' : 'Recupera mana', d.val.join('–'), 0]); if (d.use === 'food') out.push(['Alimenta', Math.round(d.val / 60) + ' min', 0]); if (d.use === 'xpboost') out.push(['Experiência', '+50% por ' + d.val + ' min', 0]);
+  return out;
+}
+const canUseItem = (k) => !S.voc || RV.canUse(S.voc, k);
+function itemReq(it) { const d = RV.ITEMS[it.k]; const r = []; if (d.lvl) r.push('Requer nível ' + d.lvl); if (d.voc) r.push((canUseItem(it.k) ? 'Para ' : 'Só para ') + d.voc.map((v) => RV.VOCATIONS[v].name).join(' e ')); return r; }
+function itemDesc(it) { const rr = RV.rarityOf(it); const p = itemStats(it).map(([l, v, df]) => `${l} ${v}${df ? ` (${df > 0 ? '▲ +' : '▼ '}${df})` : ''}`).concat(itemReq(it)); return `${it.n > 1 ? it.n + 'x ' : ''}${RV.itemName(it)}${(it.r | 0) ? ' [' + rr.name + ']' : ''}${!canUseItem(it.k) ? ' — não serve para sua vocação' : ''}${p.length ? '\n' + p.join(' · ') : ''}`; }
+function itemHtml(it) { const rows = itemStats(it).map(([l, v, df]) => `<div><span class="dim">${esc(l)}</span> <b>${esc(String(v))}</b>${df ? ` <span style="color:${df > 0 ? '#60e060' : '#ff6060'}">${df > 0 ? '▲ +' + df : '▼ ' + df}</span>` : ''}</div>`).join('');
+  const req = itemReq(it).map((t) => `<div style="color:${/^Só/.test(t) ? '#ff6060' : '#b0a890'}">${esc(t)}</div>`).join(''); const r = it.r | 0;
+  return `<div class="iInfo"><b style="color:${r ? RV.RARITY[r].c : '#f0e0b0'}">${esc(RV.itemName(it))}</b>${rows}${req}${!canUseItem(it.k) ? '<div style="color:#ff6060">Não serve para sua vocação (só vender ou trocar).</div>' : ''}</div>`; }
 function updateStats(old) {
-  const s = S.st; if (!s) return;
+  const s = S.st; if (!s) return; renderPartyChip(); { const lb = S.voc === 'ritualista' ? 'Cura' : 'Magia'; if ($('mHeal').textContent !== lb) { $('mHeal').textContent = lb; $('mHeal').title = S.voc === 'ritualista' ? 'Cura (atalho F1)' : 'Controle/lentidão (atalho F4)'; } }
   $('hpBar').firstChild.style.width = (100 * s.hp / s.mhp) + '%'; $('hpBar').lastChild.textContent = `${s.hp} / ${s.mhp}`;
   $('mpBar').firstChild.style.width = (100 * s.mp / s.mmp) + '%'; $('mpBar').lastChild.textContent = `${s.mp} / ${s.mmp}`;
-  $('mHp').style.width = (100 * s.hp / s.mhp) + '%'; $('mHpT').textContent = `${s.hp}/${s.mhp}`; $('mMp').style.width = (100 * s.mp / s.mmp) + '%'; $('mMpT').textContent = `${s.mp}/${s.mmp}`;
+  $('mHp').style.width = (100 * s.hp / s.mhp) + '%'; $('mHpT').textContent = `${s.hp}/${s.mhp}`; $('mMp').style.width = (100 * s.mp / s.mmp) + '%'; $('mMpT').textContent = `${s.mp}/${s.mmp}`; { const xp = Math.max(0, Math.min(100, 100 * (s.xp - s.xpA) / (s.xpB - s.xpA))); $('mXp').style.width = xp + '%'; $('mXpT').textContent = `Nv ${s.lv} · ${xp.toFixed(1)}%`; }
   $('xpBar').firstChild.style.width = Math.max(0, Math.min(100, 100 * (s.xp - s.xpA) / (s.xpB - s.xpA))) + '%';
   $('lvLine').textContent = 'Nível ' + s.lv; $('goldLine').textContent = 'Ouro: ' + s.gold;
   const ic = $('icons'); const want = []; if (s.skull) want.push('skull' + s.skull); if (s.inPZ) want.push('pz'); if (s.pz) want.push('pzlock'); if (s.poison) want.push('poison'); if (s.haste) want.push('haste'); if (s.fed) want.push('fed'); if (s.light) want.push('light'); if (s.blessed) want.push('blessed'); if (s.xb) want.push('xp');
@@ -425,13 +455,16 @@ function renderSide() {
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
-  if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/20)`, (b) => { const g = document.createElement('div'); g.className = 'grid4';
-    for (let i = 0; i < 20; i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onclick = () => S.net.send({ t: 'useInv', i });
+  if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/20)`, (b) => { b.style.maxHeight = '60vh'; const g = document.createElement('div'); g.className = 'grid4';
+    const info = document.createElement('div'); info.id = 'bpInfo'; info.className = 'inset'; info.innerHTML = '<span class="dim">Passe o mouse (ou toque) num item para ver o que ele dá.</span>';
+    const show = (it) => { info.innerHTML = itemHtml(it); };
+    for (let i = 0; i < 20; i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onmouseenter = () => show(it);
+        d.onclick = () => { if (IS_MOBILE && S._bpPick !== i) { S._bpPick = i; show(it); info.insertAdjacentHTML('beforeend', '<div class="dim">Toque de novo para usar/equipar.</div>'); return; } S._bpPick = -1; S.net.send({ t: 'useInv', i }); };
         d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => S.net.send({ t: 'drop', i })]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => S.net.send({ t: 'store', i })]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
         d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
       g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('eq:')) S.net.send({ t: 'useEq', slot: v.slice(3) }); if (v.startsWith('ct:')) S.net.send({ t: 'take', i: +v.slice(3) }); };
-    b.appendChild(g); }));
+    b.appendChild(g); b.appendChild(info); }));
   if (S.wins.skills) sw.appendChild(win('skills', 'Habilidades', (b) => { b.id = 'skillsBody'; renderSkills(); }));
   if (S.wins.quest) sw.appendChild(win('quest', 'Diário de Missões', (b) => { const q = S.st.q; let h = '<div class="q"><b>A Coroa Partida</b><br>';
     h += q.main === 0 ? '<span class="no">Ainda não começou.</span>' : q.main === 1 ? RV.FRAGMENTS.map((f) => `<span class="${q.frags.includes(f) ? 'ok' : 'no'}">${q.frags.includes(f) ? '✔' : '○'} ${esc(RV.ITEMS[f].name)}</span>`).join('<br>') : q.main === 2 ? 'Coroa restaurada!' : '<span class="ok">Concluída: o Devorador foi selado.</span>';
@@ -442,7 +475,9 @@ function renderSide() {
       d.innerHTML = `<span><b style="color:${cur ? '#ffd040' : '#fff'}">${cur ? '◆ ' : ''}${esc(o.title)}</b><br><span class="dim">${esc(RV.MAPS[o.map].name)}${r && r.length > 1 ? ' · ' + (r.length - 1) + ' mapa(s) de distância' : ' · você está aqui'}</span></span>`;
       d.onclick = () => { setTrack(o.id); S.opts.tracker = 1; store.set('opts', S.opts); renderSide(); }; b.appendChild(d); }
     const tg = document.createElement('div'); tg.style.marginTop = '4px'; tg.innerHTML = `<button>${S.travel ? 'Parar viagem' : 'Viajar até o objetivo'}</button>`; tg.firstChild.onclick = () => { S.opts.tracker = 1; toggleTravel(); renderSide(); }; b.appendChild(tg); }));
-  if (S.wins.spells) sw.appendChild(win('spells', 'Grimório', (b) => { for (const w in RV.SPELLS) { const sp = RV.SPELLS[w]; if (sp.voc && !sp.voc.includes(S.voc)) continue; const d = document.createElement('div'); d.className = 'spl' + (S.st.lv < sp.lvl ? ' no' : ''); d.innerHTML = `<span><b>${esc(sp.name)}</b><br><span class="dim">"${esc(w)}"</span></span><span style="text-align:right">Nv ${sp.lvl}<br>${sp.mana} mana</span>`; d.title = 'Clique para lançar. Botão direito: atalho.'; d.onclick = () => castWords(w); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkeyFor({ spell: w }); }; b.appendChild(d); } }));
+  if (S.wins.spells) sw.appendChild(win('spells', 'Grimório', (b) => { for (const w in RV.SPELLS) { const sp = RV.SPELLS[w]; if (sp.voc && !sp.voc.includes(S.voc)) continue; const d = document.createElement('div'); d.className = 'spl' + (S.st.lv < sp.lvl ? ' no' : ''); const what = { heal: 'cura você ou o aliado do grupo selecionado', healparty: 'cura todo o grupo por perto', healarea: 'cura quem estiver em volta', strike: 'golpe no alvo', wave: 'onda para o lado com mais inimigos', aoe: sp.melee ? 'área em volta de você' : 'área no grupo de inimigos mais cheio', ball: 'área no grupo de inimigos mais cheio', haste: 'mais velocidade', light: 'luz' }[sp.kind] || '';
+        const ctl = sp.stun ? ' · atordoa ' + (sp.stun / 1000) + 's' : sp.slow ? ' · deixa lento ' + (sp.slow / 1000) + 's' : '';
+        d.innerHTML = `<span><b>${esc(sp.name)}</b><br><span class="dim">"${esc(w)}" · ${esc(what)}${ctl}</span></span><span style="text-align:right">Nv ${sp.lvl}<br>${RV.spellMana(S.voc, sp)} mana</span>`; d.title = 'Clique para lançar. Botão direito: atalho.'; d.onclick = () => castWords(w); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkeyFor({ spell: w }); }; b.appendChild(d); } }));
   renderBattle();
 }
 function countItem(k) { return S.inv ? S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0) : 0; }
@@ -482,6 +517,11 @@ function renderTrade(b) {
   const g = b.querySelector('[data-g=bp]'); (S.inv ? S.inv.bp : []).forEach((it, i) => { if (t.bp.includes(i)) return; const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc(it); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.onclick = () => S.net.send({ t: 'toffer', add: i }); g.appendChild(d); });
   const q = (sel) => b.querySelector(sel); q('#tGold').onchange = (ev) => S.net.send({ t: 'toffer', gold: +ev.target.value }); q('#tOk').onclick = () => S.net.send({ t: 'tok' }); q('#tCancel').onclick = () => S.net.send({ t: 'tcancel' });
 }
+// botão sempre à vista para sair do grupo
+function renderPartyChip() { const c = $('ptChip'); if (!c) return; const pt = S.st && S.st.pt; const key = pt ? pt.m.length + ':' + (pt.l === S.myId) : ''; if (c.dataset.k === key) return; c.dataset.k = key;
+  if (!pt) { c.style.display = 'none'; c.innerHTML = ''; return; } c.style.display = '';
+  c.innerHTML = `<span>Grupo · ${pt.m.length} ${pt.m.length === 1 ? 'membro' : 'membros'}${pt.l === S.myId ? ' (líder)' : ''}</span><button id="ptChipOpen">Ver</button><button id="ptChipLeave">Sair do grupo</button>`;
+  $('ptChipLeave').onclick = () => S.net.send({ t: 'pleave' }); $('ptChipOpen').onclick = () => { S.wins.party = 1; S.topWin = 'party'; if (IS_MOBILE) soloWin('party'); renderSide(); }; }
 function renderParty() {
   const b = $('partyBody'); if (!b) return; const pt = S.st && S.st.pt; const key = JSON.stringify(pt); if (key === S._ptKey) return; S._ptKey = key;
   if (!pt) { b.innerHTML = '<div class="dim" style="font-size:10px;line-height:1.4">Você não está em um grupo.<br>Para convidar: botão direito no jogador → <b>Convidar para o grupo</b>, ou digite <i>/convidar Nome</i>.</div>'; return; }
@@ -502,31 +542,35 @@ function attack(id) { if (S.target === id) { S.target = 0; S.net.send({ t: 'atta
 function castWords(w) { S.net.send({ t: 'say', ch: 'local', text: w }); }
 
 // ------------------------------------------------------------------ atalhos (F1–F12)
-function defaultHot() { const atk = { guardiao: 'kor ash', batedor: 'sagitta', arcanista: 'ignis', ritualista: 'gelu' }[S.voc], area = { guardiao: 'kor vor', batedor: 'sagitta vor', arcanista: 'ignis vor', ritualista: 'gelu vor' }[S.voc], heal2 = S.voc === 'guardiao' ? 'kor sana' : 'sana vel';
-  const area2 = { guardiao: 'terra kor', batedor: 'sagitta ignis', arcanista: 'ignis orbis', ritualista: 'terra orbis' }[S.voc], area3 = { guardiao: 'kor orbis', batedor: 'sagitta orbis', arcanista: 'fulgor vor', ritualista: 'gelu orbis' }[S.voc];
-  return [{ spell: 'sana' }, { spell: atk }, { spell: area }, { spell: heal2 }, { item: 'pocao_vida' }, { item: 'pocao_mana' }, { spell: 'vento ash' }, { spell: 'lux' }, { item: 'pao' }, { spell: area2 }, { spell: area3 }, {}]; }
-function initHotbar() { S.hot = store.get('hot_' + S.voc, null) || defaultHot(); { const d = defaultHot(); [9, 10].forEach((i) => { const h = S.hot[i]; if (!h || (!h.spell && !h.item)) S.hot[i] = d[i]; }); } const hb = $('hotbar'); hb.innerHTML = ''; S.hot.forEach((h, i) => { const d = document.createElement('div'); d.className = 'hk inset'; d.onclick = () => useHot(i); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkey(i); }; hb.appendChild(d); }); updateHotbar(true); }
+function defaultHot() {
+  const P = [{ item: 'pocao_vida' }, { item: 'pocao_mana' }, { spell: 'vento ash' }, { spell: 'lux' }, { item: 'pao' }];
+  const L = { guardiao: ['kor ash', 'kor vor', 'terra kor', 'kor orbis', null, null, null], batedor: ['sagitta', 'sagitta vor', 'sagitta tardus', 'sagitta laqueus', 'sagitta ignis', 'sagitta orbis', null],
+    arcanista: ['ignis', 'ignis vor', 'fulgor tardus', 'fulgor nexus', 'ignis orbis', 'fulgor vor', 'cinis vor'], ritualista: ['sana', 'gelu', 'gelu vor', 'sana grex', 'terra orbis', 'gelu orbis', 'sana vel'] }[S.voc] || [];
+  const sp = (w) => (w ? { spell: w } : {}); return [sp(L[0]), sp(L[1]), sp(L[2]), sp(L[3]), ...P, sp(L[4]), sp(L[5]), sp(L[6])]; }
+function initHotbar() { S.hot = store.get('hot2_' + S.voc, null) || defaultHot(); { const d = defaultHot(); [9, 10].forEach((i) => { const h = S.hot[i]; if (!h || (!h.spell && !h.item)) S.hot[i] = d[i]; }); } const hb = $('hotbar'); hb.innerHTML = ''; S.hot.forEach((h, i) => { const d = document.createElement('div'); d.className = 'hk inset'; d.onclick = () => useHot(i); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkey(i); }; hb.appendChild(d); }); updateHotbar(true); }
 function updateHotbar(force) {
   const els = $('hotbar').children; if (!S.hot) return; S.hot.forEach((h, i) => { const d = els[i]; if (!d) return; let key = 'F' + (i + 1) + JSON.stringify(h); let cnt = ''; if (h.item) { cnt = S.inv.bp.filter((x) => x.k === h.item).reduce((a, x) => a + x.n, 0); key += cnt; }
     if (d.dataset.k !== key || force) { d.dataset.k = key; d.innerHTML = `<b>F${i + 1}</b>`; if (h.item) { const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.getContext('2d').drawImage(SP.item(h.item), 0, 0); d.appendChild(c); const n = document.createElement('i'); n.textContent = cnt; d.appendChild(n); d.title = RV.ITEMS[h.item].name; } else if (h.spell) { const sp = RV.SPELLS[h.spell]; d.innerHTML += `<span>${esc(sp ? sp.name : h.spell)}</span>`; d.title = `"${h.spell}" — ${sp ? sp.mana + ' mana, nível ' + sp.lvl : ''}`; } else { d.title = 'Botão direito para configurar'; } }
-    const sp = h.spell && RV.SPELLS[h.spell]; d.classList.toggle('cd', !!(sp && S.st && (S.st.lv < sp.lvl || S.st.mp < sp.mana || (sp.voc && !sp.voc.includes(S.voc))))); });
+    const sp = h.spell && RV.SPELLS[h.spell]; d.classList.toggle('cd', !!(sp && S.st && (S.st.lv < sp.lvl || S.st.mp < RV.spellMana(S.voc, sp) || (sp.voc && !sp.voc.includes(S.voc))))); });
 }
 function useHot(i) { const h = S.hot[i]; if (!h) return; if (h.spell) castWords(h.spell); else if (h.item) S.net.send({ t: 'hotkeyItem', k: h.item }); }
 function pickHotkey(i) {
   const opts = Object.keys(RV.SPELLS).filter((w) => !RV.SPELLS[w].voc || RV.SPELLS[w].voc.includes(S.voc)).map((w) => `<div class="spl" data-s="${esc(w)}"><span>${esc(RV.SPELLS[w].name)} <span class="dim">"${esc(w)}"</span></span><span>Nv ${RV.SPELLS[w].lvl}</span></div>`).join('') +
     ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pao', 'carne'].map((k) => `<div class="spl" data-i="${k}"><span>${esc(RV.ITEMS[k].name)}</span><span>item</span></div>`).join('') + '<div class="spl" data-c="1"><span>(limpar)</span></div>';
   showModal(`Configurar F${i + 1}`, opts, [['Fechar', closeModal]]);
-  $('mBody').querySelectorAll('.spl').forEach((el) => (el.onclick = () => { S.hot[i] = el.dataset.s ? { spell: el.dataset.s } : el.dataset.i ? { item: el.dataset.i } : {}; store.set('hot_' + S.voc, S.hot); closeModal(); updateHotbar(true); }));
+  $('mBody').querySelectorAll('.spl').forEach((el) => (el.onclick = () => { S.hot[i] = el.dataset.s ? { spell: el.dataset.s } : el.dataset.i ? { item: el.dataset.i } : {}; store.set('hot2_' + S.voc, S.hot); closeModal(); updateHotbar(true); }));
 }
-function pickHotkeyFor(h) { const body = S.hot.map((x, i) => `<button data-i="${i}" style="margin:2px">F${i + 1}</button>`).join(''); showModal('Escolha a tecla', body, [['Cancelar', closeModal]]); $('mBody').querySelectorAll('button').forEach((b) => (b.onclick = () => { S.hot[+b.dataset.i] = h; store.set('hot_' + S.voc, S.hot); closeModal(); updateHotbar(true); })); }
+function pickHotkeyFor(h) { const body = S.hot.map((x, i) => `<button data-i="${i}" style="margin:2px">F${i + 1}</button>`).join(''); showModal('Escolha a tecla', body, [['Cancelar', closeModal]]); $('mBody').querySelectorAll('button').forEach((b) => (b.onclick = () => { S.hot[+b.dataset.i] = h; store.set('hot2_' + S.voc, S.hot); closeModal(); updateHotbar(true); })); }
 
 // ------------------------------------------------------------------ loja
 function openShop(m) {
-  S.shop = m; let tab = 'buy', sel = null; const draw = () => {
-    const list = tab === 'buy' ? m.buy : m.sell; const have = (k) => S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
-    $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button><span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px"></div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div>`;
+  S.shop = m; let tab = 'buy', sel = null, mine = true; const draw = () => {
+    const all = tab === 'buy' ? m.buy : m.sell; const list = tab === 'buy' && mine ? all.filter(([k]) => canUseItem(k)) : all; const have = (k) => S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
+    $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button>${tab === 'buy' ? `<button id="smine" class="${mine ? 'on' : ''}" title="Mostrar só o que sua vocação usa">Só minha vocação</button>` : ''}<span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px"></div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div><div id="sInfo" style="margin-top:6px">${sel ? itemHtml({ k: sel, n: 1 }) : ''}</div>`;
     const sl = $('sl'); list.forEach(([k, pr]) => { const d = document.createElement('div'); d.className = 'shopRow' + (sel === k ? ' sel' : ''); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.getContext('2d').drawImage(SP.item(k), 0, 0); d.appendChild(c); const it = RV.ITEMS[k];
-      d.insertAdjacentHTML('beforeend', `<span class="nm">${esc(it.name)}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}</span><span class="pr">${pr}</span>`); d.title = itemDesc({ k, n: 1 }); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
+      const sum = itemStats({ k, n: 1 }).slice(0, 3).map(([l, v, df]) => `${l} ${v}${df ? (df > 0 ? ' ▲' : ' ▼') : ''}`).join(' · '); if (it.slot && !canUseItem(k)) d.classList.add('nouse');
+      d.insertAdjacentHTML('beforeend', `<span class="nm">${esc(it.name)}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}${sum ? `<br><small class="dim">${esc(sum)}</small>` : ''}</span><span class="pr">${pr}</span>`); d.title = itemDesc({ k, n: 1 }); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
+    if ($('smine')) $('smine').onclick = () => { mine = !mine; draw(); };
     $('sb').onclick = () => { tab = 'buy'; sel = null; draw(); }; $('ss').onclick = () => { tab = 'sell'; sel = null; draw(); };
     const upd = () => { const p = (list.find((x) => x[0] === sel) || [0, 0])[1]; $('st').textContent = sel ? `Total: ${p * (+$('sq').value || 1)} moedas` : 'Selecione um item'; }; $('sq').oninput = upd; upd();
   };
@@ -616,7 +660,7 @@ function showScreen() {
 }
 function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
   $('c1').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/online' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c2').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/frags' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c3').onclick = () => showGuide(0); $('c5').onclick = showScreen; $('c4').onclick = showHelp;
-  $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; }
+  $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot2_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; }
 
 // ------------------------------------------------------------------ entrada
 function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - HX), Math.floor(ny / T + cy - HY)]; }
@@ -733,7 +777,7 @@ function loginScreen() {
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
-RV._S = S;
+RV._S = S; RV._ui = { openShop: (m) => openShop(m) };
 // ---------------------------------------------------------------- celular: controles de toque
 const IS_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820 || /[?&]mobile=1/.test(location.search);
 if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) document.body.classList.add('chatOff'); }
@@ -742,7 +786,7 @@ if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) do
   document.querySelectorAll('#dpad [data-k]').forEach((b) => hold(b, () => { S.keys = {}; S.keys[b.dataset.k] = true; S.path = null; }, () => { delete S.keys[b.dataset.k]; }));
   const nearestMon = () => { let best = null, bd = 99; for (const e of S.ents.values()) { if (e.kind !== 1 || e.hp <= 0) continue; const d = Math.max(Math.abs(e.x - S.me.x), Math.abs(e.y - S.me.y)); if (d < bd) { bd = d; best = e; } } return best; };
   $('mAtk').onclick = () => { const e = nearestMon(); if (e) S.net.send({ t: 'attack', id: e.id }); else status('Nenhum monstro à vista.'); };
-  $('mArea').onclick = () => useHot(2); $('mHeal').onclick = () => useHot(0); $('mPot').onclick = () => useHot(4);
+  $('mArea').onclick = () => useHot(S.voc === 'ritualista' ? 2 : 1); $('mHeal').onclick = () => useHot(S.voc === 'ritualista' ? 0 : 3); $('mPot').onclick = () => useHot(4);
   $('mHunt').onclick = toggleHunt; $('mMenu').onclick = () => $('right').classList.toggle('open'); $('mClose').onclick = () => $('right').classList.remove('open');
   $('mChat').onclick = () => { if (S.chatOn) { chatMode(false); document.body.classList.add('chatOff'); setTimeout(resize, 50); } else chatMode(true); };
   $('viewWrap').addEventListener('pointerdown', () => { if (IS_MOBILE) $('right').classList.remove('open'); });

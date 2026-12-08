@@ -13,6 +13,19 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.14**
+
+- Grupo: quando você está num grupo aparece no canto da tela o aviso "Grupo · N membros" com os botões **Ver** e **Sair do grupo** (no celular, no canto superior direito).
+- Itens por vocação: armas e armaduras servem só para quem pode usá-las (espadas, machados, maças e escudos para Guardiões; arcos, bestas, lanças e flechas para Batedores; varinhas e chapéus/mantos arcanos para Arcanistas; cetros, tiaras e túnicas para Ritualistas; armaduras pesadas para Guardiões e Batedores). Itens que não servem aparecem apagados com borda vermelha. Quem já usava um item de outra vocação o encontra na mochila (ou no depósito, se a mochila estiver cheia).
+- 22 equipamentos novos à venda: Espada Longa, Machado de Guerra, Maça Estrelada, Escudo Torre, Elmo do Guerreiro, Anel da Força, Arco Longo, Arco Composto, Flecha Perfurante, Capuz do Caçador, Gibão e Botas do Rastreador, Varinha das Fagulhas, Varinha Rubra, Chapéu e Manto Arcanos, Cetro do Orvalho, Cetro Glacial, Tiara da Aurora, Túnica Ritual, Anel do Vento e Amuleto da Guarda. As lojas de Borin, Kaia, Yara e Mirela vendem itens para todas as vocações; o botão **Só minha vocação** filtra a lista.
+- Atributos à vista: ao passar o mouse (ou tocar) num item aparecem ataque, dano, defesa, armadura, mobilidade, regeneração, nível mágico, alcance e resistências, com ▲/▼ mostrando quanto muda em relação ao item equipado. Na loja cada item mostra um resumo e o item escolhido mostra tudo.
+- Celular: barra de experiência (nível e porcentagem) no canto superior esquerdo, junto da vida e da mana.
+- Guardiões gastam metade da mana nas magias de área e regeneram vida bem mais rápido (8 por ciclo, contra 1 a 2 das outras vocações).
+- Magias de área miram sozinhas no grupo de inimigos mais cheio: bolas e chuvas de flechas caem onde há mais monstros juntos, ondas viram para o lado com mais alvos e as tempestades dos magos vão para o grupo mais próximo. O redemoinho do Guardião continua em volta dele.
+- Controle de grupo: Arcanistas ganham **Correntes Arcanas** (fulgor tardus, lentidão) e **Prisão de Raios** (fulgor nexus, atordoa); Batedores ganham **Flecha Gélida** (sagitta tardus, lentidão) e **Flecha de Rede** (sagitta laqueus, atordoa). Chefes sofrem menos.
+- Só a Ritualista cura: Cura Leve, Cura Intensa e Cura Ritual curam o aliado do grupo selecionado (ou ela mesma), e a nova **Cura do Grupo** (sana grex, nível 12) cura todo o grupo por perto. Guardiões, Batedores e Arcanistas usam poções. Na caça automática a Ritualista cura o grupo quando alguém fica abaixo da metade da vida.
+- Animação de ataque: o herói avança um passo curto e mexe a arma (a espada gira com um rastro, o arco é puxado, o cajado e a varinha apontam com um brilho).
+
 **Novidades da 1.13**
 
 - Heróis atravessam a natureza: árvores, pinheiros, palmeiras, arbustos, pedregulhos, cactos, cristais, estalagmites, pingentes de gelo e rochas de lava não seguram mais o seu personagem (andando, clicando no mapa ou na caça automática). Monstros continuam presos por eles. Paredes, construções e móveis, água, lava e a borda do mapa seguem bloqueando todo mundo. As árvores ficam meio transparentes quando o herói passa por trás delas.

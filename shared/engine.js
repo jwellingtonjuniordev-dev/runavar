@@ -97,11 +97,14 @@ class World {
       pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, gcd: 0, potCd: 0, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
     if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined || RV.CONFIG.forceAutoloot) p.autoloot = true; if (p.autoPts === undefined) p.autoPts = true; p.points = p.points || 0;
     p.skills = p.skills || newSkills(); p.quests = p.quests || { main: 0, frags: {}, task: null, chests: {} }; p.depot = p.depot || []; p.frags = p.frags || [];
+    // equipamento de outra vocação (de antes da 1.14) volta para a mochila, ou para o depósito se ela estiver cheia
+    const moved = []; for (const sl of Object.keys(p.eq || {})) { const it = p.eq[sl]; if (!it || RV.canUse(p.voc, it.k)) continue; delete p.eq[sl]; if (p.bp.length < 20) p.bp.push(it); else p.depot.push(it); moved.push(RV.itemName(it)); }
     this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
     this.players.set(p.id, p);
     this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
     this.msg(p, 'log', `Bem-vindo a Runavar, ${p.name}. Você está em ${this.maps[p.map].name}.`);
     this.msg(p, 'log', this.maps[p.map].def.desc);
+    if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
   }
@@ -269,7 +272,7 @@ class World {
     if (wk === 'dist') {
       if (d > (w.range || 6) || !this.los(p.map, p, t)) return false;
       let atk = RV.itemStat(p.eq.rhand, 'atk'), el = 'phys', pr = 'arrow';
-      if (w.ammo) { const am = p.eq.ammo; if (!am || am.k !== 'flecha' && am.k !== 'flecha_flamejante') { this.msg(p, 'log', 'Você está sem flechas.'); return false; } const ai = RV.ITEMS[am.k]; atk += ai.atk; if (ai.el) { el = ai.el; pr = 'firearrow'; } am.n--; if (am.n <= 0) delete p.eq.ammo; p.dirty.inv = 1; }
+      if (w.ammo) { const am = p.eq.ammo; if (!am || !RV.ITEMS[am.k] || RV.ITEMS[am.k].slot !== 'ammo') { this.msg(p, 'log', 'Você está sem flechas.'); return false; } const ai = RV.ITEMS[am.k]; atk += ai.atk; if (ai.el) { el = ai.el; pr = 'firearrow'; } am.n--; if (am.n <= 0) delete p.eq.ammo; p.dirty.inv = 1; }
       else pr = 'spear';
       const sk = p.skills.dist.lv; const max = Math.floor((0.09 * atk * sk + p.level / 5) * modeAtk * (1 + p.attrs.des * 0.03));
       this.skillTry(p, 'dist'); this.proj(p.map, p, t, pr);
@@ -403,7 +406,8 @@ class World {
     const now = this.now;
     if (sp.voc && !sp.voc.includes(p.voc)) { this.msg(p, 'log', 'Sua vocação não domina essa magia.'); this.fx(p.map, p.x, p.y, 'puff'); return true; }
     if (p.level < sp.lvl) { this.msg(p, 'log', `Você precisa do nível ${sp.lvl} para esta magia.`); this.fx(p.map, p.x, p.y, 'puff'); return true; }
-    if (p.mp < sp.mana) { this.msg(p, 'log', 'Mana insuficiente.'); this.fx(p.map, p.x, p.y, 'puff'); return true; }
+    const cost = RV.spellMana(p.voc, sp);
+    if (p.mp < cost) { this.msg(p, 'log', 'Mana insuficiente.'); this.fx(p.map, p.x, p.y, 'puff'); return true; }
     if (now < p.gcd || now < (p.spellCd[words] || 0)) { this.msg(p, 'log', 'Você está exausto.'); return true; }
     const ml = p.ml + (p.bonusMl || 0);
     const base = sp.melee ? p.skills.melee.lv : sp.dist ? p.skills.dist.lv : ml;
@@ -413,10 +417,12 @@ class World {
     if (offensive && m.isPZ(p.x, p.y)) { this.msg(p, 'log', 'Magias ofensivas não funcionam em zona de proteção.'); return true; }
     const hitArea = (tiles, el, fxName) => {
       tiles.forEach(([x, y]) => { if (!m.inb(x, y) || (m.walkable(x, y) === false && !this.at(p.map, x, y))) return; this.fx(p.map, x, y, fxName); const e = this.at(p.map, x, y);
-        if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || this.canAttack(p, e, true))) this.damage(p, e, roll(), el); });
+        if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || this.canAttack(p, e, true))) { this.damage(p, e, roll(), el); this.control(e, sp); } });
     };
     switch (sp.kind) {
-      case 'heal': this.heal(p, roll()); break;
+      case 'heal': { // cura o aliado do grupo selecionado (ao alcance) ou a si mesmo
+        const t = this.ents.get(p.target); const ally = t && this.sameParty(p, t) && t.map === p.map && cheb(p, t) <= 7 && !t.dead ? t : p; this.heal(ally, roll()); break; }
+      case 'healparty': { const pt = this.partyOf(p); const list = pt ? [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === p.map && cheb(x, p) <= sp.r) : [p]; if (!list.includes(p)) list.push(p); list.forEach((x) => this.heal(x, roll())); break; }
       case 'healarea': for (const e of this.ents.values()) if (e.kind === 'player' && e.map === p.map && cheb(e, p) <= sp.r) this.heal(e, roll()); for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) this.fx(p.map, p.x + dx, p.y + dy, 'heal'); break;
       case 'haste': p.hasteUntil = now + 22e3; this.recalc(p); this.fx(p.map, p.x, p.y, 'wind'); break;
       case 'light': p.lightUntil = now + 4 * 60e3; this.fx(p.map, p.x, p.y, 'holy'); break;
@@ -427,19 +433,42 @@ class World {
         this.damage(p, t, roll(), sp.el); break;
       }
       case 'wave': {
-        const tiles = []; const d = p.dir; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const widths = [0, 1, 1, 2, 2];
-        for (let dist = 1; dist <= 5; dist++) { const w = widths[dist - 1]; for (let k = -w; k <= w; k++) tiles.push([p.x + fx * dist + sx * k, p.y + fy * dist + sy * k]); }
-        hitArea(tiles, sp.el, ELFX[sp.el]); break;
+        // vira para o lado com mais inimigos
+        const waveTiles = (d) => { const tiles = []; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const widths = [0, 1, 1, 2, 2]; for (let dist = 1; dist <= 5; dist++) { const w = widths[dist - 1]; for (let k = -w; k <= w; k++) tiles.push([p.x + fx * dist + sx * k, p.y + fy * dist + sy * k]); } return tiles; };
+        let bd = p.dir, bn = -1; for (const d of [p.dir, 0, 1, 2, 3]) { const n = this.countFoes(p, waveTiles(d)); if (n > bn) { bn = n; bd = d; } } p.dir = bd;
+        hitArea(waveTiles(bd), sp.el, ELFX[sp.el]); break;
       }
-      case 'aoe': { const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if ((dx || dy) && dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([p.x + dx, p.y + dy]); hitArea(tiles, sp.el, ELFX[sp.el] === 'blood' ? 'hit' : ELFX[sp.el]); break; }
+      case 'aoe': { // golpes corpo a corpo giram em volta do herói; magias de área vão para o grupo de inimigos mais cheio por perto
+        const c = sp.melee ? { x: p.x, y: p.y } : this.bestCenter(p, sp.r, sp.aim || 4, true) || { x: p.x, y: p.y };
+        const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if ((dx || dy || c.x !== p.x || c.y !== p.y) && dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([c.x + dx, c.y + dy]);
+        if (c.x !== p.x || c.y !== p.y) this.proj(p.map, p, c, PROJ_BY_EL[sp.el] || 'arrow');
+        hitArea(tiles, sp.el, ELFX[sp.el] === 'blood' ? 'hit' : ELFX[sp.el]); break; }
       case 'ball': {
-        const t = this.ents.get(p.target); if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
+        const t = this.bestCenter(p, sp.r, sp.range, false); if (!t) { this.msg(p, 'log', 'Nenhum inimigo ao alcance.'); return true; }
         this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
       }
     }
-    this.spendMana(p, sp.mana); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;
+    this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;
     if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     return true;
+  }
+  // inimigo que uma magia de área deste herói pode acertar
+  isFoe(p, e) { return !!(e && e !== p && !e.dead && e.map === p.map && (e.kind === 'mon' ? !this.maps[p.map].isPZ(e.x, e.y) : e.kind === 'player' && p.target === e.id && this.canAttack(p, e, true))); }
+  countFoes(p, tiles) { let n = 0; for (const [x, y] of tiles) { const e = this.maps[p.map].inb(x, y) && this.at(p.map, x, y); if (e && this.isFoe(p, e)) n++; } return n; }
+  // centro com mais inimigos dentro do raio r, entre os inimigos a até 'range' casas e com linha de visão (o alvo atual desempata)
+  bestCenter(p, r, range, allowSelf) {
+    const foes = []; for (const e of this.ents.values()) if (this.isFoe(p, e) && cheb(p, e) <= range && this.los(p.map, p, e)) foes.push(e);
+    let best = null, bn = 0; const near = (c) => foes.filter((e) => (e.x - c.x) ** 2 + (e.y - c.y) ** 2 <= r * r + 1).length;
+    if (allowSelf) { const n = near(p); if (n > 0) { best = { x: p.x, y: p.y }; bn = n; } }
+    for (const e of foes) { const n = near(e) + (e.id === p.target ? 0.5 : 0); if (n > bn) { bn = n; best = e; } }
+    return best;
+  }
+  // controle: atordoa (não anda nem ataca) ou deixa lento
+  control(e, sp) {
+    if (!sp.stun && !sp.slow) return; const now = this.now; const boss = e.kind === 'mon' && RV.MONSTERS[e.key] && RV.MONSTERS[e.key].boss; const k = boss ? 0.4 : 1;
+    if (e.kind === 'player') { if (sp.stun || sp.slow) e.cond.paralyze = Math.max(e.cond.paralyze || 0, now + Math.floor((sp.stun || sp.slow / 4) * 0.5)); return; }
+    if (sp.stun) { e.stunUntil = Math.max(e.stunUntil || 0, now + Math.floor(sp.stun * k)); e.nextAttack = Math.max(e.nextAttack || 0, e.stunUntil); this.text(e.map, e.x, e.y, 'atordoado', '#ffe060'); }
+    if (sp.slow) { e.slowUntil = Math.max(e.slowUntil || 0, now + Math.floor(sp.slow * k)); this.text(e.map, e.x, e.y, 'lento', '#80c0ff'); }
   }
   // ------------------------------------------------------------ fala, NPCs
   onSay(p, text, ch, to) {
@@ -689,10 +718,11 @@ class World {
     const m = this.maps[e.map], nx = e.x + DX[d], ny = e.y + DY[d];
     if (!this.free(e.map, nx, ny, e.kind === 'player') || m.exitAt(nx, ny)) return false;
     if (e.kind === 'mon' && m.isPZ(nx, ny)) return false;
-    const ms = this.stepMs(e, d); this.place(e, e.map, nx, ny); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
+    const ms = Math.floor(this.stepMs(e, d) * (e.slowUntil > this.now ? 1.9 : 1)); this.place(e, e.map, nx, ny); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
   }
   monsterThink(e) {
     const md = RV.MONSTERS[e.key], now = this.now;
+    if (e.stunUntil > now) return;
     let t = e.target && this.ents.get(e.target);
     if (t && (t.map !== e.map || t.dead || cheb(t, e) > 12 || this.maps[e.map].isPZ(t.x, t.y) || t.kind !== 'player')) { t = null; e.target = 0; }
     if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.players.values()) { if (p.map !== e.map || p.dead) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
@@ -762,7 +792,7 @@ class World {
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
       const auto = (p.autoT === t.id || p.autoHunt) && !(p.manualUntil > now);
       if ((p.chase || auto) && cheb(p, t) > this.reachOf(p) && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
-      if (now >= p.nextAttack) { if (this.playerAttack(p, t)) p.nextAttack = now + RV.CONFIG.attackMs; else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
+      if (now >= p.nextAttack) { if (this.playerAttack(p, t)) { p.nextAttack = now + RV.CONFIG.attackMs; this.event(p.map, p.x, p.y, ['sw', p.id, t.x, t.y, p.eq.rhand ? p.eq.rhand.k : '']); } else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     }
   }
   // ------------------------------------------------------------ missões extras
@@ -801,7 +831,8 @@ class World {
     const m = this.maps[p.map]; if (!this.isFarmZone(p.map)) { p.autoHunt = false; p.dirty.stats = 1; this.msg(p, 'log', 'Caça automática desligada: você saiu da zona de caça.'); return; }
     const voc = p.voc; const have = (k) => p.bp.findIndex((s) => s.k === k);
     if (p.hp < p.maxHp * 0.45 && now >= (p.potCd || 0)) { const i = [have('pocao_vida_forte'), have('pocao_vida')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
-    if (p.hp < p.maxHp * 0.6) { const heal = ['sana kor', 'kor sana', 'sana vel', 'sana'].find((w) => this.canCast(p, w)); if (heal) { this.castSpell(p, heal); return; } }
+    if (p.voc === 'ritualista' && p.party) { const hurt = this.partyNear(this.partyOf(p) || { members: new Set() }, p).filter((x) => x !== p && cheb(x, p) <= 7 && x.hp < x.maxHp * 0.5); if (hurt.length && this.canCast(p, 'sana grex')) { this.castSpell(p, 'sana grex'); return; } }
+    if (p.hp < p.maxHp * 0.6) { const heal = ['sana kor', 'sana vel', 'sana'].find((w) => this.canCast(p, w)); if (heal) { this.castSpell(p, heal); return; } }
     if (p.mp < p.maxMp * 0.3 && now >= (p.potCd || 0)) { const i = [have('pocao_mana_forte'), have('pocao_mana')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
     // alvo: o monstro vivo mais próximo que ainda não foi descartado por ser inalcançável
     p.huntSkip = p.huntSkip || {}; for (const k in p.huntSkip) if (p.huntSkip[k] < now) delete p.huntSkip[k];
@@ -827,7 +858,7 @@ class World {
       if (goal) { const d = this.pathStep(p, goal[0], goal[1], true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } else { p.spotSeen[p.huntSpot] = now; p.huntSpot = null; } }
     }
   }
-  canCast(p, w) { const sp = own(RV.SPELLS, w); return !!(sp && (!sp.voc || sp.voc.includes(p.voc)) && p.level >= sp.lvl && p.mp >= sp.mana && this.now >= (p.gcd || 0) && this.now >= ((p.spellCd || {})[w] || 0)); }
+  canCast(p, w) { const sp = own(RV.SPELLS, w); return !!(sp && (!sp.voc || sp.voc.includes(p.voc)) && p.level >= sp.lvl && p.mp >= RV.spellMana(p.voc, sp) && this.now >= (p.gcd || 0) && this.now >= ((p.spellCd || {})[w] || 0)); }
   // ------------------------------------------------------------ negociação entre jogadores
   tradeOf(p) { return (p.trade && this.trades && this.trades.get(p.trade)) || null; }
   tradeRequest(p, t) {

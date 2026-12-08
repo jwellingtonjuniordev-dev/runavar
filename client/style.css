@@ -103,7 +103,7 @@ body.mobile #right.open{transform:none}
 body.mobile #console{height:120px}body.mobile.chatOff #console{display:none}
 body.mobile #hotbar{overflow-x:auto;gap:2px;padding:2px}body.mobile .hk{flex:0 0 44px;height:44px}
 body.mobile #chatline button{display:none}body.mobile #tabs .tab{padding:3px 6px}
-body.mobile #tracker{max-width:62%;font-size:10px;top:34px}
+body.mobile #tracker{max-width:62%;font-size:10px;top:48px}
 body.mobile #npcBox{bottom:auto;top:40px}
 body.mobile #mHud{display:block;position:absolute;left:6px;top:6px;width:42%;max-width:220px;z-index:4;pointer-events:none}
 .mbar{position:relative;height:12px;background:#000;border:1px solid #555;margin-bottom:2px}.mbar div{height:100%}.mbar span{position:absolute;inset:0;text-align:center;font:bold 9px Verdana;color:#fff;text-shadow:1px 1px 0 #000;line-height:11px}
@@ -144,7 +144,7 @@ body.sideOff:not(.mobile) #right{display:none}
 body[data-chat=m]:not(.mobile) #console{height:130px}
 #nearBox{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:none;align-items:center;gap:6px;background:rgba(28,24,20,.92);border:1px solid #8a7a5a;padding:5px 8px;z-index:5;font-size:11px;white-space:nowrap}
 #nearBox.on{display:flex}#nearBox b{color:#a0e0ff}#nearBox button{font-size:11px;padding:4px 8px}
-body.mobile #nearBox{bottom:auto;top:40px;max-width:94%;flex-wrap:wrap;justify-content:center}
+body.mobile #nearBox{bottom:auto;top:50px;max-width:94%;flex-wrap:wrap;justify-content:center}
 .trade2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.trade2 h4{margin:0 0 3px;font-size:10px;color:#e0c070}.trade2 .ok{color:#60e060;font-size:10px}
 #floatWins .win[data-id=trade]{width:300px}body.mobile #floatWins .win[data-id=trade]{width:min(94vw,360px)}
 #chatInput[readonly]{opacity:.7;cursor:pointer}body.chatting #chatInput{outline:1px solid #e0b850}#chatBtn{font-weight:bold}body.mobile #chatline #chatBtn{display:inline-block}
@@ -152,3 +152,12 @@ body.mobile #nearBox{bottom:auto;top:40px;max-width:94%;flex-wrap:wrap;justify-c
 .charList{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto}
 .charRow{display:flex;gap:8px;align-items:center;padding:4px 6px;cursor:pointer}.charRow:hover,.charRow:focus{outline:2px solid #e0c040}
 .charRow canvas{width:40px;height:48px;object-fit:contain;image-rendering:pixelated;flex:none}
+/* 1.14: itens de outra vocação e painel de atributos */
+.slot.nouse canvas,.shopRow.nouse canvas{filter:grayscale(1) brightness(.6)}.slot.nouse{box-shadow:inset 0 0 0 2px #a02020}
+.shopRow.nouse .nm{color:#a08080}
+#bpInfo{margin-top:6px;padding:4px 6px;font-size:10px;line-height:1.45;min-height:34px}
+.iInfo div{font-size:10px}
+.mbar.xp{height:9px}#mXp{background:linear-gradient(#e8c050,#a07a20)}.mbar.xp span{font-size:8px;line-height:8px}
+#ptChip{position:absolute;right:6px;top:6px;z-index:5;display:flex;gap:4px;align-items:center;padding:3px 5px;font-size:10px}
+#ptChip button{font-size:10px;padding:1px 5px}
+body.mobile #ptChip{top:6px;right:6px;flex-direction:column;align-items:stretch;padding:3px}

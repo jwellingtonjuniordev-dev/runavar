@@ -28,7 +28,7 @@ Cada conta guarda até 5 personagens. Ao entrar com conta e senha, aparece a lis
 ## 4. Cuidar da vida
 - Barra vermelha = vida; azul = mana.
 - Poções: clique nelas na mochila ou use os atalhos F1–F12.
-- Diga `sana` no chat para se curar. Pão faz a vida voltar mais rápido.
+- Só a Ritualista cura: `sana` (ela ou o aliado selecionado) e `sana grex` (o grupo). As outras vocações usam poções. Pão faz a vida voltar mais rápido; o Guardião se regenera bem mais rápido que os outros.
 - Na cidade (chão com brilho verde) ninguém pode atacar você, e a vida volta em dobro.
 
 ## 5. Subir de nível
