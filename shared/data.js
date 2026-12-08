@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.6.0';
+RV.VERSION = '1.7.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -333,6 +333,49 @@ RV.TASKS = [
 // ---------------------------------------------------------------- MUNDO
 // kind: town | outdoor | cave | dungeon | arena | throne
 // pvp: 'safe' (sem PvP) | 'normal' (com caveiras) | 'open' (sem penalidade de caveira) | 'arena' (sem perdas)
+// ---------------------------------------------------------------- RARIDADE DOS EQUIPAMENTOS
+// m: multiplica ataque, defesa, armadura e dano; hp/mp: bônus de vida e mana; sell: multiplica o preço de venda
+RV.RARITY = [
+  { name: 'Comum', c: '#d8d8d8', m: 1, hp: 0, mp: 0, sell: 1 },
+  { name: 'Incomum', c: '#5fd35f', m: 1.15, hp: 15, mp: 8, sell: 2 },
+  { name: 'Raro', c: '#4aa8ff', m: 1.3, hp: 35, mp: 18, sell: 4 },
+  { name: 'Épico', c: '#c070ff', m: 1.5, hp: 60, mp: 30, sell: 8 },
+  { name: 'Lendário', c: '#ffa020', m: 1.8, hp: 100, mp: 50, sell: 16 },
+];
+RV.rarityOf = (inst) => RV.RARITY[Math.max(0, Math.min(4, (inst && inst.r) | 0))];
+RV.canRarity = (k) => { const it = RV.ITEMS[k]; return !!(it && it.slot && !it.stack && !['ammo', 'back'].includes(it.slot) && k !== 'coroa_cinza'); };
+RV.itemStat = (inst, f) => { const it = inst && RV.ITEMS[inst.k]; const v = it && it[f]; if (!v) return v; const m = RV.rarityOf(inst).m; return Array.isArray(v) ? v.map((x) => Math.round(x * m)) : Math.round(v * m); };
+// sorte: 1 = monstro comum; chefes usam 4
+RV.rollRarity = (luck = 1) => { const x = Math.random() / luck; return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
+RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = (inst.r | 0); return it ? (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) : inst.k; };
+
+// bônus de experiência de cada mapa: regiões mais distantes rendem mais
+RV.mapXpBonus = (mi) => 1 + Math.min(0.75, mi * 0.03);
+
+// pontos automáticos por vocação: proporção entre os atributos
+RV.AUTO_BUILD = {
+  guardiao: ['vig', 'vig', 'forca'],
+  batedor: ['des', 'des', 'vig'],
+  arcanista: ['foco', 'foco', 'esp'],
+  ritualista: ['esp', 'foco', 'vig'],
+};
+
+// ---------------------------------------------------------------- MISSÕES EXTRAS
+// type kill: matar n do monstro m; type bring: entregar n do item k. reward: xp, gold, item [k, raridade]
+RV.SIDEQUESTS = [
+  { id: 'celeiro', npc: 'mirela', name: 'Ratos no Celeiro', lvl: 1, type: 'kill', m: 'rato', n: 20, xp: 600, gold: 120, item: ['botas_couro', 1], desc: 'Os ratos estão roendo os sacos de centeio. Cace 20 nos Campos de Aurora.' },
+  { id: 'peles', npc: 'borin', name: 'Peles para o Inverno', lvl: 4, type: 'bring', k: 'pele_lobo', n: 8, xp: 1800, gold: 300, item: ['armadura_couro', 2], desc: 'Traga 8 Peles de Lobo do Bosque Sussurrante para forrar as armaduras.' },
+  { id: 'seda', npc: 'yara', name: 'Seda Fina', lvl: 6, type: 'bring', k: 'seda_aranha', n: 10, xp: 3000, gold: 400, item: ['amuleto_brasa', 1], desc: 'Preciso de 10 Sedas de Aranha para tecer amuletos.' },
+  { id: 'forja', npc: 'borin', name: 'Minério para a Forja', lvl: 10, type: 'bring', k: 'minerio', n: 15, xp: 7000, gold: 800, item: ['escudo_ferro', 2], desc: 'As Minas de Ferro guardam o melhor minério. Traga 15.' },
+  { id: 'escamas', npc: 'caçadora', name: 'Escamas do Pântano', lvl: 14, type: 'bring', k: 'escama', n: 12, xp: 12000, gold: 1200, item: ['calca_malha', 2], desc: 'Os crocodilos do Pântano de Morvena têm escamas resistentes. Traga 12.' },
+  { id: 'piratas', npc: 'capitao', name: 'Piratas no Porto', lvl: 18, type: 'kill', m: 'pirata', n: 30, xp: 22000, gold: 1800, item: ['besta', 2], desc: 'Piratas atacam nossos barcos na Costa dos Naufrágios. Derrube 30.' },
+  { id: 'mumias', npc: 'oraculo', name: 'O Sono dos Reis', lvl: 28, type: 'kill', m: 'mumia', n: 25, xp: 55000, gold: 3500, item: ['manto_cinza', 3], desc: 'As múmias das Tumbas de Sal despertaram. Devolva 25 delas ao sono.' },
+  { id: 'cristais', npc: 'sentinela', name: 'Cristais do Norte', lvl: 35, type: 'bring', k: 'cristal_gelo', n: 10, xp: 85000, gold: 4500, item: ['escudo_glacial', 3], desc: 'A Fortaleza Glacial precisa de 10 Cristais de Gelo para reforçar os muros.' },
+  { id: 'espectros', npc: 'ermitao', name: 'Mortos Inquietos', lvl: 40, type: 'kill', m: 'espectro', n: 30, xp: 130000, gold: 6500, item: ['amuleto_lua', 3], desc: 'Espectros vagam pelas Catacumbas. Liberte 30 almas.' },
+  { id: 'essencias', npc: 'yara', name: 'Essência da Marca', lvl: 50, type: 'bring', k: 'essencia', n: 5, xp: 200000, gold: 9000, item: ['anel_mana', 3], desc: 'Cinco Essências da Marca bastam para um anel que nunca se apaga.' },
+  { id: 'dragoes', npc: 'teodric', name: 'Coração de Dragão', lvl: 60, type: 'kill', m: 'dragao', n: 10, xp: 450000, gold: 25000, item: ['armadura_draconica', 4], desc: 'Dez dragões guardam o Caldeirão. Derrote-os e traga a glória de volta à vila.' },
+];
+
 RV.SPAWN_MULT = 1.7; // quantidade de monstros em cada mapa (1 = original)
 const MAP = (o) => Object.assign({ w: 64, h: 64, pvp: 'normal', light: 255, mons: [], npcs: [] }, o);
 RV.MAPS = [

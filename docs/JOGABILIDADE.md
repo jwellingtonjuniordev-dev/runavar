@@ -57,6 +57,55 @@ Nas zonas de caça (tudo que não é cidade nem arena), quando você está sem a
 
 O tempo de cada passo é `velocidade do chão × 1000 / velocidade do personagem` (diagonal ×1,5). A velocidade base é 260 + 2 por nível. Grama 110, areia 120, neve 130, lama 140, pântano 150, estradas e pisos 90–95: na grama, no nível 1, um passo leva cerca de 0,42 s.
 
+## Raridade dos equipamentos
+
+| Raridade | Cor | Atributos | Vida / mana extra | Venda | Chance (monstro / chefe) |
+|---|---|---|---|---|---|
+| Comum | cinza | 100% | — | 1× | ~72% / — |
+| Incomum | verde | 115% | +15 / +8 | 2× | ~19% |
+| Raro | azul | 130% | +35 / +18 | 4× | ~6,5% |
+| Épico | roxo | 150% | +60 / +30 | 8× | ~1,9% |
+| Lendário | laranja | 180% | +100 / +50 | 16× | ~0,6% (chefes ~2,4%) |
+
+Só armas, escudos e armaduras (cabeça, corpo, pernas, pés, anel, amuleto) têm raridade. Itens das lojas são comuns. Na venda, o mercador compra primeiro os comuns.
+
+## Missões extras
+
+Fale com o NPC e toque em **Missões extras**: aparecem as missões que você pode aceitar, as que estão em andamento e as prontas para entregar.
+
+| Missão | NPC | Nível | Objetivo | Recompensa principal |
+|---|---|---|---|---|
+| Ratos no Celeiro | Mirela | 1 | 20 ratos | Botas de Couro incomuns |
+| Peles para o Inverno | Borin | 4 | 8 Peles de Lobo | Armadura de Couro rara |
+| Seda Fina | Yara | 6 | 10 Sedas de Aranha | Amuleto incomum |
+| Minério para a Forja | Borin | 10 | 15 Minérios | Escudo de Ferro raro |
+| Escamas do Pântano | Kaia | 14 | 12 Escamas | Calça de Malha rara |
+| Piratas no Porto | Ondina | 18 | 30 piratas | Besta rara |
+| O Sono dos Reis | Aldric | 28 | 25 múmias | Manto épico |
+| Cristais do Norte | Varga | 35 | 10 Cristais de Gelo | Escudo Glacial épico |
+| Mortos Inquietos | Hollis | 40 | 30 espectros | Amuleto da Lua épico |
+| Essência da Marca | Yara | 50 | 5 Essências | Anel de Mana épico |
+| Coração de Dragão | Teodric | 60 | 10 dragões | Armadura Dracônica lendária |
+
+## Caça automática
+
+Botão **Caça auto** (no celular, **Auto**). Funciona só fora das cidades e da arena e desliga sozinha ao entrar numa cidade. A cada 0,3 s o personagem:
+1. bebe poção de vida abaixo de 45% de vida e usa magia de cura abaixo de 60%;
+2. bebe poção de mana abaixo de 30% de mana;
+3. escolhe o monstro mais próximo (até 10 quadrados) e persegue;
+4. usa a magia de área mais forte disponível quando há 3 ou mais monstros a até 2 quadrados;
+5. usa magia de ataque com mais de 50% de mana;
+6. sem monstros por perto, anda até o spot de caça mais próximo.
+Mover o personagem pausa a perseguição por um instante.
+
+## Pontos automáticos
+
+Ligado por padrão em personagens novos (Habilidades → *Distribuir pontos automaticamente*). Proporções: Guardião 2 Vigor : 1 Força; Batedor 2 Destreza : 1 Vigor; Arcanista 2 Foco : 1 Espírito; Ritualista Espírito, Foco e Vigor.
+
+## Experiência
+
+Cada monstro dá 3× a experiência base (`farmXp`), vezes o bônus da região (+3% por mapa na ordem do mundo, até +75%), vezes 1,5 com Pergaminho da Caça, mais o bônus de grupo.
+
 ## Spots de caça
 
 Fora das cidades, os monstros nascem em **spots**: grupos de 6 a 8 criaturas do mesmo tipo num raio de poucos quadrados, como no Tibia. Cada spot fica a pelo menos 10 quadrados do outro, e cada monstro renasce no próprio ponto (~25 s). Junte o spot, use uma magia de área e repita.

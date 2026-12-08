@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.7**
+
+- Equipamentos com raridade: Comum, Incomum, Raro, Épico e Lendário. Cada nível aumenta ataque, defesa, armadura e dano (até +80%) e dá vida e mana extras; aparecem com moldura colorida e valem mais na venda. Chefes têm chance 4× maior. Itens lendários são anunciados no chat Mundo.
+- 11 missões extras com nove NPCs (botão Missões extras), com recompensas em experiência, ouro e equipamentos raros, épicos ou lendários. O Diário de Missões mostra o progresso.
+- Mais experiência: monstros dão 3× a experiência base, e cada região dá um bônus crescente (+3% por mapa, até +75%).
+- Caça automática (botão Caça auto ou Auto no celular): procura o spot mais próximo, ataca, usa magias de área com 3+ monstros perto, magias de ataque, cura e poções.
+- Distribuição automática de pontos por vocação (ligada por padrão; desligue em Habilidades).
+- Celular e tablet: direcional, botões Atacar, Área, Cura, Poção, Auto, Menu e Chat, barras de vida e mana na tela, menu lateral e instalação como aplicativo (PWA). Site com seção Jogar no celular.
+
 **Novidades da 1.6**
 
 - Visual de volta ao estilo da 1.4 (personagens, monstros e chão desenhados no estilo clássico). O pacote de arte continua guardado em `assets/` e pode ser religado em `assets/indice.json` (`"ativo": true`).

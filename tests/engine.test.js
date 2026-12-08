@@ -178,7 +178,7 @@ test('tarefa de caça: atribui, conta e paga uma vez', () => {
 });
 
 test('pontos de atributo: 2 por nível, só gasta o que tem, Yara redistribui', () => {
-  const w = world(); const p = player(w, 'Atleta'); w.gainExp(p, RV.expForLevel(6)); assert.equal(p.level, 6); assert.equal(p.points, 10);
+  const w = world(); const p = player(w, 'Atleta'); p.autoPts = false; w.gainExp(p, RV.expForLevel(6)); assert.equal(p.level, 6); assert.equal(p.points, 10);
   const hp = p.maxHp; w.handle(p, { t: 'attr', k: 'vig' }); assert.equal(p.maxHp, hp + 8); assert.equal(p.points, 9);
   w.handle(p, { t: 'attr', k: '__proto__' }); w.handle(p, { t: 'attr', k: 'toString' }); assert.equal(p.points, 9);
   for (let i = 0; i < 20; i++) w.handle(p, { t: 'attr', k: 'esp' }); assert.equal(p.points, 0); assert.equal(p.attrs.esp, 9);
@@ -258,7 +258,7 @@ test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e
 test('caça: XP dos monstros multiplicada e Pergaminho da Caça dá +50%', () => {
   const w = world(); const p = player(w, 'Farmador'); const mi = RV.MAP_INDEX.bosque_sussurrante;
   const kill = () => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
-  const base = RV.MONSTERS.lobo.xp; const g1 = kill(); assert.equal(g1, Math.floor(base * RV.CONFIG.farmXp));
+  const base = RV.MONSTERS.lobo.xp * RV.mapXpBonus(mi); const g1 = kill(); assert.equal(g1, Math.floor(base * RV.CONFIG.farmXp));
   w.addItem(p, 'pergaminho_caca', 1, true); w.handle(p, { t: 'useInv', i: p.bp.findIndex((i) => i.k === 'pergaminho_caca') }); assert.ok(p.xpBoostUntil > w.now);
   const g2 = kill(); assert.equal(g2, Math.floor(base * RV.CONFIG.farmXp * 1.5));
 });
@@ -281,4 +281,37 @@ test('magias de área: cada vocação tem dano em área cedo e acerta vários mo
   const [x, y] = require('./helpers').openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); p.mp = p.maxMp = 2000;
   const mons = []; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { if (!w.free(mi, x + dx, y + dy)) continue; const e = w.spawnMonster(mi, { m: 'lobo', x: x + dx, y: y + dy }); if (e) { e.hp = e.maxHp = 9999; mons.push(e); } }
   assert.ok(mons.length >= 2); for (let k = 0; k < 4; k++) { p.spellCd = {}; p.gcd = 0; w.handle(p, { t: 'say', ch: 'local', text: 'kor vor' }); w.step(100); } assert.ok(mons.filter((e) => e.hp < 9999).length >= 2, 'acertou vários: ' + mons.map((e) => e.hp));
+});
+
+test('raridade: drops com raridade, atributos maiores, venda mais cara, mantida ao equipar', () => {
+  const w = world(); const p = player(w, 'Colecionador', { voc: 'guardiao', level: 30 });
+  w.addItem(p, 'armadura_placas', 1, false, 4); const i = p.bp.findIndex((s) => s.k === 'armadura_placas'); assert.equal(p.bp[i].r, 4);
+  const arm0 = p.arm, hp0 = p.maxHp; w.handle(p, { t: 'useInv', i }); assert.equal(p.eq.body.r, 4);
+  assert.ok(p.arm >= arm0 + Math.round(RV.ITEMS.armadura_placas.arm * 1.8) - (RV.ITEMS[(p.eq.body && 'armadura_placas')].arm), 'armadura maior'); assert.equal(p.maxHp, hp0 + 100);
+  assert.equal(RV.itemStat({ k: 'espada_curta', r: 2 }, 'atk'), Math.round(12 * 1.3));
+  let rs = new Set(); for (let k = 0; k < 4000; k++) rs.add(RV.rollRarity(1)); assert.ok(rs.has(0) && rs.has(1) && rs.has(2) && rs.has(3), 'várias raridades aparecem');
+  // venda: comum primeiro, raro vale mais
+  w.addItem(p, 'espada_curta', 1, false, 0); w.addItem(p, 'espada_curta', 1, false, 2);
+  const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'borin'); w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'trocar' });
+  if (RV.NPCS.borin.shop.sell.includes('espada_curta')) { const g = p.gold; w.handle(p, { t: 'sell', k: 'espada_curta', n: 1 }); assert.equal(p.gold, g + RV.ITEMS.espada_curta.sell); assert.equal(p.bp.find((s) => s.k === 'espada_curta').r, 2); }
+});
+
+test('missões extras: aceitar por botão, progresso por caça, entregar com recompensa rara', () => {
+  const w = world(); const p = player(w, 'Ajudante'); const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'mirela');
+  w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' });
+  assert.ok(p.inbox.filter((o) => o.t === 'npc').pop().opts.some((x) => x[1] === 'extras'));
+  w.handle(p, { t: 'say', text: 'extras' }); assert.ok(p.inbox.filter((o) => o.t === 'npc').pop().opts.some((x) => x[1] === 'aceitar celeiro'));
+  w.handle(p, { t: 'say', text: 'aceitar celeiro' }); assert.equal(p.quests.side.celeiro.s, 1);
+  for (let k = 0; k < 20; k++) w.sideKill(p, 'rato'); w.handle(p, { t: 'say', text: 'extras' }); assert.ok(p.inbox.filter((o) => o.t === 'npc').pop().opts.some((x) => x[1] === 'entregar celeiro'));
+  const e0 = p.exp; w.handle(p, { t: 'say', text: 'entregar celeiro' }); assert.equal(p.quests.side.celeiro.s, 2); assert.ok(p.exp > e0); assert.ok(p.bp.some((s) => s.k === 'botas_couro' && s.r === 1));
+});
+
+test('pontos automáticos seguem a vocação; caça automática procura, ataca e se cura', () => {
+  const w = world(); const a = player(w, 'Arcano', { voc: 'arcanista' }); a.autoPts = true; w.gainExp(a, RV.expForLevel(8)); assert.equal(a.points, 0); assert.ok(a.attrs.foco > a.attrs.vig && a.attrs.esp > 0);
+  const g = player(w, 'Tanque', { voc: 'guardiao' }); g.autoPts = true; w.gainExp(g, RV.expForLevel(8)); assert.ok(g.attrs.vig > g.attrs.forca && g.attrs.forca > 0);
+  const h = player(w, 'Cacador', { level: 20 }); w.handle(h, { t: 'autohunt', v: true }); assert.equal(h.autoHunt, false, 'não liga na cidade');
+  const mi = RV.MAP_INDEX.bosque_sussurrante; const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi);
+  w.changeMap(h, mi, ...w.findFree(mi, mon.x + 6, mon.y)); w.handle(h, { t: 'autohunt', v: true }); assert.equal(h.autoHunt, true);
+  w.run(1500); assert.ok(h.target, 'escolheu alvo');
+  h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });

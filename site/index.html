@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1410">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
 <title>Runavar — A Marca da Cinza</title>
 <meta name="description" content="Runavar: MMORPG 2D PvP online, gratuito, com 26 mapas, 4 vocações e a caça aos sete fragmentos da Coroa de Cinza.">
 <style>
@@ -18,6 +22,7 @@ a{color:#8a3d0e}
 canvas.px{image-rendering:pixelated}
 .guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0;list-style:none;counter-reset:g}.guide li{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:12px 14px;counter-increment:g}.guide li b{display:block;font-family:Cinzel,serif;color:#5a2a0a;margin-bottom:4px}.guide li b::before{content:counter(g) ". "}
 .map img.cen{width:100%;aspect-ratio:18/14;object-fit:cover;display:block;border-radius:4px}
+@media(max-width:760px){header.top nav{gap:2px;padding:6px 8px;scrollbar-width:none}header.top nav::-webkit-scrollbar{display:none}header.top a.brand{flex:0 0 auto;margin-right:6px}header.top a.l{flex:0 0 auto;font-size:13px;padding:7px 8px}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Lora:wght@400;600&display=swap">
 </head>
@@ -30,7 +35,7 @@ canvas.px{image-rendering:pixelated}
 .top a.l{color:#e8d8b8;text-decoration:none;padding:8px 10px;border-radius:4px;font-size:15px;white-space:nowrap}
 .top a.l:hover,.top a.l:focus-visible{background:#3a2c20;outline:none}
 </style>
-<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
+<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
 
 <style>
 .hero{position:relative;min-height:min(560px,80vh);display:grid;place-items:center;overflow:hidden;border-bottom:3px solid var(--edge)}
@@ -121,6 +126,16 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 .marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px}
 .mark{border-left:5px solid var(--edge);background:#f7efdb;padding:10px 14px;border-radius:0 6px 6px 0}.mark b{display:block;font-family:Cinzel,serif}
 </style>
+<section class="sheet" id="celular">
+  <h2>Jogar no celular</h2>
+  <p>Runavar roda no navegador do celular e do tablet, sem baixar nada. A conta é a mesma do computador.</p>
+  <ol class="guide">
+    <li><b>Abra o jogo</b>Toque em <a href="/jogar">Jogar agora</a>. No celular aparecem um direcional, botões de Atacar, Área, Cura, Poção e Auto (caça automática) e o botão Menu para inventário, missões e opções.</li>
+    <li><b>Instale como aplicativo</b>Android (Chrome): menu ⋮ → <i>Instalar aplicativo</i> ou <i>Adicionar à tela inicial</i>. iPhone (Safari): botão Compartilhar → <i>Adicionar à Tela de Início</i>. O jogo abre em tela cheia, como um app.</li>
+    <li><b>Dicas</b>Toque no chão para andar e no monstro para atacar. Toque e segure em algo para ver mais opções. Use a tela deitada para ver mais do mapa.</li>
+  </ol>
+  <p><a class="btn main" href="/jogar">Jogar agora no navegador</a></p>
+</section>
 <section class="sheet" id="guia">
   <h2>Como jogar</h2>
   <p>Um guia rápido para os primeiros minutos. Ele também aparece dentro do jogo no primeiro acesso (e no botão <b>Guia</b>, ao lado do chat).</p>

@@ -47,6 +47,9 @@ Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
 - Com o modo **Seguro** ligado, você não ataca inocentes por engano.
 - Matar inocentes dá **Marca Branca**; três mortes injustas em 24 h dão **Marca Rubra**, e quem tem Marca Rubra perde tudo ao morrer.
 
+## Celular
+Abra https://runavar.com/jogar no navegador do celular. Use o direcional para andar, **Atacar** para o monstro mais próximo, **Auto** para a caça automática e **Menu** para inventário e missões. Para instalar: menu do navegador → *Adicionar à tela inicial*.
+
 ## Dúvidas comuns
 - **Morri, e agora?** Você volta no templo. Sem a bênção (NPC, palavra `abençoar`) perde um pouco de experiência e alguns itens.
 - **Mochila cheia?** Venda o saque para os mercadores (`trocar`) ou guarde no depósito da cidade.

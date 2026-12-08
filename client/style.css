@@ -93,3 +93,31 @@ button:disabled{opacity:.4;cursor:default}
 #npcBox.on{display:block}#npcBox .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}#npcBox .hd canvas{width:40px;height:40px;image-rendering:pixelated;background:#1a1612;border:1px solid #4a4030}
 #npcBox .hd b{color:#5ff7f7;font-size:12px}#npcBox .tx{font-size:11px;line-height:1.45;color:#e8e0c8;max-height:90px;overflow:auto}#npcBox .op{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#npcBox .op button{font-size:11px;padding:4px 8px}#npcBox .x{margin-left:auto}
 .cmdrow{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+
+/* ---------- celular e tablet ---------- */
+#mHud,#dpad,#mAct{display:none}
+body.mobile #game{flex-direction:column;padding:2px;gap:2px;padding-bottom:env(safe-area-inset-bottom)}
+body.mobile #left{gap:2px}
+body.mobile #right{position:fixed;top:0;right:0;bottom:0;width:min(240px,82vw);z-index:40;background:#2a2a2a;padding:4px;transform:translateX(105%);transition:transform .2s;box-shadow:-4px 0 12px #000;overflow-y:auto}
+body.mobile #right.open{transform:none}
+body.mobile #console{height:120px}body.mobile.chatOff #console{display:none}
+body.mobile #hotbar{overflow-x:auto;gap:2px;padding:2px}body.mobile .hk{flex:0 0 44px;height:44px}
+body.mobile #chatline button{display:none}body.mobile #tabs .tab{padding:3px 6px}
+body.mobile #tracker{max-width:62%;font-size:10px;top:34px}
+body.mobile #npcBox{bottom:auto;top:40px}
+body.mobile #mHud{display:block;position:absolute;left:6px;top:6px;width:42%;max-width:220px;z-index:4;pointer-events:none}
+.mbar{position:relative;height:12px;background:#000;border:1px solid #555;margin-bottom:2px}.mbar div{height:100%}.mbar span{position:absolute;inset:0;text-align:center;font:bold 9px Verdana;color:#fff;text-shadow:1px 1px 0 #000;line-height:11px}
+#mHp{background:#c02020}#mMp{background:#3060e0}
+body.mobile #dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px;position:absolute;left:8px;bottom:8px;z-index:4;opacity:.82;touch-action:none}
+body.mobile #dpad button{font-size:16px;padding:0;border-radius:8px;background:rgba(40,40,40,.85)}
+body.mobile #mAct{display:grid;grid-template-columns:repeat(2,64px);gap:4px;position:absolute;right:8px;bottom:8px;z-index:4;opacity:.9}
+body.mobile #mAct button{height:40px;font-size:11px;border-radius:8px;background:rgba(40,40,40,.85);touch-action:manipulation}
+body.mobile #mAct #mAtk{background:rgba(140,30,30,.9)}body.mobile #mAct button.on{background:rgba(40,120,40,.95);color:#fff}
+body.mobile #view{touch-action:none}
+body.mobile #loginBox{width:min(96vw,520px)!important;max-height:86vh;overflow:auto}
+body.mobile #logo{font-size:34px}
+body.mobile .modal{max-width:96vw}
+body.mobile button{touch-action:manipulation}
+@media (orientation:landscape){body.mobile #console{height:90px}body.mobile #dpad{grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px)}}
+.mOnly{display:none}body.mobile .mOnly{display:block;width:100%;padding:8px;font-size:12px}
+@media (orientation:portrait){body.mobile #viewWrap{align-items:flex-start}body.mobile #statusMsg{bottom:auto;top:52%}}

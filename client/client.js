@@ -228,7 +228,7 @@ const view = $('view'), vctx = view.getContext('2d');
 const nat = SP.mkCanvas(VW * T, VH * T), nctx = nat.getContext('2d');
 const light = SP.mkCanvas(VW * T, VH * T), lctx = light.getContext('2d');
 let scale = 2;
-function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(1, Math.min(aw / (VW * T), ah / (VH * T))); if (scale > 1.5) scale = Math.floor(scale * 4) / 4; view.width = Math.floor(VW * T * scale); view.height = Math.floor(VH * T * scale); }
+function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(0.4, Math.min(aw / (VW * T), ah / (VH * T))); if (scale > 1.5) scale = Math.floor(scale * 4) / 4; view.width = Math.floor(VW * T * scale); view.height = Math.floor(VH * T * scale); }
 window.addEventListener('resize', resize);
 const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
 const PZ_TINT = 'rgba(60,200,60,0.08)';
@@ -337,26 +337,27 @@ function sendChat() {
 // ------------------------------------------------------------------ painéis
 const SLOTS = [['neck', 'Amuleto'], ['head', 'Cabeça'], ['back', 'Mochila'], ['rhand', 'Arma'], ['body', 'Armadura'], ['lhand', 'Escudo'], ['ring', 'Anel'], ['legs', 'Pernas'], ['ammo', 'Munição'], [null], ['feet', 'Pés'], [null]];
 const SLOT_PH = { neck: 'amuleto_brasa', head: 'elmo_ferro', back: 'mochila', rhand: 'espada_curta', body: 'cota_malha', lhand: 'escudo_madeira', ring: 'anel_vigor', legs: 'calca_malha', ammo: 'flecha', feet: 'botas_couro' };
-function itemEl(k, n, ph) { const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'it' + (ph ? ' ph' : ''); c.getContext('2d').drawImage(SP.item(k), 0, 0); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } return f; }
+function itemEl(k, n, ph, r) { const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'it' + (ph ? ' ph' : ''); if (r) { c.style.boxShadow = `inset 0 0 0 2px ${RV.RARITY[r].c}, 0 0 6px ${RV.RARITY[r].c}`; c.style.borderRadius = '3px'; } c.getContext('2d').drawImage(SP.item(k), 0, 0); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } return f; }
 function renderInv() {
   const g = $('eqGrid'); g.innerHTML = '';
   for (const [s, label] of SLOTS) { const d = document.createElement('div'); if (!s) { g.appendChild(d); continue; } d.className = 'slot inset'; d.title = label; const it = S.inv.eq[s];
-    d.appendChild(it ? itemEl(it.k, it.n) : itemEl(SLOT_PH[s], 1, true));
+    d.appendChild(it ? itemEl(it.k, it.n, false, it.r) : itemEl(SLOT_PH[s], 1, true)); if (it) d.title = itemDesc(it);
     if (it) { d.onclick = () => S.net.send({ t: 'useEq', slot: s }); d.oncontextmenu = (ev) => { ev.preventDefault(); ctxMenu(ev, [['Olhar', () => status(itemDesc(it))], ['Desequipar', () => S.net.send({ t: 'useEq', slot: s })]]); }; d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'eq:' + s); }
     d.ondragover = (ev) => ev.preventDefault(); d.ondrop = (ev) => { ev.preventDefault(); const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) S.net.send({ t: 'useInv', i: +v.slice(3) }); };
     g.appendChild(d); }
   $('goldLine').textContent = 'Ouro: ' + S.inv.gold; renderSide();
 }
-function itemDesc(it) { const d = RV.ITEMS[it.k]; const p = []; if (d.atk) p.push('Atq ' + d.atk); if (d.dmg) p.push('Dano ' + d.dmg.join('-')); if (d.def) p.push('Def ' + d.def); if (d.arm) p.push('Arm ' + d.arm); if (d.mlv) p.push('NM +' + d.mlv); if (d.lvl) p.push('Nv ' + d.lvl); if (d.voc) p.push(d.voc.map((v) => RV.VOCATIONS[v].name).join('/')); return `${it.n > 1 ? it.n + 'x ' : ''}${d.name}${p.length ? ' (' + p.join(', ') + ')' : ''}`; }
+function itemDesc(it) { const d = RV.ITEMS[it.k]; const p = []; const st = (f) => RV.itemStat(it, f); const rr = RV.rarityOf(it); if (d.atk) p.push('Atq ' + st('atk')); if (d.dmg) p.push('Dano ' + st('dmg').join('-')); if (d.def) p.push('Def ' + st('def')); if (d.arm) p.push('Arm ' + st('arm')); if (rr.hp) p.push(`+${rr.hp} vida, +${rr.mp} mana`); if (d.mlv) p.push('NM +' + d.mlv); if (d.lvl) p.push('Nv ' + d.lvl); if (d.voc) p.push(d.voc.map((v) => RV.VOCATIONS[v].name).join('/')); return `${it.n > 1 ? it.n + 'x ' : ''}${RV.itemName(it)}${(it.r | 0) ? ' [' + rr.name + ']' : ''}${p.length ? ' (' + p.join(', ') + ')' : ''}`; }
 function updateStats(old) {
   const s = S.st; if (!s) return;
   $('hpBar').firstChild.style.width = (100 * s.hp / s.mhp) + '%'; $('hpBar').lastChild.textContent = `${s.hp} / ${s.mhp}`;
   $('mpBar').firstChild.style.width = (100 * s.mp / s.mmp) + '%'; $('mpBar').lastChild.textContent = `${s.mp} / ${s.mmp}`;
+  $('mHp').style.width = (100 * s.hp / s.mhp) + '%'; $('mHpT').textContent = `${s.hp}/${s.mhp}`; $('mMp').style.width = (100 * s.mp / s.mmp) + '%'; $('mMpT').textContent = `${s.mp}/${s.mmp}`;
   $('xpBar').firstChild.style.width = Math.max(0, Math.min(100, 100 * (s.xp - s.xpA) / (s.xpB - s.xpA))) + '%';
   $('lvLine').textContent = 'Nível ' + s.lv; $('goldLine').textContent = 'Ouro: ' + s.gold;
   const ic = $('icons'); const want = []; if (s.skull) want.push('skull' + s.skull); if (s.inPZ) want.push('pz'); if (s.pz) want.push('pzlock'); if (s.poison) want.push('poison'); if (s.haste) want.push('haste'); if (s.fed) want.push('fed'); if (s.light) want.push('light'); if (s.blessed) want.push('blessed'); if (s.xb) want.push('xp');
   const key = want.join(',') + (s.xb ? ':' + s.xb : ''); if (ic.dataset.k !== key) { ic.dataset.k = key; ic.innerHTML = ''; const TT = { skull1: 'Marca Branca', skull2: 'Marca Rubra', pz: 'Zona de proteção', pzlock: 'Em combate PvP (não pode entrar em zona de proteção nem sair do jogo)', poison: 'Envenenado', haste: 'Acelerado', fed: 'Alimentado (regenera mais rápido)', light: 'Luz da Brasa', blessed: 'Abençoado', xp: `Pergaminho da Caça: +50% de experiência (${s.xb} min)` }; want.forEach((w) => { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.title = TT[w]; c.getContext('2d').drawImage(SP.icon(w), 0, 0); ic.appendChild(c); }); }
-  document.querySelectorAll('#combat [data-mode]').forEach((b) => b.classList.toggle('on', +b.dataset.mode === s.mode)); $('chaseBtn').classList.toggle('on', !!s.chase); $('secureBtn').classList.toggle('on', !!s.secure); $('secureBtn').textContent = s.secure ? 'Seguro' : 'PvP!';
+  document.querySelectorAll('#combat [data-mode]').forEach((b) => b.classList.toggle('on', +b.dataset.mode === s.mode)); $('chaseBtn').classList.toggle('on', !!s.chase); $('huntBtn').classList.toggle('on', !!s.ah); { const mb = document.getElementById('mHunt'); if (mb) mb.classList.toggle('on', !!s.ah); } $('secureBtn').classList.toggle('on', !!s.secure); $('secureBtn').textContent = s.secure ? 'Seguro' : 'PvP!';
   if (!old || old.lv !== s.lv || old.ml !== s.ml || old.sk.join() !== s.sk.join() || old.q.main !== s.q.main || JSON.stringify(old.q.task) !== JSON.stringify(s.q.task) || old.q.frags.length !== s.q.frags.length ) renderSide();
   if (old && s.lv > old.lv) { showCenter('Você avançou para o nível ' + s.lv + '!', `+${(s.lv - old.lv) * RV.POINTS_PER_LEVEL} pontos de atributo: abra Habilidades`); if (!S.wins.skills) { S.wins.skills = 1; store.set('wins', S.wins); renderSide(); } }
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
@@ -368,14 +369,14 @@ function win(id, title, bodyFn) {
 }
 function renderSide() {
   const sw = $('sideWins'); if (!S.st) return; sw.innerHTML = '';
-  if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n], i) => { const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc({ k, n }); d.appendChild(itemEl(k, n)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
+  if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n, r], i) => { const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc({ k, n, r }); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
     for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
   if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/20)`, (b) => { const g = document.createElement('div'); g.className = 'grid4';
-    for (let i = 0; i < 20; i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n)); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onclick = () => S.net.send({ t: 'useInv', i });
+    for (let i = 0; i < 20; i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onclick = () => S.net.send({ t: 'useInv', i });
         d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => S.net.send({ t: 'drop', i })]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => S.net.send({ t: 'store', i })]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
         d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
       g.appendChild(d); }
@@ -384,6 +385,8 @@ function renderSide() {
   if (S.wins.skills) sw.appendChild(win('skills', 'Habilidades', (b) => { b.id = 'skillsBody'; renderSkills(); }));
   if (S.wins.quest) sw.appendChild(win('quest', 'Diário de Missões', (b) => { const q = S.st.q; let h = '<div class="q"><b>A Coroa Partida</b><br>';
     h += q.main === 0 ? '<span class="no">Ainda não começou.</span>' : q.main === 1 ? RV.FRAGMENTS.map((f) => `<span class="${q.frags.includes(f) ? 'ok' : 'no'}">${q.frags.includes(f) ? '✔' : '○'} ${esc(RV.ITEMS[f].name)}</span>`).join('<br>') : q.main === 2 ? 'Coroa restaurada!' : '<span class="ok">Concluída: o Devorador foi selado.</span>';
+    { const sd = S.st.side || {}; const act = RV.SIDEQUESTS.filter((x) => sd[x.id] && sd[x.id].s === 1); const done = RV.SIDEQUESTS.filter((x) => sd[x.id] && sd[x.id].s === 2).length;
+      h += `<br><br><b>Missões extras</b> <span class="dim">(${done}/${RV.SIDEQUESTS.length} feitas)</span><br>` + (act.length ? act.map((x) => { const pr = x.type === 'kill' ? `${sd[x.id].p || 0}/${x.n} ${RV.MONSTERS[x.m].name}` : `${Math.min(countItem(x.k), x.n)}/${x.n} ${RV.ITEMS[x.k].name}`; return `<span class="no">○ ${esc(x.name)}: ${esc(pr)} · ${esc(RV.NPCS[x.npc].name)}</span>`; }).join('<br>') : '<span class="dim">Nenhuma ativa. Procure o botão Missões extras nos NPCs.</span>'); }
     h += '<br><br><b>Objetivos</b> <span class="dim">(clique para seguir)</span></div>'; b.innerHTML = h;
     for (const o of objectives()) { const d = document.createElement('div'); d.className = 'spl'; const r = routeMaps(S.mapIdx, o.map); const cur = S._obj && S._obj.id === o.id && S._obj.title === o.title;
       d.innerHTML = `<span><b style="color:${cur ? '#ffd040' : '#fff'}">${cur ? '◆ ' : ''}${esc(o.title)}</b><br><span class="dim">${esc(RV.MAPS[o.map].name)}${r && r.length > 1 ? ' · ' + (r.length - 1) + ' mapa(s) de distância' : ' · você está aqui'}</span></span>`;
@@ -392,12 +395,15 @@ function renderSide() {
   if (S.wins.spells) sw.appendChild(win('spells', 'Grimório', (b) => { for (const w in RV.SPELLS) { const sp = RV.SPELLS[w]; if (sp.voc && !sp.voc.includes(S.voc)) continue; const d = document.createElement('div'); d.className = 'spl' + (S.st.lv < sp.lvl ? ' no' : ''); d.innerHTML = `<span><b>${esc(sp.name)}</b><br><span class="dim">"${esc(w)}"</span></span><span style="text-align:right">Nv ${sp.lvl}<br>${sp.mana} mana</span>`; d.title = 'Clique para lançar. Botão direito: atalho.'; d.onclick = () => castWords(w); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkeyFor({ spell: w }); }; b.appendChild(d); } }));
   renderBattle();
 }
+function countItem(k) { return S.inv ? S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0) : 0; }
+function toggleHunt() { S.net.send({ t: 'autohunt', v: !(S.st && S.st.ah) }); }
 function renderSkills() { const b = document.getElementById('skillsBody'); if (!b || !S.st) return; const s = S.st; const rows = [['Nível', s.lv], ['Experiência', s.xp], ['Próximo nível', Math.max(0, s.xpB - s.xp)], ['Vida', `${s.hp}/${s.mhp}`], ['Mana', `${s.mp}/${s.mmp}`], ['Nível Mágico', s.ml], ['Combate', s.sk[0]], ['Distância', s.sk[1]], ['Escudo', s.sk[2]], ['Velocidade', s.speed], ['Vocação', RV.VOCATIONS[S.voc].name], ['Marca', ['Limpa', 'Branca', 'Rubra'][s.skull]]];
   let h = rows.map(([a, v]) => `<div class="sk"><span>${a}</span><b>${esc(v)}</b></div>`).join('');
   h += `<div class="sk" style="margin-top:5px;border-top:1px solid #555;padding-top:4px"><span><b style="color:${s.pts ? '#ffd040' : '#ddd'}">Pontos de atributo</b></span><b style="color:${s.pts ? '#ffd040' : '#fff'}">${s.pts}</b></div>`;
   for (const k in RV.ATTRS) h += `<div class="sk" title="${esc(RV.ATTRS[k].desc)} por ponto"><span>${RV.ATTRS[k].name} <span class="dim">(${esc(RV.ATTRS[k].desc)})</span></span><span><b>${s.at[k]}</b> <button data-attr="${k}" ${s.pts ? '' : 'disabled'} style="padding:0 5px">+</button></span></div>`;
+  h += `<div class="sk" style="margin-top:4px"><label style="cursor:pointer"><input type="checkbox" data-autopts ${s.ap ? 'checked' : ''}> Distribuir pontos automaticamente</label></div><div class="dim" style="font-size:9px">${esc({ guardiao: 'Guardião: 2 Vigor : 1 Força', batedor: 'Batedor: 2 Destreza : 1 Vigor', arcanista: 'Arcanista: 2 Foco : 1 Espírito', ritualista: 'Ritualista: Espírito, Foco e Vigor' }[S.voc] || '')}</div>`;
   if (!s.pts && Object.values(s.at).some(Boolean)) h += '<div class="dim" style="font-size:9px;margin-top:2px">Para redistribuir, fale "redistribuir" com Yara das Runas.</div>';
-  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (!b.onclick) b.onclick = (ev) => { const k = ev.target.dataset && ev.target.dataset.attr; if (k) S.net.send({ t: 'attr', k }); }; }
+  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (!b.onclick) b.onclick = (ev) => { const k = ev.target.dataset && ev.target.dataset.attr; if (k) S.net.send({ t: 'attr', k }); if (ev.target.dataset && 'autopts' in ev.target.dataset) S.net.send({ t: 'autopts', v: ev.target.checked }); }; }
 const VOC_SHORT = { guardiao: 'Gua', batedor: 'Bat', arcanista: 'Arc', ritualista: 'Rit' };
 function renderParty() {
   const b = $('partyBody'); if (!b) return; const pt = S.st && S.st.pt; const key = JSON.stringify(pt); if (key === S._ptKey) return; S._ptKey = key;
@@ -528,7 +534,7 @@ window.addEventListener('blur', () => (S.keys = {}));
 function enterGame() {
   $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); resize(); initHotbar(); renderInv();
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
-  $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
+  $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; store.set('wins', S.wins); renderSide(); }));
   $('optBtn').onclick = showOptions; $('loreBtn').onclick = showLore; $('worldBtn').onclick = showWorld; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
@@ -576,5 +582,18 @@ function loginScreen() {
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
 RV._S = S;
+// ---------------------------------------------------------------- celular: controles de toque
+const IS_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820 || /[?&]mobile=1/.test(location.search);
+if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) document.body.classList.add('chatOff'); }
+(function touchControls() {
+  const hold = (el, on, off) => { el.addEventListener('pointerdown', (ev) => { ev.preventDefault(); el.setPointerCapture && el.setPointerCapture(ev.pointerId); on(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off); };
+  document.querySelectorAll('#dpad [data-k]').forEach((b) => hold(b, () => { S.keys = {}; S.keys[b.dataset.k] = true; S.path = null; }, () => { delete S.keys[b.dataset.k]; }));
+  const nearestMon = () => { let best = null, bd = 99; for (const e of S.ents.values()) { if (e.kind !== 1 || e.hp <= 0) continue; const d = Math.max(Math.abs(e.x - S.me.x), Math.abs(e.y - S.me.y)); if (d < bd) { bd = d; best = e; } } return best; };
+  $('mAtk').onclick = () => { const e = nearestMon(); if (e) S.net.send({ t: 'attack', id: e.id }); else status('Nenhum monstro à vista.'); };
+  $('mArea').onclick = () => useHot(2); $('mHeal').onclick = () => useHot(0); $('mPot').onclick = () => useHot(4);
+  $('mHunt').onclick = toggleHunt; $('mMenu').onclick = () => $('right').classList.toggle('open'); $('mClose').onclick = () => $('right').classList.remove('open');
+  $('mChat').onclick = () => { document.body.classList.toggle('chatOff'); setTimeout(resize, 50); };
+  $('viewWrap').addEventListener('pointerdown', () => { if (IS_MOBILE) $('right').classList.remove('open'); });
+})();
 loginScreen(); SP.loadArt(() => { S._ptKey = null; if (S.myId) { renderSide(); SP.setMap(RV.MAPS[S.mapIdx].id); } else if (S._loginBg) S._loginBg(); });
 })();
