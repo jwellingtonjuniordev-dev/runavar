@@ -80,7 +80,7 @@ class World {
   addEnt(e) { e.id = this.nextId++; e.dir = e.dir ?? 2; e.nextMove = 0; e.nextAttack = 0; e.lastStep = 400; e.cond = {}; this.ents.set(e.id, e); this.occ[e.map][this.maps[e.map].i(e.x, e.y)] = e.id; return e; }
   removeEnt(e) { const m = this.maps[e.map]; const i = m.i(e.x, e.y); if (this.occ[e.map][i] === e.id) this.occ[e.map][i] = 0; this.ents.delete(e.id); }
   at(mi, x, y) { const m = this.maps[mi]; if (!m.inb(x, y)) return null; const id = this.occ[mi][m.i(x, y)]; return id ? this.ents.get(id) : null; }
-  free(mi, x, y) { return this.maps[mi].walkable(x, y) && !this.at(mi, x, y); }
+  free(mi, x, y, hero) { return this.maps[mi].walkable(x, y, hero) && !this.at(mi, x, y); }
   findFree(mi, x, y) { if (this.free(mi, x, y)) return [x, y]; for (let r = 1; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (this.free(mi, x + dx, y + dy) && !this.maps[mi].exitAt(x + dx, y + dy)) return [x + dx, y + dy]; return [x, y]; }
   place(e, mi, x, y) { const om = this.maps[e.map]; const oi = om.i(e.x, e.y); if (this.occ[e.map][oi] === e.id) this.occ[e.map][oi] = 0; e.map = mi; e.x = x; e.y = y; this.occ[mi][this.maps[mi].i(x, y)] = e.id; }
   spawnMonster(mi, s) {
@@ -91,7 +91,7 @@ class World {
   addPlayer(save, send) {
     const m = this.maps[save.map] ? save.map : RV.MAP_INDEX.vila_brasa;
     let x = save.x, y = save.y; const mp = this.maps[m];
-    if (x < 0 || !mp.walkable(x, y)) { [x, y] = this.maps[save.home ?? m].temple; }
+    if (x < 0 || !mp.walkable(x, y, true)) { [x, y] = this.maps[save.home ?? m].temple; }
     [x, y] = this.findFree(m, x, y);
     const p = this.addEnt(Object.assign({}, save, { kind: 'player', key: 'p', map: m, x, y, send, outbox: [], dirty: { inv: 1, stats: 1 }, aggr: new Map(), dmgBy: new Map(),
       pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, gcd: 0, potCd: 0, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
@@ -114,7 +114,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); return JSON.parse(JSON.stringify(o));
   }
   recalc(p) {
@@ -187,7 +187,7 @@ class World {
     if (p.cond.paralyze > this.now) return;
     const m = this.maps[p.map], nx = p.x + DX[d], ny = p.y + DY[d];
     p.dir = FACE[d];
-    if (!m.walkable(nx, ny)) return;
+    if (!m.walkable(nx, ny, true)) return;
     const other = this.at(p.map, nx, ny); if (other) return;
     if (m.isPZ(nx, ny) && !m.isPZ(p.x, p.y) && p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode entrar numa zona de proteção depois de lutar contra um Marcado.'); return; }
     const ms = this.stepMs(p, d);
@@ -663,7 +663,7 @@ class World {
   }
   // ------------------------------------------------------------ IA dos monstros
   pathStep(e, tx, ty, adjacentOk) {
-    const m = this.maps[e.map]; const sx = e.x, sy = e.y; if (sx === tx && sy === ty) return -1;
+    const m = this.maps[e.map], hero = e.kind === 'player'; const sx = e.x, sy = e.y; if (sx === tx && sy === ty) return -1;
     const R = 12, x0 = Math.max(0, Math.min(sx, tx) - R), y0 = Math.max(0, Math.min(sy, ty) - R), x1 = Math.min(m.w - 1, Math.max(sx, tx) + R), y1 = Math.min(m.h - 1, Math.max(sy, ty) + R);
     const W = x1 - x0 + 1, H = y1 - y0 + 1; if (W * H > 2500) return this.greedyStep(e, tx, ty);
     const came = new Int16Array(W * H).fill(-1), dist = new Float32Array(W * H).fill(1e9); const idx = (x, y) => (y - y0) * W + (x - x0);
@@ -672,8 +672,8 @@ class World {
       let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [, cx, cy] = open.splice(bi, 1)[0];
       if (adjacentOk ? Math.max(Math.abs(cx - tx), Math.abs(cy - ty)) <= 1 : cx === tx && cy === ty) { found = [cx, cy]; break; }
       for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
-        const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny) || (!goal && this.at(e.map, nx, ny)) || m.exitAt(nx, ny)) continue; if (goal && !adjacentOk && this.at(e.map, nx, ny)) continue;
-        if (d >= 4 && (!m.walkable(cx + DX[d], cy) || !m.walkable(cx, cy + DY[d]))) continue;
+        const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny, hero) || (!goal && this.at(e.map, nx, ny)) || m.exitAt(nx, ny)) continue; if (goal && !adjacentOk && this.at(e.map, nx, ny)) continue;
+        if (d >= 4 && (!m.walkable(cx + DX[d], cy, hero) || !m.walkable(cx, cy + DY[d], hero))) continue;
         const nd = dist[idx(cx, cy)] + (d >= 4 ? 1.5 : 1); if (nd < dist[idx(nx, ny)]) { dist[idx(nx, ny)] = nd; came[idx(nx, ny)] = d; open.push([nd + Math.max(Math.abs(nx - tx), Math.abs(ny - ty)), nx, ny]); } }
     }
     if (!found) return this.greedyStep(e, tx, ty);
@@ -683,11 +683,11 @@ class World {
   greedyStep(e, tx, ty) {
     const dx = Math.sign(tx - e.x), dy = Math.sign(ty - e.y); const cands = [];
     for (let d = 0; d < 8; d++) if ((DX[d] === dx || !dx) && (DY[d] === dy || !dy) && (DX[d] || DY[d])) cands.push(d);
-    for (const d of cands) if (this.free(e.map, e.x + DX[d], e.y + DY[d]) && !this.maps[e.map].exitAt(e.x + DX[d], e.y + DY[d])) return d; return -1;
+    for (const d of cands) if (this.free(e.map, e.x + DX[d], e.y + DY[d], e.kind === 'player') && !this.maps[e.map].exitAt(e.x + DX[d], e.y + DY[d])) return d; return -1;
   }
   moveEnt(e, d) {
     const m = this.maps[e.map], nx = e.x + DX[d], ny = e.y + DY[d];
-    if (!this.free(e.map, nx, ny) || m.exitAt(nx, ny)) return false;
+    if (!this.free(e.map, nx, ny, e.kind === 'player') || m.exitAt(nx, ny)) return false;
     if (e.kind === 'mon' && m.isPZ(nx, ny)) return false;
     const ms = this.stepMs(e, d); this.place(e, e.map, nx, ny); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
   }

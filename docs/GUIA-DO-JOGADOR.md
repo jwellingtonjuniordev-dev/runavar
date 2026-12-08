@@ -3,7 +3,9 @@
 Para quem nunca jogou. Leva 2 minutos. O mesmo guia aparece dentro do jogo no primeiro acesso (botão **Guia**, ao lado do chat) e no site, em **Como jogar**.
 
 ## 1. Criar o personagem
-No site (https://runavar.com), em **Cadastro**: escolha um nome, uma senha (mínimo 6 caracteres), **masculino ou feminino**, a vocação e as cores. Depois clique em **Jogar no navegador** ou baixe o aplicativo.
+No site (https://runavar.com), em **Cadastro**: escolha a conta, uma senha (mínimo 6 caracteres), o nome do personagem, **masculino ou feminino**, a vocação e as cores. Depois clique em **Jogar no navegador** ou baixe o aplicativo. Também dá para fazer tudo no jogo: **Criar conta** e depois **Novo personagem**.
+
+Cada conta guarda até 5 personagens. Ao entrar com conta e senha, aparece a lista: clique no personagem para jogar. **Sair** no jogo volta para essa lista. Quem já tinha personagem antes das contas: entre com o nome dele como conta e a mesma senha.
 
 | Vocação | Para quem gosta de |
 |---|---|

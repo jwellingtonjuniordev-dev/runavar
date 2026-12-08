@@ -100,10 +100,11 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 </style>
 <section class="sheet" id="cadastro">
   <h2>Crie seu Marcado</h2>
-  <p class="dim">Escolha um nome único, uma vocação e as cores da sua roupa. Depois é só entrar no jogo com o mesmo nome e senha, no navegador ou no aplicativo.</p>
+  <p class="dim">Escolha a sua conta, um nome único para o personagem, uma vocação e as cores da roupa. Cada conta guarda até 5 personagens: para criar outro, use a mesma conta e senha aqui ou no próprio jogo.</p>
   <div class="reg">
     <form class="f" id="regForm" novalidate>
-      <label>Nome do personagem<input type="text" id="rName" maxlength="18" autocomplete="username" required><span class="hint" id="nameHint">De 3 a 18 letras.</span></label>
+      <label>Conta<input type="text" id="rAcc" maxlength="18" autocomplete="username"><span class="hint">Deixe vazio para usar o nome do personagem. Conta que já existe: o personagem entra nela (com a senha certa).</span></label>
+      <label>Nome do personagem<input type="text" id="rName" maxlength="18" autocomplete="off" required><span class="hint" id="nameHint">De 3 a 18 letras.</span></label>
       <label>Senha<input type="password" id="rPass" maxlength="64" autocomplete="new-password" required><span class="hint">Pelo menos 6 caracteres.</span></label>
       <label>Repita a senha<input type="password" id="rPass2" maxlength="64" autocomplete="new-password" required></label>
       <input class="hp" type="text" id="rSite" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -264,12 +265,12 @@ $('rName').addEventListener('input', () => { clearTimeout(nameT); const n = $('r
   nameT = setTimeout(async () => { try { const r = await (await fetch('/api/check-name?name=' + encodeURIComponent(n))).json(); h.className = 'hint ' + (r.free ? 'ok' : 'bad'); h.textContent = !r.valid ? 'Use só letras, espaços e apóstrofo.' : r.free ? 'Nome disponível.' : 'Esse nome já existe.'; } catch (e) {} }, 350); });
 $('regForm').addEventListener('submit', async (ev) => {
   ev.preventDefault(); const msg = $('regMsg'); const show = (ok, t) => { msg.className = 'msg ' + (ok ? 'ok' : 'bad'); msg.innerHTML = t; };
-  const name = $('rName').value.trim(), pass = $('rPass').value;
+  const name = $('rName').value.trim(), pass = $('rPass').value, acc = $('rAcc').value.trim() || name;
   if (pass !== $('rPass2').value) return show(false, 'As senhas não são iguais.');
   if (pass.length < 6) return show(false, 'A senha precisa ter pelo menos 6 caracteres.');
   $('regBtn').disabled = true;
-  try { const r = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, pass, voc: st.voc, outfit: st.outfit, website: $('rSite').value }) }); const j = await r.json();
-    if (r.ok) { show(true, `${esc(j.name)} despertou em Runavar! Entre no jogo com esse nome e senha. <a href="/jogar">Jogar agora no navegador</a>.`); $('regForm').querySelectorAll('input[type=password]').forEach((i) => (i.value = '')); loadRank(); }
+  try { const r = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acc, name, pass, voc: st.voc, outfit: st.outfit, website: $('rSite').value }) }); const j = await r.json();
+    if (r.ok) { show(true, `${esc(j.name)} despertou em Runavar, na conta <b>${esc(j.acc || acc)}</b>! Entre no jogo com essa conta e senha. <a href="/jogar">Jogar agora no navegador</a>.`); $('regForm').querySelectorAll('input[type=password]').forEach((i) => (i.value = '')); loadRank(); }
     else show(false, esc(j.error || 'Não foi possível criar.'));
   } catch (e) { show(false, 'Servidor indisponível. Tente de novo em instantes.'); }
   $('regBtn').disabled = false;

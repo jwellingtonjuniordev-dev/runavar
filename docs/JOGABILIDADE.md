@@ -15,6 +15,12 @@
 | Mensagem privada | `*Nome* texto` |
 | Comandos | `/online`, `/frags`, `/ajuda` |
 
+## Por onde o herói passa
+Heróis atravessam a natureza: árvores, arbustos, pedregulhos, cactos, cristais, estalagmites, pingentes de gelo e rochas de lava. Monstros não: ficam presos por eles. Paredes, construções e móveis, água, lava e a borda do mapa bloqueiam todo mundo. Quando o herói passa atrás de uma árvore, ela fica meio transparente.
+
+## Contas e personagens
+Cada conta guarda até 5 personagens (`maxCharsPerAccount` no `config.json`). Depois de entrar com conta e senha, escolha o personagem na lista ou crie outro. Sair do jogo volta para a lista sem pedir a senha de novo por 30 minutos naquela aba. Personagens criados antes das contas viram conta na primeira entrada (nome do personagem como conta, mesma senha).
+
 ## Vocações e magias
 
 | Vocação | Estilo | Magias |

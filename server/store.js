@@ -15,6 +15,9 @@ function fileStore(dir) {
     kind: 'arquivos', where: dir,
     async load(name) { try { return JSON.parse(fs.readFileSync(fileOf(name), 'utf8')); } catch (e) { return null; } },
     async write(s) { const f = fileOf(s.name); fs.writeFileSync(f + '.tmp', JSON.stringify(s)); fs.renameSync(f + '.tmp', f); },
+    // contas (várias personagens por conta) ficam numa subpasta própria
+    async loadAccount(acc) { try { return JSON.parse(fs.readFileSync(path.join(dir, 'contas', encodeURIComponent(key(acc)) + '.json'), 'utf8')); } catch (e) { return null; } },
+    async writeAccount(a) { const d = path.join(dir, 'contas'); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, encodeURIComponent(key(a.acc)) + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(a)); fs.renameSync(f + '.tmp', f); },
     async list() { const out = []; for (const f of fs.readdirSync(dir)) { if (!f.endsWith('.json')) continue; try { out.push(summary(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))); } catch (e) {} } return out; },
   };
 }
@@ -31,6 +34,8 @@ function upstashStore(url, token, prefix = 'rv') {
     kind: 'upstash', where: new URL(url).host,
     async load(name) { const [v] = await run([['GET', pk(name)]]); return v ? JSON.parse(v) : null; },
     async write(s) { await run([['SET', pk(s.name), JSON.stringify(s)], ['HSET', rank, key(s.name), JSON.stringify(summary(s))]]); },
+    async loadAccount(acc) { const [v] = await run([['GET', `${prefix}:a:${key(acc)}`]]); return v ? JSON.parse(v) : null; },
+    async writeAccount(a) { await run([['SET', `${prefix}:a:${key(a.acc)}`, JSON.stringify(a)]]); },
     async list() { const [flat] = await run([['HGETALL', rank]]); const out = []; for (let i = 1; i < (flat || []).length; i += 2) { try { out.push(JSON.parse(flat[i])); } catch (e) {} } return out; },
     async ping() { await run([['PING']]); },
   };

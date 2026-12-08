@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.12.0';
+RV.VERSION = '1.13.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -55,13 +55,13 @@ RV.G = {}; RV.GROUNDS.forEach((g, i) => { if (g) RV.G[g.k] = i; });
 // b = bloqueia passagem, bp = bloqueia projéteis, w = parede (desenho em bloco), big = sprite 64px
 RV.OBJECTS = [
   null,
-  { k: 'tree', b: 1, big: 1 }, { k: 'pine', b: 1, big: 1 }, { k: 'palm', b: 1, big: 1 }, { k: 'deadtree', b: 1, big: 1 },
-  { k: 'bush', b: 1 }, { k: 'rock', b: 0 }, { k: 'boulder', b: 1, bp: 1 }, { k: 'cactus', b: 1 },
-  { k: 'crystal', b: 1, light: 3, lc: '#a08cff' }, { k: 'mushroom', b: 0 }, { k: 'flowers', b: 0 }, { k: 'tuft', b: 0 },
-  { k: 'stalagmite', b: 1 }, { k: 'bones', b: 0 }, { k: 'torch', b: 1, light: 4, lc: '#ffb050' }, { k: 'fountain', b: 1 },
+  { k: 'tree', b: 1, nat: 1, big: 1 }, { k: 'pine', b: 1, nat: 1, big: 1 }, { k: 'palm', b: 1, nat: 1, big: 1 }, { k: 'deadtree', b: 1, nat: 1, big: 1 },
+  { k: 'bush', b: 1, nat: 1 }, { k: 'rock', b: 0 }, { k: 'boulder', b: 1, bp: 1, nat: 1 }, { k: 'cactus', b: 1, nat: 1 },
+  { k: 'crystal', b: 1, nat: 1, light: 3, lc: '#a08cff' }, { k: 'mushroom', b: 0 }, { k: 'flowers', b: 0 }, { k: 'tuft', b: 0 },
+  { k: 'stalagmite', b: 1, nat: 1 }, { k: 'bones', b: 0 }, { k: 'torch', b: 1, light: 4, lc: '#ffb050' }, { k: 'fountain', b: 1 },
   { k: 'barrel', b: 1 }, { k: 'crate', b: 1 }, { k: 'table', b: 1 }, { k: 'chest', b: 1, use: 'chest' },
   { k: 'statue', b: 1, bp: 1 }, { k: 'column', b: 1, bp: 1 }, { k: 'tomb', b: 1 }, { k: 'coral', b: 0 },
-  { k: 'reed', b: 0 }, { k: 'icicle', b: 1 }, { k: 'altar', b: 1, use: 'altar', light: 3, lc: '#ffe08a' }, { k: 'sign', b: 1, use: 'sign' },
+  { k: 'reed', b: 0 }, { k: 'icicle', b: 1, nat: 1 }, { k: 'altar', b: 1, use: 'altar', light: 3, lc: '#ffe08a' }, { k: 'sign', b: 1, use: 'sign' },
   { k: 'depot', b: 1, use: 'depot' }, { k: 'bookshelf', b: 1, bp: 1 }, { k: 'brazier', b: 1, light: 5, lc: '#ff8a30' }, { k: 'web', b: 0, slow: 1 },
   // paredes
   { k: 'w_stone', b: 1, bp: 1, w: 1, c: ['#8a8680', '#6c6862', '#a8a49c'] },
@@ -80,7 +80,7 @@ RV.OBJECTS = [
   { k: 'portal', b: 0, exit: 1, light: 4, lc: '#c070ff' }, { k: 'boat', b: 0, exit: 1 }, { k: 'pathway', b: 0, exit: 1 }, { k: 'hole', b: 0, exit: 1 },
   { k: 'sealed_portal', b: 0, exit: 1, light: 5, lc: '#ff3040' },
   { k: 'lamp', b: 1, light: 5, lc: '#ffd890' }, { k: 'bed', b: 1 }, { k: 'anvil', b: 1 }, { k: 'skullpile', b: 1 },
-  { k: 'banner', b: 1 }, { k: 'tent', b: 1, big: 1 }, { k: 'moonflower', b: 0, light: 2, lc: '#9ad8ff' }, { k: 'lavarock', b: 1, light: 2, lc: '#ff6020' },
+  { k: 'banner', b: 1 }, { k: 'tent', b: 1, big: 1 }, { k: 'moonflower', b: 0, light: 2, lc: '#9ad8ff' }, { k: 'lavarock', b: 1, nat: 1, light: 2, lc: '#ff6020' },
 ];
 RV.O = {}; RV.OBJECTS.forEach((o, i) => { if (o) RV.O[o.k] = i; });
 

@@ -368,3 +368,22 @@ test('bônus de experiência para níveis baixos', () => {
   const kill = (p) => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
   const a = kill(lo), b = kill(hi); assert.ok(a >= b * 3.9 && a <= b * 4.1, `nível 5 ganha ~4x: ${a} vs ${b}`);
 });
+
+test('heróis atravessam árvores, arbustos e pedras; monstros, água e paredes continuam bloqueando', () => {
+  const w = world(); const mi = RV.MAP_INDEX.vila_brasa, m = w.maps[mi]; const O = RV.O;
+  for (const k of ['tree', 'pine', 'bush', 'boulder', 'cactus', 'crystal']) assert.ok(RV.OBJECTS[O[k]].nat, k + ' é natural');
+  for (const k of ['w_stone', 'w_hedge', 'barrel', 'table', 'depot', 'statue', 'fountain', 'tent']) assert.ok(!RV.OBJECTS[O[k]].nat, k + ' é construção');
+  // acha um chão livre com vizinho à direita livre para testar
+  let x = 0, y = 0; for (let yy = 4; yy < m.h - 4 && !x; yy++) for (let xx = 4; xx < m.w - 4; xx++) if (m.walkable(xx, yy) && m.walkable(xx + 1, yy) && !m.isPZ(xx, yy) && !m.isPZ(xx + 1, yy) && !m.exitAt(xx + 1, yy) && !w.at(mi, xx, yy) && !w.at(mi, xx + 1, yy)) { x = xx; y = yy; break; }
+  m.setO(x + 1, y, O.tree);
+  assert.equal(m.walkable(x + 1, y), false); assert.equal(m.walkable(x + 1, y, true), true);
+  const p = player(w, 'Andarilho'); w.changeMap(p, mi, x, y); w.run(500); w.handle(p, { t: 'move', d: 1, seq: 1 }); w.run(400);
+  assert.deepEqual([p.x, p.y], [x + 1, y], 'herói entrou na árvore');
+  m.setO(x + 1, y, O.w_stone); assert.equal(m.walkable(x + 1, y, true), false, 'parede bloqueia herói');
+  m.setO(x + 1, y, O.barrel); assert.equal(m.walkable(x + 1, y, true), false, 'construção bloqueia herói');
+  m.setO(x + 1, y, 0); const g0 = m.g(x + 1, y); m.setG(x + 1, y, RV.G.water); assert.equal(m.walkable(x + 1, y, true), false, 'água bloqueia herói'); m.setG(x + 1, y, g0);
+  assert.equal(m.walkable(-1, 0, true), false, 'borda do mapa bloqueia');
+  // monstro não entra na árvore
+  m.setO(x + 1, y, O.tree); const mon = [...w.ents.values()].find((e) => e.kind === 'mon'); w.place(p, mi, ...w.findFree(mi, ...m.temple)); w.place(mon, mi, x, y);
+  assert.equal(w.moveEnt(mon, 1), false, 'monstro fica preso fora da árvore');
+});

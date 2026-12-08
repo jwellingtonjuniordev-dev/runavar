@@ -30,10 +30,12 @@ class GameMap {
   o(x, y) { return this.obj[this.i(x, y)]; }
   setG(x, y, v) { if (this.inb(x, y)) this.ground[this.i(x, y)] = v; }
   setO(x, y, v) { if (this.inb(x, y)) this.obj[this.i(x, y)] = v; }
-  walkable(x, y) {
+  // hero = true: heróis atravessam obstáculos naturais (árvores, arbustos, pedras, cristais…).
+  // Paredes, construções, água/lava e a borda do mapa continuam bloqueando todo mundo; monstros ficam presos aos naturais.
+  walkable(x, y, hero) {
     if (!this.inb(x, y)) return false; const i = this.i(x, y);
     const gd = RV.GROUNDS[this.ground[i]]; if (!gd || gd.block) return false;
-    const ob = this.obj[i]; return !ob || !RV.OBJECTS[ob].b;
+    const ob = this.obj[i]; if (!ob) return true; const od = RV.OBJECTS[ob]; return !od.b || (!!hero && !!od.nat);
   }
   blocksProjectile(x, y) { if (!this.inb(x, y)) return true; const ob = this.obj[this.i(x, y)]; return ob && RV.OBJECTS[ob].bp; }
   isPZ(x, y) { return this.inb(x, y) && (this.flags[this.i(x, y)] & 1) === 1; }

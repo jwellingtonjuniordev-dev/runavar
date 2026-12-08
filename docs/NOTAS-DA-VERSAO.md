@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.13**
+
+- Heróis atravessam a natureza: árvores, pinheiros, palmeiras, arbustos, pedregulhos, cactos, cristais, estalagmites, pingentes de gelo e rochas de lava não seguram mais o seu personagem (andando, clicando no mapa ou na caça automática). Monstros continuam presos por eles. Paredes, construções e móveis, água, lava e a borda do mapa seguem bloqueando todo mundo. As árvores ficam meio transparentes quando o herói passa por trás delas.
+- Contas com vários personagens: cada conta guarda até 5 personagens. Entre com conta e senha, escolha o personagem na lista ou crie outro ali mesmo. Ao clicar em Sair, o jogo volta para a lista (sem pedir a senha de novo por 30 minutos naquela aba). No site, o cadastro tem o campo Conta: deixe vazio para usar o nome do personagem, ou use uma conta que já existe para colocar o personagem nela.
+- Personagens antigos viram conta automaticamente: entre usando o nome do personagem como conta e a mesma senha. O login antigo (nome do personagem + senha) também continua funcionando. Para mudar o limite: `"maxCharsPerAccount": 5` no `config.json`.
+
 **Novidades da 1.12**
 
 - Bônus de iniciante na experiência dos monstros: 4× até o nível 9, 3× do 10 ao 19, 2,5× do 20 ao 29, 2× do 30 ao 39, 1,5× do 40 ao 49 e 1,25× do 50 ao 69. Soma-se aos demais bônus (3× da caça, região, pergaminho e grupo). A janela Habilidades mostra o bônus atual. Para desligar no servidor: `"lowLevelXp": false` no `config.json`.

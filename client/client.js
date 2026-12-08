@@ -32,7 +32,12 @@ class LocalNet {
     this.p = this.world.addPlayer(save, (o) => queueMicrotask(() => onMsg(JSON.parse(JSON.stringify(o)))));
     if (create) setTimeout(showLore, 400);
   }
-  send(o) { if (o.t === 'login') return this.login(o.name, o.pass, o.create); if (o.t === 'logout') { if (this.p.pzLock > Date.now()) return onMsg({ t: 'msg', ch: 'log', text: 'Você não pode sair logo após lutar contra um Marcado.' }); this.world.removePlayer(this.p, true); location.reload(); return; } this.world.handle(this.p, o); }
+  // offline: a "conta" é este navegador; a lista mostra os personagens salvos aqui
+  localChars() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('rv_save_')) { const c = JSON.parse(localStorage.getItem(k)); if (c && c.name) out.push({ name: c.name, voc: c.voc, level: c.level, map: c.map, outfit: c.outfit }); } } } catch (e) {} return out.sort((a, b) => b.level - a.level); }
+  send(o) { if (o.t === 'login' && o.acc != null) { this.acc = o.acc; return onMsg({ t: 'chars', acc: o.acc, max: 20, list: this.localChars() }); }
+    if (o.t === 'play') return this.login(o.name, '', null);
+    if (o.t === 'newchar') return this.login(o.name, '', { voc: o.voc, outfit: o.outfit });
+    if (o.t === 'login') return this.login(o.name, o.pass, o.create); if (o.t === 'logout') { if (this.p.pzLock > Date.now()) return onMsg({ t: 'msg', ch: 'log', text: 'Você não pode sair logo após lutar contra um Marcado.' }); this.world.removePlayer(this.p, true); try { sessionStorage.setItem('rv_sess', JSON.stringify({ acc: this.acc || 'local', token: 'local' })); } catch (e) {} location.reload(); return; } this.world.handle(this.p, o); }
   // Marcados controlados pelo computador (para testar PvP no modo offline)
   addBots() {
     const W = this.world; this.botList = [];
@@ -93,7 +98,10 @@ $('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.g
 // ------------------------------------------------------------------ mensagens do servidor
 function onMsg(m) {
   switch (m.t) {
-    case 'loginErr': $('loginErr').textContent = m.msg; break;
+    case 'loginErr': if ($('loginErr')) $('loginErr').textContent = m.msg; if (S.onLoginErr) S.onLoginErr(m); break;
+    case 'chars': if (S.onChars) S.onChars(m); break;
+    case 'acct': if (S.onAcct) S.onAcct(m); break;
+    case 'created': setTimeout(showLore, 600); break;
     case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && S.st.fl.guia) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto')) { guideDone(); return; } if (!$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
     case 'map': loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
@@ -147,7 +155,7 @@ function canStep() { return performance.now() >= S.walkEnd - 40 && S.st; }
 function step(d) {
   if (!canStep()) return false; const m = S.map; const nx = S.me.x + DX[d], ny = S.me.y + DY[d];
   if (FACE[d] !== S.me.dir) { S.me.dir = FACE[d]; }
-  if (!m.walkable(nx, ny) || occupied(nx, ny)) { if (!S.path) { S.net.send({ t: 'turn', d: FACE[d] }); status('Não há espaço.'); } S.walkEnd = performance.now() + 150; return false; }
+  if (!m.walkable(nx, ny, true) || occupied(nx, ny)) { if (!S.path) { S.net.send({ t: 'turn', d: FACE[d] }); status('Não há espaço.'); } S.walkEnd = performance.now() + 150; return false; }
   if (m.isPZ(nx, ny) && !m.isPZ(S.me.x, S.me.y) && S.st.pz) { status('Você está em combate: não pode entrar na zona de proteção.'); S.path = null; return false; }
   const ms = RV.stepTime(m.groundSpeed(nx, ny), S.st.speed, d >= 4); const now = performance.now();
   S.me.fx = S.me.x; S.me.fy = S.me.y; S.me.ws = now; S.me.wd = ms; S.me.frame = S.me.frame === 1 ? 2 : 1; S.me.x = nx; S.me.y = ny; S.walkEnd = now + ms;
@@ -162,7 +170,7 @@ function findPath(tx, ty, adj) {
   g[key(sx, sy)] = 0; push(0, key(sx, sy)); let n = 0;
   while (heap.length && n++ < 20000) { const [, ck] = pop(); if (closed[ck]) continue; closed[ck] = 1; const cx = ck % W, cy = (ck / W) | 0;
     if (adj ? Math.max(Math.abs(cx - tx), Math.abs(cy - ty)) <= 1 : cx === tx && cy === ty) { const path = []; let k = ck; while (came[k] >= 0) { path.unshift(cdir[k]); k = came[k]; } return path; }
-    for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny) || (occupied(nx, ny) && !goal)) continue; if (m.exitAt(nx, ny) && !goal) continue; if (d >= 4 && (!m.walkable(cx + DX[d], cy) || !m.walkable(cx, cy + DY[d]))) continue;
+    for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny, true) || (occupied(nx, ny) && !goal)) continue; if (m.exitAt(nx, ny) && !goal) continue; if (d >= 4 && (!m.walkable(cx + DX[d], cy) || !m.walkable(cx, cy + DY[d]))) continue;
       const k = key(nx, ny); const ng = g[ck] + (d >= 4 ? 1.6 : 1); if (ng < g[k]) { g[k] = ng; came[k] = ck; cdir[k] = d; push(ng + Math.max(Math.abs(nx - tx), Math.abs(ny - ty)), k); } } }
   return null;
 }
@@ -267,7 +275,7 @@ function render(now) {
   const labels = [];
   for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO), px + dx, py + dy); } continue; }
     const it = gi.get(k); if (it) { const [key, , loot] = it; nctx.drawImage(key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
-    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); SP.draw(nctx, SP.obj(od.k), px + dx, py + dy);
+    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k), px + dx, py + dy); if (see) nctx.restore();
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
@@ -669,33 +677,59 @@ function loginScreen() {
     for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
   $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
   const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' }, part = 'body';
+  const ss = { get(k) { try { return JSON.parse(sessionStorage.getItem('rv_' + k)); } catch (e) { return null; } }, set(k, v) { try { if (v == null) sessionStorage.removeItem('rv_' + k); else sessionStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };
+  // lista de personagens da conta (vem do servidor depois de entrar na conta)
+  S.onChars = (m) => { S.acct = { acc: m.acc, max: m.max, list: m.list }; if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); store.set('lastAcc', m.acc); mode = m.list.length ? 'chars' : 'create'; draw(); };
+  S.onAcct = (m) => { if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); };
+  S.onLoginErr = (m) => { if (m.expired) { ss.set('sess', null); mode = 'login'; draw(); } };
+  const charCard = (c) => { const im = SP.creature(RV.lookOf(c.voc, c.outfit || {}), 2, 0); return `<div class="charRow inset" data-n="${esc(c.name)}" tabindex="0"><canvas width="${im.width}" height="${im.height}" data-voc="${esc(c.voc)}"></canvas><div><b>${esc(c.name)}</b>${c.online ? ' <span class="dim">(ainda no jogo)</span>' : ''}<br><span class="dim">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)} · nível ${c.level} · ${esc((RV.MAPS[c.map] || {}).name || '')}</span></div></div>`; };
   const draw = () => {
-    const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastName', ''), keepP = $('lPass') ? $('lPass').value : ''; $('loginTitle').textContent = mode === 'login' ? 'Entrar no Jogo' : 'Criar Personagem';
+    const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastAcc', store.get('lastName', '')), keepP = $('lPass') ? $('lPass').value : '';
+    $('loginTitle').textContent = { login: 'Entrar na Conta', newacc: 'Criar Conta', chars: 'Escolha o Personagem', create: 'Criar Personagem' }[mode];
     let h = `<div id="loginErr"></div>`;
-    if (!online) h += `<div class="dim" style="margin-bottom:4px">Modo offline (demonstração): o mundo roda neste navegador, com Marcados controlados pelo computador. Para jogar online com amigos, rode o servidor (veja LEIA-ME).</div>`;
-    else h += `<div class="dim" style="margin-bottom:4px">Servidor online: ${esc(location.host)}</div>`;
-    h += `<label>Personagem <input id="lName" maxlength="18" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="40" value="${esc(keepP)}"></label>`;
-    if (mode === 'create') { h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
+    if (mode === 'login' || mode === 'newacc') {
+      if (!online) h += `<div class="dim" style="margin-bottom:4px">Modo offline (demonstração): o mundo roda neste navegador, com Marcados controlados pelo computador. Para jogar online com amigos, rode o servidor (veja LEIA-ME).</div>`;
+      else h += `<div class="dim" style="margin-bottom:4px">Servidor online: ${esc(location.host)}</div>`;
+      h += `<label>Conta <input id="lName" maxlength="18" autocomplete="username" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="64" autocomplete="${mode === 'newacc' ? 'new-password' : 'current-password'}" value="${esc(keepP)}"></label>`;
+      if (mode === 'newacc') h += `<label>Repita a senha <input id="lPass2" type="password" maxlength="64" autocomplete="new-password"></label><div class="dim">Uma conta guarda até 5 personagens. Quem já tinha personagem: entre com o nome e a senha dele, que ele vira a sua conta.</div>`;
+      else h += `<div class="dim">Na conta você escolhe ou cria personagens. Personagens antigos: use o nome do personagem como conta.</div>`;
+    } else if (mode === 'chars') {
+      const L = S.acct.list; h += `<div class="dim" style="margin-bottom:4px">Conta <b>${esc(S.acct.acc)}</b> · ${L.length} de ${S.acct.max} personagens. Clique num personagem para jogar.</div><div class="charList">${L.map(charCard).join('')}</div>`;
+    } else {
+      h += `<label>Nome do personagem <input id="lChar" maxlength="18" value="${esc($('lChar') ? $('lChar').value : '')}"></label>`;
+      h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
       <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
       <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:80px;height:96px;object-fit:contain;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${(RV.ART ? ['body'] : ['head', 'body', 'legs', 'feet']).map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${(RV.ART ? { body: 'Cor da roupa' } : { head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
     b.innerHTML = h; f.innerHTML = '';
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
-    if (mode === 'login') { btn('Criar personagem', () => { mode = 'create'; draw(); }); btn('Entrar', () => go(false)); }
-    else { btn('Voltar', () => { mode = 'login'; draw(); }); btn('Criar e entrar', () => go(true)); }
+    if (mode === 'login') { btn('Criar conta', () => { mode = 'newacc'; draw(); }); btn('Entrar', () => go()); }
+    else if (mode === 'newacc') { btn('Voltar', () => { mode = 'login'; draw(); }); btn('Criar conta', () => go(true)); }
+    else if (mode === 'chars') { btn('Sair da conta', logoutAcc); if (S.acct.list.length < S.acct.max) btn('Novo personagem', () => { mode = 'create'; draw(); }); }
+    else { btn(S.acct && S.acct.list.length ? 'Voltar' : 'Sair da conta', () => { if (S.acct && S.acct.list.length) { mode = 'chars'; draw(); } else logoutAcc(); }); btn('Criar e entrar', createChar); }
+    b.querySelectorAll('.charRow').forEach((el) => { const cv = el.querySelector('canvas'); const c = S.acct.list.find((x) => x.name === el.dataset.n); if (cv && c) cv.getContext('2d').drawImage(SP.creature(RV.lookOf(c.voc, c.outfit || {}), 2, 0), 0, 0); el.onclick = () => play(el.dataset.n); el.onkeydown = (ev) => { if (ev.key === 'Enter') play(el.dataset.n); }; });
     b.querySelectorAll('.voc').forEach((el) => { { const cv = el.querySelector('canvas'), im = SP.creature(RV.lookOf(el.dataset.v, outfit), 2, 0); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); } el.onclick = () => { voc = el.dataset.v; draw(); }; });
     b.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { part = el.dataset.p; draw(); })); b.querySelectorAll('[data-sx]').forEach((el) => (el.onclick = () => { outfit.sex = el.dataset.sx; draw(); })); b.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { outfit[part] = el.dataset.c; draw(); }));
     const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const im = SP.creature(RV.lookOf(voc, outfit), d, 0); pv.width = im.width; pv.height = im.height; const c = pv.getContext('2d'); c.clearRect(0, 0, pv.width, pv.height); c.drawImage(im, 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
-    b.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(mode === 'create'); }));
+    b.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; if (mode === 'create') createChar(); else go(mode === 'newacc'); }));
   };
-  const go = async (create) => {
-    const name = $('lName').value.trim(), pass = $('lPass').value; if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/.test(name)) { $('loginErr').textContent = 'Nome inválido (3 a 18 letras).'; return; }
-    if (online && create && pass.length < 6) { $('loginErr').textContent = 'A senha precisa de pelo menos 6 caracteres.'; return; } if (online && !pass) { $('loginErr').textContent = 'Digite a senha.'; return; }
-    store.set('lastName', name);
-    try { if (!S.net) { S.net = online ? new WSNet((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws') : new LocalNet(); await S.net.open(); S.online = online; }
-      S.net.send({ t: 'login', name, pass, create: create ? { voc, outfit } : null }); if (create && online) setTimeout(showLore, 600);
-    } catch (e) { $('loginErr').textContent = e.message; S.net = null; }
+  const err = (t) => { $('loginErr').textContent = t; };
+  const connect = async () => { if (!S.net) { S.net = online ? new WSNet((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws') : new LocalNet(); await S.net.open(); S.online = online; } };
+  const go = async (newAcc) => {
+    const acc = $('lName').value.trim().replace(/\s+/g, ' '), pass = $('lPass').value; if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/.test(acc)) return err('Nome de conta inválido (3 a 18 letras).');
+    if (online && newAcc && pass.length < 6) return err('A senha precisa de pelo menos 6 caracteres.'); if (online && !pass) return err('Digite a senha.');
+    if (newAcc && $('lPass2') && $('lPass2').value !== pass) return err('As duas senhas são diferentes.');
+    store.set('lastAcc', acc);
+    try { await connect(); S.net.send({ t: 'login', acc, pass, newAcc: newAcc ? 1 : 0 }); } catch (e) { err(e.message); S.net = null; }
   };
+  const play = async (name) => { store.set('lastName', name); try { await connect(); S.net.send({ t: 'play', name }); } catch (e) { err(e.message); S.net = null; } };
+  const createChar = async () => {
+    const name = ($('lChar').value || '').trim().replace(/\s+/g, ' '); if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/.test(name)) return err('Nome inválido (3 a 18 letras).');
+    store.set('lastName', name); try { await connect(); S.net.send({ t: 'newchar', name, voc, outfit }); } catch (e) { err(e.message); S.net = null; }
+  };
+  const logoutAcc = () => { ss.set('sess', null); S.acct = null; if (S.net && S.net.ws) try { S.net.ws.close(); } catch (e) {} S.net = null; mode = 'login'; draw(); };
   draw();
+  // voltando de "Sair" no jogo: reabre a lista de personagens sem pedir a senha de novo (ficha de 30 min nesta aba)
+  const sess = ss.get('sess'); if (sess && sess.acc && sess.token) connect().then(() => S.net.send({ t: 'login', acc: sess.acc, token: sess.token })).catch(() => { S.net = null; });
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);

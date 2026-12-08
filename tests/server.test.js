@@ -99,3 +99,36 @@ test('cadastro: personagem feminino é salvo; valor inválido vira masculino', a
   assert.equal(RV_look('guardiao', { head: '#1', body: '#2', legs: '#3', feet: '#4', sex: 'f' }), 'p:guardiao:#1,#2,#3,#4,f');
 });
 const RV_look = (v, o) => globalThis.RV.lookOf(v, o);
+
+test('contas: vários personagens por conta, escolha na lista, volta após sair e migração de personagem antigo', async () => {
+  // cria a conta pelo jogo, depois dois personagens nela
+  const a = await client(); a.send({ t: 'login', acc: 'Familia Brasa', pass: 'segredo9', newAcc: 1 });
+  let ch = await a.wait((m) => m.t === 'chars'); assert.equal(ch.list.length, 0); assert.equal(ch.max, 5); assert.ok(ch.token);
+  a.send({ t: 'newchar', name: 'Irma Mais Velha', voc: 'ritualista', outfit: { sex: 'f' } }); await a.wait((m) => m.t === 'welcome' && m.name === 'Irma Mais Velha');
+  const acct = await a.wait((m) => m.t === 'acct'); a.send({ t: 'logout' }); await a.wait((m) => m.t === 'bye');
+  // site: segundo personagem na mesma conta (senha certa) e tentativa com senha errada
+  let r = await post('/api/register', { acc: 'Familia Brasa', name: 'Irmao Caçula', pass: 'segredo9', voc: 'batedor' }); assert.equal(r.status, 201); assert.equal((await r.json()).acc, 'Familia Brasa');
+  r = await post('/api/register', { acc: 'Familia Brasa', name: 'Intruso', pass: 'errada99' }); assert.equal(r.status, 400);
+  // volta à lista com a ficha (sem senha) e escolhe o segundo personagem
+  const b = await client(); b.send({ t: 'login', acc: 'familia brasa', token: acct.token }); ch = await b.wait((m) => m.t === 'chars');
+  assert.deepEqual(ch.list.map((c) => c.name).sort(), ['Irma Mais Velha', 'Irmao Caçula']);
+  b.send({ t: 'play', name: 'Aurelia' }); await b.wait((m) => m.t === 'loginErr' && /não é desta conta/.test(m.msg));
+  b.send({ t: 'play', name: 'irmao caçula' }); const w = await b.wait((m) => m.t === 'welcome'); assert.equal(w.name, 'Irmao Caçula');
+  b.ws.close();
+  const c = await client(); c.send({ t: 'login', acc: 'Familia Brasa', token: 'ficha-falsa' }); await c.wait((m) => m.t === 'loginErr' && m.expired);
+  c.send({ t: 'login', acc: 'Familia Brasa', pass: 'errada' }); await c.wait((m) => m.t === 'loginErr' && /Senha/.test(m.msg));
+  c.send({ t: 'newchar', name: 'Sem Conta', voc: 'batedor' }); await c.wait((m) => m.t === 'loginErr' && /conta primeiro/.test(m.msg)); c.ws.close();
+  // personagem antigo (sem conta) vira conta ao entrar com o nome dele
+  const salt = 'abc123'; const old = Object.assign(require('../shared/engine.js') && globalThis.RV.newCharacter('Veterano', 'guardiao', {}), { salt, pass: crypto.scryptSync('antiga12', salt, 32).toString('hex') });
+  fs.writeFileSync(path.join(tmp, 'veterano.json'), JSON.stringify(old));
+  const d = await client(); d.send({ t: 'login', acc: 'Veterano', pass: 'antiga12' }); ch = await d.wait((m) => m.t === 'chars'); assert.deepEqual(ch.list.map((x) => x.name), ['Veterano']);
+  const conta = JSON.parse(fs.readFileSync(path.join(tmp, 'contas', 'veterano.json'), 'utf8')); assert.deepEqual(conta.chars, ['Veterano']); assert.ok(!JSON.stringify(conta).includes('antiga12'));
+  d.send({ t: 'newchar', name: 'Veterana Nova', voc: 'batedor' }); await d.wait((m) => m.t === 'welcome' && m.name === 'Veterana Nova'); d.ws.close();
+  // o jeito antigo (nome + senha do personagem) continua funcionando para personagens de conta
+  const e = await client(); e.send({ t: 'login', name: 'Irma Mais Velha', pass: 'segredo9' }); await e.wait((m) => m.t === 'welcome'); e.ws.close();
+  // limite de personagens por conta
+  const f = await client(); f.send({ t: 'login', acc: 'Familia Brasa', pass: 'segredo9' }); await f.wait((m) => m.t === 'chars');
+  for (const n of ['Terceiro Filho', 'Quarta Filha', 'Quinto Filho']) { f.msgs.length = 0; f.send({ t: 'newchar', name: n, voc: 'batedor' }); await f.wait((m) => m.t === 'welcome'); f.send({ t: 'logout' }); await f.wait((m) => m.t === 'bye'); }
+  f.msgs.length = 0; f.send({ t: 'newchar', name: 'Sexto Filho', voc: 'batedor' }); await f.wait((m) => m.t === 'loginErr' && /máximo/.test(m.msg)); f.ws.close();
+  await sleep(200);
+});

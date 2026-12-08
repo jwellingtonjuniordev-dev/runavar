@@ -27,16 +27,62 @@ function start(opts = {}) {
   const store = createStore({ dataDir: DATA, log });
   const hashPass = (pass, salt) => crypto.scryptSync(pass, salt, 32).toString('hex');
   const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-  async function createChar(name, pass, voc, outfit) {
-    name = String(name || '').trim().replace(/\s+/g, ' '); pass = String(pass || '');
+  // ------------------------------------------------------------ contas (cada conta guarda vários personagens)
+  const MAX_CHARS = () => RV.CONFIG.maxCharsPerAccount || 5;
+  const cleanName = (n) => String(n || '').trim().replace(/\s+/g, ' ');
+  const accLocks = new Map(); // evita duas criações simultâneas na mesma conta
+  const withAcc = (acc, fn) => { const k = acc.toLowerCase(); const prev = accLocks.get(k) || Promise.resolve(); const run = prev.then(fn, fn); const tail = run.catch(() => {}); accLocks.set(k, tail); tail.then(() => { if (accLocks.get(k) === tail) accLocks.delete(k); }); return run; };
+  const loadChar = async (name) => { const on = world.findOnline(name); return on ? world.serialize(on) : await store.load(name); };
+  const charInfo = async (a) => { const out = []; for (const n of a.chars) { const c = await loadChar(n); if (c) out.push({ name: c.name, voc: c.voc, level: c.level, map: c.map, outfit: c.outfit, online: !!(world.findOnline(c.name) || {}).send }); } return out; };
+  // conta antiga: um personagem criado antes das contas vira uma conta com o mesmo nome e a mesma senha
+  async function migrate(save, accName) {
+    const acc = accName || save.name; if (await store.loadAccount(acc)) return null;
+    const a = { acc, salt: save.salt, pass: save.pass, chars: [save.name], created: Date.now() }; await store.writeAccount(a);
+    save.acc = acc; const on = world.findOnline(save.name); if (on) on.acc = acc; else await store.writeNow(save); log('conta criada a partir do personagem', save.name); return a;
+  }
+  async function authAccount(acc, pass) {
+    acc = cleanName(acc); pass = String(pass || ''); if (!NAME_RE.test(acc)) return { error: 'Nome de conta inválido.' };
+    let a = await store.loadAccount(acc);
+    if (!a) { const save = await loadChar(acc); if (!save || save.acc) return { error: 'Conta não encontrada. Crie uma em "Criar conta".' }; if (!safeEq(hashPass(pass, save.salt), save.pass)) return { error: 'Senha incorreta.' }; a = await migrate(save); if (!a) return { error: 'Conta não encontrada.' }; return { a }; }
+    if (!safeEq(hashPass(pass, a.salt), a.pass)) return { error: 'Senha incorreta.' };
+    return { a };
+  }
+  async function createAccount(acc, pass) {
+    acc = cleanName(acc); pass = String(pass || '');
+    if (!NAME_RE.test(acc)) return { error: 'Nome de conta inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
+    if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
+    return withAcc(acc, async () => {
+      if (await store.loadAccount(acc)) return { error: 'Essa conta já existe. Use "Entrar" com a senha dela.' };
+      const old = await loadChar(acc); if (old && !old.acc) return { error: 'Já existe um personagem antigo com esse nome. Entre com o nome e a senha dele: ele vira sua conta.' };
+      const salt = crypto.randomBytes(12).toString('hex'); const a = { acc, salt, pass: hashPass(pass, salt), chars: [], created: Date.now() };
+      await store.writeAccount(a); log('nova conta', acc); return { a };
+    });
+  }
+  async function addChar(a, name, voc, outfit) {
+    name = cleanName(name);
+    if (!NAME_RE.test(name)) return { error: 'Nome inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
+    return withAcc(a.acc, async () => {
+      const fresh = (await store.loadAccount(a.acc)) || a; if (fresh.chars.length >= MAX_CHARS()) return { error: `Esta conta já tem ${MAX_CHARS()} personagens (o máximo).` };
+      if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
+      const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
+      const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm' });
+      save.acc = fresh.acc; save.salt = fresh.salt; save.pass = fresh.pass; await store.writeNow(save);
+      fresh.chars.push(save.name); await store.writeAccount(fresh); a.chars = fresh.chars; log('novo personagem', name, save.voc, 'conta', fresh.acc);
+      return { save };
+    });
+  }
+  // cadastro do site e login antigo com "create": a conta usa o nome informado (ou o do personagem) e recebe o novo personagem
+  async function createChar(name, pass, voc, outfit, accName) {
+    name = cleanName(name); pass = String(pass || ''); const acc = cleanName(accName) || name;
     if (!NAME_RE.test(name)) return { error: 'Nome inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
     if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
     if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
-    const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
-    const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm' });
-    save.salt = crypto.randomBytes(12).toString('hex'); save.pass = hashPass(pass, save.salt); await store.writeNow(save); log('novo personagem', name, save.voc);
-    return { save };
+    let r = await store.loadAccount(acc) ? await authAccount(acc, pass) : await createAccount(acc, pass); if (r.error) return r;
+    return addChar(r.a, name, voc, outfit);
   }
+  // fichas curtas para voltar à lista de personagens depois de sair (sem guardar a senha no navegador)
+  const tokens = new Map(); const TOKEN_MS = 30 * 60e3;
+  const newToken = (acc) => { const t = crypto.randomBytes(18).toString('hex'); tokens.set(t, { acc, exp: Date.now() + TOKEN_MS }); if (tokens.size > 5000) { const now = Date.now(); for (const [k, v] of tokens) if (v.exp < now) tokens.delete(k); } return t; };
 
   const world = new RV.World({ onSave: (s) => store.save(s) });
 
@@ -144,8 +190,8 @@ function start(opts = {}) {
         const ip = ipOf(req); if (limited('reg:' + ip, RV.CONFIG.registerPerHour || 5, 3600e3)) return send(res, 429, { error: 'Muitos cadastros deste endereço. Tente de novo mais tarde.' });
         let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return send(res, 400, { error: 'Pedido inválido.' }); }
         if (!b || typeof b !== 'object' || b.website) return send(res, 400, { error: 'Pedido inválido.' }); // campo-isca contra robôs
-        const r = await createChar(b.name, b.pass, b.voc, b.outfit); if (r.error) return send(res, 400, { error: r.error });
-        rankCache.t = 0; return send(res, 201, { ok: true, name: r.save.name, voc: r.save.voc });
+        const r = await createChar(b.name, b.pass, b.voc, b.outfit, b.acc); if (r.error) return send(res, 400, { error: r.error });
+        rankCache.t = 0; return send(res, 201, { ok: true, name: r.save.name, voc: r.save.voc, acc: r.save.acc });
       }
       send(res, 404, 'não encontrado', 'text/plain; charset=utf-8');
     } catch (e) { console.error('erro HTTP', e); try { send(res, 500, { error: 'erro interno' }); } catch (e2) {} }
@@ -193,26 +239,58 @@ function start(opts = {}) {
     onText(txt) {
       const now = Date.now(); if (now - this.rateT > 1000) { this.rateT = now; this.rate = 0; } if (++this.rate > 60) return; // limite de mensagens
       let m; try { m = JSON.parse(txt); } catch (e) { return; } if (!m || typeof m !== 'object' || Array.isArray(m)) return;
-      if (!this.player) { if (m.t === 'login' && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
+      if (!this.player) { if ((m.t === 'login' || m.t === 'play' || m.t === 'newchar') && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
       if (m.t === 'login') return;
       world.handle(this.player, m);
-      if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; this.close(); }
+      if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; if (!this.account) this.close(); }
     }
     async login(m) {
+      if (m.t === 'play') return this.play(m);
+      if (m.t === 'newchar') return this.newChar(m);
       if (++this.loginTries > 8 || limited('login:' + this.ip, RV.CONFIG.loginsPerMinute || 30, 60e3)) { this.send({ t: 'loginErr', msg: 'Tentativas demais. Aguarde um minuto.' }); return this.close(); }
-      const name = String(m.name || '').trim().replace(/\s+/g, ' '), pass = String(m.pass || '');
+      // conta: {acc, pass} entra na lista de personagens; {acc, pass, newAcc} cria a conta; {acc, token} volta depois de sair
+      if (m.acc != null) {
+        let r;
+        if (m.token) { const t = tokens.get(String(m.token)); if (!t || t.exp < Date.now() || t.acc.toLowerCase() !== cleanName(m.acc).toLowerCase()) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); const a = await store.loadAccount(t.acc); r = a ? { a } : { error: 'Conta não encontrada.' }; }
+        else if (m.newAcc) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); r = await createAccount(m.acc, m.pass); }
+        else r = await authAccount(m.acc, m.pass);
+        if (r.error) return this.send({ t: 'loginErr', msg: r.error });
+        this.account = r.a; return this.sendChars();
+      }
+      // jeito antigo: {name, pass} entra direto no personagem; {name, pass, create} cria conta + personagem
+      const name = cleanName(m.name), pass = String(m.pass || '');
       let save;
-      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; }
+      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; this.account = await store.loadAccount(save.acc); }
       else {
         if (!NAME_RE.test(name)) return this.send({ t: 'loginErr', msg: 'Nome inválido.' });
-        const on0 = world.findOnline(name); save = on0 ? world.serialize(on0) : await store.load(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado. Crie um no site ou em "Criar personagem".' });
-        if (!safeEq(hashPass(pass, save.salt), save.pass)) return this.send({ t: 'loginErr', msg: 'Senha incorreta.' });
+        save = await loadChar(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado. Crie um no site ou em "Criar conta".' });
+        if (save.acc) { const a = await store.loadAccount(save.acc); if (!a || !safeEq(hashPass(pass, a.salt), a.pass)) return this.send({ t: 'loginErr', msg: 'Senha incorreta.' }); this.account = a; }
+        else { if (!safeEq(hashPass(pass, save.salt), save.pass)) return this.send({ t: 'loginErr', msg: 'Senha incorreta.' }); this.account = (await migrate(save).catch(() => null)) || null; }
       }
-      const on = world.findOnline(name);
+      return this.enter(save);
+    }
+    async sendChars() { const a = this.account; this.token = newToken(a.acc); this.send({ t: 'chars', acc: a.acc, token: this.token, max: MAX_CHARS(), list: await charInfo(a) }); }
+    async play(m) {
+      if (!this.account) return this.send({ t: 'loginErr', msg: 'Entre na conta primeiro.' });
+      const a = (await store.loadAccount(this.account.acc)) || this.account; this.account = a;
+      const name = a.chars.find((n) => n.toLowerCase() === cleanName(m.name).toLowerCase()); if (!name) return this.send({ t: 'loginErr', msg: 'Esse personagem não é desta conta.' });
+      const save = await loadChar(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado.' });
+      return this.enter(save);
+    }
+    async newChar(m) {
+      if (!this.account) return this.send({ t: 'loginErr', msg: 'Entre na conta primeiro.' });
+      if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' });
+      if (limited('newchar:' + this.ip, RV.CONFIG.registerPerHour || 5, 3600e3)) return this.send({ t: 'loginErr', msg: 'Muitos personagens criados deste endereço. Tente mais tarde.' });
+      const r = await addChar(this.account, m.name, m.voc, m.outfit); if (r.error) return this.send({ t: 'loginErr', msg: r.error });
+      this.send({ t: 'created', name: r.save.name }); return this.enter(r.save);
+    }
+    enter(save) {
+      const name = save.name; const on = world.findOnline(name);
       if (this.closed) return;
       if (on) { if (on.send) return this.send({ t: 'loginErr', msg: 'Este personagem já está online.' }); this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); return; }
       if ([...world.players.values()].filter((p) => p.send).length >= MAX_PLAYERS) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' });
       this.player = world.addPlayer(save, (o) => this.send(o)); log('entrou', save.name, 'nível', save.level);
+      if (this.account) this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc) });
     }
     onClose() { if (this.closed) return; this.closed = true; conns.delete(this); if (this.player) { log('saiu', this.player.name); world.removePlayer(this.player); this.player = null; } }
   }
