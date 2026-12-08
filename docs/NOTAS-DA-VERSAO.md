@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.10**
+
+- Ao chegar a até 3 quadrados de outro jogador aparece uma barra com o nome dele e os botões **Convidar para grupo**, **Negociar** e **Mensagem**. O convite de grupo saiu do menu do botão direito e só funciona de perto (também pelo comando `/convidar`).
+- Negociação entre jogadores: cada lado escolhe até 8 itens da mochila e uma quantia de ouro; qualquer mudança desfaz as confirmações; a troca só acontece quando os dois aceitam, com espaço na mochila conferido. Itens de missão não podem ser negociados. Afastar-se, sair do jogo ou trocar de mapa cancela a negociação.
+
 **Novidades da 1.9**
 
 - Janelas flutuantes começam sempre fechadas a cada entrada no jogo e só abrem quando o jogador clica.

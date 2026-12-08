@@ -38,7 +38,7 @@ Clique no NPC: abre uma janela com botões (**Missão**, **Tarefa**, **Comprar e
 Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
 
 ## 7. Jogar em grupo
-- Botão direito no jogador → **Convidar para o grupo** (ou `/convidar Nome`). Ele aceita na janela que aparece.
+- Chegue perto do jogador e toque em **Convidar para grupo** na barra que aparece. Ele aceita na janela que surgir. O botão **Negociar** da mesma barra serve para trocar itens e ouro.
 - A experiência é dividida entre quem está perto, com bônus para vocações diferentes, e vocês não se ferem.
 - Converse na aba **Grupo** do chat; veja a vida de todos no botão **Grupo**.
 

@@ -160,13 +160,21 @@ Clique no NPC (ou botão direito → Conversar): o personagem anda até ele e ab
 - **Tarefas**: Kaia e o Ermitão oferecem as 4 melhores tarefas para o seu nível, com experiência, ouro e às vezes pergaminhos.
 - Em **grupo**, +10% por vocação diferente.
 
+## Jogadores por perto: grupo e negociação
+
+Quando outro jogador está a até 3 quadrados, aparece uma barra (no rodapé da tela de jogo; no celular, no alto) com o nome e o nível dele e os botões:
+
+- **Convidar para grupo**: some se ele já está no seu grupo ou se você está num grupo e não é o líder.
+- **Negociar**: envia um pedido; o outro aceita ou recusa numa janela. Na janela de negociação, toque num item da mochila para oferecer, toque na oferta para tirar e digite o ouro. Qualquer mudança desfaz as confirmações. A troca acontece quando os dois tocam em **Aceitar troca**. Máximo de 8 itens por lado; itens de missão não entram; a negociação é cancelada se vocês se afastarem mais de 5 quadrados, mudarem de mapa ou saírem do jogo.
+- **Mensagem**: abre uma mensagem privada no chat.
+
 ## Grupo (party)
 
 Jogar em grupo divide a experiência e protege os membros entre si.
 
 | Ação | Como |
 |---|---|
-| Convidar | Botão direito no jogador → **Convidar para o grupo**, ou `/convidar Nome`. Quem convida vira líder. |
+| Convidar | Chegue a até 3 quadrados do jogador e toque em **Convidar para grupo** na barra que aparece (ou `/convidar Nome`, também de perto). Quem convida vira líder. |
 | Aceitar / recusar | Janela que aparece na tela, ou `/aceitar` e `/recusar`. O convite vale 60 segundos. |
 | Ver o grupo | Botão **Grupo** (vida e mana de cada membro, líder com ♛), ou `/grupo`. |
 | Conversar | Aba **Grupo** do chat. |

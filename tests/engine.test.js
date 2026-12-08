@@ -232,6 +232,7 @@ test('ataque automático na zona de caça, nunca em cidades; coleta sempre ligad
 
 test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e saída', () => {
   const w = world(); const a = player(w, 'Lider', { level: 20 }), b = player(w, 'Amiga', { level: 20, voc: 'ritualista' }), c = player(w, 'Estranho', { level: 20 });
+  const near = (x, y) => w.changeMap(x, y.map, ...w.findFree(y.map, y.x + 1, y.y)); near(b, a); near(c, a);
   w.handle(a, { t: 'pinvite', name: 'Amiga' }); assert.equal(b.pendingParty, a.party); assert.ok(b.inbox.some((o) => o.t === 'pinv' && o.from === 'Lider'));
   w.handle(c, { t: 'paccept', id: a.party }); assert.equal(c.party || 0, 0, 'sem convite não entra');
   w.handle(b, { t: 'paccept', id: a.party }); assert.equal(b.party, a.party); assert.ok(w.sameParty(a, b));
@@ -251,7 +252,7 @@ test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e
   w.handle(a, { t: 'plead', id: b.id }); assert.equal(w.partyOf(a).leader, b.id);
   w.handle(b, { t: 'pkick', id: a.id }); assert.equal(a.party, 0); assert.equal(b.party, 0, 'grupo de 1 é desfeito'); assert.equal(w.parties.size, 0);
   // comandos de texto e saída ao deslogar
-  w.handle(a, { t: 'say', ch: 'local', text: '/convidar estranho' }); w.handle(c, { t: 'say', ch: 'local', text: '/aceitar' }); assert.ok(w.sameParty(a, c));
+  near(c, a); w.handle(a, { t: 'say', ch: 'local', text: '/convidar estranho' }); w.handle(c, { t: 'say', ch: 'local', text: '/aceitar' }); assert.ok(w.sameParty(a, c));
   w.removePlayer(c, true); assert.equal(a.party, 0); assert.equal(w.parties.size, 0);
 });
 
@@ -338,4 +339,22 @@ test('caça automática: com o spot limpo (só corpos), segue para outro spot co
     const seen = new Set(); for (let s = 0; s < 90; s++) { w.run(1000); p.hp = p.maxHp; seen.add(p.x + ',' + p.y); }
     assert.ok(seen.size > 10, 'não ficou parado indo e voltando: ' + seen.size); assert.ok(p.kills > k0, 'achou e matou monstros no outro spot');
   } finally { RV.CONFIG.farmRespawnMs = r0; RV.CONFIG.respawnMs = r1; }
+});
+
+test('negociação: botão ao se aproximar, oferta, confirmação dupla e troca de itens e ouro', () => {
+  const w = world(); const a = player(w, 'Vendedor', { level: 10 }), b = player(w, 'Comprador', { level: 10 });
+  const far = w.findFree(a.map, a.x + 8, a.y); w.changeMap(b, a.map, ...far); w.handle(a, { t: 'treq', id: b.id }); assert.match(a.last(), /Chegue mais perto/);
+  w.handle(a, { t: 'pinvite', id: b.id }); assert.match(a.last(), /Chegue mais perto/); assert.equal(b.pendingParty || 0, 0, 'longe não convida para grupo');
+  w.changeMap(b, a.map, ...w.findFree(a.map, a.x + 1, a.y));
+  w.addItem(a, 'espada_curta', 1, false, 3); a.gold = 500; b.gold = 1000;
+  w.handle(a, { t: 'treq', id: b.id }); assert.ok(b.inbox.some((o) => o.t === 'treq' && o.from === 'Vendedor'));
+  w.handle(b, { t: 'tacc', id: a.id }); assert.ok(a.trade && a.trade === b.trade);
+  const i = a.bp.findIndex((x) => x.k === 'espada_curta'); w.handle(a, { t: 'toffer', add: i }); w.handle(b, { t: 'toffer', gold: 300 });
+  w.handle(a, { t: 'tok' }); const st = a.inbox.filter((o) => o.t === 'trade').pop(); assert.equal(st.okMe, true); assert.equal(st.theirs.length, 0); assert.equal(st.tg, 300);
+  w.handle(b, { t: 'toffer', gold: 250 }); assert.equal(a.inbox.filter((o) => o.t === 'trade').pop().okMe, false, 'mudança desfaz a confirmação');
+  w.handle(a, { t: 'tok' }); w.handle(b, { t: 'tok' });
+  assert.ok(b.bp.some((x) => x.k === 'espada_curta' && x.r === 3)); assert.ok(!a.bp.some((x) => x.k === 'espada_curta')); assert.equal(a.gold, 750); assert.equal(b.gold, 750); assert.equal(a.trade, 0);
+  // itens de missão não entram; afastar cancela
+  w.handle(a, { t: 'treq', id: b.id }); w.handle(b, { t: 'tacc', id: a.id }); w.addItem(a, 'frag_ferro', 1); w.handle(a, { t: 'toffer', add: a.bp.findIndex((x) => x.k === 'frag_ferro') }); assert.match(a.last(), /missão/);
+  w.changeMap(b, a.map, ...w.findFree(a.map, a.x + 9, a.y)); w.run(1200); assert.equal(a.trade, 0); assert.equal(b.trade, 0);
 });

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { RV, world, player } = require('./helpers');
 
-const TYPES = ['move', 'turn', 'attack', 'say', 'useInv', 'useEq', 'drop', 'use', 'look', 'lookInv', 'take', 'store', 'closeCont', 'buy', 'sell', 'secure', 'mode', 'chase', 'hotkeyItem', 'attr', 'autoloot', 'logout', 'autohunt', 'autopts', 'flag', 'pinvite', 'paccept', 'pdecline', 'pleave', 'pkick', 'plead', 'xyz', null, 42];
+const TYPES = ['move', 'turn', 'attack', 'say', 'useInv', 'useEq', 'drop', 'use', 'look', 'lookInv', 'take', 'store', 'closeCont', 'buy', 'sell', 'secure', 'mode', 'chase', 'hotkeyItem', 'attr', 'autoloot', 'logout', 'autohunt', 'autopts', 'flag', 'treq', 'tacc', 'tdec', 'toffer', 'tok', 'tcancel', 'pinvite', 'paccept', 'pdecline', 'pleave', 'pkick', 'plead', 'xyz', null, 42];
 const WEIRD = [0, 1, -1, 7, 8, 1e9, -1e9, NaN, Infinity, '3', 'abc', null, undefined, {}, [], true, '__proto__', 'constructor', 'sana', 'oi', 'trocar', 'missão', 'tarefa', '/ir minas', '/nivel 999', 'kor vor', 'pocao_vida', 'head', 'rhand'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 

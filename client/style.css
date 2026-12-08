@@ -142,3 +142,8 @@ body.sideOff:not(.mobile) #right{display:none}
 #sideShow{display:none;position:fixed;right:6px;top:6px;z-index:31}body.sideOff:not(.mobile) #sideShow{display:block}
 .scr{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;font-size:11px}.scr .parts{flex-wrap:wrap}
 body[data-chat=m]:not(.mobile) #console{height:130px}
+#nearBox{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:none;align-items:center;gap:6px;background:rgba(28,24,20,.92);border:1px solid #8a7a5a;padding:5px 8px;z-index:5;font-size:11px;white-space:nowrap}
+#nearBox.on{display:flex}#nearBox b{color:#a0e0ff}#nearBox button{font-size:11px;padding:4px 8px}
+body.mobile #nearBox{bottom:auto;top:40px;max-width:94%;flex-wrap:wrap;justify-content:center}
+.trade2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.trade2 h4{margin:0 0 3px;font-size:10px;color:#e0c070}.trade2 .ok{color:#60e060;font-size:10px}
+#floatWins .win[data-id=trade]{width:300px}body.mobile #floatWins .win[data-id=trade]{width:min(94vw,360px)}

@@ -13,6 +13,7 @@ RV.CONFIG = {
   respawnMs: 60e3, bossRespawnMs: 5 * 60e3,
   lootLockMs: 10e3, corpseMs: 3 * 60e3,
   expRate: 1, lootRate: 1,
+  nearRange: 3, // distância para pedir grupo ou negociação (botão ao se aproximar)
   partyMax: 8, partyInviteMs: 60e3, partyRange: 12, // grupo: membros, validade do convite, distância para dividir XP
   partyVocBonus: 0.1,        // +10% de XP por vocação diferente no grupo (além da primeira)
   attackMs: 2000,
@@ -110,7 +111,7 @@ class World {
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
     if (!force && p.pzLock > this.now) { p.send = null; p.logoutAt = p.pzLock; return; } // bloqueio de logout em combate
-    this.partyLeave(p, true); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
+    this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
     const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
@@ -166,6 +167,12 @@ class World {
       case 'paccept': this.partyAccept(p, m.id | 0); break;
       case 'pdecline': this.partyDecline(p, m.id | 0); break;
       case 'pleave': this.partyLeave(p); break;
+      case 'treq': this.tradeRequest(p, this.ents.get(m.id | 0)); break;
+      case 'tacc': this.tradeAccept(p, m.id | 0); break;
+      case 'tdec': { const a = this.ents.get(m.id | 0); if (a && a.tradeAsk === p.id) { a.tradeAsk = 0; this.msg(a, 'log', `${p.name} recusou a negociação.`); } break; }
+      case 'toffer': this.tradeOffer(p, m); break;
+      case 'tok': this.tradeConfirm(p); break;
+      case 'tcancel': this.tradeClose(p, 'cancelou'); break;
       case 'pkick': this.partyKick(p, this.ents.get(m.id | 0)); break;
       case 'plead': this.partyLead(p, this.ents.get(m.id | 0)); break;
       case 'logout': if (p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode sair logo após lutar contra um Marcado. Aguarde o bloqueio de combate acabar.'); break; } this.sendTo(p, { t: 'bye' }); this.removePlayer(p, true); break;
@@ -748,6 +755,7 @@ class World {
     if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
     else if (!p.target) this.autoTarget(p);
     if (p.autoHunt) this.autoHuntTick(p);
+    if (p.trade && now >= (p.nextTradeCheck || 0)) { p.nextTradeCheck = now + 500; const tr = this.tradeOf(p); const o = tr && this.tradeOther(tr, p); if (!o || o.map !== p.map || cheb(o, p) > RV.CONFIG.nearRange + 2) this.tradeClose(p, 'se afastou e cancelou'); }
     if (p.pendingParty && now >= (p.nextPartyCheck || 0)) { p.nextPartyCheck = now + 1000; const pt = this.parties.get(p.pendingParty); if (!pt || !(pt.invites.get(p.id) > now)) { p.pendingParty = 0; if (pt) { pt.invites.delete(p.id); if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt); } } }
     else if (t) {
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
@@ -819,6 +827,56 @@ class World {
     }
   }
   canCast(p, w) { const sp = own(RV.SPELLS, w); return !!(sp && (!sp.voc || sp.voc.includes(p.voc)) && p.level >= sp.lvl && p.mp >= sp.mana && this.now >= (p.gcd || 0) && this.now >= ((p.spellCd || {})[w] || 0)); }
+  // ------------------------------------------------------------ negociação entre jogadores
+  tradeOf(p) { return (p.trade && this.trades && this.trades.get(p.trade)) || null; }
+  tradeRequest(p, t) {
+    if (!t || t.kind !== 'player' || t === p || !t.send) { this.msg(p, 'log', 'Jogador não encontrado.'); return; }
+    if (t.map !== p.map || cheb(p, t) > RV.CONFIG.nearRange) { this.msg(p, 'log', `Chegue mais perto de ${t.name} para negociar.`); return; }
+    if (p.trade || t.trade) { this.msg(p, 'log', p.trade ? 'Você já está negociando.' : `${t.name} já está negociando com outra pessoa.`); return; }
+    p.tradeAsk = t.id; this.sendTo(t, { t: 'treq', id: p.id, from: p.name }); this.msg(p, 'log', `Pedido de negociação enviado para ${t.name}.`);
+  }
+  tradeAccept(p, id) {
+    const a = this.ents.get(id); if (!a || a.kind !== 'player' || a.tradeAsk !== p.id) { this.msg(p, 'log', 'Esse pedido de negociação não vale mais.'); return; }
+    if (a.map !== p.map || cheb(a, p) > RV.CONFIG.nearRange) { this.msg(p, 'log', 'Vocês se afastaram demais.'); return; }
+    if (a.trade || p.trade) return; a.tradeAsk = 0;
+    const tr = { id: (this.nextTrade = (this.nextTrade || 0) + 1), a: a.id, b: p.id, off: { [a.id]: { items: [], gold: 0 }, [p.id]: { items: [], gold: 0 } }, ok: {} };
+    (this.trades = this.trades || new Map()).set(tr.id, tr); a.trade = p.trade = tr.id; this.tradeSync(tr);
+  }
+  tradeOther(tr, p) { return this.ents.get(tr.a === p.id ? tr.b : tr.a); }
+  tradeSync(tr) {
+    for (const id of [tr.a, tr.b]) { const me = this.ents.get(id), ot = me && this.tradeOther(tr, me); if (!me || !ot) continue; const mo = tr.off[id], oo = tr.off[ot.id];
+      const view = (o) => o.items.map((it) => [it.k, it.n, it.r | 0]);
+      this.sendTo(me, { t: 'trade', with: ot.name, mine: view(mo), theirs: view(oo), mg: mo.gold, tg: oo.gold, okMe: !!tr.ok[id], okThem: !!tr.ok[ot.id], bp: mo.items.map((it) => me.bp.indexOf(it)) }); }
+  }
+  tradeOffer(p, m) {
+    const tr = this.tradeOf(p); if (!tr) return; const o = tr.off[p.id];
+    if (m.add != null) { const it = p.bp[m.add | 0]; if (it && !o.items.includes(it)) { if (RV.ITEMS[it.k] && RV.ITEMS[it.k].quest) { this.msg(p, 'log', 'Itens de missão não podem ser negociados.'); return; } if (o.items.length >= 8) { this.msg(p, 'log', 'No máximo 8 itens por troca.'); return; } o.items.push(it); } }
+    if (m.rem != null) o.items.splice(m.rem | 0, 1);
+    if (m.gold != null) o.gold = Math.max(0, Math.min(p.gold, Math.floor(+m.gold) || 0));
+    tr.ok = {}; this.tradeSync(tr);
+  }
+  tradeConfirm(p) {
+    const tr = this.tradeOf(p); if (!tr) return; tr.ok[p.id] = true;
+    const a = this.ents.get(tr.a), b = this.ents.get(tr.b); if (!a || !b) { this.tradeClose(p, 'saiu'); return; }
+    if (!(tr.ok[tr.a] && tr.ok[tr.b])) { this.tradeSync(tr); return; }
+    const oa = tr.off[a.id], ob = tr.off[b.id];
+    const valid = (pl, o) => o.items.every((it) => pl.bp.includes(it)) && pl.gold >= o.gold;
+    if (!valid(a, oa) || !valid(b, ob)) { tr.ok = {}; this.tradeSync(tr); for (const x of [a, b]) this.msg(x, 'log', 'A negociação mudou; confiram de novo.'); return; }
+    const room = (pl, give, get) => pl.bp.length - give.length + get.length <= 20;
+    if (!room(a, oa.items, ob.items) || !room(b, ob.items, oa.items)) { tr.ok = {}; this.tradeSync(tr); for (const x of [a, b]) this.msg(x, 'log', 'Falta espaço na mochila para concluir a troca.'); return; }
+    for (const it of oa.items) a.bp.splice(a.bp.indexOf(it), 1); for (const it of ob.items) b.bp.splice(b.bp.indexOf(it), 1);
+    for (const it of oa.items) b.bp.push(it); for (const it of ob.items) a.bp.push(it);
+    a.gold += ob.gold - oa.gold; b.gold += oa.gold - ob.gold;
+    for (const x of [a, b]) { x.dirty.inv = 1; x.dirty.stats = 1; x.trade = 0; this.sendTo(x, { t: 'trade', close: 1 }); }
+    this.trades.delete(tr.id);
+    const desc = (o) => [...o.items.map((it) => (it.n > 1 ? it.n + 'x ' : '') + RV.itemName(it)), o.gold ? o.gold + ' moedas' : ''].filter(Boolean).join(', ') || 'nada';
+    this.msg(a, 'log', `Troca concluída com ${b.name}: você deu ${desc(oa)} e recebeu ${desc(ob)}.`); this.msg(b, 'log', `Troca concluída com ${a.name}: você deu ${desc(ob)} e recebeu ${desc(oa)}.`);
+    this.onSave(this.serialize(a)); this.onSave(this.serialize(b));
+  }
+  tradeClose(p, why) {
+    const tr = this.tradeOf(p); p.trade = 0; if (!tr) return; this.trades.delete(tr.id);
+    for (const id of [tr.a, tr.b]) { const x = this.ents.get(id); if (!x) continue; x.trade = 0; this.sendTo(x, { t: 'trade', close: 1 }); this.msg(x, 'log', x === p ? 'Negociação cancelada.' : `${p.name} ${why || 'cancelou'} a negociação.`); }
+  }
   // ------------------------------------------------------------ grupo (party)
   partyOf(p) { return p && p.party ? this.parties.get(p.party) || null : null; }
   sameParty(a, b) { return !!(a && b && a !== b && a.kind === 'player' && b.kind === 'player' && a.party && a.party === b.party); }
@@ -828,6 +886,7 @@ class World {
   partyInvite(p, t) {
     if (!t || t.kind !== 'player' || !this.players.has(t.id) || !t.send) { this.msg(p, 'log', 'Jogador não encontrado ou offline.'); return; }
     if (t === p) { this.msg(p, 'log', 'Você não pode convidar a si mesmo.'); return; }
+    if (t.map !== p.map || cheb(p, t) > RV.CONFIG.nearRange) { this.msg(p, 'log', `Chegue mais perto de ${t.name} para convidar (até ${RV.CONFIG.nearRange} quadrados).`); return; }
     let pt = this.partyOf(p);
     if (pt && pt.leader !== p.id) { this.msg(p, 'log', 'Só o líder do grupo pode convidar.'); return; }
     if (t.party) { this.msg(p, 'log', t.party === p.party ? `${t.name} já está no seu grupo.` : `${t.name} já está em outro grupo.`); return; }

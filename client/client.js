@@ -103,6 +103,8 @@ function onMsg(m) {
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
     case 'target': S.target = m.id; break;
     case 'npc': showNpc(m); break;
+    case 'treq': showModal('Pedido de negociação', `<p><b>${esc(m.from)}</b> quer negociar com você.</p><p class="dim">Cada um escolhe itens e ouro; a troca só acontece quando os dois aceitam.</p>`, [['Aceitar', () => { S.net.send({ t: 'tacc', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'tdec', id: m.id }); closeModal(); }]]); break;
+    case 'trade': if (m.close) { S.trade = null; S.wins.trade = 0; } else { S.trade = m; S.wins.trade = 1; S.topWin = 'trade'; } renderSide(); break;
     case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
     case 'death': showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
@@ -321,7 +323,7 @@ function loop(now) {
   if (S.travel && dir < 0 && !S.path && canStep()) { const t = trackTarget(); if (!t) toggleTravel(false); else if (t.final && (t.here || Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y)) <= 1)) { toggleTravel(false); status('Você chegou: ' + t.label); showCenter('Destino alcançado', t.label); } else { const pth = findPath(t.x, t.y, t.final && t.near ? 1 : 0); if (pth && pth.length) S.path = pth; else { toggleTravel(false); status('Caminho bloqueado. Tente andar um pouco e viajar de novo.'); } } }
   if (dir >= 0 && !S.keys.ctrl) { S.path = null; if (canStep()) step(dir); }
   else if (S.path && canStep()) { if (S.path.length) { const d = S.path.shift(); if (!step(d)) { S.path = null; } } else { S.path = null; const f = S.onArrive; S.onArrive = null; f && f(); } }
-  render(now); if (!S._mt || now - S._mt > 250) { S._mt = now; drawMini(); renderBattle(); renderParty(); renderSkills(); updateHotbar(); updateTracker(); }
+  render(now); if (!S._mt || now - S._mt > 250) { S._mt = now; drawMini(); renderBattle(); renderParty(); renderSkills(); updateNear(); updateHotbar(); updateTracker(); }
 }
 
 // ------------------------------------------------------------------ chat / console
@@ -378,7 +380,7 @@ function updateStats(old) {
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
 // janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
-const WIN_ORDER = ['cont', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas'];
+const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas'];
 function soloWin(id) { if (!document.body.classList.contains('mobile')) return; for (const k of WIN_ORDER) if (k !== id && k !== 'cont') S.wins[k] = 0; }
 function winPos(id, w) {
   S.winPos = S.winPos || store.get('winPos', {}); const mob = document.body.classList.contains('mobile');
@@ -404,6 +406,7 @@ function renderSide() {
     for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
+  if (S.wins.trade && S.trade) sw.appendChild(win('trade', 'Negociação com ' + S.trade.with, (b) => renderTrade(b)));
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
@@ -437,6 +440,32 @@ function renderSkills() { const b = document.getElementById('skillsBody'); if (!
   if (!s.pts && Object.values(s.at).some(Boolean)) h += '<div class="dim" style="font-size:9px;margin-top:2px">Para redistribuir, fale "redistribuir" com Yara das Runas.</div>';
   if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (!b.onclick) b.onclick = (ev) => { const k = ev.target.dataset && ev.target.dataset.attr; if (k) S.net.send({ t: 'attr', k }); if (ev.target.dataset && 'autopts' in ev.target.dataset) S.net.send({ t: 'autopts', v: ev.target.checked }); }; }
 const VOC_SHORT = { guardiao: 'Gua', batedor: 'Bat', arcanista: 'Arc', ritualista: 'Rit' };
+// ---------------------------------------------------------------- jogador por perto: botões de grupo e negociação
+const NEAR_R = 3;
+function updateNear() {
+  const box = $('nearBox'); if (!S.st || !S.myId) { box.classList.remove('on'); return; }
+  let best = null, bd = 99; for (const e of S.ents.values()) { if (e.kind !== 0 || e.id === S.myId) continue; const d = Math.max(Math.abs(e.x - S.me.x), Math.abs(e.y - S.me.y)); if (d <= NEAR_R && d < bd) { bd = d; best = e; } }
+  if (!best) { box.classList.remove('on'); box.dataset.k = ''; return; }
+  const pt = S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === best.id); const lead = !pt || pt.l === S.myId;
+  const key = [best.id, inMine ? 1 : 0, lead ? 1 : 0, S.trade ? 1 : 0].join(':'); if (box.dataset.k === key) return; box.dataset.k = key;
+  box.innerHTML = `<b>${esc(best.name)}</b><span class="dim">nível ${best.lvl || "?"}</span>${inMine ? '<span class="dim">no seu grupo</span>' : lead ? '<button data-n="party">Convidar para grupo</button>' : ''}${S.trade ? '' : '<button data-n="trade">Negociar</button>'}<button data-n="pm">Mensagem</button>`;
+  const q = (k) => box.querySelector(`[data-n=${k}]`);
+  if (q('party')) q('party').onclick = () => S.net.send({ t: 'pinvite', id: best.id });
+  if (q('trade')) q('trade').onclick = () => S.net.send({ t: 'treq', id: best.id });
+  q('pm').onclick = () => { $('chatInput').value = `*${best.name}* `; $('chatInput').focus(); };
+  box.classList.add('on');
+}
+function renderTrade(b) {
+  const t = S.trade; const cell = ([k, n, r], i, mine) => `<div class="slot inset" data-${mine ? 'rem' : 'x'}="${i}" title="${esc(itemDesc({ k, n, r }))}"></div>`;
+  b.innerHTML = `<div class="trade2"><div><h4>Você oferece</h4><div class="grid4" data-g="mine">${t.mine.map((x, i) => cell(x, i, 1)).join('')}</div><label style="font-size:10px">Ouro: <input id="tGold" type="number" min="0" max="${S.st.gold}" value="${t.mg}" style="width:70px"></label>${t.okMe ? '<div class="ok">✔ Você aceitou</div>' : ''}</div>
+    <div><h4>${esc(t.with)} oferece</h4><div class="grid4" data-g="theirs">${t.theirs.map((x, i) => cell(x, i, 0)).join('')}</div><div style="font-size:10px">Ouro: <b>${t.tg}</b></div>${t.okThem ? '<div class="ok">✔ Aceitou</div>' : '<div class="dim" style="font-size:10px">Ainda não aceitou</div>'}</div></div>
+    <div style="margin:6px 0 3px;font-size:10px" class="dim">Sua mochila: toque num item para oferecer; toque na oferta para tirar.</div><div class="grid4" data-g="bp"></div>
+    <div style="display:flex;gap:4px;margin-top:6px"><button id="tOk" ${t.okMe ? 'disabled' : ''}>Aceitar troca</button><button id="tCancel">Cancelar</button></div>`;
+  b.querySelectorAll('[data-g=mine] .slot').forEach((d, i) => { const [k, n, r] = t.mine[i]; d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'toffer', rem: i }); });
+  b.querySelectorAll('[data-g=theirs] .slot').forEach((d, i) => { const [k, n, r] = t.theirs[i]; d.appendChild(itemEl(k, n, false, r)); });
+  const g = b.querySelector('[data-g=bp]'); (S.inv ? S.inv.bp : []).forEach((it, i) => { if (t.bp.includes(i)) return; const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc(it); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.onclick = () => S.net.send({ t: 'toffer', add: i }); g.appendChild(d); });
+  const q = (sel) => b.querySelector(sel); q('#tGold').onchange = (ev) => S.net.send({ t: 'toffer', gold: +ev.target.value }); q('#tOk').onclick = () => S.net.send({ t: 'tok' }); q('#tCancel').onclick = () => S.net.send({ t: 'tcancel' });
+}
 function renderParty() {
   const b = $('partyBody'); if (!b) return; const pt = S.st && S.st.pt; const key = JSON.stringify(pt); if (key === S._ptKey) return; S._ptKey = key;
   if (!pt) { b.innerHTML = '<div class="dim" style="font-size:10px;line-height:1.4">Você não está em um grupo.<br>Para convidar: botão direito no jogador → <b>Convidar para o grupo</b>, ou digite <i>/convidar Nome</i>.</div>'; return; }
@@ -579,7 +608,6 @@ view.addEventListener('mousemove', (ev) => { if (!S.myId) return; const [x, y] =
 function entAt(x, y) { for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
 function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
 function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([S.target === e.id ? 'Parar ataque' : 'Atacar', () => attack(e.id)]); if (e.kind === 0 && e.id !== S.myId) { const pt = S.st && S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === e.id); const lead = pt && pt.l === S.myId;
-    if (!inMine && (!pt || lead)) o.push(['Convidar para o grupo', () => S.net.send({ t: 'pinvite', id: e.id })]);
     if (inMine && lead) { o.push(['Passar liderança', () => S.net.send({ t: 'plead', id: e.id })]); o.push(['Expulsar do grupo', () => S.net.send({ t: 'pkick', id: e.id })]); } }
   if (e.id === S.myId && S.st && S.st.pt) o.push(['Sair do grupo', () => S.net.send({ t: 'pleave' })]);
   if (e.kind === 0 && e.id !== S.myId) o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); $('chatInput').focus(); }]); ctxMenu(ev, o); }
