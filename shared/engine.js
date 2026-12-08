@@ -113,7 +113,7 @@ class World {
     this.partyLeave(p, true); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); return JSON.parse(JSON.stringify(o));
   }
   recalc(p) {
@@ -160,6 +160,7 @@ class World {
       case 'mode': p.mode = [0, 1, 2].includes(m.v) ? m.v : 1; break;
       case 'chase': p.chase = !!m.v; break;
       case 'autohunt': if (m.v && !this.isFarmZone(p.map)) { this.msg(p, 'log', 'A caça automática só funciona fora das cidades e da arena.'); p.autoHunt = false; } else { p.autoHunt = !!m.v; this.msg(p, 'log', p.autoHunt ? 'Caça automática ligada: o personagem procura monstros, usa magias de área, cura-se e bebe poções sozinho.' : 'Caça automática desligada.'); } p.dirty.stats = 1; break;
+      case 'flag': if (['guia'].includes(m.k)) { p.flags = p.flags || {}; p.flags[m.k] = 1; p.dirty.stats = 1; } break;
       case 'autopts': p.autoPts = !!m.v; this.autoPoints(p); p.dirty.stats = 1; break;
       case 'pinvite': this.partyInvite(p, m.id ? this.ents.get(m.id | 0) : this.findOnline(String(m.name || ''))); break;
       case 'paccept': this.partyAccept(p, m.id | 0); break;
@@ -190,6 +191,7 @@ class World {
   useExit(e, ex) {
     if (ex.sealed && e.kind === 'player' && (e.quests.main || 0) < 2) { this.msg(e, 'log', 'O Portal Selado queima sua pele. Só quem foi coroado com a Coroa de Cinza pode passar.'); this.fx(e.map, e.x, e.y, 'fire'); this.damage(null, e, 20, 'fire'); const [bx, by] = this.findFree(e.map, e.x, e.y + 2); this.place(e, e.map, bx, by); return; }
     if (e.kind !== 'player') return;
+    const need = RV.mapLevel(ex.to); if (e.level < need) { const [bx, by] = this.findFree(e.map, ...RV.arrivalTile(this.maps[e.map], ex.x, ex.y)); this.place(e, e.map, bx, by); e.nextMove = this.now + 300; this.sendTo(e, { t: 'map', map: e.map, x: bx, y: by }); this.msg(e, 'log', `${RV.MAPS[ex.to].name} exige nível ${need} para entrar e caçar. Você está no nível ${e.level}.`); return; }
     const tm = this.maps[ex.to]; const te = tm.exits.find((x) => x.side === ex.toSide) || tm.exits[0];
     let [ax, ay] = RV.arrivalTile(tm, te.x, te.y); [ax, ay] = this.findFree(ex.to, ax, ay);
     this.fx(e.map, e.x, e.y, 'teleport');
@@ -875,7 +877,7 @@ class World {
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
-      xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
+      xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
     const msg = { t: 's' }; const a = [], seen = new Set();

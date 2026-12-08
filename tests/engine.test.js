@@ -315,3 +315,15 @@ test('pontos automáticos seguem a vocação; caça automática procura, ataca e
   w.run(1500); assert.ok(h.target, 'escolheu alvo');
   h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });
+
+test('mapas: nível mínimo para entrar e caçar; cidades abertas', () => {
+  const w = world(); const p = player(w, 'Novato'); const mi = RV.MAP_INDEX.vila_brasa; const ex = w.maps[mi].exits.find((e) => RV.MAPS[e.to].id === 'bosque_sussurrante');
+  assert.equal(RV.mapLevel(RV.MAP_INDEX.vila_brasa), 0); assert.equal(RV.mapLevel(RV.MAP_INDEX.bosque_sussurrante), 3);
+  w.changeMap(p, mi, ...w.findFree(mi, ex.x, ex.y)); w.useExit(p, ex); assert.equal(p.map, mi, 'nível 1 não entra no bosque'); assert.match(p.last(), /exige nível 3/);
+  p.level = 3; w.useExit(p, ex); assert.equal(p.map, RV.MAP_INDEX.bosque_sussurrante);
+});
+
+test('tutorial fica marcado na conta', () => {
+  const w = world(); const p = player(w, 'Aluno'); w.handle(p, { t: 'flag', k: 'guia' }); assert.equal(p.flags.guia, 1); assert.equal(w.serialize(p).flags.guia, 1);
+  w.handle(p, { t: 'flag', k: '__proto__' }); assert.equal(Object.keys(p.flags).length, 1);
+});

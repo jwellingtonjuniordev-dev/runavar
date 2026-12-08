@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.7.0';
+RV.VERSION = '1.8.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -348,6 +348,11 @@ RV.itemStat = (inst, f) => { const it = inst && RV.ITEMS[inst.k]; const v = it &
 // sorte: 1 = monstro comum; chefes usam 4
 RV.rollRarity = (luck = 1) => { const x = Math.random() / luck; return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
 RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = (inst.r | 0); return it ? (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) : inst.k; };
+
+// nível mínimo para entrar (e caçar) em cada região; cidades e arena ficam abertas
+RV.MAP_LEVEL = { campos_aurora: 1, bosque_sussurrante: 3, minas_ferro: 8, pantano_morvena: 10, costa_naufragios: 14, vale_ventos: 18, recifes_coral: 20, deserto_kahrsun: 22, covil_morvena: 25, tumbas_sal: 28,
+  picos_gelo: 30, catacumbas: 35, fortaleza_glacial: 38, selva_ixtal: 40, templo_esmeralda: 48, ermos_cinza: 50, caldeirao: 58, abismo_cristal: 62, floresta_lunar: 66, ruinas_aldrath: 72, trono_eclipse: 80 };
+RV.mapLevel = (mi) => { const d = RV.MAPS[mi]; return (d && RV.MAP_LEVEL[d.id]) || 0; };
 
 // bônus de experiência de cada mapa: regiões mais distantes rendem mais
 RV.mapXpBonus = (mi) => 1 + Math.min(0.75, mi * 0.03);

@@ -16,16 +16,16 @@ let R = Math.random; const seed = (s) => { R = RV.rng(s); };
 
 // ---------------------------------------------------------------- buffer de pixels
 class Buf {
-  constructor(w, h) { this.w = w; this.h = h; this.d = new Uint32Array(w * h); this.s = 1; this.ox = 0; this.oy = 0; }
-  tf(s, ox, oy) { this.s = s; this.ox = ox; this.oy = oy; return this; }
-  X(x) { return x * this.s + this.ox; } Y(y) { return y * this.s + this.oy; }
+  constructor(w, h) { this.w = w; this.h = h; this.d = new Uint32Array(w * h); this.s = 1; this.sy = 1; this.ox = 0; this.oy = 0; }
+  tf(s, ox, oy, sy) { this.s = s; this.sy = sy || s; this.ox = ox; this.oy = oy; return this; }
+  X(x) { return x * this.s + this.ox; } Y(y) { return y * this.sy + this.oy; }
   set(x, y, c) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; this.d[y * this.w + x] = c; }
   get(x, y) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return 0; return this.d[y * this.w + x]; }
   blend(x, y, c, a) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const o = this.d[y * this.w + x]; const [r1, g1, b1, a1] = unpack(o), [r2, g2, b2] = unpack(c); if (!a1) { this.d[y * this.w + x] = pack(r2, g2, b2, Math.round(a * 255)); return; } this.d[y * this.w + x] = pack(r1 + (r2 - r1) * a, g1 + (g2 - g1) * a, b1 + (b2 - b1) * a, a1); }
   // elipse sombreada (luz do noroeste)
   ell(cx, cy, rx, ry, hex, o = {}) {
     if (typeof hex === 'number') hex = toHex(hex);
-    cx = this.X(cx); cy = this.Y(cy); rx *= this.s; ry *= this.s; if (rx <= 0 || ry <= 0) return;
+    cx = this.X(cx); cy = this.Y(cy); rx *= this.s; ry *= this.sy; if (rx <= 0 || ry <= 0) return;
     const hi = shade(hex, 1.4), lt = shade(hex, 1.15), bs = C(hex), dk = shade(hex, 0.68), dd = shade(hex, 0.5);
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
       const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / ry, q = nx * nx + ny * ny; if (q > 1) continue;
@@ -57,7 +57,7 @@ class Buf {
     for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) { const px = x + 0.5, py = y + 0.5; const w0 = e(bx, by, cx, cy, px, py), w1 = e(cx, cy, ax, ay, px, py), w2 = e(ax, ay, bx, by, px, py);
       if ((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0)) { if (o.flat) { this.set(x, y, bs); continue; } const v = -((px - mx) * 0.8 + (py - my) * 0.6) / sz; this.set(x, y, v > 0.45 ? hi : v < -0.45 ? dk : bs); } }
   }
-  px(x, y, hex) { const X = this.X(x), Y = this.Y(y), c = typeof hex === 'number' ? hex : C(hex); for (let dy = 0; dy < Math.max(1, this.s); dy++) for (let dx = 0; dx < Math.max(1, this.s); dx++) this.set(X + dx, Y + dy, c); }
+  px(x, y, hex) { const X = this.X(x), Y = this.Y(y), c = typeof hex === 'number' ? hex : C(hex); for (let dy = 0; dy < Math.max(1, Math.round(this.sy)); dy++) for (let dx = 0; dx < Math.max(1, Math.round(this.s)); dx++) this.set(X + dx, Y + dy, c); }
   grain(p, amt = 0.15) { for (let i = 0; i < this.d.length; i++) { const c = this.d[i]; if (!(c >>> 24) || R() > p) continue; const [r, g, b, a] = unpack(c); const f = 1 + (R() < 0.5 ? -amt : amt); this.d[i] = pack(Math.min(255, r * f), Math.min(255, g * f), Math.min(255, b * f), a); } }
   outline(f = 0.32) {
     const out = new Uint32Array(this.d);
@@ -278,6 +278,7 @@ function themedGround(gi, x, y) {
 // o.style: 'knight' | 'scout' | 'mage' | 'druid' (jogadores); NPCs e monstros usam os mesmos campos de antes.
 // dir: 0 N (costas), 1 L (perfil), 2 S (frente); o oeste é o leste espelhado. f: 0 parado, 1/2 passos.
 const INK = '#120a06';
+const TALL_W = 40, TALL_H = 48;
 function humanoid(b, o, dir, f) {
   const sk = o.skin || '#d8a878', body = o.body || '#5a5a5a', legs = o.legs || '#4a3a2a', feet = o.feet || '#2a2018', head = o.head || '#5a3010';
   const skel = o.skel, side = dir === 1, back = dir === 0, front = dir === 2;
@@ -566,7 +567,8 @@ SP.creature = (look, dir, frame) => {
   const key = look + '|' + dir + '|' + frame; if (creatureCache[key]) return creatureCache[key];
   const spec = lookSpec(look); const ac = artCreature(look, dir, frame, spec.ghost); if (ac) return (creatureCache[key] = ac);
   frame = frame > 2 ? frame - 2 : frame; seed(RV.hashStr(look) + frame * 7);
-  const S = spec.size; const b = new Buf(S, S); b.tf(S / 32, 0, 0);
+  // humanoides (jogadores, NPCs, monstros com forma humana) em alta definição: 40x48, mais altos que um quadrado
+  const tall = (spec.t === 'hum' || spec.t === 'skel') && spec.size === 32; const S = spec.size; const b = tall ? new Buf(TALL_W, TALL_H) : new Buf(S, S); if (tall) b.tf(TALL_W / 32, 0, 0, TALL_H / 32); else b.tf(S / 32, 0, 0);
   const fn = TEMPLATES[spec.t] || humanoid; const o = spec.o;
   if (ROTATED[spec.t]) { fn(b, o, 2, frame); b.tf(1, 0, 0); const rotBy = { 0: 2, 1: 3, 2: 0, 3: 1 }[dir]; b.rot(rotBy); }
   else if (dir === 3) { fn(b, o, 1, frame); b.flipX(); }
@@ -575,7 +577,9 @@ SP.creature = (look, dir, frame) => {
   b.grain(0.08, 0.08); b.outline(spec.t === 'hum' || spec.t === 'skel' ? 0.12 : 0.28); if (spec.ghost) b.alpha(0.78);
   return (creatureCache[key] = b.canvas());
 };
-SP.creatureSize = (look) => { const sh = artSheet(look); return sh ? sh.q : lookSpec(look).size; };
+SP.creatureSize = (look) => { const sh = artSheet(look); if (sh) return sh.q; const sp = lookSpec(look); return (sp.t === 'hum' || sp.t === 'skel') && sp.size === 32 ? TALL_H : sp.size; };
+// posição de desenho do sprite em relação ao canto do quadrado: [dx, dy]
+SP.creatureOffset = (img) => img.width !== img.height ? [8 - img.width / 2, 24 - img.height] : [-8 - (img.width - 32), -8 - (img.height - 32)];
 
 const corpseCache = {};
 SP.corpse = (look, big) => {

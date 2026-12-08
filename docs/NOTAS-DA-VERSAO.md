@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.8**
+
+- Janelas flutuantes: Mochila, Habilidades, Missões, Magias, Grupo, Batalha, Atlas e contêineres abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição. No celular abre uma janela por vez, centralizada, e o menu lateral fecha sozinho.
+- Cursor: seta normal; vira espada ao passar sobre um monstro.
+- Personagens em alta definição: jogadores, NPCs e monstros humanoides agora têm 40×48 pixels (antes 32×32), mais altos e detalhados.
+- O tutorial fica salvo na conta: quem concluiu ou pulou não o vê de novo, nem em outro aparelho.
+- Atlas de Runavar (botão Mundo): prévia de todos os mapas, filtros Cidades e Caça, nível exigido, tipo de PvP, bônus de experiência, monstros, ligações e botão Ir até lá.
+- Nível mínimo por região: a caça em cada região é liberada a partir do nível exigido; abaixo dele a passagem é bloqueada. Cidades e arena ficam abertas.
+
 **Novidades da 1.7**
 
 - Equipamentos com raridade: Comum, Incomum, Raro, Épico e Lendário. Cada nível aumenta ataque, defesa, armadura e dano (até +80%) e dá vida e mana extras; aparecem com moldura colorida e valem mais na venda. Chefes têm chance 4× maior. Itens lendários são anunciados no chat Mundo.

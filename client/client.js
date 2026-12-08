@@ -68,14 +68,15 @@ function loadMap(idx) { if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   showCenter(m.name, m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
 }
 const MINI_COL = {};
-function buildMiniBase() {
-  const m = S.map; if (m._mini) return; const c = SP.mkCanvas(m.w, m.h), ctx = c.getContext('2d'); const id = ctx.createImageData(m.w, m.h);
+function buildMiniBase() { const m = S.map; if (m._mini) return; m._mini = miniOf(m);
+  const ex = SP.mkCanvas(m.w, m.h); m._exp = ex; const saved = store.get('exp_' + m.id, null);
+  if (saved) { const img = new Image(); img.onload = () => ex.getContext('2d').drawImage(img, 0, 0); img.src = saved; } }
+function miniOf(m) {
+  const c = SP.mkCanvas(m.w, m.h), ctx = c.getContext('2d'); const id = ctx.createImageData(m.w, m.h);
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const i = (y * m.w + x) * 4; let col = RV.GROUNDS[m.g(x, y)].c[0]; const ob = m.o(x, y);
     if (ob) { const od = RV.OBJECTS[ob]; if (od.w) col = '#5a5a5a'; else if (od.big) col = '#1f4a1a'; else if (od.b) col = '#4a4a3a'; if (od.exit) col = '#ffe040'; }
     const n = parseInt(col.slice(1), 16); id.data[i] = n >> 16; id.data[i + 1] = (n >> 8) & 255; id.data[i + 2] = n & 255; id.data[i + 3] = 255; }
-  ctx.putImageData(id, 0, 0); m._mini = c;
-  const ex = SP.mkCanvas(m.w, m.h); m._exp = ex; const saved = store.get('exp_' + m.id, null);
-  if (saved) { const img = new Image(); img.onload = () => ex.getContext('2d').drawImage(img, 0, 0); img.src = saved; }
+  ctx.putImageData(id, 0, 0); return c;
 }
 function reveal() { const m = S.map; if (!m || !m._exp) return; const ctx = m._exp.getContext('2d'); const x0 = Math.max(0, S.me.x - 8), y0 = Math.max(0, S.me.y - 6), w = Math.min(m.w - x0, 17), h = Math.min(m.h - y0, 13); ctx.drawImage(m._mini, x0, y0, w, h, x0, y0, w, h);
   if (!S._expSave || Date.now() - S._expSave > 5000) { S._expSave = Date.now(); try { store.set('exp_' + m.id, m._exp.toDataURL()); } catch (e) {} } }
@@ -93,7 +94,7 @@ $('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.g
 function onMsg(m) {
   switch (m.t) {
     case 'loginErr': $('loginErr').textContent = m.msg; break;
-    case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (!store.get('guiaVisto') && !$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
+    case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && S.st.fl.guia) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto')) { guideDone(); return; } if (!$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
     case 'map': loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
     case 'inv': S.inv = m; renderInv(); break;
@@ -180,6 +181,7 @@ function npcGoal(id, keys, title, desc) { const mi = nearestMap(mapsWith((d) => 
 function spawnGoal(id, mk, title, desc) { const mi = nearestMap(mapsWith((d) => d.mons.some(([k]) => k === mk))); if (mi == null) return null; const sp = gmap(mi).spawns.find((x) => x.m === mk); return { id, title, desc, map: mi, x: sp.x, y: sp.y, near: 1 }; }
 function objectives() {
   const st = S.st; if (!st) return []; const q = st.q; const out = [];
+  if (S.dest != null) { if (S.dest === S.mapIdx) S.dest = null; else out.push({ id: 'dest', title: 'Ir para ' + RV.MAPS[S.dest].name, desc: 'Destino escolhido no Atlas.', map: S.dest, x: -1, y: -1 }); }
   if (q.main === 0) out.push(npcGoal('main', ['teodric'], 'Fale com o Ancião Teodric', 'No templo, clique no Ancião Teodric e escolha o botão Missão para começar A Coroa Partida.'));
   else if (q.main === 1) { const missing = RV.FRAGMENTS.filter((f) => !q.frags.includes(f));
     if (!missing.length) out.push(npcGoal('main', ['teodric'], 'Leve os 7 fragmentos a Teodric', 'Clique em Teodric e escolha Missão para fundir a Coroa de Cinza.'));
@@ -255,9 +257,9 @@ function render(now) {
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
-      const spx = Math.round(rx * T - ox) - 8 - (sz - 32), spy = Math.round(ry * T - oy) - 8 - (sz - 32);
+      const img = SP.creature(e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx, spy = Math.round(ry * T - oy) + cdy;
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
-      nctx.drawImage(SP.creature(e.look, e.dir & 3, frame), spx, spy);
+      nctx.drawImage(img, spx, spy);
       labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
     } }
   // efeitos
@@ -362,17 +364,34 @@ function updateStats(old) {
   if (old && s.lv > old.lv) { showCenter('Você avançou para o nível ' + s.lv + '!', `+${(s.lv - old.lv) * RV.POINTS_PER_LEVEL} pontos de atributo: abra Habilidades`); if (!S.wins.skills) { S.wins.skills = 1; store.set('wins', S.wins); renderSide(); } }
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
+// janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
+const WIN_ORDER = ['cont', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas'];
+function soloWin(id) { if (!document.body.classList.contains('mobile')) return; for (const k of WIN_ORDER) if (k !== id && k !== 'cont') S.wins[k] = 0; }
+function winPos(id, w) {
+  S.winPos = S.winPos || store.get('winPos', {}); const mob = document.body.classList.contains('mobile');
+  if (mob) { const w = id === 'atlas' ? Math.min(innerWidth * 0.94, 360) : Math.min(innerWidth * 0.92, 330); return [Math.max(4, (innerWidth - w) / 2), 48]; }
+  if (S.winPos[id]) return S.winPos[id];
+  const r = document.getElementById('right').getBoundingClientRect(); const k = Math.max(0, WIN_ORDER.indexOf(id));
+  return [Math.max(8, r.left - 222 - (k % 3) * 18), 40 + k * 46];
+}
 function win(id, title, bodyFn) {
-  const w = document.createElement('div'); w.className = 'win tw'; w.innerHTML = `<div class="tb">${esc(title)}<span><button data-a="min">–</button><button data-a="x">×</button></span></div><div class="body"></div>`;
+  const w = document.createElement('div'); w.className = 'win tw'; w.dataset.id = id; w.innerHTML = `<div class="tb">${esc(title)}<span><button data-a="min">–</button><button data-a="x">×</button></span></div><div class="body"></div>`;
+  const [x, y] = winPos(id); w.style.left = x + 'px'; w.style.top = y + 'px'; if (S.topWin === id) w.classList.add('top');
+  w.addEventListener('pointerdown', () => { S.topWin = id; document.querySelectorAll('#floatWins .win').forEach((o) => o.classList.toggle('top', o === w)); });
+  const tb = w.querySelector('.tb'); tb.addEventListener('pointerdown', (ev) => { if (ev.target.tagName === 'BUTTON') return; ev.preventDefault(); const sx = ev.clientX - w.offsetLeft, sy = ev.clientY - w.offsetTop; tb.setPointerCapture(ev.pointerId);
+    const mv = (e2) => { const nx = Math.max(0, Math.min(innerWidth - 60, e2.clientX - sx)), ny = Math.max(0, Math.min(innerHeight - 30, e2.clientY - sy)); w.style.left = nx + 'px'; w.style.top = ny + 'px'; S.winPos[id] = [nx, ny]; };
+    const up = () => { tb.removeEventListener('pointermove', mv); tb.removeEventListener('pointerup', up); if (!document.body.classList.contains('mobile')) store.set('winPos', S.winPos); };
+    tb.addEventListener('pointermove', mv); tb.addEventListener('pointerup', up); });
   w.querySelector('[data-a=x]').onclick = () => { if (id === 'cont') { S.cont = null; S.net.send({ t: 'closeCont' }); } else S.wins[id] = 0; store.set('wins', S.wins); renderSide(); };
   w.querySelector('[data-a=min]').onclick = () => w.classList.toggle('min'); bodyFn(w.querySelector('.body')); return w;
 }
 function renderSide() {
-  const sw = $('sideWins'); if (!S.st) return; sw.innerHTML = '';
+  const sw = $('floatWins'); if (!S.st) return; sw.innerHTML = '';
   if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n, r], i) => { const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc({ k, n, r }); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
     for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
+  if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
   if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/20)`, (b) => { const g = document.createElement('div'); g.className = 'grid4';
@@ -417,7 +436,7 @@ function renderBattle() {
   const b = document.getElementById('battleBody'); if (!b) return; const list = [...S.ents.values()].filter((e) => e.id !== S.myId && e.kind !== 2).sort((a, c) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(c.x - S.me.x), Math.abs(c.y - S.me.y)));
   const key = list.map((e) => e.id + ':' + e.hp + ':' + (e.id === S.target)).join('|'); if (b.dataset.k === key) return; b.dataset.k = key; b.innerHTML = '';
   if (!list.length) b.innerHTML = '<div class="dim" style="padding:2px">Nenhuma criatura à vista.</div>';
-  for (const e of list) { const d = document.createElement('div'); d.className = 'bl' + (e.id === S.target ? ' tg' : ''); const c = document.createElement('canvas'); const sz = SP.creatureSize(e.look); c.width = sz; c.height = sz; c.getContext('2d').drawImage(SP.creature(e.look, 2, 0), 0, 0); d.appendChild(c);
+  for (const e of list) { const d = document.createElement('div'); d.className = 'bl' + (e.id === S.target ? ' tg' : ''); const c = document.createElement('canvas'); const im = SP.creature(e.look, 2, 0); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); d.appendChild(c);
     const r = document.createElement('div'); r.style.flex = '1'; r.innerHTML = `<div class="nm" style="color:${e.kind === 0 ? '#9ad0ff' : '#ddd'}">${esc(e.name)}${e.kind === 0 ? ' [' + e.lvl + ']' : ''}${e.skull ? (e.skull === 2 ? ' ☠' : ' ☐') : ''}</div><div class="hb"><div style="width:${e.hp}%;background:${HPCOL(e.hp)}"></div></div>`; d.appendChild(r);
     d.onclick = () => attack(e.id); d.oncontextmenu = (ev) => { ev.preventDefault(); entMenu(ev, e); }; b.appendChild(d); }
 }
@@ -462,23 +481,26 @@ function showModal(title, html, btns) { $('mTitle').textContent = title; $('mBod
 function closeModal() { $('modalBg').classList.remove('on'); setTimeout(() => $('chatInput').focus(), 0); }
 function ctxMenu(ev, items) { const m = $('ctx'); m.innerHTML = ''; items.forEach(([t, fn]) => { const d = document.createElement('div'); d.textContent = t; d.onclick = () => { m.style.display = 'none'; fn(); }; m.appendChild(d); }); m.style.display = 'block'; m.style.left = Math.min(ev.clientX, innerWidth - 180) + 'px'; m.style.top = Math.min(ev.clientY, innerHeight - items.length * 22 - 10) + 'px'; }
 document.addEventListener('click', (ev) => { if (!$('ctx').contains(ev.target)) $('ctx').style.display = 'none'; });
-function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, clique no Ancião Teodric e escolha Missão. Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', () => (store.get('guiaVisto') ? closeModal() : showGuide(0))]]); }
+function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, clique no Ancião Teodric e escolha Missão. Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', () => (guideSeen() ? closeModal() : showGuide(0))]]); }
 // conversa com NPC por botões
 function npcTalk(word) { S.net.send({ t: 'say', ch: 'local', text: word }); }
 function showNpc(m) {
   const box = $('npcBox'); if (m.close) { box.classList.remove('on'); S.npcTalk = 0; return; }
   S.npcTalk = m.id; const e = S.ents.get(m.id); box.innerHTML = `<div class="hd"><canvas width="32" height="32"></canvas><b>${esc(m.name)}</b><button class="x" title="Encerrar conversa">✕</button></div><div class="tx">${esc(m.text)}</div><div class="op"></div>`;
-  if (e) box.querySelector('canvas').getContext('2d').drawImage(SP.creature(e.look, 2, 0), 0, 0);
+  if (e) { const cv = box.querySelector('canvas'), im = SP.creature(e.look, 2, 0); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); }
   const op = box.querySelector('.op'); for (const [label, word] of m.opts || []) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => npcTalk(word); op.appendChild(b); }
   box.querySelector('.x').onclick = () => { npcTalk('tchau'); box.classList.remove('on'); };
   box.classList.add('on');
 }
+// o tutorial fica marcado na conta (servidor), não só neste aparelho
+function guideSeen() { return !!(store.get('guiaVisto') || (S.st && S.st.fl && S.st.fl.guia)); }
+function guideDone() { store.set('guiaVisto', 1); if (S.net && S.myId) S.net.send({ t: 'flag', k: 'guia' }); }
 function showGuide(i = 0) {
   const g = RV.GUIDE, n = g.length; i = Math.max(0, Math.min(n - 1, i)); const it = g[i];
   const dots = g.map((_, k) => `<span style="color:${k === i ? '#e0b850' : '#5a4a3a'}">●</span>`).join(' ');
   const btns = []; if (i > 0) btns.push(['Voltar', () => showGuide(i - 1)]);
-  btns.push(i < n - 1 ? ['Próximo', () => showGuide(i + 1)] : ['Vamos jogar!', () => { store.set('guiaVisto', 1); closeModal(); }]);
-  if (i < n - 1) btns.push(['Pular guia', () => { store.set('guiaVisto', 1); closeModal(); }]);
+  btns.push(i < n - 1 ? ['Próximo', () => showGuide(i + 1)] : ['Vamos jogar!', () => { guideDone(); closeModal(); }]);
+  if (i < n - 1) btns.push(['Pular guia', () => { guideDone(); closeModal(); }]);
   showModal(`Guia rápido (${i + 1}/${n})`, `<h3 style="margin:0 0 8px;color:#e0b850">${esc(it.t)}</h3><p style="line-height:1.5">${esc(it.d)}</p><p style="text-align:center">${dots}</p><p class="dim">Você pode abrir este guia de novo pelo botão "Guia", ao lado do chat.</p>`, btns);
 }
 function showHelp() { showModal('Controles', `<div class="q">
@@ -490,6 +512,34 @@ function showHelp() { showModal('Controles', `<div class="q">
 <b>NPCs</b>: chegue perto e diga <i>oi</i>; depois use palavras-chave (trocar, missão, tarefa, abençoar, tchau).<br>
 <b>Mensagem privada</b>: <i>*Nome* texto</i>. Comandos: /online, /frags, /ajuda.<br>
 <b>PvP</b>: desligue o modo Seguro para atacar Marcados inocentes. Isso dá Marca Branca; 3 mortes injustas em 24h dão Marca Rubra (perde tudo ao morrer). Zona protegida (verde) bloqueia combate.</div>`, [['Ok', closeModal]]); }
+// atlas: todos os mapas, com prévia, nível exigido, PvP e bônus de experiência
+const ATLAS_KIND = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
+const PVP_TXT = { safe: '<span style="color:#60e060">Segura</span>', normal: '<span style="color:#e0c060">PvP com Marcas</span>', open: '<span style="color:#ff6040">PvP aberto</span>', arena: '<span style="color:#80a0ff">Arena</span>' };
+function mapThumb(i) { S.mapCache = S.mapCache || {}; if (!S.mapCache[i]) { const m = i === S.mapIdx && S.map ? S.map : RV.generateMap(i); S.mapCache[i] = m._mini || miniOf(m); if (i !== S.mapIdx) S.mapCache['m' + i] = m; } return S.mapCache[i]; }
+function renderAtlas(b) {
+  const f = S.atlasF || 'all'; const lvl = S.st ? S.st.lv : 1;
+  b.innerHTML = `<div class="parts" style="margin-bottom:4px">${[['all', 'Todos'], ['town', 'Cidades'], ['hunt', 'Caça']].map(([k, n]) => `<button data-af="${k}" class="${f === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="atl"></div>`;
+  b.querySelectorAll('[data-af]').forEach((x) => (x.onclick = () => { S.atlasF = x.dataset.af; renderAtlas(b); }));
+  const list = b.querySelector('.atl'); let q = [];
+  RV.MAPS.forEach((d, i) => { const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return;
+    const need = RV.mapLevel(i), ok = lvl >= need; const bonus = Math.round((RV.mapXpBonus(i) - 1) * 100);
+    const it = document.createElement('div'); it.className = 'atlas-it' + (i === S.mapIdx ? ' here' : '');
+    it.innerHTML = `<canvas width="64" height="64"></canvas><div><b>${esc(d.name)}</b>${i === S.mapIdx ? ' <span class="dim">(você está aqui)</span>' : ''}<br><span class="dim">${ATLAS_KIND[d.kind]}</span> · ${PVP_TXT[d.pvp] || ''}<br>${town ? '<span style="color:#60e060">Aberta a todos</span>' : `<span style="color:${ok ? '#60e060' : '#ff6060'}">${ok ? 'Caça liberada' : 'Bloqueado'} · nível ${need}+</span>${bonus ? ` · <span style="color:#e0c060">+${bonus}% XP</span>` : ''}`}
+      <div style="margin-top:3px;display:flex;gap:3px"><button data-v>Ver mapa</button>${i !== S.mapIdx ? `<button data-g ${ok ? '' : 'disabled title="Nível insuficiente"'}>Ir até lá</button>` : ''}</div></div>`;
+    it.querySelector('[data-v]').onclick = () => showMapView(i); const g = it.querySelector('[data-g]'); if (g) g.onclick = () => { S.dest = i; setTrack('dest'); toggleTravel(true); };
+    list.appendChild(it); q.push([it.querySelector('canvas'), i]); });
+  // prévias geradas aos poucos para não travar
+  const step = () => { const n = q.shift(); if (!n) return; if (!document.body.contains(n[0])) return; const c = n[0].getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(mapThumb(n[1]), 0, 0, 64, 64); setTimeout(step, 15); }; setTimeout(step, 30);
+}
+function showMapView(i) {
+  const d = RV.MAPS[i]; const mons = [...new Set(d.mons.map(([k]) => RV.MONSTERS[k].name))]; const need = RV.mapLevel(i);
+  const links = RV.LINKS.filter((l) => l[0] === d.id || l[2] === d.id).map((l) => RV.MAPS[RV.MAP_INDEX[l[0] === d.id ? l[2] : l[0]]].name);
+  showModal(d.name, `<canvas id="mapBig" width="256" height="256" style="width:min(320px,80vw);height:auto;image-rendering:pixelated;display:block;margin:0 auto 6px;border:1px solid #555"></canvas>
+    <p class="dim">${esc(d.desc)}</p><p>${ATLAS_KIND[d.kind]} · ${PVP_TXT[d.pvp] || ''}${need ? ` · nível ${need}+` : ''}</p>${mons.length ? `<p><b>Monstros:</b> ${esc(mons.join(', '))}</p>` : ''}<p><b>Ligações:</b> ${esc(links.join(', '))}</p><p class="dim" style="font-size:10px">Amarelo: saídas · verde-escuro: árvores · cinza: paredes${i === S.mapIdx ? ' · branco: você' : ''}</p>`,
+    [['Fechar', closeModal]]);
+  const c = $('mapBig').getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(mapThumb(i), 0, 0, 256, 256);
+  if (i === S.mapIdx) { const z = 256 / S.map.w; c.fillStyle = '#fff'; c.fillRect(S.me.x * z - 2, S.me.y * z - 2, 5, 5); }
+}
 function showWorld() { const rows = RV.MAPS.map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
 function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div class="cmdrow"><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
@@ -498,6 +548,7 @@ function showOptions() { const o = S.opts; showModal('Opções', `<label><input 
 
 // ------------------------------------------------------------------ entrada
 function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - 7), Math.floor(ny / T + cy - 5)]; }
+view.addEventListener('mousemove', (ev) => { if (!S.myId) return; const [x, y] = tileAt(ev); const e = entAt(x, y); view.classList.toggle('atk', !!(e && e.kind === 1)); });
 function entAt(x, y) { for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
 function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
 function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([S.target === e.id ? 'Parar ataque' : 'Atacar', () => attack(e.id)]); if (e.kind === 0 && e.id !== S.myId) { const pt = S.st && S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === e.id); const lead = pt && pt.l === S.myId;
@@ -535,8 +586,8 @@ function enterGame() {
   $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); resize(); initHotbar(); renderInv();
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
-  document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; store.set('wins', S.wins); renderSide(); }));
-  $('optBtn').onclick = showOptions; $('loreBtn').onclick = showLore; $('worldBtn').onclick = showWorld; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }));
+  $('optBtn').onclick = showOptions; $('loreBtn').onclick = showLore; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   $('chatInput').focus(); addLine('default', 'Bem-vindo a Runavar! Clique em "Controles" para ver os comandos.', '#ffffff');
   requestAnimationFrame(loop); setTimeout(resize, 50);
@@ -559,14 +610,14 @@ function loginScreen() {
     h += `<label>Personagem <input id="lName" maxlength="18" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="40" value="${esc(keepP)}"></label>`;
     if (mode === 'create') { h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
       <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
-      <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:64px;height:64px;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${(RV.ART ? ['body'] : ['head', 'body', 'legs', 'feet']).map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${(RV.ART ? { body: 'Cor da roupa' } : { head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
+      <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:80px;height:96px;object-fit:contain;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${(RV.ART ? ['body'] : ['head', 'body', 'legs', 'feet']).map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${(RV.ART ? { body: 'Cor da roupa' } : { head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
     b.innerHTML = h; f.innerHTML = '';
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
     if (mode === 'login') { btn('Criar personagem', () => { mode = 'create'; draw(); }); btn('Entrar', () => go(false)); }
     else { btn('Voltar', () => { mode = 'login'; draw(); }); btn('Criar e entrar', () => go(true)); }
-    b.querySelectorAll('.voc').forEach((el) => { el.querySelector('canvas').getContext('2d').drawImage(SP.creature(RV.lookOf(el.dataset.v, outfit), 2, 0), 0, 0); el.onclick = () => { voc = el.dataset.v; draw(); }; });
+    b.querySelectorAll('.voc').forEach((el) => { { const cv = el.querySelector('canvas'), im = SP.creature(RV.lookOf(el.dataset.v, outfit), 2, 0); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); } el.onclick = () => { voc = el.dataset.v; draw(); }; });
     b.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { part = el.dataset.p; draw(); })); b.querySelectorAll('[data-sx]').forEach((el) => (el.onclick = () => { outfit.sex = el.dataset.sx; draw(); })); b.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { outfit[part] = el.dataset.c; draw(); }));
-    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const c = pv.getContext('2d'); c.clearRect(0, 0, 32, 32); c.drawImage(SP.creature(RV.lookOf(voc, outfit), d, 0), 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
+    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const im = SP.creature(RV.lookOf(voc, outfit), d, 0); pv.width = im.width; pv.height = im.height; const c = pv.getContext('2d'); c.clearRect(0, 0, pv.width, pv.height); c.drawImage(im, 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
     b.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(mode === 'create'); }));
   };
   const go = async (create) => {

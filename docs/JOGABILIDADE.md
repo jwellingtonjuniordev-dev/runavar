@@ -57,6 +57,24 @@ Nas zonas de caça (tudo que não é cidade nem arena), quando você está sem a
 
 O tempo de cada passo é `velocidade do chão × 1000 / velocidade do personagem` (diagonal ×1,5). A velocidade base é 260 + 2 por nível. Grama 110, areia 120, neve 130, lama 140, pântano 150, estradas e pisos 90–95: na grama, no nível 1, um passo leva cerca de 0,42 s.
 
+## Nível mínimo das regiões
+
+| Região | Nível | Região | Nível |
+|---|---|---|---|
+| Campos de Aurora | 1 | Picos de Gelo | 30 |
+| Bosque Sussurrante | 3 | Catacumbas | 35 |
+| Minas de Ferro Velho | 8 | Fortaleza Glacial | 38 |
+| Pântano de Morvena | 10 | Selva de Ixtal | 40 |
+| Costa dos Naufrágios | 14 | Templo Esmeralda | 48 |
+| Vale dos Ventos | 18 | Ermos de Cinza | 50 |
+| Recifes de Coral | 20 | Caldeirão | 58 |
+| Deserto de Kahr'Sun | 22 | Abismo de Cristal | 62 |
+| Covil de Morvena | 25 | Floresta Lunar | 66 |
+| Tumbas de Sal | 28 | Ruínas de Aldrath | 72 |
+| | | Trono do Eclipse | 80 |
+
+Cidades (Vila de Brasa, Porto Salgado, Oásis de Ammar, Cidadela de Pedra) e a Arena não têm nível. Abaixo do nível, a passagem devolve o personagem para a entrada com uma mensagem. O Atlas (botão **Mundo**) mostra a prévia de cada mapa, o nível e se a caça já está liberada para você. Os níveis ficam em `RV.MAP_LEVEL` (`shared/data.js`).
+
 ## Raridade dos equipamentos
 
 | Raridade | Cor | Atributos | Vida / mana extra | Venda | Chance (monstro / chefe) |

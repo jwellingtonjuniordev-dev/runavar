@@ -19,7 +19,7 @@
 body{margin:0;background:var(--stone) radial-gradient(ellipse at top,#3a2a1c 0,transparent 60%);color:var(--ink);font:17px/1.6 Lora,Georgia,serif;overflow-x:clip}
 h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0 0 .5em;text-wrap:balance}
 a{color:#8a3d0e}
-canvas.px{image-rendering:pixelated}
+canvas.px{image-rendering:pixelated;object-fit:contain}
 .guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0;list-style:none;counter-reset:g}.guide li{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:12px 14px;counter-increment:g}.guide li b{display:block;font-family:Cinzel,serif;color:#5a2a0a;margin-bottom:4px}.guide li b::before{content:counter(g) ". "}
 .map img.cen{width:100%;aspect-ratio:18/14;object-fit:cover;display:block;border-radius:4px}
 @media(max-width:760px){header.top nav{gap:2px;padding:6px 8px;scrollbar-width:none}header.top nav::-webkit-scrollbar{display:none}header.top a.brand{flex:0 0 auto;margin-right:6px}header.top a.l{flex:0 0 auto;font-size:13px;padding:7px 8px}}
@@ -216,7 +216,7 @@ const PAL = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '
 const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' } };
 if (typeof RV !== 'undefined' && !RV.lookOf) RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join(',') + (o.sex === 'f' ? ',f' : ''); // core.js antigo em cache
 const look = (v) => RV.lookOf(v, st.outfit);
-const draw = (cv, src) => { const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0, cv.width, cv.height); };
+const draw = (cv, src) => { if (cv.width !== src.width || cv.height !== src.height) { cv.width = src.width; cv.height = src.height; } const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0); };
 
 // cena do topo: a Vila de Brasa com Marcados e criaturas
 function scene() {
@@ -227,7 +227,7 @@ function scene() {
     for (let y = 0; y < H + 1; y++) for (let x = 0; x < W + 1; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, t), x * T, y * T); }
     for (let y = 0; y < H + 2; y++) for (let x = 0; x < W + 2; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty);
       if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); if (k === 'torch' || k === 'brazier') ctx.drawImage(SP.flame(Math.floor(t / 120 + x) % 6), x * T + 8, y * T + 3); }
-      for (const p of people) if (p[0] === x && p[1] === y && m.walkable(tx, ty)) { const s = SP.creatureSize(p[2]); ctx.drawImage(SP.creature(p[2], p[3], Math.floor(t / 400 + x) % 3 === 0 ? 0 : 1 + (Math.floor(t / 400) % 2)), x * T - 8 - (s - 32), y * T - 8 - (s - 32)); } }
+      for (const p of people) if (p[0] === x && p[1] === y && m.walkable(tx, ty)) { const im = SP.creature(p[2], p[3], Math.floor(t / 400 + x) % 3 === 0 ? 0 : 1 + (Math.floor(t / 400) % 2)); const [ox2, oy2] = SP.creatureOffset(im); ctx.drawImage(im, x * T + ox2, y * T + oy2); } }
   };
   frame(0); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { let last = 0; const loop = (t) => { if (t - last > 120) { last = t; frame(Date.now()); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
@@ -252,7 +252,7 @@ function maps() {
   (RV.GUIDE || []).forEach((g) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = g.t; li.append(b, g.d); $('guideList').appendChild(li); });
   RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const cen = RV.ART && RV.ART.cenarios && RV.ART.cenarios[def.id];
     if (cen) { const im = document.createElement('img'); im.className = 'px cen'; im.loading = 'lazy'; im.alt = def.name; im.src = '/arte/' + cen; d.appendChild(im); }
-    const c = document.createElement('canvas'); c.className = 'px'; if (!cen) d.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
+    const c = document.createElement('canvas'); c.className = 'px'; if (!cen) d.appendChild(c); const t = document.createElement('div'); const need = RV.mapLevel ? RV.mapLevel(i) : 0; const bon = RV.mapXpBonus ? Math.round((RV.mapXpBonus(i) - 1) * 100) : 0; t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}${need ? ` · nível ${need}+` : ''}${need && bon ? ` · +${bon}% XP` : ''}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
     if (!cen) setTimeout(() => { const m = RV.generateMap(i); c.width = m.w; c.height = m.h; const x = c.getContext('2d'); const img = x.createImageData(m.w, m.h);
       for (let y = 0; y < m.h; y++) for (let xx = 0; xx < m.w; xx++) { const k = (y * m.w + xx) * 4; let col = RV.GROUNDS[m.g(xx, y)].c[0]; const ob = m.o(xx, y); if (ob) { const od = RV.OBJECTS[ob]; if (od.w) col = '#4a4a4a'; else if (od.big) col = '#1e4a1a'; else if (od.b) col = '#4a4636'; if (od.exit) col = '#ffd040'; } const n = parseInt(col.slice(1), 16); img.data[k] = n >> 16; img.data[k + 1] = (n >> 8) & 255; img.data[k + 2] = n & 255; img.data[k + 3] = 255; }
       x.putImageData(img, 0, 0); }, 30 * i); });
