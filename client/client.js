@@ -130,6 +130,7 @@ function onMsg(m) {
     case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
     case 'death': SFX.play('death'); showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
+    case 'gate': if (S.travel) toggleTravel(false); showCenter(`Nível ${m.need} necessário`, `${m.name} exige nível ${m.need}. Você está no nível ${m.lv}.`); status(`A escada/passagem para ${m.name} só abre no nível ${m.need}.`); SFX.play('warn'); break;
   }
 }
 function onSnap(msg) {
@@ -151,7 +152,7 @@ function onSnap(msg) {
     S.me.x = me.x; S.me.y = me.y; S.path = null; reveal();
   }
   const self = S.ents.get(S.myId); if (self && performance.now() >= S.walkEnd) S.me.dir = self.dir;
-  if (S.travel && old && me.hp < old.hp) { toggleTravel(false); status('Viagem interrompida: você está sob ataque!'); }
+  if (S.travel && old && me.hp < old.hp && me.hp < me.mhp * 0.3 && !(S._travWarn > performance.now() - 8000)) { S._travWarn = performance.now(); status('Cuidado: vida baixa durante a viagem. Beba uma poção ou aperte Esc para parar.'); }
   onEvents(ev, now);
   updateStats(old);
 }
@@ -167,19 +168,19 @@ function onEvents(ev, now) {
 }
 
 // ------------------------------------------------------------------ previsão de movimento
-function occupied(x, y) { for (const e of S.ents.values()) if (e.id !== S.myId && e.x === x && e.y === y) return true; return false; }
+function occupied(x, y) { for (const e of S.ents.values()) if (e.id !== S.myId && e.x === x && e.y === y) return !(S.travel && e.kind === 1 && !/^m:boss_/.test(e.look || '')) || S.map.isPZ(S.me.x, S.me.y); return false; } // viajando, o herói passa pelos monstros
 function canStep() { return performance.now() >= S.walkEnd - 40 && S.st; }
 function step(d) {
   if (!canStep()) return false; const m = S.map; const nx = S.me.x + DX[d], ny = S.me.y + DY[d];
   if (FACE[d] !== S.me.dir) { S.me.dir = FACE[d]; }
-  if (!m.walkable(nx, ny, true) || occupied(nx, ny)) { if (!S.path) { S.net.send({ t: 'turn', d: FACE[d] }); status('Não há espaço.'); } S.walkEnd = performance.now() + 150; return false; }
+  if (!m.walkable(nx, ny, true) || occupied(nx, ny)) { if (!S.path) { S.net.send({ t: 'turn', d: FACE[d] }); status('Não há espaço.'); } S.walkEnd = performance.now() + (S.travel ? 250 : 150); return false; }
   if (m.isPZ(nx, ny) && !m.isPZ(S.me.x, S.me.y) && S.st.pz) { status('Você está em combate: não pode entrar na zona de proteção.'); S.path = null; return false; }
   const ms = RV.stepTime(m.groundSpeed(nx, ny), S.st.speed, d >= 4); const now = performance.now();
   S.me.fx = S.me.x; S.me.fy = S.me.y; S.me.ws = now; S.me.wd = ms; S.me.frame = S.me.frame === 1 ? 2 : 1; S.me.x = nx; S.me.y = ny; S.walkEnd = now + ms;
   S.seq++; S.net.send({ t: 'move', d, s: S.seq }); reveal(); return true;
 }
 function rpos(e, now) { if (e.ws && now < e.ws + e.wd) { const t = (now - e.ws) / e.wd; return [e.fx + (e.x - e.fx) * t, e.fy + (e.y - e.fy) * t, true]; } return [e.x, e.y, false]; }
-function findPath(tx, ty, adj) {
+function findPath(tx, ty, adj, ignoreEnts) {
   const m = S.map, sx = S.me.x, sy = S.me.y; if (!m.inb(tx, ty)) return null; const W = m.w, N = m.w * m.h; const key = (x, y) => y * W + x;
   const g = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), cdir = new Int8Array(N), closed = new Uint8Array(N);
   const heap = []; const push = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const pa = (i - 1) >> 1; if (heap[pa][0] <= heap[i][0]) break; [heap[pa], heap[i]] = [heap[i], heap[pa]]; i = pa; } };
@@ -187,7 +188,7 @@ function findPath(tx, ty, adj) {
   g[key(sx, sy)] = 0; push(0, key(sx, sy)); let n = 0;
   while (heap.length && n++ < 20000) { const [, ck] = pop(); if (closed[ck]) continue; closed[ck] = 1; const cx = ck % W, cy = (ck / W) | 0;
     if (adj ? Math.max(Math.abs(cx - tx), Math.abs(cy - ty)) <= 1 : cx === tx && cy === ty) { const path = []; let k = ck; while (came[k] >= 0) { path.unshift(cdir[k]); k = came[k]; } return path; }
-    for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny, true) || (occupied(nx, ny) && !goal)) continue; if (m.exitAt(nx, ny) && !goal) continue; if (d >= 4 && (!m.walkable(cx + DX[d], cy) || !m.walkable(cx, cy + DY[d]))) continue;
+    for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny, true) || (!ignoreEnts && occupied(nx, ny) && !goal)) continue; if (m.exitAt(nx, ny) && !goal) continue; if (d >= 4 && (!m.walkable(cx + DX[d], cy, true) || !m.walkable(cx, cy + DY[d], true))) continue;
       const k = key(nx, ny); const ng = g[ck] + (d >= 4 ? 1.6 : 1); if (ng < g[k]) { g[k] = ng; came[k] = ck; cdir[k] = d; push(ng + Math.max(Math.abs(nx - tx), Math.abs(ny - ty)), k); } } }
   return null;
 }
@@ -242,6 +243,7 @@ function updateTracker() {
   S._obj = tracked(); const el = $('tracker'); const o = S._obj; if (!o) { el.style.display = 'none'; return; }
   const t = trackTarget(); let line2 = '';
   if (t && !t.final) line2 = `Rota: ${t.route.map((i) => esc(RV.MAPS[i].name)).join(' → ')}<br>Próximo passo: ${esc(t.via)} · ${Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y))} casas`;
+  if (t && t.route) { const lock = t.route.find((i) => RV.mapLevel(i) > S.st.lv); if (lock != null) line2 += `<br><span style="color:#ff8060">⚠ ${esc(RV.MAPS[lock].name)} exige nível ${RV.mapLevel(lock)} (você: ${S.st.lv})</span>`; }
   else if (t && t.here) line2 = 'Você está na região certa.';
   else if (t) line2 = `${esc(RV.MAPS[o.map].name)} · ${Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y))} casas daqui`;
   const h = `<b>◆ ${esc(o.title)}</b><br><span class="dim">${esc(o.desc)}</span><br>${line2}<div style="margin-top:3px;display:flex;gap:3px"><button data-tr="go">${S.travel ? 'Parar viagem' : 'Viajar até lá'}</button><button data-tr="list">Missões</button><button data-tr="hide">Ocultar</button></div>`;
@@ -249,7 +251,7 @@ function updateTracker() {
   el.style.display = S.opts.tracker === 0 ? 'none' : 'block';
 }
 function setTrack(id) { S.trackId = id; store.set('track_' + S.name, id); S._obj = tracked(); updateTracker(); }
-function toggleTravel(on) { S.travel = on == null ? !S.travel : on; S.path = null; if (S.travel) status('Viajando até: ' + (S._obj ? S._obj.title : '?') + '. Use as setas ou Esc para parar.'); updateTracker(); }
+function toggleTravel(on) { const was = !!S.travel; S.travel = on == null ? !S.travel : on; S.path = null; if (was !== S.travel && S.net) S.net.send({ t: 'travel', v: S.travel ? 1 : 0 }); if (S.travel) S.target = 0; if (S.travel) status('Viajando até: ' + (S._obj ? S._obj.title : '?') + '. Use as setas ou Esc para parar.'); updateTracker(); }
 $('tracker').addEventListener('click', (ev) => { const a = ev.target.dataset.tr; if (a === 'go') toggleTravel(); if (a === 'list') { S.wins.quest = 1; store.set('wins', S.wins); renderSide(); } if (a === 'hide') { S.opts.tracker = 0; store.set('opts', S.opts); updateTracker(); status('Guia oculto. Reative em Opções ou no Diário de Missões.'); } });
 function drawGuide(now, ox, oy, sc) {
   const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2;
@@ -360,7 +362,7 @@ function loop(now) {
   if (!S.map || !S.st) return;
   let dir = -1; for (const k in S.keys) if (S.keys[k] && KEYDIR[k] != null) dir = KEYDIR[k];
   if (dir >= 0 && S.travel) toggleTravel(false);
-  if (S.travel && dir < 0 && !S.path && canStep()) { const t = trackTarget(); if (!t) toggleTravel(false); else if (t.final && (t.here || Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y)) <= 1)) { toggleTravel(false); status('Você chegou: ' + t.label); showCenter('Destino alcançado', t.label); } else { const pth = findPath(t.x, t.y, t.final && t.near ? 1 : 0); if (pth && pth.length) S.path = pth; else { toggleTravel(false); status('Caminho bloqueado. Tente andar um pouco e viajar de novo.'); } } }
+  if (S.travel && dir < 0 && !S.path && canStep()) { const t = trackTarget(); if (!t) toggleTravel(false); else if (t.final && (t.here || Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y)) <= 1)) { toggleTravel(false); status('Você chegou: ' + t.label); showCenter('Destino alcançado', t.label); } else { const pth = findPath(t.x, t.y, t.final && t.near ? 1 : 0) || findPath(t.x, t.y, t.final && t.near ? 1 : 0, true); if (pth && pth.length) S.path = pth; else { toggleTravel(false); status('Caminho bloqueado. Tente andar um pouco e viajar de novo.'); } } }
   if (dir >= 0 && !S.keys.ctrl) { S.path = null; if (canStep()) step(dir); }
   else if (S.path && canStep()) { if (S.path.length) { const d = S.path.shift(); if (!step(d)) { S.path = null; } } else { S.path = null; const f = S.onArrive; S.onArrive = null; f && f(); } }
   render(now); if (!S._mt || now - S._mt > 250) { S._mt = now; drawMini(); renderBattle(); renderParty(); renderSkills(); updateNear(); updateHotbar(); updateTracker(); }

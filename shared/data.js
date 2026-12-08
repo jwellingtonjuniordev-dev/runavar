@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.15.0';
+RV.VERSION = '1.16.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -401,7 +401,7 @@ RV.LOW_LEVEL_XP = [[10, 4], [20, 3], [30, 2.5], [40, 2], [50, 1.5], [70, 1.25]];
 RV.lowLevelXp = (lv) => { for (const [max, m] of RV.LOW_LEVEL_XP) if (lv < max) return m; return 1; };
 
 // nível mínimo para entrar (e caçar) em cada região; cidades e arena ficam abertas
-RV.MAP_LEVEL = { campos_aurora: 1, cripta_brasa: 3, cripta_brasa_2: 5, bosque_sussurrante: 3, minas_ferro: 8, pantano_morvena: 10, costa_naufragios: 14, vale_ventos: 18, recifes_coral: 20, deserto_kahrsun: 22, covil_morvena: 25, tumbas_sal: 28,
+RV.MAP_LEVEL = { campos_aurora: 1, cripta_brasa: 3, cripta_brasa_2: 4, bosque_sussurrante: 3, minas_ferro: 8, pantano_morvena: 10, costa_naufragios: 14, vale_ventos: 18, recifes_coral: 20, deserto_kahrsun: 22, covil_morvena: 25, tumbas_sal: 28,
   picos_gelo: 30, catacumbas: 35, fortaleza_glacial: 38, selva_ixtal: 40, templo_esmeralda: 48, ermos_cinza: 50, caldeirao: 58, abismo_cristal: 62, floresta_lunar: 66, ruinas_aldrath: 72, trono_eclipse: 80 };
 // andar (Z) de cada mapa: 0 na superfície; cavernas e masmorras ficam abaixo (-1, -2...)
 RV.mapZ = (mi) => { const d = RV.MAPS[mi]; if (!d) return 0; if (d.z != null) return d.z; return d.kind === 'cave' || d.kind === 'dungeon' ? -1 : 0; };

@@ -163,6 +163,7 @@ class World {
       case 'autoloot': p.autoloot = RV.CONFIG.forceAutoloot ? true : !!m.v; this.msg(p, 'log', p.autoloot ? 'Coleta automática ligada: o saque dos monstros que você derrotar vai direto para a mochila.' : 'Coleta automática desligada: abra os corpos para pegar os itens.'); break;
       case 'mode': p.mode = [0, 1, 2].includes(m.v) ? m.v : 1; break;
       case 'chase': p.chase = !!m.v; break;
+      case 'travel': p.traveling = !!m.v; if (p.traveling && p.target) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); } break; // viagem do guia: ignora monstros
       case 'autohunt': if (m.v && !this.isFarmZone(p.map)) { this.msg(p, 'log', 'A caça automática só funciona fora das cidades e da arena.'); p.autoHunt = false; } else { p.autoHunt = !!m.v; this.msg(p, 'log', p.autoHunt ? 'Caça automática ligada: o personagem procura monstros, usa magias de área, cura-se e bebe poções sozinho.' : 'Caça automática desligada.'); } p.dirty.stats = 1; break;
       case 'flag': if (['guia'].includes(m.k)) { p.flags = p.flags || {}; p.flags[m.k] = 1; p.dirty.stats = 1; } break;
       case 'autopts': p.autoPts = !!m.v; this.autoPoints(p); p.dirty.stats = 1; break;
@@ -191,7 +192,10 @@ class World {
     const m = this.maps[p.map], nx = p.x + DX[d], ny = p.y + DY[d];
     p.dir = FACE[d];
     if (!m.walkable(nx, ny, true)) return;
-    const other = this.at(p.map, nx, ny); if (other) return;
+    const other = this.at(p.map, nx, ny);
+    // viajando pelo guia: o herói passa pelo monstro trocando de lugar com ele (chefes não saem do caminho)
+    if (other && p.traveling && other.kind === 'mon' && !RV.MONSTERS[other.key].boss && !m.isPZ(p.x, p.y) && m.walkable(p.x, p.y) && !m.exitAt(p.x, p.y)) { this.place(other, p.map, p.x, p.y); other.nextMove = this.now + 600; } // o place do herói logo abaixo não apaga a casa, que agora é do monstro
+    else if (other) return;
     if (m.isPZ(nx, ny) && !m.isPZ(p.x, p.y) && p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode entrar numa zona de proteção depois de lutar contra um Marcado.'); return; }
     const ms = this.stepMs(p, d);
     this.place(p, p.map, nx, ny); p.lastStep = ms; p.nextMove = Math.max(this.now, p.nextMove) + ms; p.walkSince = this.now;
@@ -201,7 +205,7 @@ class World {
   useExit(e, ex) {
     if (ex.sealed && e.kind === 'player' && (e.quests.main || 0) < 2) { this.msg(e, 'log', 'O Portal Selado queima sua pele. Só quem foi coroado com a Coroa de Cinza pode passar.'); this.fx(e.map, e.x, e.y, 'fire'); this.damage(null, e, 20, 'fire'); const [bx, by] = this.findFree(e.map, e.x, e.y + 2); this.place(e, e.map, bx, by); return; }
     if (e.kind !== 'player') return;
-    const need = RV.mapLevel(ex.to); if (e.level < need) { const [bx, by] = this.findFree(e.map, ...RV.arrivalTile(this.maps[e.map], ex.x, ex.y)); this.place(e, e.map, bx, by); e.nextMove = this.now + 300; this.sendTo(e, { t: 'map', map: e.map, x: bx, y: by }); this.msg(e, 'log', `${RV.MAPS[ex.to].name} exige nível ${need} para entrar e caçar. Você está no nível ${e.level}.`); return; }
+    const need = RV.mapLevel(ex.to); if (e.level < need) { const [bx, by] = this.findFree(e.map, ...RV.arrivalTile(this.maps[e.map], ex.x, ex.y)); this.place(e, e.map, bx, by); e.nextMove = this.now + 300; this.sendTo(e, { t: 'map', map: e.map, x: bx, y: by }); this.msg(e, 'log', `${RV.MAPS[ex.to].name} exige nível ${need} para entrar e caçar. Você está no nível ${e.level}.`); this.sendTo(e, { t: 'gate', name: RV.MAPS[ex.to].name, need, lv: e.level }); return; }
     const tm = this.maps[ex.to]; const te = tm.exits.find((x) => x.side === ex.toSide) || tm.exits[0];
     let [ax, ay] = RV.arrivalTile(tm, te.x, te.y); [ax, ay] = this.findFree(ex.to, ax, ay);
     this.fx(e.map, e.x, e.y, 'teleport');
@@ -799,13 +803,13 @@ class World {
     const t = p.target && this.ents.get(p.target);
     if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
     else if (!p.target) this.autoTarget(p);
-    if (p.autoHunt) this.autoHuntTick(p);
+    if (p.autoHunt && !p.traveling) this.autoHuntTick(p);
     if (p.trade && now >= (p.nextTradeCheck || 0)) { p.nextTradeCheck = now + 500; const tr = this.tradeOf(p); const o = tr && this.tradeOther(tr, p); if (!o || o.map !== p.map || cheb(o, p) > RV.CONFIG.nearRange + 2) this.tradeClose(p, 'se afastou e cancelou'); }
     if (p.pendingParty && now >= (p.nextPartyCheck || 0)) { p.nextPartyCheck = now + 1000; const pt = this.parties.get(p.pendingParty); if (!pt || !(pt.invites.get(p.id) > now)) { p.pendingParty = 0; if (pt) { pt.invites.delete(p.id); if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt); } } }
     else if (t) {
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
       const auto = (p.autoT === t.id || p.autoHunt) && !(p.manualUntil > now);
-      if ((p.chase || auto) && cheb(p, t) > this.reachOf(p) && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
+      if ((p.chase || auto) && !p.traveling && cheb(p, t) > this.reachOf(p) && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
       if (now >= p.nextAttack) { if (this.playerAttack(p, t)) { p.nextAttack = now + RV.CONFIG.attackMs; this.event(p.map, p.x, p.y, ['sw', p.id, t.x, t.y, p.eq.rhand ? p.eq.rhand.k : '']); } else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     }
   }
@@ -985,7 +989,7 @@ class World {
   isFarmZone(mi) { const d = this.maps[mi].def; return d.kind !== 'town' && d.kind !== 'arena'; }
   // ataque automático: nas zonas de caça, sem alvo, escolhe o monstro mais próximo
   autoTarget(p) {
-    const now = this.now; if (!RV.CONFIG.autoAttack || now < (p.nextAuto || 0) || p.autoOffUntil > now) return; p.nextAuto = now + 400;
+    const now = this.now; if (!RV.CONFIG.autoAttack || p.traveling || now < (p.nextAuto || 0) || p.autoOffUntil > now) return; p.nextAuto = now + 400;
     const m = this.maps[p.map]; if (!this.isFarmZone(p.map) || m.isPZ(p.x, p.y)) return;
     let best = null, bd = RV.CONFIG.autoAttackRange + 1;
     for (const e of this.ents.values()) { if (e.kind !== 'mon' || e.dead || e.map !== p.map) continue; const d = cheb(p, e); if (d < bd && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)) { bd = d; best = e; } }

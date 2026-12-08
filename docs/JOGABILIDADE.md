@@ -22,7 +22,7 @@ Heróis atravessam a natureza: árvores, arbustos, pedregulhos, cactos, cristais
 Cada conta guarda até 5 personagens (`maxCharsPerAccount` no `config.json`). Depois de entrar com conta e senha, escolha o personagem na lista ou crie outro. Sair do jogo volta para a lista sem pedir a senha de novo por 30 minutos naquela aba. Personagens criados antes das contas viram conta na primeira entrada (nome do personagem como conta, mesma senha).
 
 ## Começo em grupo: A Chama Fria
-Na praça da Vila de Brasa, a Irmã Lucena oferece **A Chama Fria** a partir do nível 2. Etapas:
+Na praça da Vila de Brasa, a Irmã Lucena oferece **A Chama Fria** a partir do nível 3 (piso 1: nível 3; piso 2: nível 4). Etapas:
 
 1. Desça pela escada perto do centro da vila até a **Cripta da Chama Velha** (andar -1).
 2. Derrote 6 Acólitos Cinzentos.

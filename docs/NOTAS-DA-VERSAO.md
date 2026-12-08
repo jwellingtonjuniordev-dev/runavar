@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.16**
+
+- **Viagem pelo guia ignora monstros**: com **Viajar até lá** (guia de missões ou Atlas), o herói não escolhe alvo sozinho, não persegue, não liga a caça automática e não para quando leva dano (só avisa se a vida ficar abaixo de 30%). Se um monstro estiver no caminho, o herói troca de lugar com ele e segue; chefes não saem do caminho. Ao chegar, o ataque automático volta ao normal.
+- **Escadas bloqueadas por nível agora avisam na tela**: ao tentar descer para uma região de nível maior que o seu, aparece "Nível N necessário" no meio da tela e a viagem para (antes o herói só voltava um passo, e o aviso ficava escondido no chat). O guia também mostra ⚠ na rota quando um mapa do caminho exige nível maior.
+- Cripta da Chama Velha: a missão A Chama Fria começa no nível 3, o piso 1 abre no nível 3 e o piso 2 no nível 4. Assim nenhuma etapa da missão fica bloqueada por nível.
+
 **Novidades da 1.15**
 
 - **Cripta da Chama Velha**: masmorra de dois pisos sob a Vila de Brasa, ligados por escadas. A escada fica perto do centro da vila. O piso 1 é para o nível 3 em diante e o piso 2 para o nível 5. Os mapas agora têm andar (Z): 0 na superfície, -1 e -2 na cripta. A posição salva inclui X, Y e Z, e o andar aparece embaixo do minimapa.

@@ -479,3 +479,18 @@ test('1.15: monstros preparam ataques visíveis (dá para desviar) e fogem com p
   const f = w.spawnMonster(c1, { m: 'acolito_cinza', x: ex + 1, y: ey }); f.target = p.id; f.hp = Math.floor(f.maxHp * 0.1); const d0 = Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)); w.run(2500);
   assert.ok(f.fled, 'avisou que fugiu'); assert.ok(f.dead || Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)) >= d0, 'se afastou');
 });
+
+test('1.16: viajando pelo guia o herói ignora monstros (sem alvo automático, sem perseguir, passa por eles) e o bloqueio de nível avisa', () => {
+  const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; clearMonsters(w, mi); const p = player(w, 'Viajante', { level: 30 });
+  const [x, y] = openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); w.run(300);
+  const mon = w.spawnMonster(mi, { m: 'lobo', x: x + 1, y }); assert.deepEqual([mon.x, mon.y], [x + 1, y]);
+  w.handle(p, { t: 'travel', v: 1 }); w.run(900); assert.equal(p.target, 0, 'não escolheu alvo sozinho');
+  w.handle(p, { t: 'move', d: 1, s: 5 }); assert.deepEqual([p.x, p.y], [x + 1, y], 'passou pelo lobo'); assert.deepEqual([mon.x, mon.y], [x, y], 'lobo trocou de lugar'); assert.equal(w.at(mi, x, y), mon); assert.equal(w.at(mi, x + 1, y), p);
+  w.handle(p, { t: 'travel', v: 0 }); w.run(1000); assert.ok(p.target, 'sem viagem volta a atacar sozinho');
+  // sem viagem, não passa por monstros
+  const m2 = w.spawnMonster(mi, { m: 'lobo', x: p.x + 1, y: p.y }); if (m2.x === p.x + 1 && m2.y === p.y) { w.run(400); const px = p.x; w.handle(p, { t: 'move', d: 1, s: 6 }); assert.equal(p.x, px); }
+  // nível baixo na escada: avisa com mensagem própria
+  const lo = player(w, 'Novato', { level: 1 }); const vi = RV.MAP_INDEX.vila_brasa; const ex = w.maps[vi].exits.find((e) => e.to === RV.MAP_INDEX.cripta_brasa); lo.outbox.length = 0;
+  w.changeMap(lo, vi, ...w.findFree(vi, ex.x + 1, ex.y)); w.useExit(lo, ex); assert.equal(lo.map, vi);
+  const gate = lo.inbox.find((o) => o && o.t === 'gate'); assert.ok(gate && gate.need === 3, 'mensagem de nível');
+});

@@ -38,7 +38,7 @@ RV.NPCS.lucena = {
 
 // Missão completa: começa na vila, desce os dois pisos da masmorra e pode ser feita em grupo
 RV.SIDEQUESTS.unshift({
-  id: 'chama_fria', npc: 'lucena', name: 'A Chama Fria', lvl: 2, type: 'steps', xp: 3500, gold: 400,
+  id: 'chama_fria', npc: 'lucena', name: 'A Chama Fria', lvl: 3, type: 'steps', xp: 3500, gold: 400,
   item: ['espada_longa', 2], itemBy: { guardiao: 'espada_longa', batedor: 'arco_longo', arcanista: 'varinha_fagulha', ritualista: 'cetro_orvalho' },
   desc: 'O fogo do templo está enfraquecendo. Alguém roubou o calor da Chama Velha. Desça à cripta, abra caminho entre os Acólitos Cinzentos e traga de volta a Chama Fria.',
   done: 'A Chama voltou a arder, {name}. A Vigília não esquece quem desce primeiro.',
