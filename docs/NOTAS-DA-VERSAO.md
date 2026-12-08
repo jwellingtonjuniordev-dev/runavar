@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.14.1**
+
+- Lojas corrigidas: a aba **Vender** mostra tudo o que está na sua mochila e tem preço, e qualquer mercador compra (antes cada um só aceitava uma lista curta, e itens de outra vocação ficavam sem comprador). Itens de missão continuam fora.
+- A aba **Comprar** volta a mostrar todos os itens do mercador: os da sua vocação vêm primeiro e os outros aparecem apagados. O filtro **Só minha vocação** agora começa desligado.
+
 **Novidades da 1.14**
 
 - Grupo: quando você está num grupo aparece no canto da tela o aviso "Grupo · N membros" com os botões **Ver** e **Sair do grupo** (no celular, no canto superior direito).

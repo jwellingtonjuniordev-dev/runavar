@@ -429,3 +429,13 @@ test('1.14: magias de área miram no grupo maior e controle deixa monstros lento
   const pos = [st.x, st.y]; w.run(1500); assert.deepEqual([st.x, st.y], pos, 'atordoado não anda');
   for (const v of ['arcanista', 'batedor']) { const own = Object.values(RV.SPELLS).filter((s) => s.voc && s.voc.includes(v)); assert.ok(own.some((s) => s.stun) && own.some((s) => s.slow), v + ' tem controle e lentidão'); }
 });
+
+test('lojas: qualquer mercador compra o que tem preço de venda; itens de missão não', () => {
+  const w = world(); const p = player(w, 'Vendedor', { voc: 'ritualista' });
+  const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'mirela'); w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'trocar' });
+  w.addItem(p, 'arco_longo', 1); w.addItem(p, 'pele_lobo', 3); w.addItem(p, 'frag_ferro', 1);
+  let g = p.gold; w.handle(p, { t: 'sell', k: 'arco_longo', n: 1 }); assert.equal(p.gold, g + RV.ITEMS.arco_longo.sell, 'Mirela compra arco');
+  g = p.gold; w.handle(p, { t: 'sell', k: 'pele_lobo', n: 3 }); assert.equal(p.gold, g + 3 * RV.ITEMS.pele_lobo.sell);
+  g = p.gold; w.handle(p, { t: 'sell', k: 'frag_ferro', n: 1 }); assert.equal(p.gold, g); assert.ok(p.bp.some((x) => x.k === 'frag_ferro'));
+  for (const [k, n] of Object.entries(RV.NPCS)) if (n.shop) assert.ok(n.shop.buy.filter((x) => RV.ITEMS[x] && RV.ITEMS[x].buy > 0).length >= 5, k + ' vende pelo menos 5 itens');
+});

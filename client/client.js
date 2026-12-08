@@ -117,7 +117,7 @@ function onMsg(m) {
     case 'welcome': S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && S.st.fl.guia) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto')) { guideDone(); return; } if (!$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
     case 'map': loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
-    case 'inv': S.inv = m; renderInv(); break;
+    case 'inv': S.inv = m; renderInv(); if (S.shop && S._shopRedraw && $('sl')) { const sc = $('sl').scrollTop; S._shopRedraw(); if ($('sl')) $('sl').scrollTop = sc; } break;
     case 'msg': onChat(m); break;
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
@@ -564,9 +564,12 @@ function pickHotkeyFor(h) { const body = S.hot.map((x, i) => `<button data-i="${
 
 // ------------------------------------------------------------------ loja
 function openShop(m) {
-  S.shop = m; let tab = 'buy', sel = null, mine = true; const draw = () => {
-    const all = tab === 'buy' ? m.buy : m.sell; const list = tab === 'buy' && mine ? all.filter(([k]) => canUseItem(k)) : all; const have = (k) => S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
-    $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button>${tab === 'buy' ? `<button id="smine" class="${mine ? 'on' : ''}" title="Mostrar só o que sua vocação usa">Só minha vocação</button>` : ''}<span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px"></div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div><div id="sInfo" style="margin-top:6px">${sel ? itemHtml({ k: sel, n: 1 }) : ''}</div>`;
+  S.shop = m; let tab = 'buy', sel = null, mine = false; const draw = () => {
+    // vender: tudo o que está na mochila e tem preço (qualquer mercador compra); comprar: itens da sua vocação primeiro
+    const sellList = () => { const seen = new Set(), out = []; for (const x of (S.inv ? S.inv.bp : [])) { const it = RV.ITEMS[x.k]; if (!it || !it.sell || it.quest || seen.has(x.k)) continue; seen.add(x.k); out.push([x.k, it.sell]); } return out; };
+    const buyList = () => { const mineFirst = m.buy.slice().sort((a, b) => (canUseItem(b[0]) ? 1 : 0) - (canUseItem(a[0]) ? 1 : 0)); return mine ? mineFirst.filter(([k]) => canUseItem(k)) : mineFirst; };
+    const list = tab === 'buy' ? buyList() : sellList(); const have = (k) => S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
+    $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button>${tab === 'buy' ? `<button id="smine" class="${mine ? 'on' : ''}" title="Mostrar só o que sua vocação usa">Só minha vocação</button>` : ''}<span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px">${!list.length ? `<div class="dim" style="padding:8px">${tab === 'sell' ? 'Nada na mochila para vender.' : 'Nenhum item.'}</div>` : ''}</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div><div id="sInfo" style="margin-top:6px">${sel ? itemHtml({ k: sel, n: 1 }) : ''}</div>`;
     const sl = $('sl'); list.forEach(([k, pr]) => { const d = document.createElement('div'); d.className = 'shopRow' + (sel === k ? ' sel' : ''); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.getContext('2d').drawImage(SP.item(k), 0, 0); d.appendChild(c); const it = RV.ITEMS[k];
       const sum = itemStats({ k, n: 1 }).slice(0, 3).map(([l, v, df]) => `${l} ${v}${df ? (df > 0 ? ' ▲' : ' ▼') : ''}`).join(' · '); if (it.slot && !canUseItem(k)) d.classList.add('nouse');
       d.insertAdjacentHTML('beforeend', `<span class="nm">${esc(it.name)}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}${sum ? `<br><small class="dim">${esc(sum)}</small>` : ''}</span><span class="pr">${pr}</span>`); d.title = itemDesc({ k, n: 1 }); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
