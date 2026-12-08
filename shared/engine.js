@@ -794,13 +794,29 @@ class World {
     if (p.hp < p.maxHp * 0.45 && now >= (p.potCd || 0)) { const i = [have('pocao_vida_forte'), have('pocao_vida')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
     if (p.hp < p.maxHp * 0.6) { const heal = ['sana kor', 'kor sana', 'sana vel', 'sana'].find((w) => this.canCast(p, w)); if (heal) { this.castSpell(p, heal); return; } }
     if (p.mp < p.maxMp * 0.3 && now >= (p.potCd || 0)) { const i = [have('pocao_mana_forte'), have('pocao_mana')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
+    // alvo: o monstro vivo mais próximo que ainda não foi descartado por ser inalcançável
+    p.huntSkip = p.huntSkip || {}; for (const k in p.huntSkip) if (p.huntSkip[k] < now) delete p.huntSkip[k];
     let t = p.target && this.ents.get(p.target);
-    if (!t || t.dead || t.kind !== 'mon') { t = null; let best = null, bd = 11; for (const e of this.ents.values()) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || m.isPZ(e.x, e.y)) continue; const d = cheb(p, e); if (d < bd) { bd = d; best = e; } }
+    if (t && (t.dead || t.kind !== 'mon' || t.map !== p.map || p.huntSkip[t.id])) { t = null; p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
+    if (!t) { let best = null, bd = 11; for (const e of this.ents.values()) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || m.isPZ(e.x, e.y) || p.huntSkip[e.id]) continue; const d = cheb(p, e); if (d < bd) { bd = d; best = e; } }
       if (best) { p.target = best.id; p.autoT = best.id; this.sendTo(p, { t: 'target', id: best.id }); t = best; } }
+    // sem progresso por 5 s (não chega perto nem acerta): ignora esse monstro por 20 s e procura outro
+    if (t) { if (p.huntT !== t.id) { p.huntT = t.id; p.huntT0 = now; p.huntD0 = cheb(p, t); p.huntHp0 = t.hp; }
+      else if (now - p.huntT0 > 5000) { const d = cheb(p, t); if (d >= p.huntD0 && t.hp >= p.huntHp0 && d > this.reachOf(p)) { p.huntSkip[t.id] = now + 20000; p.target = 0; p.autoT = 0; p.huntT = 0; this.sendTo(p, { t: 'target', id: 0 }); return; } p.huntT0 = now; p.huntD0 = d; p.huntHp0 = t.hp; } }
+    else p.huntT = 0;
     const near = [...this.ents.values()].filter((e) => e.kind === 'mon' && !e.dead && e.map === p.map && cheb(p, e) <= 2).length;
     if (near >= 3 && p.mp > p.maxMp * 0.25) { const area = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && ['aoe', 'wave', 'ball'].includes(s.kind)).sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w)); if (area) { this.castSpell(p, area); return; } }
     if (t && p.mp > p.maxMp * 0.5) { const atk = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && s.kind === 'strike').sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w) && cheb(p, t) <= (RV.SPELLS[w].range || 1)); if (atk) { this.castSpell(p, atk); return; } }
-    if (!t && now >= p.nextMove && m.spots && m.spots.length && !(p.manualUntil > now)) { let sp = null, sd = 1e9; for (const [x, y] of m.spots) { const d = Math.abs(x - p.x) + Math.abs(y - p.y); if (d > 2 && d < sd) { sd = d; sp = [x, y]; } } if (sp) { const d = this.pathStep(p, sp[0], sp[1], true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } } }
+    // sem monstros por perto: segue para um spot com monstros vivos (o spot escolhido fica fixo até chegar;
+    // spots já visitados e vazios ficam de lado por 40 s, para não ir e voltar entre dois spots)
+    if (!t && now >= p.nextMove && m.spots && m.spots.length && !(p.manualUntil > now)) {
+      p.spotSeen = p.spotSeen || {}; const alive = (sx, sy) => { let n = 0; for (const e of this.ents.values()) if (e.kind === 'mon' && !e.dead && e.map === p.map && Math.abs(e.x - sx) <= 6 && Math.abs(e.y - sy) <= 6) n++; return n; };
+      let goal = p.huntSpot != null && p.huntSpotMap === p.map ? m.spots[p.huntSpot] : null;
+      if (goal && Math.max(Math.abs(goal[0] - p.x), Math.abs(goal[1] - p.y)) <= 2) { p.spotSeen[p.huntSpot] = now; goal = null; p.huntSpot = null; }
+      if (!goal) { let bi = -1, bs = -1e9; m.spots.forEach(([x, y], k) => { const d = Math.abs(x - p.x) + Math.abs(y - p.y); if (d <= 2) { p.spotSeen[k] = now; return; } const fresh = !(p.spotSeen[k] > now - 40000); const n = alive(x, y); const score = (n ? 1000 + n * 10 : fresh ? 500 : 0) - d; if (score > bs) { bs = score; bi = k; } });
+        if (bi >= 0) { p.huntSpot = bi; p.huntSpotMap = p.map; goal = m.spots[bi]; } }
+      if (goal) { const d = this.pathStep(p, goal[0], goal[1], true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } else { p.spotSeen[p.huntSpot] = now; p.huntSpot = null; } }
+    }
   }
   canCast(p, w) { const sp = own(RV.SPELLS, w); return !!(sp && (!sp.voc || sp.voc.includes(p.voc)) && p.level >= sp.lvl && p.mp >= sp.mana && this.now >= (p.gcd || 0) && this.now >= ((p.spellCd || {})[w] || 0)); }
   // ------------------------------------------------------------ grupo (party)

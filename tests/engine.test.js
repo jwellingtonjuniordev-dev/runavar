@@ -327,3 +327,15 @@ test('tutorial fica marcado na conta', () => {
   const w = world(); const p = player(w, 'Aluno'); w.handle(p, { t: 'flag', k: 'guia' }); assert.equal(p.flags.guia, 1); assert.equal(w.serialize(p).flags.guia, 1);
   w.handle(p, { t: 'flag', k: '__proto__' }); assert.equal(Object.keys(p.flags).length, 1);
 });
+
+test('caça automática: com o spot limpo (só corpos), segue para outro spot com monstros vivos', () => {
+  const r0 = RV.CONFIG.farmRespawnMs, r1 = RV.CONFIG.respawnMs; RV.CONFIG.farmRespawnMs = RV.CONFIG.respawnMs = 1e9;
+  try {
+    const w = world(); const p = player(w, 'Robo', { level: 60, voc: 'guardiao' }); const mi = RV.MAP_INDEX.bosque_sussurrante; const m = w.maps[mi]; const s0 = m.spots[0];
+    const far = m.spots.reduce((a, s) => (Math.abs(s[0] - s0[0]) + Math.abs(s[1] - s0[1]) > Math.abs(a[0] - s0[0]) + Math.abs(a[1] - s0[1]) ? s : a));
+    for (const e of [...w.ents.values()]) if (e.kind === 'mon' && e.map === mi && !(Math.abs(e.x - far[0]) <= 5 && Math.abs(e.y - far[1]) <= 5)) w.damage(p, e, 1e6, 'phys', { pierce: 1 });
+    w.changeMap(p, mi, ...w.findFree(mi, s0[0], s0[1])); const k0 = p.kills; w.handle(p, { t: 'autohunt', v: true });
+    const seen = new Set(); for (let s = 0; s < 90; s++) { w.run(1000); p.hp = p.maxHp; seen.add(p.x + ',' + p.y); }
+    assert.ok(seen.size > 10, 'não ficou parado indo e voltando: ' + seen.size); assert.ok(p.kills > k0, 'achou e matou monstros no outro spot');
+  } finally { RV.CONFIG.farmRespawnMs = r0; RV.CONFIG.respawnMs = r1; }
+});
