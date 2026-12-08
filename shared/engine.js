@@ -793,7 +793,7 @@ class World {
   autoPoints(p) {
     if (!p.autoPts || !(p.points > 0)) return; const b = RV.AUTO_BUILD[p.voc] || ['vig']; let n = 0;
     while (p.points > 0) { const k = b[(p.autoIdx = ((p.autoIdx | 0) + 1) % b.length)]; p.attrs[k]++; p.points--; n++; }
-    if (n) { this.recalc(p); p.dirty.stats = 1; this.msg(p, 'log', `Pontos distribuídos automaticamente (${n}).`); }
+    if (n) { this.recalc(p); p.dirty.stats = 1; }
   }
   autoHuntTick(p) {
     const now = this.now; if (!p.autoHunt || now < (p.nextHunt || 0)) return; p.nextHunt = now + 300;

@@ -13,6 +13,8 @@ No site (https://runavar.com), em **Cadastro**: escolha um nome, uma senha (mín
 | Ritualista | Curar, gelo e natureza |
 
 ## 2. Andar
+- **W A S D** ou setas (diagonais Q E Z C). Teclados USB e Bluetooth funcionam também no celular.
+- Para conversar, aperte **Enter** (ou o botão Falar/Chat), escreva e Enter de novo.
 - Setas do teclado ou clique no chão.
 - A **seta dourada** aponta para a próxima missão. O botão **Viajar até lá** leva você sozinho, mesmo para outro mapa.
 

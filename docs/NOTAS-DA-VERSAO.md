@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.11**
+
+- Ao subir de nível nenhuma janela abre: com a distribuição automática ligada, os pontos são aplicados em silêncio (aparece só o aviso de nível).
+- Chat só com um gesto: aperte **Enter** ou o botão **Falar** (no celular, **Chat**) para escrever; Enter envia e volta ao modo de jogo; Esc fecha sem enviar. Fora do chat as letras não vão para a conversa.
+- Movimento com **W A S D** (diagonais **Q E Z C**), além das setas e do teclado numérico; atalhos também nas teclas **1–0**. Funciona igual com teclado USB ou Bluetooth ligado ao celular ou tablet.
+
 **Novidades da 1.10**
 
 - Ao chegar a até 3 quadrados de outro jogador aparece uma barra com o nome dele e os botões **Convidar para grupo**, **Negociar** e **Mensagem**. O convite de grupo saiu do menu do botão direito e só funciona de perto (também pelo comando `/convidar`).

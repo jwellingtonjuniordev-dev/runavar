@@ -147,3 +147,4 @@ body[data-chat=m]:not(.mobile) #console{height:130px}
 body.mobile #nearBox{bottom:auto;top:40px;max-width:94%;flex-wrap:wrap;justify-content:center}
 .trade2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.trade2 h4{margin:0 0 3px;font-size:10px;color:#e0c070}.trade2 .ok{color:#60e060;font-size:10px}
 #floatWins .win[data-id=trade]{width:300px}body.mobile #floatWins .win[data-id=trade]{width:min(94vw,360px)}
+#chatInput[readonly]{opacity:.7;cursor:pointer}body.chatting #chatInput{outline:1px solid #e0b850}#chatBtn{font-weight:bold}body.mobile #chatline #chatBtn{display:inline-block}

@@ -19,7 +19,7 @@ async def main():
         await g.fill('#lName', 'Testador Final'); await g.fill('#lPass', 'segredo123'); await g.click('#loginFoot button:has-text("Entrar")'); await g.wait_for_selector('#game.on', timeout=8000)
         ids = await g.evaluate('RV.MAPS.map(m => m.id)')
         for i, mid in enumerate(ids):
-            await g.fill('#chatInput', '/ir ' + mid); await g.keyboard.press('Enter'); await g.wait_for_timeout(900)
+            await g.keyboard.press('Enter'); await g.fill('#chatInput', '/ir ' + mid); await g.keyboard.press('Enter'); await g.wait_for_timeout(900)
             await g.screenshot(path=f'{OUT}/{i+1:02d}-{mid}.png')
         await b.close()
     print('ERROS:' if errs else 'Nenhum erro no navegador.'); [print(' ', e) for e in errs]

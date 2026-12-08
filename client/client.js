@@ -314,7 +314,7 @@ function render(now) {
 function wrap(t, n) { const out = []; let line = ''; for (const w of t.split(' ')) { if ((line + ' ' + w).trim().length > n) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out.slice(0, 5); }
 
 // ------------------------------------------------------------------ laço do jogo
-const KEYDIR = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, Numpad8: 0, Numpad6: 1, Numpad2: 2, Numpad4: 3, Numpad9: 4, Numpad3: 5, Numpad1: 6, Numpad7: 7 };
+const KEYDIR = { KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3, KeyE: 4, KeyC: 5, KeyZ: 6, KeyQ: 7, ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, Numpad8: 0, Numpad6: 1, Numpad2: 2, Numpad4: 3, Numpad9: 4, Numpad3: 5, Numpad1: 6, Numpad7: 7 };
 function loop(now) {
   requestAnimationFrame(loop);
   if (!S.map || !S.st) return;
@@ -343,6 +343,13 @@ function onChat(m) {
 }
 let statusT = 0; function status(t) { $('statusMsg').textContent = t; clearTimeout(statusT); statusT = setTimeout(() => ($('statusMsg').textContent = ''), 3500); }
 let centerT = 0; function showCenter(a, b) { const el = $('centerMsg'); el.innerHTML = esc(a) + (b ? `<small>${esc(b)}</small>` : ''); el.style.opacity = 1; clearTimeout(centerT); centerT = setTimeout(() => (el.style.opacity = 0), 3200); }
+// o chat só recebe teclas depois de apertar Enter ou o botão Falar; assim WASD movimenta o personagem
+function chatMode(on, prefill) {
+  const inp = $('chatInput'); S.chatOn = !!on; document.body.classList.toggle('chatting', S.chatOn); inp.readOnly = !S.chatOn;
+  inp.placeholder = S.chatOn ? 'Digite e aperte Enter para enviar (Esc cancela). Palavras mágicas lançam magias.' : 'Aperte Enter ou o botão Falar para conversar. WASD ou setas para andar.';
+  $('chatBtn').textContent = S.chatOn ? 'Fechar' : 'Falar';
+  if (S.chatOn) { if (document.body.classList.contains('chatOff')) { document.body.classList.remove('chatOff'); setTimeout(resize, 30); } if (prefill != null) inp.value = prefill; inp.focus(); } else { inp.blur(); }
+}
 function sendChat() {
   const inp = $('chatInput'); let txt = inp.value.trim(); inp.value = ''; if (!txt) return;
   const pm = txt.match(/^\*([^*]+)\*\s*(.+)$/); if (pm) { S.net.send({ t: 'say', ch: 'pm', to: pm[1].trim(), text: pm[2] }); return; }
@@ -376,7 +383,7 @@ function updateStats(old) {
   const key = want.join(',') + (s.xb ? ':' + s.xb : ''); if (ic.dataset.k !== key) { ic.dataset.k = key; ic.innerHTML = ''; const TT = { skull1: 'Marca Branca', skull2: 'Marca Rubra', pz: 'Zona de proteção', pzlock: 'Em combate PvP (não pode entrar em zona de proteção nem sair do jogo)', poison: 'Envenenado', haste: 'Acelerado', fed: 'Alimentado (regenera mais rápido)', light: 'Luz da Brasa', blessed: 'Abençoado', xp: `Pergaminho da Caça: +50% de experiência (${s.xb} min)` }; want.forEach((w) => { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.title = TT[w]; c.getContext('2d').drawImage(SP.icon(w), 0, 0); ic.appendChild(c); }); }
   document.querySelectorAll('#combat [data-mode]').forEach((b) => b.classList.toggle('on', +b.dataset.mode === s.mode)); $('chaseBtn').classList.toggle('on', !!s.chase); $('huntBtn').classList.toggle('on', !!s.ah); { const mb = document.getElementById('mHunt'); if (mb) mb.classList.toggle('on', !!s.ah); } $('secureBtn').classList.toggle('on', !!s.secure); $('secureBtn').textContent = s.secure ? 'Seguro' : 'PvP!';
   if (!old || old.lv !== s.lv || old.ml !== s.ml || old.sk.join() !== s.sk.join() || old.q.main !== s.q.main || JSON.stringify(old.q.task) !== JSON.stringify(s.q.task) || old.q.frags.length !== s.q.frags.length ) renderSide();
-  if (old && s.lv > old.lv) { showCenter('Você avançou para o nível ' + s.lv + '!', `+${(s.lv - old.lv) * RV.POINTS_PER_LEVEL} pontos de atributo: abra Habilidades`); if (!S.wins.skills) { S.wins.skills = 1; store.set('wins', S.wins); renderSide(); } }
+  if (old && s.lv > old.lv) showCenter('Você avançou para o nível ' + s.lv + '!', s.ap ? '' : `+${(s.lv - old.lv) * RV.POINTS_PER_LEVEL} pontos de atributo em Habilidades`);
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
 // janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
@@ -452,7 +459,7 @@ function updateNear() {
   const q = (k) => box.querySelector(`[data-n=${k}]`);
   if (q('party')) q('party').onclick = () => S.net.send({ t: 'pinvite', id: best.id });
   if (q('trade')) q('trade').onclick = () => S.net.send({ t: 'treq', id: best.id });
-  q('pm').onclick = () => { $('chatInput').value = `*${best.name}* `; $('chatInput').focus(); };
+  q('pm').onclick = () => chatMode(true, `*${best.name}* `);
   box.classList.add('on');
 }
 function renderTrade(b) {
@@ -472,7 +479,7 @@ function renderParty() {
   b.innerHTML = pt.m.map(([id, name, lvl, voc, hp, mp, here, on]) => `<div class="pm" style="opacity:${on ? 1 : 0.5}"><div class="nm">${id === pt.l ? '<span style="color:#e0b850">♛</span> ' : ''}${esc(name)} <span class="dim">${lvl} ${VOC_SHORT[voc] || ''}${here ? '' : ' · outro mapa'}${on ? '' : ' · offline'}</span></div>
     <div class="hb"><div style="width:${hp}%;background:${HPCOL(hp)}"></div></div><div class="hb mb"><div style="width:${mp}%;background:#3060e0"></div></div></div>`).join('')
     + `<div style="display:flex;gap:3px;margin-top:4px"><button id="ptChat">Chat do grupo</button><button id="ptLeave">Sair do grupo</button></div>`;
-  $('ptLeave').onclick = () => S.net.send({ t: 'pleave' }); $('ptChat').onclick = () => { S.tab = 'party'; renderTabs(); renderLog(); $('chatInput').focus(); };
+  $('ptLeave').onclick = () => S.net.send({ t: 'pleave' }); $('ptChat').onclick = () => { S.tab = 'party'; renderTabs(); renderLog(); chatMode(true); };
 }
 function renderBattle() {
   const b = document.getElementById('battleBody'); if (!b) return; const list = [...S.ents.values()].filter((e) => e.id !== S.myId && e.kind !== 2).sort((a, c) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(c.x - S.me.x), Math.abs(c.y - S.me.y)));
@@ -520,7 +527,7 @@ function openShop(m) {
 
 // ------------------------------------------------------------------ modais e menus
 function showModal(title, html, btns) { $('mTitle').textContent = title; $('mBody').innerHTML = html; const f = $('mFoot'); f.innerHTML = ''; (btns || []).forEach(([t, fn]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; f.appendChild(b); }); $('modalBg').classList.add('on'); }
-function closeModal() { $('modalBg').classList.remove('on'); setTimeout(() => $('chatInput').focus(), 0); }
+function closeModal() { $('modalBg').classList.remove('on'); }
 function ctxMenu(ev, items) { const m = $('ctx'); m.innerHTML = ''; items.forEach(([t, fn]) => { const d = document.createElement('div'); d.textContent = t; d.onclick = () => { m.style.display = 'none'; fn(); }; m.appendChild(d); }); m.style.display = 'block'; m.style.left = Math.min(ev.clientX, innerWidth - 180) + 'px'; m.style.top = Math.min(ev.clientY, innerHeight - items.length * 22 - 10) + 'px'; }
 document.addEventListener('click', (ev) => { if (!$('ctx').contains(ev.target)) $('ctx').style.display = 'none'; });
 function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, clique no Ancião Teodric e escolha Missão. Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', () => (guideSeen() ? closeModal() : showGuide(0))]]); }
@@ -546,12 +553,12 @@ function showGuide(i = 0) {
   showModal(`Guia rápido (${i + 1}/${n})`, `<h3 style="margin:0 0 8px;color:#e0b850">${esc(it.t)}</h3><p style="line-height:1.5">${esc(it.d)}</p><p style="text-align:center">${dots}</p><p class="dim">Você pode abrir este guia de novo pelo botão "Guia", ao lado do chat.</p>`, btns);
 }
 function showHelp() { showModal('Controles', `<div class="q">
-<b>Movimento</b>: setas ou teclado numérico (diagonais 7/9/1/3). Ctrl+seta vira sem andar. Clique no chão ou no minimapa para caminhar.<br>
+<b>Movimento</b>: W A S D ou setas (diagonais Q E Z C ou 7/9/1/3 do teclado numérico). Ctrl+tecla vira sem andar. Clique no chão ou no minimapa para caminhar. Funciona também com teclado USB ou Bluetooth no celular e tablet.<br><b>Conversar</b>: aperte Enter (ou o botão Falar), digite e Enter de novo para enviar; Esc fecha sem enviar. Fora do chat, as letras não vão para a conversa.<br><b>Atalhos</b>: F1–F12 ou as teclas 1–0.<br>
 <b>Atacar</b>: clique na criatura (ou na lista de Batalha). Tab alterna alvos. Esc cancela.<br>
 <b>Usar / abrir</b>: botão direito em corpos, baús, depósitos, escadas, placas e no altar. Shift+clique para olhar.<br>
 <b>Itens</b>: clique na mochila para usar/equipar; arraste entre mochila, equipamento, corpo e depósito.<br>
-<b>Magias</b>: digite as palavras no chat (ex.: <i>sana</i>) ou use F1–F12. Botão direito num atalho para trocar.<br>
-<b>NPCs</b>: chegue perto e diga <i>oi</i>; depois use palavras-chave (trocar, missão, tarefa, abençoar, tchau).<br>
+<b>Magias</b>: atalhos F1–F12 / 1–0, ou Enter, as palavras (ex.: <i>sana</i>) e Enter. Botão direito num atalho para trocar.<br>
+<b>NPCs</b>: clique no NPC; a conversa abre com botões.<br>
 <b>Mensagem privada</b>: <i>*Nome* texto</i>. Comandos: /online, /frags, /ajuda.<br>
 <b>PvP</b>: desligue o modo Seguro para atacar Marcados inocentes. Isso dá Marca Branca; 3 mortes injustas em 24h dão Marca Rubra (perde tudo ao morrer). Zona protegida (verde) bloqueia combate.</div>`, [['Ok', closeModal]]); }
 // atlas: todos os mapas, com prévia, nível exigido, PvP e bônus de experiência
@@ -610,14 +617,14 @@ function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
 function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([S.target === e.id ? 'Parar ataque' : 'Atacar', () => attack(e.id)]); if (e.kind === 0 && e.id !== S.myId) { const pt = S.st && S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === e.id); const lead = pt && pt.l === S.myId;
     if (inMine && lead) { o.push(['Passar liderança', () => S.net.send({ t: 'plead', id: e.id })]); o.push(['Expulsar do grupo', () => S.net.send({ t: 'pkick', id: e.id })]); } }
   if (e.id === S.myId && S.st && S.st.pt) o.push(['Sair do grupo', () => S.net.send({ t: 'pleave' })]);
-  if (e.kind === 0 && e.id !== S.myId) o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); $('chatInput').focus(); }]); ctxMenu(ev, o); }
+  if (e.kind === 0 && e.id !== S.myId) o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); chatMode(true); }]); ctxMenu(ev, o); }
 view.addEventListener('mousedown', (ev) => { if (ev.button !== 0) return; ev.preventDefault(); const [x, y] = tileAt(ev);
   if (ev.shiftKey) return S.net.send({ t: 'look', x, y });
   if (ev.ctrlKey) return useAt(x, y);
   const e = entAt(x, y); if (e) { if (e.kind === 2) walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' })); else attack(e.id); return; }
   if (S.ground.some((g) => g[0] === x && g[1] === y)) return useAt(x, y);
   const m = S.map; const ob = m.inb(x, y) && m.o(x, y); if (ob && RV.OBJECTS[ob].use && !RV.OBJECTS[ob].exit) return useAt(x, y);
-  walkTo(x, y); setTimeout(() => $('chatInput').focus(), 0); });
+  walkTo(x, y); });
 view.addEventListener('contextmenu', (ev) => { ev.preventDefault(); const [x, y] = tileAt(ev); const e = entAt(x, y); if (e) return entMenu(ev, e); const has = S.ground.some((g) => g[0] === x && g[1] === y); const ob = S.map.inb(x, y) && S.map.o(x, y);
   const o = [['Olhar', () => S.net.send({ t: 'look', x, y })]]; if (has) o.unshift(['Abrir', () => useAt(x, y)]); else if (ob && (RV.OBJECTS[ob].use || RV.OBJECTS[ob].exit)) o.unshift(['Usar', () => useAt(x, y)]); o.push(['Andar até aqui', () => walkTo(x, y)]);
   if (has || (ob && RV.OBJECTS[ob].use)) { useAt(x, y); return; } ctxMenu(ev, o); });
@@ -625,13 +632,17 @@ view.addEventListener('dragover', (ev) => ev.preventDefault());
 view.addEventListener('drop', (ev) => { ev.preventDefault(); const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) S.net.send({ t: 'drop', i: +v.slice(3) }); });
 document.addEventListener('keydown', (ev) => {
   if (!S.myId) return; const inModal = $('modalBg').classList.contains('on');
+  if (ev.key === 'Escape' && document.activeElement === $('chatInput')) { ev.preventDefault(); chatMode(false); return; }
   if (ev.key === 'Escape') { if (S.travel) toggleTravel(false); if (inModal) { closeModal(); if (S.shop) S.shop = null; } else { S.target = 0; S.net.send({ t: 'attack', id: 0 }); S.path = null; } $('ctx').style.display = 'none'; return; }
   if (inModal && ev.target.tagName === 'INPUT') return;
+  // modo conversa: as teclas vão para o chat; Enter envia e volta ao modo de jogo; Esc só fecha
+  if (document.activeElement === $('chatInput')) { if (ev.key === 'Enter') { ev.preventDefault(); sendChat(); chatMode(false); } return; }
+  if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA') return;
+  if (ev.key === 'Enter' && !inModal) { ev.preventDefault(); chatMode(true); return; }
   if (/^F([1-9]|1[0-2])$/.test(ev.key)) { ev.preventDefault(); useHot(+ev.key.slice(1) - 1); return; }
+  if (!inModal && /^Digit[0-9]$/.test(ev.code) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); useHot((+ev.code.slice(5) + 9) % 10); return; }
   if (KEYDIR[ev.code] != null || KEYDIR[ev.key] != null) { ev.preventDefault(); const k = KEYDIR[ev.code] != null ? ev.code : ev.key; if (ev.ctrlKey) { S.net.send({ t: 'turn', d: KEYDIR[k] & 3 }); S.me.dir = KEYDIR[k] & 3; return; } S.keys[k] = true; return; }
   if (ev.key === 'Tab') { ev.preventDefault(); const list = [...S.ents.values()].filter((e) => e.kind === 1 && e.id !== S.myId).sort((a, b) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(b.x - S.me.x), Math.abs(b.y - S.me.y))); if (list.length) { const i = list.findIndex((e) => e.id === S.target); attack(list[(i + 1) % list.length].id); } return; }
-  if (ev.key === 'Enter' && !inModal) { ev.preventDefault(); sendChat(); return; }
-  if (!inModal && document.activeElement !== $('chatInput') && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) $('chatInput').focus();
 });
 document.addEventListener('keyup', (ev) => { delete S.keys[ev.code]; delete S.keys[ev.key]; });
 window.addEventListener('blur', () => (S.keys = {}));
@@ -642,9 +653,9 @@ function enterGame() {
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }));
-  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
-  $('chatInput').focus(); addLine('default', 'Bem-vindo a Runavar! Clique em "Controles" para ver os comandos.', '#ffffff');
+  chatMode(false); addLine('default', 'Bem-vindo a Runavar! Ande com WASD ou as setas. Para falar, aperte Enter ou o botão Falar.', '#ffffff');
   requestAnimationFrame(loop); setTimeout(resize, 50);
 }
 
@@ -698,7 +709,7 @@ if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) do
   $('mAtk').onclick = () => { const e = nearestMon(); if (e) S.net.send({ t: 'attack', id: e.id }); else status('Nenhum monstro à vista.'); };
   $('mArea').onclick = () => useHot(2); $('mHeal').onclick = () => useHot(0); $('mPot').onclick = () => useHot(4);
   $('mHunt').onclick = toggleHunt; $('mMenu').onclick = () => $('right').classList.toggle('open'); $('mClose').onclick = () => $('right').classList.remove('open');
-  $('mChat').onclick = () => { document.body.classList.toggle('chatOff'); setTimeout(resize, 50); };
+  $('mChat').onclick = () => { if (S.chatOn) { chatMode(false); document.body.classList.add('chatOff'); setTimeout(resize, 50); } else chatMode(true); };
   $('viewWrap').addEventListener('pointerdown', () => { if (IS_MOBILE) $('right').classList.remove('open'); });
 })();
 loginScreen(); SP.loadArt(() => { S._ptKey = null; if (S.myId) { renderSide(); SP.setMap(RV.MAPS[S.mapIdx].id); } else if (S._loginBg) S._loginBg(); });
