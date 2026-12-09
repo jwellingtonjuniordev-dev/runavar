@@ -43,7 +43,7 @@ jobs:
           BUBBLEWRAP_KEY_PASSWORD: '${{ secrets.ANDROID_KEY_PASSWORD }}'
         run: |
           D='${{ inputs.dominio }}'
-          node -e "const f='twa-manifest.json',m=require('./'+f);m.host='$D';m.iconUrl='https://$D/icon-512.png';m.maskableIconUrl=m.iconUrl;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
+          node -e "const f='twa-manifest.json',m=require('./'+f);m.host='$D';m.webManifestUrl='https://$D/manifest.webmanifest';m.fullScopeUrl='https://$D/';m.iconUrl='https://$D/icon-512.png';m.maskableIconUrl=m.iconUrl;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
           npm i -g @bubblewrap/cli@1
           yes | bubblewrap update --skipVersionUpgrade || true
           yes "" | bubblewrap build --skipPwaValidation
