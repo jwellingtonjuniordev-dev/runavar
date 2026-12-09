@@ -13,6 +13,26 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.21**
+
+- **Versão em inglês**: escolha o idioma na tela de entrada (ou em Opções). Navegadores em inglês já abrem em inglês. Estão traduzidos a interface, o tutorial, o guia, os itens, as criaturas (inclusive as do Abismo sem fim), os mapas, as missões, os diálogos dos NPCs, as mensagens do servidor e o site. O chat dos jogadores nunca é traduzido.
+- **Notificações no celular e no computador**: em Opções → Ligar notificações. Avisa com o jogo fechado quando um chefe de evento vai surgir em 10 minutos, quando alguém da sua guilda entra no jogo e quando um item seu é vendido no Mercado. No máximo um aviso de cada tipo a cada 30 minutos.
+- O app Android também pode receber as notificações.
+
+**Novidades da 1.20**
+
+- **Abismo sem fim**: depois do andar 40 os andares continuam para sempre, cada um mais forte, com 11 criaturas novas e um chefe a cada 5 andares. Os andares são criados na primeira visita e ficam iguais para todos.
+- **Aprimorar equipamentos** na bigorna (Forja → Aprimorar): de +1 a +20, cada nível dá +6% de ataque, defesa e armadura. Usa **Fragmentos Abissais**, que caem abaixo do andar 40. Até +5 nunca falha; depois a chance cai, e uma falha só gasta o material.
+- **Visual das criaturas do Abismo**: chifres, espinhos, cristas, listras, manchas, olhos brilhando e aura do elemento. Cada criatura tem sempre a mesma combinação.
+- **Silenciar e denunciar**: no menu do jogador (botão direito) ou na caixa de jogador por perto (celular). Silenciar esconde as mensagens dessa pessoa só para você. A denúncia vai para o painel admin com as últimas mensagens do denunciado.
+- **Filtro de palavrões** no chat (pode ser desligado com `"chatFilter": false`).
+- **Painel admin**: lista de denúncias, silenciar por tempo e arquivar.
+- **Recuperar a senha por e-mail**: cadastre o e-mail em Opções; na tela de entrada, "Esqueci a senha" manda um link que vale 1 hora. O servidor precisa de uma conta gratuita num serviço de e-mail (veja `docs/SERVIDOR.md`).
+- **Vários mundos**: com a lista de mundos no `config.json`, o site mostra quantos jogam em cada um e a tela de entrada deixa escolher o mundo.
+- **Vigia do servidor**: a cada 10 minutos o GitHub confere se o jogo está no ar. Se cair ou ficar lento, abre um alerta (você recebe por e-mail) e fecha sozinho quando volta. Pode avisar também no Telegram.
+- **Atualização automática**: `sudo bash deploy/auto-atualizar.sh ligar` faz o servidor se atualizar sozinho a cada merge na `main`.
+- **App Android na Release**: os Instaladores agora geram e anexam também `Runavar-android.apk` e `Runavar-android.aab`.
+
 **Novidades da 1.19**
 
 - **Escolhas com consequência**: a missão **O Pacto Cinzento** (depois de A Chama Fria, com a Irmã Lucena) termina numa escolha: ficar com a **Vigília** ou se aliar aos **Acólitos**. Quem escolhe os Acólitos não é atacado por eles, mas a Irmã Lucena passa a recusar ajuda. Cada lado dá uma recompensa diferente (Amuleto da Vigília ou Manto do Pacto).

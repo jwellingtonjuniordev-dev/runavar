@@ -151,3 +151,63 @@ test('1.17: painel de administração, backup, ranking, nível e banimento', asy
   const b = await client(); b.send({ t: 'login', acc: 'Conta Admin Teste', pass: 'segredo9' }); await b.wait((m) => m.t === 'chars'); b.send({ t: 'play', name: 'Alvo Do Admin' }); await b.wait((m) => m.t === 'loginErr' && /banido/.test(m.msg)); b.ws.close();
   r = await fetch(base + '/api/admin/desbanir', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Admin' }) }); assert.equal((await r.json()).bans.names.length, 0);
 });
+
+test('1.20: e-mail da conta e recuperação de senha por link de uso único', async () => {
+  const mails = []; const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), 'runavar-mail-'));
+  const s2 = start({ port: 0, host: '127.0.0.1', dataDir: tmp2, quiet: true, config: cfg, sendMail: async (to, subject, html, text) => mails.push({ to, subject, text }) });
+  const { port } = await s2.ready; const b2 = `http://127.0.0.1:${port}`; const post2 = (p, body) => fetch(b2 + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const conn = () => new Promise((res, rej) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); const c = { ws, msgs: [], send: (o) => ws.send(JSON.stringify(o)), wait: (pred, ms = 3000) => new Promise((ok, no) => { const t0 = Date.now(); const iv = setInterval(() => { const m = c.msgs.find(pred); if (m) { clearInterval(iv); ok(m); } else if (Date.now() - t0 > ms) { clearInterval(iv); no(new Error('tempo esgotado')); } }, 10); }) }; ws.onmessage = (e) => c.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(c); ws.onerror = rej; });
+    const a = await conn(); a.send({ t: 'login', acc: 'Esquecido', pass: 'antiga123', newAcc: 1 }); await a.wait((m) => m.t === 'chars');
+    a.send({ t: 'newchar', name: 'Memoria Fraca', voc: 'guardiao' }); await a.wait((m) => m.t === 'welcome');
+    a.send({ t: 'email', email: 'nao-e-email' }); assert.equal((await a.wait((m) => m.t === 'email')).ok, false);
+    a.msgs.length = 0; a.send({ t: 'email', email: 'Jogador@Exemplo.com' }); const em = await a.wait((m) => m.t === 'email'); assert.equal(em.ok, true); assert.match(em.email, /^j\*+@exemplo\.com$/);
+    a.ws.close();
+    const page = await (await fetch(b2 + '/recuperar')).text(); assert.match(page, /Recuperar a senha/);
+    let r = await post2('/api/recuperar', { acc: 'Ninguem Aqui' }); assert.equal(r.status, 200, 'resposta igual para conta que não existe'); assert.equal(mails.length, 0);
+    r = await post2('/api/recuperar', { acc: 'Esquecido' }); assert.equal(r.status, 200); await sleep(50);
+    assert.equal(mails.length, 1); assert.equal(mails[0].to, 'jogador@exemplo.com');
+    const link = /\/recuperar\?c=([^&\s]+)&t=([\w-]+)/.exec(mails[0].text); assert.ok(link, 'e-mail traz o link');
+    r = await post2('/api/redefinir', { acc: 'Esquecido', t: 'x'.repeat(32), pass: 'nova12345' }); assert.equal(r.status, 400, 'token errado');
+    r = await post2('/api/redefinir', { acc: decodeURIComponent(link[1]), t: link[2], pass: 'nova12345' }); assert.equal(r.status, 200);
+    r = await post2('/api/redefinir', { acc: 'Esquecido', t: link[2], pass: 'outra12345' }); assert.equal(r.status, 400, 'link só vale uma vez');
+    const b = await conn(); b.send({ t: 'login', acc: 'Esquecido', pass: 'antiga123' }); assert.match((await b.wait((m) => m.t === 'loginErr')).msg, /incorreta/);
+    const c = await conn(); c.send({ t: 'login', acc: 'Esquecido', pass: 'nova12345' }); await c.wait((m) => m.t === 'chars'); b.ws.close(); c.ws.close();
+  } finally { await s2.close(); fs.rmSync(tmp2, { recursive: true, force: true }); }
+});
+
+test('1.20: lista de mundos e status com o nome do mundo', async () => {
+  const w = await (await fetch(base + '/api/mundos')).json(); assert.ok(w.atual); assert.ok(Array.isArray(w.mundos));
+  const st = await (await fetch(base + '/status')).json(); assert.equal(st.world, w.atual);
+});
+
+test('1.21: notificações Web Push cifradas (RFC 8291) e assinadas (VAPID)', async () => {
+  const sent = []; const tmp3 = fs.mkdtempSync(path.join(os.tmpdir(), 'runavar-push-'));
+  const s3 = start({ port: 0, host: '127.0.0.1', dataDir: tmp3, quiet: true, config: cfg, pushFetch: async (url, o) => { sent.push({ url, o }); return { status: 201 }; } });
+  const { port } = await s3.ready;
+  try {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); const msgs = []; ws.onmessage = (e) => msgs.push(JSON.parse(e.data)); await new Promise((r) => (ws.onopen = r));
+    const wait = (pred) => new Promise((ok, no) => { const t0 = Date.now(); const iv = setInterval(() => { const m = msgs.find(pred); if (m) { clearInterval(iv); ok(m); } else if (Date.now() - t0 > 3000) { clearInterval(iv); no(new Error('tempo esgotado')); } }, 10); });
+    ws.send(JSON.stringify({ t: 'login', acc: 'Avisado', pass: 'segredo9', newAcc: 1 })); await wait((m) => m.t === 'chars');
+    ws.send(JSON.stringify({ t: 'newchar', name: 'Sempre Avisado', voc: 'batedor' })); const acct = await wait((m) => m.t === 'acct' && m.vapid); assert.equal(Buffer.from(acct.vapid, 'base64url').length, 65);
+    const ua = crypto.createECDH('prime256v1'); ua.generateKeys(); const auth = crypto.randomBytes(16);
+    ws.send(JSON.stringify({ t: 'push', sub: { endpoint: 'https://push.exemplo.com/abc', keys: { p256dh: ua.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } }, lang: 'en' }));
+    assert.equal((await wait((m) => m.t === 'push')).ok, true);
+    ws.close(); await sleep(150);
+    s3.world.onNotify('event', {}); await sleep(200);
+    assert.equal(sent.length, 1); const { url, o } = sent[0]; assert.equal(url, 'https://push.exemplo.com/abc'); assert.equal(o.headers['Content-Encoding'], 'aes128gcm');
+    // assinatura VAPID confere com a chave pública
+    const [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(o.headers.Authorization); const [h, p, sig] = jwt.split('.'); assert.equal(k, acct.vapid);
+    const pub = Buffer.from(k, 'base64url'); const key = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') }, format: 'jwk' });
+    assert.ok(crypto.verify('sha256', Buffer.from(h + '.' + p), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url'))); assert.equal(JSON.parse(Buffer.from(p, 'base64url')).aud, 'https://push.exemplo.com');
+    // o navegador consegue decifrar
+    const body = o.body; const salt = body.subarray(0, 16), as = body.subarray(21, 86), ct = body.subarray(86);
+    const hm = (kk, d) => crypto.createHmac('sha256', kk).update(d).digest(); const secret = ua.computeSecret(as);
+    const ikm = hm(hm(auth, secret), Buffer.concat([Buffer.from('WebPush: info\0'), ua.getPublicKey(), as, Buffer.from([1])])); const prk = hm(salt, ikm);
+    const cek = hm(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01')).subarray(0, 16), nonce = hm(prk, Buffer.from('Content-Encoding: nonce\0\x01')).subarray(0, 12);
+    const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(ct.length - 16)); const plain = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+    const msg = JSON.parse(plain.subarray(0, plain.length - 1).toString()); assert.equal(msg.title, 'Runavar: event boss!');
+    s3.world.onNotify('event', {}); await sleep(100); assert.equal(sent.length, 1, 'no máximo um aviso do mesmo tipo a cada 30 minutos');
+    assert.equal((await fetch(`http://127.0.0.1:${port}/sw.js`)).status, 200);
+  } finally { await s3.close(); fs.rmSync(tmp3, { recursive: true, force: true }); }
+});

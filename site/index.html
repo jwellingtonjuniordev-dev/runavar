@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="/icon-192.png">
 <title>Runavar — A Marca da Cinza</title>
-<meta name="description" content="Runavar: MMORPG 2D PvP online, gratuito, com 28 mapas, 4 vocações e a caça aos sete fragmentos da Coroa de Cinza.">
+<meta name="description" content="Runavar: MMORPG 2D PvP online e gratuito, com 4 vocações, centenas de criaturas, um Abismo sem fim e a caça aos sete fragmentos da Coroa de Cinza.">
 <style>
 /* VOICE: lenda de taverna, épica e direta. IDEA: o site clássico de MMORPG, um pergaminho sobre pedra.
    PICTURE: a Vila de Brasa desenhada com a própria pixel art do jogo. COLOUR: pedra escura, pergaminho, brasa.
@@ -35,7 +35,7 @@ canvas.px{image-rendering:pixelated;object-fit:contain}
 .top a.l{color:#e8d8b8;text-decoration:none;padding:8px 10px;border-radius:4px;font-size:15px;white-space:nowrap}
 .top a.l:hover,.top a.l:focus-visible{background:#3a2c20;outline:none}
 </style>
-<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
+<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a><select id="lang" data-notr aria-label="Idioma / Language" style="margin-left:auto;background:transparent;color:inherit;border:1px solid #6b4a26;border-radius:4px;padding:2px 4px;font:inherit"><option value="pt">PT</option><option value="en">EN</option></select></nav></header>
 
 <style>
 .hero{position:relative;min-height:min(560px,80vh);display:grid;place-items:center;overflow:hidden;border-bottom:3px solid var(--edge)}
@@ -59,9 +59,10 @@ canvas.px{image-rendering:pixelated;object-fit:contain}
   <div class="in">
     <h1>RUNAVAR</h1>
     <p class="sub">A Marca da Cinza</p>
-    <p class="pitch">Um MMORPG 2D de mundo aberto e PvP. Quatro vocações, vinte e seis mapas e sete fragmentos de uma coroa que todos querem. Grátis, no navegador ou no computador.</p>
+    <p class="pitch">Um MMORPG 2D de mundo aberto e PvP. Quatro vocações, dezenas de regiões, um Abismo sem fundo e sete fragmentos de uma coroa que todos querem. Grátis, no navegador, no computador ou no celular.</p>
     <div class="btns"><a class="btn main" href="#cadastro">Criar conta grátis</a><a class="btn alt" href="/jogar">Jogar no navegador</a><a class="btn alt" href="#download">Baixar</a></div>
     <div class="status" id="status"><span><span class="dot" id="dot"></span><span id="stOnline">Verificando servidor…</span></span><span><b id="stMaps">26</b> mapas</span><span><b id="stAcc">–</b> Marcados cadastrados</span></div>
+    <div class="status" id="mundos" hidden></div>
   </div>
 </section>
 
@@ -286,10 +287,14 @@ async function loadRank() {
       tr.innerHTML = `<td class="n">${i + 1}</td><td></td><td class="hide-s">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)}</td><td class="n">${c.level}</td><td class="n">${c.pvpKills}</td>`; const td = tr.children[1]; td.append(cv, c.name + (c.online ? ' ●' : '')); if (c.main >= 3) td.title = 'Selou o Devorador do Eclipse'; tb.appendChild(tr); });
   } catch (e) { $('rank').innerHTML = '<tr><td colspan="5" class="dim">Ranking indisponível.</td></tr>'; }
 }
+if (RV && RV.LANG) { const l = document.getElementById('lang'); if (l) { l.value = RV.LANG; l.onchange = () => RV.setLang(l.value); } }
 async function loadStatus() {
   try { const s = await (await fetch('/status')).json(); $('dot').className = 'dot on'; $('stOnline').innerHTML = `Servidor online · <b>${s.online}</b> jogando agora`; $('stMaps').textContent = s.maps;
     fetch('/api/downloads').then((r) => r.json()).then((d) => document.querySelectorAll('.dli').forEach((el) => { const f = d.files[el.dataset.p]; el.textContent = f ? `${f.file} · ${(f.size / 1048576).toFixed(0)} MB` : 'Gerando a versão nova; tente em alguns minutos.'; })).catch(() => {}); if (s.repoUrl) $('repo').innerHTML = `<a href="${esc(s.repoUrl)}">Código-fonte</a>`;
   } catch (e) { $('stOnline').textContent = 'Servidor offline no momento'; }
+  // vários mundos: mostra cada um com quantos estão jogando
+  try { const w = await (await fetch('/api/mundos')).json(); if (w.mundos.length > 1) { const box = $('mundos'); box.hidden = false; box.innerHTML = '<span><b>Mundos:</b></span>' + w.mundos.map((m, i) => `<span><a href="${esc(m.url)}/jogar" style="color:inherit">${esc(m.name)}</a> <span id="mw${i}" class="dim">…</span></span>`).join('');
+    w.mundos.forEach((m, i) => fetch(m.url + '/status').then((r) => r.json()).then((s) => { $('mw' + i).textContent = `(${s.online} online)`; }).catch(() => { $('mw' + i).textContent = '(fora do ar)'; })); } } catch (e) {}
 }
 if (RV && SP) { SP.setMap('vila_brasa'); try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); if (SP.loadArt) SP.loadArt(() => vocUI()); }
 loadStatus(); loadRank(); setInterval(loadStatus, 30000);

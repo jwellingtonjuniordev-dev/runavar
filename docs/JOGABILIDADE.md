@@ -241,3 +241,9 @@ Regras:
 O **Diário de Missões** lista os objetivos e o quadro no canto da tela mostra o atual: rota entre mapas, próximo passo (trilha, escada, barco ou portal) e distância. Uma seta dourada na tela e no minimapa aponta o caminho, e **Viajar até lá** anda sozinho até o destino (para quando você aperta uma seta, Esc ou toma dano).
 
 Missão principal **A Coroa Partida**: fale com Teodric, derrote os sete guardiões dos fragmentos, leve os sete a Teodric, atravesse o Portal Selado nas Ruínas de Aldrath e derrote Nhal'Zur. Tarefas de caça com Kaia (Oásis e Cidadela) e com o Ermitão Hollis (Bosque).
+
+## Abismo das Eras e aprimoramento
+
+O portal da Vila de Brasa leva ao Abismo das Eras (nível 10+). Cada andar é mais forte que o anterior, e o Abismo não tem fundo: depois do andar 40 os andares continuam sem fim, com criaturas novas e um chefe a cada 5 andares. Andares já alcançados aparecem no teleporte do Atlas.
+
+Abaixo do andar 40 caem **Fragmentos Abissais**. Na bigorna de qualquer cidade, a aba **Aprimorar** da Forja usa fragmentos e moedas para subir um equipamento de +1 até +20; cada nível soma 6% ao ataque, à defesa e à armadura dele. Até +5 o aprimoramento nunca falha; depois a chance cai 8% por nível (mínimo 30%). Falhar só gasta o material, o item não perde nível. Raridade e aprimoramento se somam.

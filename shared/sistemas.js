@@ -106,6 +106,8 @@ const touch = (w) => { w.metaDirty = 1; };
 W.handleSys = function (p, m) {
   switch (m.t) {
     case 'craft': return this.doCraft(p, m.k);
+    case 'report': return this.report(p, String(m.name || ''), String(m.why || ''), String(m.txt || ''));
+    case 'upgrade': return this.doUpgrade(p, m.w === 'eq' ? 'eq' : 'bp', m.w === 'eq' ? String(m.s || '') : m.s | 0);
     case 'mount': return this.toggleMount(p, m.k);
     case 'title': p.title = (RV.ACHIEVEMENTS.find((a) => a.titulo === m.v && (p.ach || {})[a.id]) || {}).titulo || ''; p.dirty.stats = 1; return;
     case 'mkList': return this.sendTo(p, { t: 'market', offers: metaInit(this).market.slice(-400), mine: p.name });
@@ -149,10 +151,23 @@ W.useSys = function (p, x, y, od) {
   }
   return false;
 };
+W.nearAnvil = function (p) { const m = this.maps[p.map]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = m.inb(p.x + dx, p.y + dy) && m.o(p.x + dx, p.y + dy); if (o && RV.OBJECTS[o].k === 'anvil') return true; } return false; };
+// aprimorar na bigorna: Fragmentos Abissais + moedas; até +4 nunca falha, depois a chance cai (mínimo 30%); falhar só gasta o material
+W.doUpgrade = function (p, where, s) {
+  const inst = where === 'eq' ? (Object.prototype.hasOwnProperty.call(p.eq, s) ? p.eq[s] : null) : p.bp[s];
+  if (!inst || !inst.k || !RV.canRarity(inst.k)) { this.msg(p, 'log', 'Escolha uma arma, escudo ou peça de armadura.'); return; }
+  if (!this.nearAnvil(p)) { this.msg(p, 'log', 'Fique ao lado de uma bigorna para aprimorar.'); return; }
+  const u = RV.upOf(inst); if (u >= RV.UP_MAX) { this.msg(p, 'log', `${RV.itemName(inst)} já está no máximo (+${RV.UP_MAX}).`); return; }
+  const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Eles caem abaixo do andar 40 do Abismo.`); return; }
+  if (p.gold < c.gold) { this.msg(p, 'log', `Faltam moedas: ${c.gold}.`); return; }
+  this.removeItem(p, 'fragmento_abissal', c.frag); p.gold -= c.gold; p.dirty.inv = 1; this.craftXp(p, 'forge', 10 + u * 3);
+  if (Math.random() < c.chance) { inst.r = RV.rarIdx(inst.r) + 10 * (u + 1); this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `Sucesso! Agora é ${RV.itemName(inst)}.`); if (where === 'eq') { this.recalc(p); p.dirty.stats = 1; } (p.stats = p.stats || {}).upgrades = (p.stats.upgrades | 0) + 1; }
+  else { this.fx(p.map, p.x, p.y, 'fire'); this.msg(p, 'log', `O aprimoramento falhou. ${RV.itemName(inst)} continua igual; o material foi gasto.`); }
+  this.sendTo(p, { t: 'upRes' });
+};
 W.doCraft = function (p, k) {
-  const r = RV.RECIPES.find((x) => x.k === k); if (!r) return; const m = this.maps[p.map];
-  let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const o = m.inb(p.x + dx, p.y + dy) && m.o(p.x + dx, p.y + dy); if (o && RV.OBJECTS[o].k === 'anvil') { near = true; break; } }
-  if (!near) { this.msg(p, 'log', 'Fique ao lado de uma bigorna para forjar.'); return; }
+  const r = RV.RECIPES.find((x) => x.k === k); if (!r) return;
+  if (!this.nearAnvil(p)) { this.msg(p, 'log', 'Fique ao lado de uma bigorna para forjar.'); return; }
   if (craft(p, 'forge') < r.lvl) { this.msg(p, 'log', `Precisa de Forja nível ${r.lvl}.`); return; }
   for (const [mk, n] of r.need) if (this.count(p, mk) < n) { this.msg(p, 'log', `Faltam materiais: ${n}× ${RV.ITEMS[mk].name}.`); return; }
   if (p.gold < r.gold) { this.msg(p, 'log', `Faltam moedas: ${r.gold}.`); return; }
@@ -160,6 +175,22 @@ W.doCraft = function (p, k) {
   const rr = RV.canRarity(r.k) ? RV.rollRarity(1 + craft(p, 'forge') / 40) : 0; this.addItem(p, r.k, r.n, true, rr);
   this.msg(p, 'log', `Você forjou ${r.n > 1 ? r.n + '× ' : ''}${RV.itemName({ k: r.k, r: rr })}.`); this.fx(p.map, p.x, p.y, 'fire'); this.craftXp(p, 'forge', 6 + r.lvl);
   (p.stats = p.stats || {}).crafted = (p.stats.crafted | 0) + 1;
+};
+
+// ---------------------------------------------------------------- moderação
+// filtro de palavrões: troca a palavra por asteriscos, mantendo a primeira letra
+const PALAVROES = ['porra', 'caralho', 'merda', 'buceta', 'puta', 'puto', 'putinha', 'fdp', 'pqp', 'vsf', 'vtnc', 'arrombado', 'arrombada', 'cuzao', 'cuzão', 'viado', 'otario', 'otário', 'babaca', 'desgraçado', 'desgraçada', 'vagabunda', 'vagabundo', 'corno', 'retardado', 'retardada', 'foda', 'fodase', 'foda-se', 'fuck', 'fucking', 'shit', 'bitch', 'cunt', 'nigger', 'nigga', 'faggot', 'retard', 'whore', 'slut', 'asshole'];
+const norm = (w) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4|@/g, 'a').replace(/5|\$/g, 's').replace(/(.)\1+/g, '$1');
+const PSET = new Set(PALAVROES.map(norm));
+RV.filtraChat = (text) => text.replace(/[\p{L}\p{N}@$-]+/gu, (w) => (PSET.has(norm(w)) ? w[0] + '*'.repeat(Math.max(2, w.length - 1)) : w));
+RV.MOTIVOS = { ofensa: 'Ofensa ou assédio', trapaca: 'Trapaça ou robô', golpe: 'Golpe em negociação', nome: 'Nome impróprio', spam: 'Spam ou propaganda', outro: 'Outro' };
+W.report = function (p, name, why, txt) {
+  if (!RV.own(RV.MOTIVOS, why)) why = 'outro'; name = name.slice(0, 30).trim(); if (!name || name.toLowerCase() === p.name.toLowerCase()) return;
+  if (p.reportAt > this.now - 60e3) { this.msg(p, 'log', 'Espere um minuto antes de outra denúncia.'); return; } p.reportAt = this.now;
+  const M = metaInit(this); M.reports = M.reports || []; const o = this.findOnline(name);
+  M.reports.push({ id: M.nextId++, at: this.now, by: p.name, name: o ? o.name : name, why, txt: txt.slice(0, 300), map: RV.MAPS[(o || p).map].id, chat: o && o.chatLog ? o.chatLog.slice(-15) : [] });
+  if (M.reports.length > 300) M.reports.splice(0, M.reports.length - 300); touch(this);
+  this.msg(p, 'log', `Denúncia contra ${o ? o.name : name} enviada à administração. Obrigado. Você também pode silenciar o jogador para não ver mais as mensagens dele.`);
 };
 
 // ---------------------------------------------------------------- montarias
@@ -189,7 +220,7 @@ W.marketBuy = function (p, id) {
   if (!this.canAdd(p, o.item.k, o.item.n)) { this.msg(p, 'log', 'Sua mochila está cheia.'); return; }
   M.market.splice(i, 1); p.gold -= o.price; this.addItem(p, o.item.k, o.item.n, true, o.item.r); p.dirty.inv = 1; touch(this);
   const sel = this.findOnline(o.seller); if (sel) { sel.gold += o.price; sel.dirty.inv = 1; (sel.stats = sel.stats || {}).sold = (sel.stats.sold | 0) + 1; this.msg(sel, 'log', `Mercado: ${p.name} comprou ${RV.itemName(o.item)} por ${o.price} moedas.`); }
-  else { M.credits[low(o.seller)] = (M.credits[low(o.seller)] || { gold: 0, sold: 0 }); M.credits[low(o.seller)].gold += o.price; M.credits[low(o.seller)].sold++; }
+  else { M.credits[low(o.seller)] = (M.credits[low(o.seller)] || { gold: 0, sold: 0 }); M.credits[low(o.seller)].gold += o.price; M.credits[low(o.seller)].sold++; if (this.onNotify) this.onNotify('sale', { name: o.seller, buyer: p.name, item: RV.itemName(o.item), price: o.price }); }
   this.msg(p, 'log', `Você comprou ${RV.itemName(o.item)} por ${o.price} moedas.`); this.handleSys(p, { t: 'mkList' });
 };
 W.marketCancel = function (p, id) { const M = metaInit(this); const i = M.market.findIndex((o) => o.id === id && o.seller === p.name); if (i < 0) return; const o = M.market[i]; M.market.splice(i, 1); touch(this); this.addItem(p, o.item.k, o.item.n, true, o.item.r); this.msg(p, 'log', 'Oferta retirada; o item voltou.'); this.handleSys(p, { t: 'mkList' }); };
@@ -232,7 +263,7 @@ const EVENT_MAPS = ['campos_aurora', 'bosque_sussurrante', 'pantano_morvena', 'v
 W.eventTick = function () {
   const M = metaInit(this), now = Date.now(); const every = (RV.CONFIG.eventEveryHours ?? 6) * 3600e3; if (!every) return;
   if (!M.event.next) { M.event.next = now + every; touch(this); }
-  if (!M.event.warned && now >= M.event.next - 10 * 60e3 && !M.event.active) { M.event.warned = 1; this.broadcast({ t: 'msg', ch: 'world', text: 'Um Arauto das Eras vai surgir em 10 minutos. Juntem-se!', sys: 1 }); }
+  if (!M.event.warned && now >= M.event.next - 10 * 60e3 && !M.event.active) { M.event.warned = 1; this.broadcast({ t: 'msg', ch: 'world', text: 'Um Arauto das Eras vai surgir em 10 minutos. Juntem-se!', sys: 1 }); if (this.onNotify) this.onNotify('event', {}); }
   if (now >= M.event.next && !M.event.active) this.startEvent();
   if (M.event.active) { const e = this.ents.get(M.event.active); if (!e || e.dead) { M.event.active = 0; M.event.warned = 0; M.event.next = now + every; touch(this); } }
 };

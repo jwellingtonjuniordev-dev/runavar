@@ -4,6 +4,8 @@
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const { createStore } = require('./store.js');
 const { setupAdmin } = require('./admin.js');
+const { setupConta } = require('./conta.js');
+const { setupPush } = require('./push.js');
 
 const NAME_RE = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/;
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -107,7 +109,7 @@ function start(opts = {}) {
   const coreTag = () => readCached('coreTag', () => crypto.createHash('sha1').update(coreJs()).digest('hex').slice(0, 10));
   const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').replace('<script src="/core.js"></script>', `<script src="/core.js?v=${coreTag()}"></script>`));
   const { artScript } = require(path.join(ROOT, 'client', 'assets-build.js'));
-  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT));
+  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'client/lang-en.js', 'client/i18n.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT));
 
   // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
   let rankCache = { t: 0, list: [] };
@@ -123,7 +125,9 @@ function start(opts = {}) {
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
   const readBody = (req, max = 4096) => new Promise((resolve, reject) => { let n = 0; const chunks = []; req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject); });
-  const status = () => ({ ok: true, name: RV.GAME_NAME, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, storage: store.kind, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
+  // mundos: config "worlds": [{ "name": "Brasa", "url": "https://runavar.com" }, ...] e "worldName" (nome deste mundo)
+  const worlds = () => { const own = RV.CONFIG.worldName || process.env.RUNAVAR_WORLD || 'Principal'; const list = (Array.isArray(RV.CONFIG.worlds) ? RV.CONFIG.worlds : []).filter((w) => w && w.name && /^https?:\/\//.test(w.url || '')).map((w) => ({ name: String(w.name).slice(0, 30), url: String(w.url).replace(/\/$/, '') })); return { atual: own, mundos: list }; };
+  const status = () => ({ ok: true, name: RV.GAME_NAME, world: worlds().atual, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, storage: store.kind, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
 
   // ------------------------------------------------------------ downloads dos instaladores
   // /download/<plataforma>: entrega o arquivo da pasta local de downloads, se existir;
@@ -161,10 +165,13 @@ function start(opts = {}) {
   const dlMissing = (label) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runavar: download</title><body style="background:#14100c;color:#e8dcc0;font:16px system-ui;max-width:560px;margin:60px auto;padding:0 20px;line-height:1.5"><h1 style="color:#e0b850">Instalador ainda não disponível</h1><p>O instalador para <b>${label}</b> desta versão ainda está sendo gerado. Volte daqui a alguns minutos.</p><p>Enquanto isso, você pode jogar direto no navegador, sem instalar nada.</p><p><a style="color:#e0b850" href="/jogar">Jogar no navegador</a> · <a style="color:#e0b850" href="/">Voltar ao site</a></p></body>`;
 
   const admin = setupAdmin({ RV, world, store, log, dataDir: DATA, root: ROOT, send, readBody, ipOf, limited });
+  const push = setupPush({ RV, store, log, world, fetchImpl: opts.pushFetch });
+  const conta = setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf, root: ROOT, sendMail: opts.sendMail });
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x'); const p = url.pathname;
       if (await admin.handle(req, res, url)) return;
+      if (await conta.handle(req, res, url)) return;
       if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, sitePage(), 'text/html; charset=utf-8');
       if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return send(res, 200, gamePage(), 'text/html; charset=utf-8');
       if (req.method === 'GET' && p === '/core.js') return send(res, 200, coreJs(), 'text/javascript; charset=utf-8', { 'cache-control': url.searchParams.get('v') === coreTag() ? 'public, max-age=31536000, immutable' : 'no-cache' });
@@ -182,6 +189,8 @@ function start(opts = {}) {
       if (req.method === 'GET' && p.startsWith('/arte/cenarios/')) { const n = p.slice(15); if (!/^[a-z_]+\.png$/.test(n)) return send(res, 404, 'não encontrado', 'text/plain; charset=utf-8'); const f = path.join(ROOT, 'assets', 'cenarios', n); if (!fs.existsSync(f)) return send(res, 404, 'não encontrado', 'text/plain; charset=utf-8'); return send(res, 200, readCached('cen:' + n, () => fs.readFileSync(f)), 'image/png', { 'cache-control': 'public, max-age=86400' }); }
       if (req.method === 'GET' && (p === '/manifest.webmanifest' || p === '/icon-192.png' || p === '/icon-512.png' || p === '/favicon.ico')) { const f = path.join(ROOT, 'site', p === '/favicon.ico' ? 'icon-192.png' : p.slice(1)); return send(res, 200, readCached('pwa:' + p, () => fs.readFileSync(f)), p.endsWith('.png') || p === '/favicon.ico' ? 'image/png' : 'application/manifest+json; charset=utf-8', { 'cache-control': 'public, max-age=86400' }); }
       if (req.method === 'GET' && p === '/.well-known/assetlinks.json') { const f = path.join(ROOT, 'server', 'assetlinks.json'); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f, 'utf8'), 'application/json') : send(res, 404, '[]', 'application/json'); }
+      if (req.method === 'GET' && p === '/sw.js') return send(res, 200, fs.readFileSync(path.join(ROOT, 'client', 'sw.js'), 'utf8'), 'text/javascript; charset=utf-8', { 'cache-control': 'no-cache', 'service-worker-allowed': '/' });
+      if (req.method === 'GET' && p === '/api/mundos') return send(res, 200, worlds(), undefined, { 'access-control-allow-origin': '*' });
       if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, tickMs: world.lastTickMs || 0 });
       if (req.method === 'GET' && p === '/api/ranking') {
         const by = url.searchParams.get('by') === 'pvp' ? 'pvp' : 'level'; const all = await allChars();
@@ -245,6 +254,8 @@ function start(opts = {}) {
       let m; try { m = JSON.parse(txt); } catch (e) { return; } if (!m || typeof m !== 'object' || Array.isArray(m)) return;
       if (!this.player) { if ((m.t === 'login' || m.t === 'play' || m.t === 'newchar') && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
       if (m.t === 'login') return;
+      if (m.t === 'push') { if (!this.account) return; push.subscribe(this.account.acc, m).then((r) => this.send({ t: 'push', ...r })); return; }
+      if (m.t === 'email') { if (!this.account) return; conta.setEmail(this.account.acc, m.email).then((r) => this.send({ t: 'email', ok: !r.error, msg: r.error || (r.email ? 'E-mail salvo. Se esquecer a senha, use "Esqueci a senha" na tela de entrada.' : 'E-mail removido.'), email: conta.mask(r.email || ''), on: conta.enabled })); return; }
       world.handle(this.player, m);
       if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; if (!this.account) this.close(); }
     }
@@ -296,7 +307,8 @@ function start(opts = {}) {
       if (on) { if (on.send) return this.send({ t: 'loginErr', msg: 'Este personagem já está online.' }); this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); return; }
       if ([...world.players.values()].filter((p) => p.send).length >= MAX_PLAYERS) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' });
       this.player = world.addPlayer(save, (o) => this.send(o)); log('entrou', save.name, 'nível', save.level);
-      if (this.account) this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc) });
+      if (this.account) this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc), email: conta.mask(this.account.email || ''), mailOn: conta.enabled, vapid: push.publicKey() });
+      push.guildOnline(this.player).catch(() => {});
     }
     onClose() { if (this.closed) return; this.closed = true; conns.delete(this); if (this.player) { log('saiu', this.player.name); world.removePlayer(this.player); this.player = null; } }
   }

@@ -574,6 +574,31 @@ function lookSpec(look) {
   return { t: 'hum', o: { skin: '#e8b890', fem: sx === 'f', style, hk: v.head, head: h, body: bd, legs: lg, feet: ft, wpn, orb, crystal: a === 'ritualista', robe: style === 'mage' || style === 'druid' ? bd : null,
     cape: a === 'guardiao' ? SP.shadeHex(bd, 0.62) : a === 'arcanista' ? SP.shadeHex(lg, 0.8) : null, shield: a === 'guardiao' ? SP.shadeHex(bd, 0.85) : null }, size: 32, hum: 1 };
 }
+// marcas próprias das criaturas do Abismo: chifres, espinhos, listras ou manchas, olhos brilhantes e aura do elemento.
+// Tudo sai do nome da criatura (hash), então cada uma tem sempre a mesma combinação.
+const EL_GLOW = { fire: [255, 110, 40], ice: [140, 210, 255], energy: [190, 140, 255], earth: [140, 220, 90], death: [200, 80, 160], holy: [255, 230, 120], phys: null };
+function marcasAbismo(b, key, dir) {
+  const md = RV.MONSTERS[key]; if (!md || !/^ab\d/.test(key)) return; let h = RV.hashStr(key + ':marcas') >>> 0; const bit = (n) => { const v = h % n; h = Math.floor(h / n) ^ (h << 7 >>> 0); return v; };
+  const W = b.w, H = b.h, u = Math.max(1, Math.round(W / 32)); let x0 = W, x1 = -1, y0 = H, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (b.d[y * W + x] >>> 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return; const bw = x1 - x0 + 1, bh = y1 - y0 + 1; const top = (x) => { for (let y = 0; y < H; y++) if (b.d[y * W + x] >>> 24) return y; return -1; };
+  const glow = EL_GLOW[md.el] || null; const bone = [[232, 224, 200], [60, 50, 60], [200, 60, 40], [240, 200, 90]][bit(4)];
+  const put = (x, y, [r, g, bb], a = 255) => b.set(x, y, pack(r, g, bb, a));
+  const humano = md.spr.t === 'hum' || md.spr.t === 'skel'; const pattern = humano ? (bit(4), 0) : bit(4); // 0 nada, 1 listras, 2 manchas, 3 escamas claras
+  if (pattern) for (let y = y0 + Math.round(bh * 0.3); y <= y1 - 2 * u; y++) for (let x = x0; x <= x1; x++) { const c = b.d[y * W + x]; if (!(c >>> 24)) continue; const [r, g, bb] = unpack(c);
+    const on = pattern === 1 ? ((Math.floor((x + y * 0.5) / (2 * u)) % 3) === 0) : pattern === 2 ? ((RV.hashStr(key + (x / (3 * u) | 0) + ':' + (y / (3 * u) | 0)) % 5) === 0) : (((x + y) / u | 0) % 4 === 0);
+    if (on) b.d[y * W + x] = pattern === 3 ? pack(Math.min(255, r * 1.25), Math.min(255, g * 1.25), Math.min(255, bb * 1.25), 255) : pack(r * 0.62, g * 0.62, bb * 0.62, 255); }
+  const crown = bit(4); // 0 nada, 1 chifres, 2 espinhos nas costas, 3 crista
+  if (crown === 1 && dir !== 0) { const hx = [x0 + Math.round(bw * 0.3), x0 + Math.round(bw * 0.7)]; for (const cx of hx) { const ty = top(cx); if (ty < 0) continue; for (let i = 0; i < 5 * u; i++) for (let w = 0; w < Math.max(1, (5 * u - i) >> 1); w++) put(cx + (cx < x0 + bw / 2 ? -i / 2 : i / 2) + w, ty - i, bone); } }
+  if (crown === 2) for (let x = x0 + 2 * u; x <= x1 - 2 * u; x += 3 * u) { const ty = top(x); if (ty < 0 || ty > y0 + bh * 0.6) continue; for (let i = 0; i < 3 * u; i++) put(x, ty - i - 1, bone); }
+  if (crown === 3) { const cx = x0 + (bw >> 1); for (let dx = -3 * u; dx <= 3 * u; dx++) { const ty = top(cx + dx); if (ty < 0) continue; const hgt = Math.round((3 * u - Math.abs(dx)) * 0.8) + u; for (let i = 0; i < hgt; i++) put(cx + dx, ty - 1 - i, glow ? glow : bone); } }
+  if (glow && dir !== 0 && bit(3) > 0) { const ey = y0 + Math.round(bh * (md.spr.t === 'hum' || md.spr.t === 'skel' ? 0.18 : 0.35)); const ex = dir === 1 ? [x0 + Math.round(bw * 0.78)] : dir === 3 ? [x0 + Math.round(bw * 0.22)] : [x0 + Math.round(bw * 0.38), x0 + Math.round(bw * 0.62)];
+    for (const x of ex) if (b.d[ey * W + x] >>> 24) for (let dy = 0; dy < u; dy++) for (let dx = 0; dx < u; dx++) put(x + dx, ey + dy, [Math.min(255, glow[0] + 60), Math.min(255, glow[1] + 60), Math.min(255, glow[2] + 60)]); }
+  b._aura = glow && (md.boss || bit(3) === 0) ? glow : null;
+}
+function auraDe(b) { const g = b._aura; if (!g) return; const W = b.w, H = b.h, out = new Uint32Array(b.d); const r = Math.max(1, Math.round(W / 32));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (b.d[y * W + x] >>> 24) continue; let near = 0; for (let dy = -r; dy <= r && !near; dy++) for (let dx = -r; dx <= r; dx++) if ((b.get(x + dx, y + dy) >>> 24) > 200) { near = 1; break; } if (near) out[y * W + x] = pack(g[0], g[1], g[2], 110); }
+  b.d = out; }
 SP.creature = (look, dir, frame, q = SP.Q) => {
   const key = look + '|' + dir + '|' + frame + '|' + q; if (creatureCache[key]) return creatureCache[key];
   const spec = lookSpec(look); const ac = artCreature(look, dir, frame, spec.ghost); if (ac) return (creatureCache[key] = ac);
@@ -586,7 +611,8 @@ SP.creature = (look, dir, frame, q = SP.Q) => {
   else fn(b, o, dir, frame);
   // criaturas pequenas (goblins): encolhe 80% mantendo os pés no chão e o corpo centralizado
   if (spec.o.small) { const W = b.w, H = b.h; const nb = new Buf(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = Math.floor((x - W * 0.1) / 0.8), sy = Math.floor((y - H * 0.2) / 0.8); nb.d[y * W + x] = b.get(sx, sy); } b.d = nb.d; }
-  b.grain(0.08, 0.08); b.outline(spec.t === 'hum' || spec.t === 'skel' ? 0.12 : 0.28); if (spec.ghost) b.alpha(0.78);
+  const mk = look.startsWith('m:') ? look.slice(2) : ''; if (mk) marcasAbismo(b, mk, dir);
+  b.grain(0.08, 0.08); b.outline(spec.t === 'hum' || spec.t === 'skel' ? 0.12 : 0.28); if (mk) auraDe(b); if (spec.ghost) b.alpha(0.78);
   const cv = b.canvas(); cv._q = q; return (creatureCache[key] = cv);
 };
 SP.creatureSize = (look) => { const sh = artSheet(look); if (sh) return sh.q; const sp = lookSpec(look); return (sp.t === 'hum' || sp.t === 'skel') && sp.size === 32 ? TALL_H : sp.size; };

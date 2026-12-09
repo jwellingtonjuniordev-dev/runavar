@@ -3,6 +3,7 @@
 # Antes da primeira vez, siga docs/ANDROID.md (criar a chave de assinatura e os segredos do repositório).
 # Rode em Actions → Android → Run workflow.
 name: Android
+# Também roda sozinho junto com os Instaladores (release.yml) e anexa o .apk e o .aab na Release.
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +11,10 @@ on:
         description: 'Domínio do jogo (ex.: runavar.com)'
         required: true
         default: 'runavar.com'
+  workflow_call:
+    inputs:
+      dominio: { type: string, required: false, default: 'runavar.com' }
+      tag: { type: string, required: false, default: '' }
 permissions:
   contents: write
 jobs:
@@ -43,7 +48,7 @@ jobs:
           BUBBLEWRAP_KEY_PASSWORD: '${{ secrets.ANDROID_KEY_PASSWORD }}'
         run: |
           D='${{ inputs.dominio }}'
-          node -e "const f='twa-manifest.json',m=require('./'+f);m.host='$D';m.webManifestUrl='https://$D/manifest.webmanifest';m.fullScopeUrl='https://$D/';m.iconUrl='https://$D/icon-512.png';m.maskableIconUrl=m.iconUrl;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
+          node -e "const f='twa-manifest.json',m=require('./'+f);const V=(require('fs').readFileSync('../shared/data.js','utf8').match(/RV.VERSION = '([\\d.]+)'/)||[0,m.appVersionName])[1];const [a,b,c]=V.split('.').map(Number);m.appVersionName=V;m.appVersion=V;m.appVersionCode=a*10000+b*100+(c||0);m.host='$D';m.webManifestUrl='https://$D/manifest.webmanifest';m.fullScopeUrl='https://$D/';m.iconUrl='https://$D/icon-512.png';m.maskableIconUrl=m.iconUrl;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
           npm i -g @bubblewrap/cli@1
           yes | bubblewrap update --skipVersionUpgrade || true
           yes "" | bubblewrap build --skipPwaValidation
@@ -54,3 +59,11 @@ jobs:
           path: |
             android/app-release-signed.apk
             android/app-release-bundle.aab
+      - name: Anexar na Release
+        if: inputs.tag != ''
+        working-directory: android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app-release-signed.apk Runavar-android.apk && cp app-release-bundle.aab Runavar-android.aab
+          gh release upload "${{ inputs.tag }}" Runavar-android.apk Runavar-android.aab --clobber --repo "$GITHUB_REPOSITORY"

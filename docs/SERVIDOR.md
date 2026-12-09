@@ -86,6 +86,51 @@ Mudanças na configuração valem após reiniciar o servidor.
 - Chefe de evento: `eventEveryHours` (padrão 6; 0 desliga).
 - Mercado, guildas, guerras e eventos ficam num registro próprio do mundo, salvo a cada 20 segundos quando muda.
 
+## Recuperação de senha por e-mail
+
+Desligada até você configurar um serviço de envio. O mais simples é a **Brevo** (grátis, 300 e-mails por dia, sem precisar de domínio próprio):
+
+1. Crie uma conta em brevo.com, confirme o e-mail remetente (Senders) e gere uma chave em **SMTP & API → API Keys**.
+2. No servidor, acrescente em `/etc/runavar/env` e reinicie (`sudo systemctl restart runavar`):
+
+```
+RUNAVAR_EMAIL_PROVIDER=brevo
+RUNAVAR_EMAIL_KEY=sua-chave
+RUNAVAR_EMAIL_FROM=o-remetente-confirmado@exemplo.com
+RUNAVAR_PUBLIC_URL=https://runavar.com
+```
+
+Também funciona com a **Resend** (`RUNAVAR_EMAIL_PROVIDER=resend`), que exige um domínio próprio verificado. Os jogadores cadastram o e-mail em **Opções**; a página `/recuperar` manda um link que vale 1 hora e só funciona uma vez.
+
+## Notificações (Web Push)
+
+Funcionam sozinhas, sem conta em nenhum serviço: as chaves são criadas na primeira vez e guardadas junto com os dados do mundo. Exigem o jogo em HTTPS. Opcional: `RUNAVAR_PUSH_CONTACT=mailto:voce@exemplo.com` em `/etc/runavar/env`, o contato que os serviços de notificação veem.
+
+## Moderação
+
+- Filtro de palavrões no chat, ligado por padrão (`"chatFilter": false` no `config.json` desliga).
+- Os jogadores denunciam pelo menu do jogador. As denúncias aparecem no painel `/admin` com as últimas mensagens do denunciado; dali dá para silenciar por 1 hora ou 1 dia, ou arquivar.
+- Silenciar também pelo painel, por minutos (0 tira o silêncio), com o jogador online ou não.
+
+## Vários mundos
+
+Rode um servidor por mundo (veja [ESCALA.md](ESCALA.md)) e, no `config.json` de **cada** um, coloque a lista completa e o nome do próprio mundo:
+
+```json
+"worldName": "Brasa",
+"worlds": [ { "name": "Brasa", "url": "https://runavar.com" }, { "name": "Geada", "url": "https://geada.runavar.com" } ]
+```
+
+O site mostra os mundos com quantos jogam em cada um, e a tela de entrada do jogo ganha a escolha de mundo. Cada mundo tem suas próprias contas.
+
+## Atualização automática
+
+Na pasta clonada do runavar no servidor: `sudo bash deploy/auto-atualizar.sh ligar`. A cada 5 minutos o servidor confere a branch `main` do GitHub e, se mudou, baixa e roda `deploy/atualizar.sh`. Funciona mesmo com o servidor atrás de roteador. Para ver o que aconteceu: `sudo bash deploy/auto-atualizar.sh estado`; para desligar: `... desligar`.
+
+## Vigia (alertas)
+
+O workflow **Vigia do servidor** (`.github/workflows/vigia.yml`) consulta `/health` a cada 10 minutos. Se o jogo não responder ou ficar lento, abre uma issue com a etiqueta `alerta` (o GitHub avisa por e-mail) e fecha quando volta. O domínio vem da variável de repositório `RUNAVAR_DOMINIO` (padrão `runavar.com`). Para receber também no Telegram, crie os segredos `TELEGRAM_TOKEN` (do @BotFather) e `TELEGRAM_CHAT`.
+
 ## Segurança implementada
 
 - O servidor é **autoritativo**: valida velocidade de movimento, alcance de ataque e de uso, posse de itens, vocação e nível, conversa com NPC antes de comprar, quantidades.

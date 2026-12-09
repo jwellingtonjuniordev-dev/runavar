@@ -59,13 +59,22 @@ Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
 A mochila tem 40 espaços. Quando enche, o jogo pergunta se quer mandar o item para o baú (150 espaços). Na janela da Mochila dá para marcar *Mandar sempre para o baú*.
 
 ## 11. Depois do começo
-- **Abismo das Eras** (portal na Vila de Brasa, nível 10+): 40 andares, cada um mais forte. Não existe nível máximo.
+- **Abismo das Eras** (portal na Vila de Brasa, nível 10+): andares sem fim, cada um mais forte. Não existe nível máximo. Abaixo do andar 40 caem Fragmentos Abissais, que aprimoram equipamentos na bigorna (Forja → Aprimorar, até +20).
 - **Bestiário**: cada criatura derrotada fica registrada com suas características (veneno, invisibilidade, explosão ao morrer…).
 - **Forja**: picareta nas rochas, vara de pesca na água, bigorna na cidade para criar equipamentos.
 - **Mercado**: venda e compre itens de outros jogadores dentro das cidades.
 - **Guilda**: funde (10.000 moedas) ou peça convite; guildas podem declarar guerra.
 - **Conquistas**: dão títulos e montarias.
 - **Noite**: o mundo escurece a cada 40 minutos e a experiência sobe 15%.
+
+## 12. Chat sem chateação
+- **Silenciar**: botão direito no jogador (no celular, na caixa do jogador por perto) → Silenciar. Só você deixa de ver as mensagens dele.
+- **Denunciar**: no mesmo menu. A administração recebe a denúncia com as últimas mensagens da pessoa.
+- **Esqueceu a senha?** Cadastre seu e-mail em **Opções** enquanto joga. Depois, na tela de entrada, use **Esqueci a senha**.
+
+## 13. Idioma e notificações
+- **English**: na tela de entrada (ou em Opções), escolha *Idioma · Language*.
+- **Notificações**: em Opções → *Ligar notificações*. Você recebe avisos mesmo com o jogo fechado: chefe de evento chegando, alguém da guilda entrou, venda no Mercado.
 
 ## Celular
 Abra https://runavar.com/jogar no navegador do celular. Use o direcional para andar, **Atacar** para o monstro mais próximo, **Auto** para a caça automática e **Menu** para inventário e missões. Para instalar: menu do navegador → *Adicionar à tela inicial*.

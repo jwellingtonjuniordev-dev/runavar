@@ -110,20 +110,32 @@ RV.ITEMS.pocao_vida_suprema = { name: 'Poção de Vida Suprema', stack: 1, use: 
 RV.ITEMS.pocao_mana_suprema = { name: 'Poção de Mana Suprema', stack: 1, use: 'mana', val: [260, 420], lvl: 80, buy: 380, spr: { k: 'potion', c: '#2a6aff' } };
 RV.ITEMS.flecha_runica = { name: 'Flecha Rúnica', slot: 'ammo', stack: 1, atk: 40, lvl: 80, buy: 9, voc: ['batedor'], spr: { k: 'arrow', c: '#3a5a8a', c2: '#80e0ff' } };
 
+RV.ITEMS.fragmento_abissal = { name: 'Fragmento Abissal', stack: 1, sell: 400, desc: 'Cai abaixo do andar 40 do Abismo. Na bigorna, aprimora equipamentos (+1 a +20).', spr: { k: 'gem', c: '#60ffc0' } };
+
 // ---------------------------------------------------------------- criaturas do Abismo
 // substantivos femininos (para concordar os adjetivos)
 const FEM = new Set(['Ratazana', 'Toupeira', 'Serpe', 'Víbora', 'Naja', 'Hiena', 'Aranha', 'Tarântula', 'Tecelã', 'Harpia', 'Mariposa', 'Fada', 'Geleia', 'Gosma', 'Ameba', 'Lagosta', 'Sombra', 'Aparição', 'Gárgula', 'Garra-Venenosa', 'Sentinela', 'Serpe Alada']);
 const conc = (q, base) => { const [m, f] = q.split('/'); return FEM.has(base) && f ? f : m; };
 const BAD = { furtivo: ['aura'], covarde: ['blindado', 'investida', 'aura'], arqueiro: ['investida', 'aura'], mago: ['investida'] };
 const usados = new Set(Object.values(RV.MONSTERS).map((m) => m.name));
-const nomeUnico = (base, el, tier) => { const qs = EL[el].q.map((q) => conc(q, base)); for (let i = 0; i < qs.length; i++) { const q = qs[(i + tier) % qs.length]; const n = `${base} ${q}`; if (!usados.has(n)) { usados.add(n); return n; } }
-  for (const r of ['Abissal', 'Colossal', 'das Profundezas', 'Primordial', 'Ancestral', 'Imortal', 'Sem Nome', 'do Fim']) { const n = `${base} ${pick(qs)} ${r}`; if (!usados.has(n)) { usados.add(n); return n; } } const n = `${base} #${usados.size}`; usados.add(n); return n; };
+// nomes em inglês (versão em inglês do jogo): mesmas escolhas, sem mexer na sequência aleatória
+const BASE_EN = { Ratazana: 'Giant Rat', Toupeira: 'Mole', Roedor: 'Gnawer', 'Rato-Rei': 'Rat King', Serpe: 'Serpent', Víbora: 'Viper', Naja: 'Cobra', Basilisco: 'Basilisk', Lobo: 'Wolf', Javali: 'Boar', Felino: 'Feline', Hiena: 'Hyena', Lagarto: 'Lizard',
+  Saqueador: 'Raider', Mercenário: 'Mercenary', Renegado: 'Renegade', Gladiador: 'Gladiator', Pirata: 'Pirate', Cultista: 'Cultist', Feiticeiro: 'Sorcerer', Profeta: 'Prophet', Oráculo: 'Oracle', Bruxo: 'Warlock', Bruto: 'Brute', Xamã: 'Shaman', 'Caçador Tribal': 'Tribal Hunter', 'Chefe de Clã': 'Clan Chief', Berserker: 'Berserker',
+  Esqueleto: 'Skeleton', Ossudo: 'Bonehulk', 'Cavaleiro Ósseo': 'Bone Knight', Lich: 'Lich', Carniçal: 'Ghoul', Espectro: 'Specter', Aparição: 'Apparition', Lamento: 'Wailer', Sombra: 'Shade', Fantasma: 'Ghost', Aranha: 'Spider', Tarântula: 'Tarantula', Besouro: 'Beetle', Escaravelho: 'Scarab', Tecelã: 'Weaver',
+  Escorpião: 'Scorpion', Lacrau: 'Stinger', Ferrão: 'Barb', 'Garra-Venenosa': 'Venomclaw', Morcego: 'Bat', Harpia: 'Harpy', Mariposa: 'Moth', Corvo: 'Raven', Fada: 'Fairy', Golem: 'Golem', Colosso: 'Colossus', Elemental: 'Elemental', Sentinela: 'Sentinel', Gárgula: 'Gargoyle',
+  Lodo: 'Slime', Geleia: 'Jelly', Gosma: 'Ooze', Sapo: 'Toad', Ameba: 'Amoeba', Caranguejo: 'Crab', 'Siri-Couraça': 'Shellcrab', Lagosta: 'Lobster', 'Tatu-Pedra': 'Stone Armadillo', Ent: 'Ent', Raizeiro: 'Rootling', Espinheiro: 'Thornbush', 'Carvalho Vivo': 'Living Oak', Fungo: 'Fungus', Draco: 'Drake', Wyvern: 'Wyvern', Dragão: 'Dragon', 'Serpe Alada': 'Winged Serpent' };
+const Q_EN = { fire: ['Igneous', 'Crimson', 'Ember', 'Flaming', 'Smoldering'], ice: ['Frigid', 'Glacial', 'Pale', 'Frost', 'Crystalline'], energy: ['Thundering', 'Electric', 'Storm', 'Runic', 'Sparking'], earth: ['Venomous', 'Moss', 'Stone', 'Wild', 'Marsh'], death: ['Gloomy', 'Putrid', 'Necrotic', 'Void', 'Cursed'], holy: ['Radiant', 'Golden', 'Sacred', 'Celestial', 'White'], phys: ['Fierce', 'Savage', 'Wandering', 'Ravenous', 'Cruel', 'Bloodthirsty'] };
+const SUF = ['Abissal', 'Colossal', 'das Profundezas', 'Primordial', 'Ancestral', 'Imortal', 'Sem Nome', 'do Fim'], SUF_EN = ['Abyssal', 'Colossal', 'of the Depths', 'Primordial', 'Ancestral', 'Immortal', 'Nameless', 'of the End'];
+const TIT = ['Primordial', 'Colossal', 'Abissal', 'Ancestral', 'Imortal', 'Infernal', 'Espectral', 'Imperial'], TIT_EN = ['Primordial', 'Colossal', 'Abyssal', 'Ancestral', 'Immortal', 'Infernal', 'Spectral', 'Imperial'];
+let nomeEn = '';
+const nomeUnico = (base, el, tier) => { const qs = EL[el].q.map((q) => conc(q, base)), be = BASE_EN[base] || base; for (let i = 0; i < qs.length; i++) { const j = (i + tier) % qs.length; const n = `${base} ${qs[j]}`; if (!usados.has(n)) { usados.add(n); nomeEn = `${Q_EN[el][j]} ${be}`; return n; } }
+  for (let r = 0; r < SUF.length; r++) { const j = Math.floor(rnd() * qs.length); const n = `${base} ${qs[j]} ${SUF[r]}`; if (!usados.has(n)) { usados.add(n); nomeEn = `${Q_EN[el][j]} ${be} ${SUF_EN[r]}`; return n; } } const n = `${base} #${usados.size}`; usados.add(n); nomeEn = `${be} #${usados.size}`; return n; };
 const potion = (L) => (L >= 80 ? 'pocao_vida_suprema' : L >= 40 ? 'pocao_vida_forte' : 'pocao_vida');
 RV.BESTIARIO = []; // chaves geradas, em ordem de nível
 function criar(k, i, L, tema, boss) {
   const fams = FAM.filter((f) => !f.min || k >= f.min); const fam = fams[(k * 7 + i * 3 + Math.floor(rnd() * fams.length)) % fams.length];
   const el = i % 3 === 0 ? 'phys' : pick(tema.el); const pal = EL[el].cor.slice(); if (rnd() < 0.5) pal.reverse();
-  const base = pick(fam.nomes); let nm; if (boss) { do { nm = `${base} ${pick(['Primordial', 'Colossal', 'Abissal', 'Ancestral', 'Imortal', 'Infernal', 'Espectral', 'Imperial'])} ${conc(pick(EL[el].q), base)}`; } while (usados.has(nm)); usados.add(nm); } else nm = nomeUnico(base, el, k);
+  const base = pick(fam.nomes); let nm; if (boss) { do { const t = Math.floor(rnd() * TIT.length), q = Math.floor(rnd() * EL[el].q.length); nm = `${base} ${TIT[t]} ${conc(EL[el].q[q], base)}`; nomeEn = `${TIT_EN[t]} ${Q_EN[el][q]} ${BASE_EN[base] || base}`; } while (usados.has(nm)); usados.add(nm); } else nm = nomeUnico(base, el, k);
   const hp = Math.round(5 * Math.pow(L, 1.15) * (boss ? 10 : 0.8 + rnd() * 0.4)); const atk = Math.round((0.45 * L + 10) * (boss ? 1.5 : 0.85 + rnd() * 0.3));
   const m = { name: nm, hp, xp: Math.round(hp * (boss ? 1.5 : 1)), atk, arm: Math.round(2 + L * 0.12), speed: 170 + Math.round(rnd() * 40), look: 7, spells: [], lvl: L, fam: fam.id, el, traits: [], tier: k,
     spr: fam.spr(pal, el), loot: [['$', 1, Math.round(L * (boss ? 25 : 2.2))], [potion(L), boss ? 1 : 0.12, boss ? 5 : 1], [L >= 80 ? 'pocao_mana_suprema' : 'pocao_mana_forte', boss ? 1 : 0.08, boss ? 4 : 1]] };
@@ -137,23 +149,35 @@ function criar(k, i, L, tema, boss) {
   if (boss) m.spells.push({ k: 'wave', ch: 0.14, d: [Math.round(L * 0.8), Math.round(L * 1.4)], el: el === 'phys' ? 'fire' : el, cast: 'Prostre-se!' }, { k: 'summon', ch: 0.05 });
   if (m.summonSelf) m.spells.push({ k: 'summon', ch: 0.06 });
   const t = tierFor(L); if (t) { const its = RV.TIER_ITEMS.filter((x) => RV.ITEMS[x].tier === t); its.forEach((x) => m.loot.push([x, boss ? 0.12 : 0.004, 1])); if (boss && t < TIERS.length) RV.TIER_ITEMS.filter((x) => RV.ITEMS[x].tier === t + 1).forEach((x) => m.loot.push([x, 0.03, 1])); }
+  m.name_en = nomeEn; const tEn = (x) => TRAIT_EN[x] || [x, ''];
+  m.desc_en = `${FAM_EN[fam.id]} · level ${L} · ${m.traits.map((x) => `${tEn(x)[0]} (${tEn(x)[1]})`).join('; ')}${m.res ? ` · resists ${EL_EN[el]}${EL[el].fraco ? `, weak against ${EL_EN[EL[el].fraco]}` : ''}` : ''}.`;
   m.desc = `${RV.FAMILIAS[fam.id]} · nível ${L} · ${m.traits.map((x) => `${RV.TRAITS[x].nome} (${RV.TRAITS[x].desc})`).join('; ')}${m.res ? ` · resiste a ${RV.EL_NOME[el]}${EL[el].fraco ? `, fraco contra ${RV.EL_NOME[EL[el].fraco]}` : ''}` : ''}.`;
   const key = `ab${k}_${boss ? 'chefe' : i}`; RV.MONSTERS[key] = Object.assign({ speed: 180, arm: 2, look: 7, loot: [] }, m); RV.BESTIARIO.push(key); return key;
 }
 RV.FAMILIAS = { roedor: 'Roedor', serpe: 'Serpente', fera: 'Fera', saqueador: 'Humano', culto: 'Conjurador', tribal: 'Tribal', osso: 'Morto-vivo', espectro: 'Espectro', aracnideo: 'Aracnídeo', escorpiao: 'Escorpião', alado: 'Alado', golem: 'Constructo', lodo: 'Lodo', crustaceo: 'Couraçado', planta: 'Planta', draco: 'Dracônico' };
+const FAM_EN = { roedor: 'Rodent', serpe: 'Serpent', fera: 'Beast', saqueador: 'Human', culto: 'Caster', tribal: 'Tribal', osso: 'Undead', espectro: 'Specter', aracnideo: 'Arachnid', escorpiao: 'Scorpion', alado: 'Winged', golem: 'Construct', lodo: 'Slime', crustaceo: 'Armored', planta: 'Plant', draco: 'Draconic' };
+const EL_EN = { fire: 'fire', ice: 'ice', energy: 'energy', earth: 'earth', death: 'death', holy: 'holy', phys: 'physical' };
+const TRAIT_EN = { veneno: ['Venomous', 'poisons with its attacks'], vampiro: ['Vampire', 'recovers health from the damage it deals'], regenera: ['Regenerator', 'regenerates health all the time'], explode: ['Explosive', 'explodes when it dies: move away from the red tiles'], divide: ['Divisible', 'splits into two smaller copies when it dies'],
+  enfurece: ['Furious', 'gets stronger and faster when low on health'], blindado: ['Armored', 'very high armor, but slow'], veloz: ['Swift', 'runs fast, but has less health'], invoca: ['Summoner', 'calls helpers to the fight'], teleporta: ['Leaper', 'vanishes and reappears next to its target'], curandeiro: ['Healer', 'heals nearby creatures: take it down first'],
+  lentidao: ['Sticky', 'its hits slow the hero down'], atordoa: ['Stunning', 'sometimes stuns with its hit'], reflete: ['Mirrored', 'reflects part of the physical damage taken'], covarde: ['Coward', 'keeps its distance and flees when hurt'], arqueiro: ['Shooter', 'attacks from afar and keeps its distance'], mago: ['Conjurer', 'prepares magic blasts from a distance'],
+  investida: ['Charger', 'marks a line on the ground and charges along it'], aura: ['Aura', 'burns whoever stays right next to it'], rouba_mana: ['Leech', 'drains the mana of whoever it hits'], furtivo: ['Stealthy', 'invisible until 3 tiles away'], bando: ['Pack', 'appears in bigger groups'] };
+RV.TRAIT_EN = TRAIT_EN;
 RV.EL_NOME = { fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', death: 'morte', holy: 'sagrado', phys: 'físico' };
 
-const mapas = [];
-for (let k = 1; k <= ANDARES; k++) {
-  const tema = TEMAS[Math.floor((k - 1) / 5) % TEMAS.length]; const L = nivelDoAndar(k); const mons = [];
+function defAndar(k) {
+  const tema = TEMAS[Math.floor((k - 1) / 5) % TEMAS.length]; const L = nivelDoAndar(k); const mons = []; const fundo = k > ANDARES;
   for (let i = 0; i < TIPOS_POR_ANDAR; i++) { const key = criar(k, i, L + Math.round((i - 5) * 0.8), tema, false); const md = RV.MONSTERS[key]; mons.push([key, Math.max(1, Math.round((md.pack ? 3 : 2) * (i < 3 ? 1.3 : 1)))]); }
   if (k % 5 === 0) mons.push([criar(k, 0, L + 6, tema, true), 1]);
   // invocações chamam a criatura mais fraca do andar
   for (const [key] of mons) for (const sp of RV.MONSTERS[key].spells) if (sp.k === 'summon' && !sp.m) sp.m = mons[0][0] === key ? mons[1][0] : mons[0][0];
-  mapas.push({ id: `abismo_${k}`, name: `Abismo das Eras, Andar ${k}: ${tema.nome}`, kind: tema.kind, abyss: k, z: -(k + 2), w: 48, h: 48, base: tema.base, wall: tema.wall, light: tema.light, deco: tema.deco, density: 0.05, mons, pvp: 'normal',
-    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}` });
+  // abaixo do andar 40: fragmentos abissais (aprimoram equipamentos na bigorna)
+  if (fundo) for (const [key] of mons) { const md = RV.MONSTERS[key]; md.loot.push(['fragmento_abissal', md.boss ? 1 : 0.06 + Math.min(0.06, (k - ANDARES) * 0.002), md.boss ? 3 + Math.floor((k - ANDARES) / 10) : 1]); }
   RV.MAP_LEVEL[`abismo_${k}`] = Math.max(1, L - 10);
+  return { id: `abismo_${k}`, name: `Abismo das Eras, Andar ${k}: ${tema.nome}`, kind: tema.kind, abyss: k, z: -(k + 2), w: 48, h: 48, base: tema.base, wall: tema.wall, light: tema.light, deco: tema.deco, density: 0.05, mons, pvp: 'normal',
+    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}${fundo ? ' Aqui caem Fragmentos Abissais.' : ''}` };
 }
+const mapas = [];
+for (let k = 1; k <= ANDARES; k++) mapas.push(defAndar(k));
 // junta os mapas e as ligações (no fim das listas, para não mexer nos mapas que já existem)
 mapas.forEach((d) => RV.MAPS.push(Object.assign({ pvp: 'normal', mons: [], npcs: [] }, d)));
 RV.MAPS.forEach((m, i) => (RV.MAP_INDEX[m.id] = i));
@@ -166,4 +190,22 @@ for (const md of Object.values(RV.MONSTERS)) { if (md.desc) continue; const t = 
   if (md.passive) t.push('pacífico'); if (md.arm >= 20) t.push('armadura alta');
   md.desc = `${RV.FAMILIAS[FAM_T[md.spr.t]] || 'Criatura'}${md.boss ? ' · chefe' : ''} · vida ${md.hp}${t.length ? ' · ' + t.join('; ') : ''}.`; }
 for (let k = 1; k < ANDARES; k++) RV.LINKS.push([`abismo_${k}`, 'down', `abismo_${k + 1}`, 'up']);
+
+// ---------------------------------------------------------------- Abismo sem fim
+// Depois do andar 40 os andares são criados sob demanda, sempre em ordem e com a mesma semente por andar,
+// então servidor e cliente chegam aos mesmos mapas e criaturas. O andar k só é gerado depois que o andar
+// k+1 existe (para ter a escada de descida). Os índices dos mapas novos são BASE + (k - 41).
+RV.ABISMO.max = ANDARES; RV.ABISMO.infinito = true;
+RV.abismoAte = function (k) {
+  k = Math.min(k | 0, 100000);
+  while (RV.ABISMO.max < k + 1) {
+    const n = RV.ABISMO.max + 1; seed = (0x9e3779b9 ^ Math.imul(n, 0x85ebca6b)) >>> 0 || 1;
+    const d = Object.assign({ pvp: 'normal', mons: [], npcs: [] }, defAndar(n)); RV.MAPS.push(d); RV.MAP_INDEX[d.id] = RV.MAPS.length - 1;
+    RV.LINKS.push([`abismo_${n - 1}`, 'down', d.id, 'up']); RV.ABISMO.max = n;
+    if (RV.ABISMO.base == null) RV.ABISMO.base = RV.MAPS.length - 1;
+  }
+};
+// índice de mapa → garante que o andar exista (cliente recebendo um índice que ainda não conhece)
+RV.garanteMapa = function (idx) { if (RV.MAPS[idx] || RV.ABISMO.base == null || idx < RV.ABISMO.base) return !!RV.MAPS[idx]; RV.abismoAte(ANDARES + 1 + (idx - RV.ABISMO.base)); return !!RV.MAPS[idx]; };
+RV.abismoAte(ANDARES);
 })();
