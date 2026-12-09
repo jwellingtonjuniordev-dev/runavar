@@ -285,6 +285,7 @@ function genHut(m, r, tag) {
 
 // -------------------------------------------------------------- gerador principal
 RV.generateMap = function (idx) {
+  if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx] && RV.MAPS[idx].abyss && RV.abismoAte) RV.abismoAte(RV.MAPS[idx].abyss);
   const def = RV.MAPS[idx], m = new GameMap(def, idx), r = rng(hashStr(def.id + ':runavar'));
   const links = [];
   RV.LINKS.forEach(([a, as, b, bs]) => { if (a === def.id) links.push({ side: as, to: b, toSide: bs }); if (b === def.id) links.push({ side: bs, to: a, toSide: as }); });

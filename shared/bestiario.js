@@ -110,6 +110,8 @@ RV.ITEMS.pocao_vida_suprema = { name: 'Poção de Vida Suprema', stack: 1, use: 
 RV.ITEMS.pocao_mana_suprema = { name: 'Poção de Mana Suprema', stack: 1, use: 'mana', val: [260, 420], lvl: 80, buy: 380, spr: { k: 'potion', c: '#2a6aff' } };
 RV.ITEMS.flecha_runica = { name: 'Flecha Rúnica', slot: 'ammo', stack: 1, atk: 40, lvl: 80, buy: 9, voc: ['batedor'], spr: { k: 'arrow', c: '#3a5a8a', c2: '#80e0ff' } };
 
+RV.ITEMS.fragmento_abissal = { name: 'Fragmento Abissal', stack: 1, sell: 400, desc: 'Cai abaixo do andar 40 do Abismo. Na bigorna, aprimora equipamentos (+1 a +20).', spr: { k: 'gem', c: '#60ffc0' } };
+
 // ---------------------------------------------------------------- criaturas do Abismo
 // substantivos femininos (para concordar os adjetivos)
 const FEM = new Set(['Ratazana', 'Toupeira', 'Serpe', 'Víbora', 'Naja', 'Hiena', 'Aranha', 'Tarântula', 'Tecelã', 'Harpia', 'Mariposa', 'Fada', 'Geleia', 'Gosma', 'Ameba', 'Lagosta', 'Sombra', 'Aparição', 'Gárgula', 'Garra-Venenosa', 'Sentinela', 'Serpe Alada']);
@@ -143,17 +145,20 @@ function criar(k, i, L, tema, boss) {
 RV.FAMILIAS = { roedor: 'Roedor', serpe: 'Serpente', fera: 'Fera', saqueador: 'Humano', culto: 'Conjurador', tribal: 'Tribal', osso: 'Morto-vivo', espectro: 'Espectro', aracnideo: 'Aracnídeo', escorpiao: 'Escorpião', alado: 'Alado', golem: 'Constructo', lodo: 'Lodo', crustaceo: 'Couraçado', planta: 'Planta', draco: 'Dracônico' };
 RV.EL_NOME = { fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', death: 'morte', holy: 'sagrado', phys: 'físico' };
 
-const mapas = [];
-for (let k = 1; k <= ANDARES; k++) {
-  const tema = TEMAS[Math.floor((k - 1) / 5) % TEMAS.length]; const L = nivelDoAndar(k); const mons = [];
+function defAndar(k) {
+  const tema = TEMAS[Math.floor((k - 1) / 5) % TEMAS.length]; const L = nivelDoAndar(k); const mons = []; const fundo = k > ANDARES;
   for (let i = 0; i < TIPOS_POR_ANDAR; i++) { const key = criar(k, i, L + Math.round((i - 5) * 0.8), tema, false); const md = RV.MONSTERS[key]; mons.push([key, Math.max(1, Math.round((md.pack ? 3 : 2) * (i < 3 ? 1.3 : 1)))]); }
   if (k % 5 === 0) mons.push([criar(k, 0, L + 6, tema, true), 1]);
   // invocações chamam a criatura mais fraca do andar
   for (const [key] of mons) for (const sp of RV.MONSTERS[key].spells) if (sp.k === 'summon' && !sp.m) sp.m = mons[0][0] === key ? mons[1][0] : mons[0][0];
-  mapas.push({ id: `abismo_${k}`, name: `Abismo das Eras, Andar ${k}: ${tema.nome}`, kind: tema.kind, abyss: k, z: -(k + 2), w: 48, h: 48, base: tema.base, wall: tema.wall, light: tema.light, deco: tema.deco, density: 0.05, mons, pvp: 'normal',
-    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}` });
+  // abaixo do andar 40: fragmentos abissais (aprimoram equipamentos na bigorna)
+  if (fundo) for (const [key] of mons) { const md = RV.MONSTERS[key]; md.loot.push(['fragmento_abissal', md.boss ? 1 : 0.06 + Math.min(0.06, (k - ANDARES) * 0.002), md.boss ? 3 + Math.floor((k - ANDARES) / 10) : 1]); }
   RV.MAP_LEVEL[`abismo_${k}`] = Math.max(1, L - 10);
+  return { id: `abismo_${k}`, name: `Abismo das Eras, Andar ${k}: ${tema.nome}`, kind: tema.kind, abyss: k, z: -(k + 2), w: 48, h: 48, base: tema.base, wall: tema.wall, light: tema.light, deco: tema.deco, density: 0.05, mons, pvp: 'normal',
+    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}${fundo ? ' Aqui caem Fragmentos Abissais.' : ''}` };
 }
+const mapas = [];
+for (let k = 1; k <= ANDARES; k++) mapas.push(defAndar(k));
 // junta os mapas e as ligações (no fim das listas, para não mexer nos mapas que já existem)
 mapas.forEach((d) => RV.MAPS.push(Object.assign({ pvp: 'normal', mons: [], npcs: [] }, d)));
 RV.MAPS.forEach((m, i) => (RV.MAP_INDEX[m.id] = i));
@@ -166,4 +171,22 @@ for (const md of Object.values(RV.MONSTERS)) { if (md.desc) continue; const t = 
   if (md.passive) t.push('pacífico'); if (md.arm >= 20) t.push('armadura alta');
   md.desc = `${RV.FAMILIAS[FAM_T[md.spr.t]] || 'Criatura'}${md.boss ? ' · chefe' : ''} · vida ${md.hp}${t.length ? ' · ' + t.join('; ') : ''}.`; }
 for (let k = 1; k < ANDARES; k++) RV.LINKS.push([`abismo_${k}`, 'down', `abismo_${k + 1}`, 'up']);
+
+// ---------------------------------------------------------------- Abismo sem fim
+// Depois do andar 40 os andares são criados sob demanda, sempre em ordem e com a mesma semente por andar,
+// então servidor e cliente chegam aos mesmos mapas e criaturas. O andar k só é gerado depois que o andar
+// k+1 existe (para ter a escada de descida). Os índices dos mapas novos são BASE + (k - 41).
+RV.ABISMO.max = ANDARES; RV.ABISMO.infinito = true;
+RV.abismoAte = function (k) {
+  k = Math.min(k | 0, 100000);
+  while (RV.ABISMO.max < k + 1) {
+    const n = RV.ABISMO.max + 1; seed = (0x9e3779b9 ^ Math.imul(n, 0x85ebca6b)) >>> 0 || 1;
+    const d = Object.assign({ pvp: 'normal', mons: [], npcs: [] }, defAndar(n)); RV.MAPS.push(d); RV.MAP_INDEX[d.id] = RV.MAPS.length - 1;
+    RV.LINKS.push([`abismo_${n - 1}`, 'down', d.id, 'up']); RV.ABISMO.max = n;
+    if (RV.ABISMO.base == null) RV.ABISMO.base = RV.MAPS.length - 1;
+  }
+};
+// índice de mapa → garante que o andar exista (cliente recebendo um índice que ainda não conhece)
+RV.garanteMapa = function (idx) { if (RV.MAPS[idx] || RV.ABISMO.base == null || idx < RV.ABISMO.base) return !!RV.MAPS[idx]; RV.abismoAte(ANDARES + 1 + (idx - RV.ABISMO.base)); return !!RV.MAPS[idx]; };
+RV.abismoAte(ANDARES);
 })();

@@ -151,3 +151,32 @@ test('1.17: painel de administração, backup, ranking, nível e banimento', asy
   const b = await client(); b.send({ t: 'login', acc: 'Conta Admin Teste', pass: 'segredo9' }); await b.wait((m) => m.t === 'chars'); b.send({ t: 'play', name: 'Alvo Do Admin' }); await b.wait((m) => m.t === 'loginErr' && /banido/.test(m.msg)); b.ws.close();
   r = await fetch(base + '/api/admin/desbanir', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Admin' }) }); assert.equal((await r.json()).bans.names.length, 0);
 });
+
+test('1.20: e-mail da conta e recuperação de senha por link de uso único', async () => {
+  const mails = []; const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), 'runavar-mail-'));
+  const s2 = start({ port: 0, host: '127.0.0.1', dataDir: tmp2, quiet: true, config: cfg, sendMail: async (to, subject, html, text) => mails.push({ to, subject, text }) });
+  const { port } = await s2.ready; const b2 = `http://127.0.0.1:${port}`; const post2 = (p, body) => fetch(b2 + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const conn = () => new Promise((res, rej) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); const c = { ws, msgs: [], send: (o) => ws.send(JSON.stringify(o)), wait: (pred, ms = 3000) => new Promise((ok, no) => { const t0 = Date.now(); const iv = setInterval(() => { const m = c.msgs.find(pred); if (m) { clearInterval(iv); ok(m); } else if (Date.now() - t0 > ms) { clearInterval(iv); no(new Error('tempo esgotado')); } }, 10); }) }; ws.onmessage = (e) => c.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(c); ws.onerror = rej; });
+    const a = await conn(); a.send({ t: 'login', acc: 'Esquecido', pass: 'antiga123', newAcc: 1 }); await a.wait((m) => m.t === 'chars');
+    a.send({ t: 'newchar', name: 'Memoria Fraca', voc: 'guardiao' }); await a.wait((m) => m.t === 'welcome');
+    a.send({ t: 'email', email: 'nao-e-email' }); assert.equal((await a.wait((m) => m.t === 'email')).ok, false);
+    a.msgs.length = 0; a.send({ t: 'email', email: 'Jogador@Exemplo.com' }); const em = await a.wait((m) => m.t === 'email'); assert.equal(em.ok, true); assert.match(em.email, /^j\*+@exemplo\.com$/);
+    a.ws.close();
+    const page = await (await fetch(b2 + '/recuperar')).text(); assert.match(page, /Recuperar a senha/);
+    let r = await post2('/api/recuperar', { acc: 'Ninguem Aqui' }); assert.equal(r.status, 200, 'resposta igual para conta que não existe'); assert.equal(mails.length, 0);
+    r = await post2('/api/recuperar', { acc: 'Esquecido' }); assert.equal(r.status, 200); await sleep(50);
+    assert.equal(mails.length, 1); assert.equal(mails[0].to, 'jogador@exemplo.com');
+    const link = /\/recuperar\?c=([^&\s]+)&t=([\w-]+)/.exec(mails[0].text); assert.ok(link, 'e-mail traz o link');
+    r = await post2('/api/redefinir', { acc: 'Esquecido', t: 'x'.repeat(32), pass: 'nova12345' }); assert.equal(r.status, 400, 'token errado');
+    r = await post2('/api/redefinir', { acc: decodeURIComponent(link[1]), t: link[2], pass: 'nova12345' }); assert.equal(r.status, 200);
+    r = await post2('/api/redefinir', { acc: 'Esquecido', t: link[2], pass: 'outra12345' }); assert.equal(r.status, 400, 'link só vale uma vez');
+    const b = await conn(); b.send({ t: 'login', acc: 'Esquecido', pass: 'antiga123' }); assert.match((await b.wait((m) => m.t === 'loginErr')).msg, /incorreta/);
+    const c = await conn(); c.send({ t: 'login', acc: 'Esquecido', pass: 'nova12345' }); await c.wait((m) => m.t === 'chars'); b.ws.close(); c.ws.close();
+  } finally { await s2.close(); fs.rmSync(tmp2, { recursive: true, force: true }); }
+});
+
+test('1.20: lista de mundos e status com o nome do mundo', async () => {
+  const w = await (await fetch(base + '/api/mundos')).json(); assert.ok(w.atual); assert.ok(Array.isArray(w.mundos));
+  const st = await (await fetch(base + '/status')).json(); assert.equal(st.world, w.atual);
+});

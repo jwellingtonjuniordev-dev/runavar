@@ -86,3 +86,10 @@ jobs:
           FILES=( *.msi *.dmg *.AppImage *.deb )
           [[ ${#FILES[@]} -gt 0 ]] || { echo "Nenhum instalador gerado"; exit 1; }
           gh release upload "${{ needs.preparar.outputs.tag }}" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+  android:
+    needs: preparar
+    uses: ./.github/workflows/android.yml
+    with:
+      dominio: ${{ vars.RUNAVAR_DOMINIO || 'runavar.com' }}
+      tag: ${{ needs.preparar.outputs.tag }}
+    secrets: inherit

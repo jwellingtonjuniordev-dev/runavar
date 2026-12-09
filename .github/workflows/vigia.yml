@@ -1,0 +1,60 @@
+# Vigia do servidor: a cada 10 minutos consulta https://SEU-DOMINIO/health.
+# Se o servidor não responder (ou ficar lento, turno acima de 80 ms) em duas tentativas, abre uma issue "Alerta"
+# neste repositório. O GitHub avisa você por e-mail e pelo app. Quando o servidor volta, a issue é fechada sozinha.
+# Domínio: variável de repositório RUNAVAR_DOMINIO (padrão runavar.com).
+# Telegram (opcional): segredos TELEGRAM_TOKEN e TELEGRAM_CHAT.
+name: Vigia do servidor
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency:
+  group: vigia
+  cancel-in-progress: false
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar o servidor
+        id: v
+        env:
+          DOMINIO: ${{ vars.RUNAVAR_DOMINIO || 'runavar.com' }}
+        run: |
+          estado=ok; motivo=""
+          for i in 1 2; do
+            r=$(curl -fsS --max-time 15 "https://$DOMINIO/health" 2>&1) && {
+              t=$(echo "$r" | sed -n 's/.*"tickMs":\([0-9.]*\).*/\1/p'); t=${t%.*}; t=${t:-0}
+              if [ "$t" -gt 80 ]; then estado=lento; motivo="turno do mundo em ${t} ms (acima de 80 ms)"; else estado=ok; motivo=""; break; fi
+            } || { estado=fora; motivo="sem resposta: $(echo "$r" | head -c 200)"; }
+            sleep 30
+          done
+          echo "estado=$estado" >> "$GITHUB_OUTPUT"; echo "motivo=$motivo" >> "$GITHUB_OUTPUT"; echo "dominio=$DOMINIO" >> "$GITHUB_OUTPUT"
+          echo "Estado: $estado $motivo"
+      - name: Abrir ou fechar o alerta
+        uses: actions/github-script@v7
+        env:
+          ESTADO: ${{ steps.v.outputs.estado }}
+          MOTIVO: ${{ steps.v.outputs.motivo }}
+          DOMINIO: ${{ steps.v.outputs.dominio }}
+          TG_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+        with:
+          script: |
+            const { ESTADO, MOTIVO, DOMINIO, TG_TOKEN, TG_CHAT } = process.env;
+            const tg = async (text) => { if (!TG_TOKEN || !TG_CHAT) return; try { await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: TG_CHAT, text }) }); } catch (e) { core.warning('Telegram: ' + e.message); } };
+            const abertas = (await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: 'alerta', per_page: 10 })).data;
+            const quando = new Date().toLocaleString('pt-BR', { timeZone: 'Europe/Lisbon' });
+            if (ESTADO === 'ok') {
+              for (const i of abertas) { await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body: `✅ O servidor voltou ao normal (${quando}).` }); await github.rest.issues.update({ ...context.repo, issue_number: i.number, state: 'closed' }); }
+              if (abertas.length) await tg(`✅ Runavar voltou ao normal (${DOMINIO}).`);
+              return;
+            }
+            const titulo = ESTADO === 'fora' ? `Alerta: ${DOMINIO} fora do ar` : `Alerta: ${DOMINIO} lento`;
+            const corpo = `**${titulo}**\n\n${MOTIVO}\n\nVerificado em ${quando}. Esta issue fecha sozinha quando o servidor voltar.\n\nNo servidor: \`sudo systemctl status runavar\` e \`journalctl -u runavar -n 50\`.`;
+            if (abertas.length) return; // já avisado: não repete a cada 10 minutos
+            try { await github.rest.issues.createLabel({ ...context.repo, name: 'alerta', color: 'd73a4a', description: 'Aberta pelo Vigia do servidor' }); } catch (e) {}
+            await github.rest.issues.create({ ...context.repo, title: titulo, body: corpo, labels: ['alerta'] });
+            await tg(`🚨 ${titulo}\n${MOTIVO}`);

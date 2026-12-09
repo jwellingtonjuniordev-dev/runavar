@@ -76,6 +76,12 @@ class World {
       (m.npcs || []).forEach((n) => { const d = RV.NPCS[n.key]; const e = this.addEnt({ kind: 'npc', key: n.key, name: d.name, map: m.idx, x: n.x, y: n.y, dir: 2, hp: 100, maxHp: 100, speed: 0, home: [n.x, n.y] }); });
     });
   }
+  // andares do Abismo sem fim são gerados na primeira visita
+  ensureMap(mi) {
+    if (this.maps[mi] || !(RV.garanteMapa && RV.garanteMapa(mi))) return !!this.maps[mi];
+    const m = RV.generateMap(mi); this.maps[mi] = m; this.ground[mi] = new Map(); this.occ[mi] = new Int32Array(m.w * m.h);
+    m.spawns.forEach((s) => this.spawnMonster(mi, s)); return true;
+  }
   // ------------------------------------------------------------ entidades
   addEnt(e) { this._byMap = null; e.id = this.nextId++; e.dir = e.dir ?? 2; e.nextMove = 0; e.nextAttack = 0; e.lastStep = 400; e.cond = {}; this.ents.set(e.id, e); this.occ[e.map][this.maps[e.map].i(e.x, e.y)] = e.id; return e; }
   removeEnt(e) { this._byMap = null; const m = this.maps[e.map]; const i = m.i(e.x, e.y); if (this.occ[e.map][i] === e.id) this.occ[e.map][i] = 0; this.ents.delete(e.id); }
@@ -89,6 +95,7 @@ class World {
   }
   // ------------------------------------------------------------ jogadores
   addPlayer(save, send) {
+    if (save.depth > RV.ABISMO.max - 1 && RV.abismoAte) RV.abismoAte(Math.min(save.depth, 100000)); this.ensureMap(save.map);
     const m = this.maps[save.map] ? save.map : RV.MAP_INDEX.vila_brasa;
     let x = save.x, y = save.y; const mp = this.maps[m];
     if (x < 0 || !mp.walkable(x, y, true)) { [x, y] = this.maps[save.home ?? m].temple; }
@@ -120,7 +127,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.z = RV.mapZ(p.map); return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -214,6 +221,7 @@ class World {
   useExit(e, ex) {
     if (ex.sealed && e.kind === 'player' && (e.quests.main || 0) < 2) { this.msg(e, 'log', 'O Portal Selado queima sua pele. Só quem foi coroado com a Coroa de Cinza pode passar.'); this.fx(e.map, e.x, e.y, 'fire'); this.damage(null, e, 20, 'fire'); const [bx, by] = this.findFree(e.map, e.x, e.y + 2); this.place(e, e.map, bx, by); return; }
     if (e.kind !== 'player') return;
+    if (!this.ensureMap(ex.to)) return;
     const need = RV.mapLevel(ex.to); if (e.level < need) { const [bx, by] = this.findFree(e.map, ...RV.arrivalTile(this.maps[e.map], ex.x, ex.y)); this.place(e, e.map, bx, by); e.nextMove = this.now + 300; this.sendTo(e, { t: 'map', map: e.map, x: bx, y: by }); this.msg(e, 'log', `${RV.MAPS[ex.to].name} exige nível ${need} para entrar e caçar. Você está no nível ${e.level}.`); this.sendTo(e, { t: 'gate', name: RV.MAPS[ex.to].name, need, lv: e.level }); return; }
     const tm = this.maps[ex.to]; const te = tm.exits.find((x) => x.side === ex.toSide) || tm.exits[0];
     let [ax, ay] = RV.arrivalTile(tm, te.x, te.y); [ax, ay] = this.findFree(ex.to, ax, ay);
@@ -221,6 +229,7 @@ class World {
     this.changeMap(e, ex.to, ax, ay);
   }
   changeMap(p, mi, x, y) {
+    this.ensureMap(mi);
     this.place(p, mi, x, y); p.target = 0; p.open = null; p.nextMove = this.now + 200; this.resetView(p);
     const def = this.maps[mi].def; if (def.temple) p.home = mi;
     const ab = RV.MAPS[mi].abyss; if (ab && ab > (p.depth || 0)) { p.depth = ab; p.dirty.stats = 1; if (ab > 1) this.msg(p, 'log', `Novo recorde no Abismo das Eras: andar ${ab}. Você pode se teletransportar até ele pelo Atlas.`); }
@@ -504,6 +513,11 @@ class World {
     text = text.trim(); if (!text) return;
     const low = text.toLowerCase();
     if (low.startsWith('/')) return this.command(p, low);
+    if (!own(RV.SPELLS, low)) {
+      if (p.mutedUntil > this.now) { this.msg(p, 'log', `Você está silenciado por um administrador até ${new Date(p.mutedUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`); return; }
+      if (RV.CONFIG.chatFilter !== false && RV.filtraChat) text = RV.filtraChat(text);
+      (p.chatLog = p.chatLog || []).push([this.now, ch || 'local', text.slice(0, 200)]); if (p.chatLog.length > 20) p.chatLog.shift();
+    }
     if (ch === 'world' || ch === 'trade') { if (p.level < 2 && ch === 'world') { this.msg(p, 'log', 'Alcance o nível 2 para falar no canal Mundo.'); return; } this.broadcast({ t: 'msg', ch, from: p.name, text, lvl: p.level }); return; }
     if (ch === 'guild') { if (this.guildChat) this.guildChat(p, text); return; }
     if (ch === 'party') { const pt = this.partyOf(p); if (!pt) { this.msg(p, 'log', 'Você não está em um grupo. Convide alguém: botão direito no jogador → Convidar para o grupo.'); return; } this.partySend(pt, { t: 'msg', ch: 'party', from: p.name, text, lvl: p.level }); return; }
@@ -640,6 +654,7 @@ class World {
   // teleporte: cidades (e andares do Abismo já alcançados) — fora de combate; o resto do caminho é a pé
   tpDest(p, mi) { const d = RV.MAPS[mi]; if (!d) return null; if (d.kind === 'town') return 'town'; if (d.abyss && d.abyss <= (p.depth || 0)) return 'abyss'; return null; }
   teleport(p, mi) {
+    if (!this.ensureMap(mi)) return;
     const kind = this.tpDest(p, mi), now = this.now; if (!kind) { this.msg(p, 'log', 'Só dá para se teletransportar para cidades e andares do Abismo que você já alcançou.'); return; }
     if (p.dead) return; if (p.pzLock > now || p.hitAt > now - 6000) { this.sendTo(p, { t: 'tpFail', msg: 'Você está em combate. Espere alguns segundos sem levar dano.' }); return; }
     if (p.tpAt > now - 8000) { this.sendTo(p, { t: 'tpFail', msg: 'O teleporte está recarregando.' }); return; }

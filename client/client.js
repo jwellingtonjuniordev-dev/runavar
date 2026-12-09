@@ -66,7 +66,7 @@ class LocalNet {
 }
 
 // ------------------------------------------------------------------ mapa e minimapa
-function loadMap(idx) { if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
+function loadMap(idx) { if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
   S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.path = null;
   buildMiniBase(); const m = S.map; { const z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
@@ -115,11 +115,12 @@ function onMsg(m) {
     case 'loginErr': if ($('loginErr')) $('loginErr').textContent = m.msg; if (S.onLoginErr) S.onLoginErr(m); break;
     case 'chars': if (S.onChars) S.onChars(m); break;
     case 'acct': if (S.onAcct) S.onAcct(m); break;
+    case 'email': status(m.msg); if (m.ok) S.acctEmail = m.email; if ($('acEm')) $('acEmCur').textContent = S.acctEmail ? 'Cadastrado: ' + S.acctEmail : 'Nenhum e-mail cadastrado.'; break;
     case 'created': setTimeout(showLore, 600); break;
     case 'welcome': if (m.now) S.timeOff = m.now - Date.now(); SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto') || (S.st && S.st.lv > 5)) { guideDone(); return; } startTutorial(); }, 1500); break;
     case 'map': showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
-    case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.shop && S._shopRedraw && $('sl')) { const sc = $('sl').scrollTop; S._shopRedraw(); if ($('sl')) $('sl').scrollTop = sc; } break;
+    case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge) renderSide(); if (S.shop && S._shopRedraw && $('sl')) { const sc = $('sl').scrollTop; S._shopRedraw(); if ($('sl')) $('sl').scrollTop = sc; } break;
     case 'msg': onChat(m); break;
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
@@ -155,7 +156,7 @@ function onSnap(msg) {
   if (msg.g) S.ground = msg.g;
   if (!msg.m) { onEvents(ev, now); return; }
   const me = msg.m;
-  const old = S.st; S.st = me; S.target = me.tgt;
+  const old = S.st; S.st = me; S.target = me.tgt; if (me.depth && RV.abismoAte && me.depth >= RV.ABISMO.max) RV.abismoAte(me.depth);
   // reconciliação da posição prevista
   if (me.s >= S.seq && (me.x !== S.me.x || me.y !== S.me.y)) {
     if (Math.abs(me.x - S.me.x) <= 1 && Math.abs(me.y - S.me.y) <= 1 && performance.now() >= S.walkEnd - 30) { const self = S.ents.get(S.myId); S.me.fx = S.me.x; S.me.fy = S.me.y; S.me.ws = now; S.me.wd = (self && self.step) || 300; S.walkEnd = now + S.me.wd; S.me.frame = S.me.frame === 1 ? 2 : 1; }
@@ -398,7 +399,14 @@ function initTabs() { CHANNELS.forEach(([k, n]) => (S.tabs[k] = { name: n, lines
 function renderTabs() { const el = $('tabs'); el.innerHTML = ''; for (const k in S.tabs) { const t = S.tabs[k]; const d = document.createElement('div'); d.className = 'tab' + (k === S.tab ? ' on' : '') + (t.unread && k !== S.tab ? ' unread' : ''); d.textContent = t.name; d.onclick = () => { S.tab = k; t.unread = 0; renderTabs(); renderLog(); }; if (k.startsWith('pm:')) d.ondblclick = () => { delete S.tabs[k]; S.tab = 'default'; renderTabs(); renderLog(); }; el.appendChild(d); } }
 function renderLog() { const el = $('chatlog'); const t = S.tabs[S.tab]; el.innerHTML = t.lines.map((l) => `<div style="color:${l.c}">${esc(l.txt)}</div>`).join(''); el.scrollTop = el.scrollHeight; }
 function addLine(tab, txt, c) { const t = S.tabs[tab]; if (!t) return; const hh = new Date(); const ts = String(hh.getHours()).padStart(2, '0') + ':' + String(hh.getMinutes()).padStart(2, '0'); t.lines.push({ txt: ts + ' ' + txt, c }); if (t.lines.length > 300) t.lines.shift(); if (tab === S.tab) { const el = $('chatlog'); const d = document.createElement('div'); d.style.color = c; d.textContent = ts + ' ' + txt; el.appendChild(d); el.scrollTop = el.scrollHeight; } else { t.unread = 1; renderTabs(); } }
+// silenciar (só no seu navegador) e denunciar jogadores
+const muted = () => (S._muted = S._muted || new Set(store.get('muted', [])));
+const isMuted = (n) => !!n && muted().has(String(n).toLowerCase());
+function toggleMute(n) { const s = muted(), k = n.toLowerCase(); if (s.has(k)) { s.delete(k); status(`${n} não está mais silenciado.`); } else { s.add(k); status(`${n} foi silenciado: você não verá mais as mensagens dele (pode desfazer no mesmo menu).`); } store.set('muted', [...s]); if (S.near) S.near.dataset.k = ''; }
+function reportPlayer(n) { showModal('Denunciar ' + n, `<div class="dim" style="margin-bottom:6px">A denúncia vai para a administração junto com as últimas mensagens de ${esc(n)} no chat. Denúncias falsas podem levar a punição.</div><select id="repWhy" style="width:100%;margin-bottom:6px">${Object.entries(RV.MOTIVOS).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><textarea id="repTxt" maxlength="300" rows="3" style="width:100%" placeholder="O que aconteceu? (opcional)"></textarea>`,
+  [['Enviar denúncia', () => { S.net.send({ t: 'report', name: n, why: $('repWhy').value, txt: $('repTxt').value }); closeModal(); }], ['Cancelar', closeModal]]); }
 function onChat(m) {
+  if (m.from && m.ch !== 'log' && !m.npc && !m.sys && m.from !== S.name && isMuted(m.from)) return;
   if (m.ch === 'log') { addLine('log', m.text, '#ffffff'); status(m.text); if (/avançou|Missão|Marca|despertou|concluída/.test(m.text)) addLine('default', m.text, '#ffffff'); return; }
   if (m.ch === 'local' || m.ch === 'npc') { const isSpell = RV.SPELLS[String(m.text).toLowerCase()]; const c = m.npc ? '#5ff7f7' : isSpell ? '#fe6500' : '#ffff00';
     addLine(m.npc ? 'npc' : 'default', `${m.from}${m.lvl ? ' [' + m.lvl + ']' : ''}: ${m.text}`, c); if (m.npc) addLine('default', `${m.from}: ${m.text}`, c);
@@ -428,7 +436,7 @@ function sendChat() {
 // ------------------------------------------------------------------ painéis
 const SLOTS = [['neck', 'Amuleto'], ['head', 'Cabeça'], ['back', 'Mochila'], ['rhand', 'Arma'], ['body', 'Armadura'], ['lhand', 'Escudo'], ['ring', 'Anel'], ['legs', 'Pernas'], ['ammo', 'Munição'], [null], ['feet', 'Pés'], [null]];
 const SLOT_PH = { neck: 'amuleto_brasa', head: 'elmo_ferro', back: 'mochila', rhand: 'espada_curta', body: 'cota_malha', lhand: 'escudo_madeira', ring: 'anel_vigor', legs: 'calca_malha', ammo: 'flecha', feet: 'botas_couro' };
-function itemEl(k, n, ph, r) { const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'it' + (ph ? ' ph' : ''); if (r) { c.style.boxShadow = `inset 0 0 0 2px ${RV.RARITY[r].c}, 0 0 6px ${RV.RARITY[r].c}`; c.style.borderRadius = '3px'; } c.getContext('2d').drawImage(SP.item(k), 0, 0); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } return f; }
+function itemEl(k, n, ph, r) { const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'it' + (ph ? ' ph' : ''); if (r) { c.style.boxShadow = `inset 0 0 0 2px ${RV.RARITY[RV.rarIdx(r)].c}, 0 0 6px ${RV.RARITY[RV.rarIdx(r)].c}`; c.style.borderRadius = '3px'; } c.getContext('2d').drawImage(SP.item(k), 0, 0); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } return f; }
 function renderInv() {
   const g = $('eqGrid'); g.innerHTML = '';
   for (const [s, label] of SLOTS) { const d = document.createElement('div'); if (!s) { g.appendChild(d); continue; } d.className = 'slot inset'; d.title = label; const it = S.inv.eq[s];
@@ -454,7 +462,7 @@ function itemReq(it) { const d = RV.ITEMS[it.k]; const r = []; if (d.lvl) r.push
 function itemDesc(it) { const rr = RV.rarityOf(it); const p = itemStats(it).map(([l, v, df]) => `${l} ${v}${df ? ` (${df > 0 ? '▲ +' : '▼ '}${df})` : ''}`).concat(itemReq(it)); return `${it.n > 1 ? it.n + 'x ' : ''}${RV.itemName(it)}${(it.r | 0) ? ' [' + rr.name + ']' : ''}${!canUseItem(it.k) ? ' — não serve para sua vocação' : ''}${p.length ? '\n' + p.join(' · ') : ''}`; }
 function itemHtml(it) { const rows = itemStats(it).map(([l, v, df]) => `<div><span class="dim">${esc(l)}</span> <b>${esc(String(v))}</b>${df ? ` <span style="color:${df > 0 ? '#60e060' : '#ff6060'}">${df > 0 ? '▲ +' + df : '▼ ' + df}</span>` : ''}</div>`).join('');
   const req = itemReq(it).map((t) => `<div style="color:${/^Só/.test(t) ? '#ff6060' : '#b0a890'}">${esc(t)}</div>`).join(''); const r = it.r | 0;
-  return `<div class="iInfo"><b style="color:${r ? RV.RARITY[r].c : '#f0e0b0'}">${esc(RV.itemName(it))}</b>${rows}${req}${!canUseItem(it.k) ? '<div style="color:#ff6060">Não serve para sua vocação (só vender ou trocar).</div>' : ''}</div>`; }
+  return `<div class="iInfo"><b style="color:${r ? RV.RARITY[RV.rarIdx(r)].c : '#f0e0b0'}">${esc(RV.itemName(it))}</b>${rows}${req}${!canUseItem(it.k) ? '<div style="color:#ff6060">Não serve para sua vocação (só vender ou trocar).</div>' : ''}</div>`; }
 function updateStats(old) {
   const s = S.st; if (!s) return; renderPartyChip(); if (S.map) { const z = RV.mapZ(S.mapIdx); const nt = z === 0 && RV.isNight(Date.now() + (S.timeOff || 0)); const txt = S.map.name + (z ? ` · andar ${z}` : nt ? ' · ☾ noite (+15% XP)' : ''); if ($('mapName').textContent !== txt) $('mapName').textContent = txt; } { const lb = S.voc === 'ritualista' ? 'Cura' : 'Magia'; if ($('mHeal').textContent !== lb) { $('mHeal').textContent = lb; $('mHeal').title = S.voc === 'ritualista' ? 'Cura (atalho F1)' : 'Controle/lentidão (atalho F4)'; } }
   $('hpBar').firstChild.style.width = (100 * s.hp / s.mhp) + '%'; $('hpBar').lastChild.textContent = `${s.hp} / ${s.mhp}`;
@@ -547,15 +555,16 @@ const VOC_SHORT = { guardiao: 'Gua', batedor: 'Bat', arcanista: 'Arc', ritualist
 const NEAR_R = 3;
 function updateNear() {
   const box = $('nearBox'); if (!S.st || !S.myId) { box.classList.remove('on'); return; }
+  { const nb = $('npcBox'); box.style.bottom = nb.classList.contains('on') && !document.body.classList.contains('mobile') ? nb.offsetHeight + 16 + 'px' : ''; }
   let best = null, bd = 99; for (const e of S.ents.values()) { if (e.kind !== 0 || e.id === S.myId) continue; const d = Math.max(Math.abs(e.x - S.me.x), Math.abs(e.y - S.me.y)); if (d <= NEAR_R && d < bd) { bd = d; best = e; } }
   if (!best) { box.classList.remove('on'); box.dataset.k = ''; return; }
   const pt = S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === best.id); const lead = !pt || pt.l === S.myId;
   const key = [best.id, inMine ? 1 : 0, lead ? 1 : 0, S.trade ? 1 : 0].join(':'); if (box.dataset.k === key) return; box.dataset.k = key;
-  box.innerHTML = `<b>${esc(best.name)}</b><span class="dim">nível ${best.lvl || "?"}</span>${inMine ? '<span class="dim">no seu grupo</span>' : lead ? '<button data-n="party">Convidar para grupo</button>' : ''}${S.trade ? '' : '<button data-n="trade">Negociar</button>'}<button data-n="pm">Mensagem</button>`;
+  box.innerHTML = `<b>${esc(best.name)}</b><span class="dim">nível ${best.lvl || "?"}</span>${inMine ? '<span class="dim">no seu grupo</span>' : lead ? '<button data-n="party">Convidar para grupo</button>' : ''}${S.trade ? '' : '<button data-n="trade">Negociar</button>'}<button data-n="pm">Mensagem</button><button data-n="mute">${isMuted(best.name) ? 'Tirar silêncio' : 'Silenciar'}</button><button data-n="rep">Denunciar</button>`; S.near = box;
   const q = (k) => box.querySelector(`[data-n=${k}]`);
   if (q('party')) q('party').onclick = () => S.net.send({ t: 'pinvite', id: best.id });
   if (q('trade')) q('trade').onclick = () => S.net.send({ t: 'treq', id: best.id });
-  q('pm').onclick = () => chatMode(true, `*${best.name}* `);
+  q('pm').onclick = () => chatMode(true, `*${best.name}* `); q('mute').onclick = () => toggleMute(best.name); q('rep').onclick = () => reportPlayer(best.name);
   box.classList.add('on');
 }
 function renderTrade(b) {
@@ -692,11 +701,24 @@ function showHelp() { showModal('Controles', `<div class="q">
 const iname = (k, r) => esc(RV.itemName({ k, r: r | 0 }));
 const have = (k) => (S.inv ? S.inv.bp : []).filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
 function renderForge(b) {
-  const lv = ((S.st && S.st.craft && S.st.craft.forge) || {}).lv || 1;
-  b.innerHTML = `<div class="dim" style="margin-bottom:4px">Forja nível ${lv}. Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).</div>` + RV.RECIPES.map((r) => {
+  const lv = ((S.st && S.st.craft && S.st.craft.forge) || {}).lv || 1; const tab = S.fgTab || 'make';
+  const tabs = `<div class="parts" style="margin-bottom:4px"><button data-ft="make" class="${tab === 'make' ? 'on' : ''}">Forjar</button><button data-ft="up" class="${tab === 'up' ? 'on' : ''}">Aprimorar</button></div>`;
+  if (tab === 'up') { renderUpgrade(b, tabs); return; }
+  b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Forja nível ${lv}. Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).</div>` + RV.RECIPES.map((r) => {
     const ok = lv >= r.lvl && r.need.every(([k, n]) => have(k) >= n) && (S.inv ? S.inv.gold : 0) >= r.gold;
     return `<div class="charRow inset" style="cursor:default"><canvas data-i="${r.k}" width="32" height="32"></canvas><div style="flex:1"><b>${r.n > 1 ? r.n + '× ' : ''}${iname(r.k)}</b>${lv < r.lvl ? ` <span style="color:#ff7060">(Forja ${r.lvl})</span>` : ''}<br><span class="dim" style="font-size:10px">${r.need.map(([k, n]) => `<span style="color:${have(k) >= n ? '#80e080' : '#ff8070'}">${n}× ${iname(k)} (${have(k)})</span>`).join(', ')}${r.gold ? ` + ${r.gold} moedas` : ''}</span></div><button data-c="${r.k}" ${ok ? '' : 'disabled'}>Forjar</button></div>`; }).join('');
-  b.querySelectorAll('[data-i]').forEach((c) => c.getContext('2d').drawImage(SP.item(c.dataset.i), 0, 0)); b.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => S.net.send({ t: 'craft', k: x.dataset.c })));
+  b.querySelectorAll('[data-i]').forEach((c) => c.getContext('2d').drawImage(SP.item(c.dataset.i), 0, 0)); b.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => S.net.send({ t: 'craft', k: x.dataset.c }))); forgeTabs(b);
+}
+function forgeTabs(b) { b.querySelectorAll('[data-ft]').forEach((x) => (x.onclick = () => { S.fgTab = x.dataset.ft; renderSide(); })); }
+// aprimorar: itens equipados e da mochila, com custo e chance
+function renderUpgrade(b, tabs) {
+  const list = []; if (S.inv) { for (const [sl, it] of Object.entries(S.inv.eq || {})) if (it && it.k && RV.canRarity(it.k)) list.push(['eq', sl, it]); S.inv.bp.forEach((it, i) => { if (RV.canRarity(it.k)) list.push(['bp', i, it]); }); }
+  const fr = have('fragmento_abissal'), gold = S.inv ? S.inv.gold : 0;
+  b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Fique ao lado da bigorna. Cada nível (+1 até +${RV.UP_MAX}) aumenta ataque, defesa e armadura do item em 6%. Até +5 nunca falha; depois a chance cai, e uma falha só gasta o material. Você tem <b style="color:#60ffc0">${fr}</b> Fragmentos Abissais (caem abaixo do andar 40 do Abismo).</div>` +
+    (list.length ? list.map(([w, s, it]) => { const u = RV.upOf(it), c = RV.upCost(it), max = u >= RV.UP_MAX, ok = !max && fr >= c.frag && gold >= c.gold;
+      return `<div class="charRow inset" style="cursor:default"><canvas data-i="${esc(it.k)}" width="32" height="32"></canvas><div style="flex:1"><b style="color:${RV.RARITY[RV.rarIdx(it.r)].c}">${iname(it.k, it.r)}</b>${w === 'eq' ? ' <span class="dim">(equipado)</span>' : ''}<br><span class="dim" style="font-size:10px">${max ? 'No máximo.' : `<span style="color:${fr >= c.frag ? '#80e080' : '#ff8070'}">${c.frag} fragmento${c.frag > 1 ? 's' : ''}</span> · <span style="color:${gold >= c.gold ? '#80e080' : '#ff8070'}">${c.gold} moedas</span> · chance ${Math.round(c.chance * 100)}%`}</span></div><button data-uw="${w}" data-us="${esc(String(s))}" ${ok ? '' : 'disabled'}>+${u + 1}</button></div>`; }).join('') : '<div class="dim">Nenhum equipamento para aprimorar.</div>');
+  b.querySelectorAll('[data-i]').forEach((c) => c.getContext('2d').drawImage(SP.item(c.dataset.i), 0, 0));
+  b.querySelectorAll('[data-uw]').forEach((x) => (x.onclick = () => S.net.send({ t: 'upgrade', w: x.dataset.uw, s: x.dataset.uw === 'eq' ? x.dataset.us : +x.dataset.us }))); forgeTabs(b);
 }
 function renderMarket(b) {
   const M = S.market || { offers: [] }; const tab = S.mkTab || 'buy'; const q = (S.mkQ || '').toLowerCase();
@@ -797,10 +819,10 @@ function showScreen() {
   document.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => { const v = b.dataset.sv; setScreen(b.dataset.sk, b.dataset.sk === 'side' ? +v : v); showScreen(); }));
   $('fsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement); setTimeout(() => { applyScreen(); closeModal(); }, 300); };
 }
-function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div style="margin:6px 0"><b>Som</b> (sintetizado pelo próprio jogo)<br><label>Efeitos <input type="range" id="aS" min="0" max="1" step="0.05" value="${SFX.opts.sfx}"></label> <label>Música <input type="range" id="aM" min="0" max="1" step="0.05" value="${SFX.opts.music}"></label></div><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
+function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div style="margin:6px 0"><b>Som</b> (sintetizado pelo próprio jogo)<br><label>Efeitos <input type="range" id="aS" min="0" max="1" step="0.05" value="${SFX.opts.sfx}"></label> <label>Música <input type="range" id="aM" min="0" max="1" step="0.05" value="${SFX.opts.music}"></label></div><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>${S.acctEmail != null ? `<div style="margin-top:8px"><b>E-mail para recuperar a senha</b><div class="dim" id="acEmCur">${S.acctEmail ? 'Cadastrado: ' + esc(S.acctEmail) : 'Nenhum e-mail cadastrado.'}${S.mailOn === false ? ' (a recuperação por e-mail ainda não foi ligada neste servidor)' : ''}</div><div style="display:flex;gap:4px"><input id="acEm" type="email" maxlength="120" placeholder="seu@email.com" style="flex:1"><button id="acEmOk">Salvar</button></div></div>` : ''}`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
   $('c1').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/online' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c2').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/frags' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c3').onclick = () => showGuide(0); $('c5').onclick = showScreen; $('c4').onclick = showHelp;
   $('aS').oninput = (ev) => { SFX.set('sfx', +ev.target.value); SFX.play('hit'); }; $('aM').oninput = (ev) => SFX.set('music', +ev.target.value);
-  $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot2_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; }
+  $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot2_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; if ($('acEmOk')) $('acEmOk').onclick = () => S.net.send({ t: 'email', email: $('acEm').value }); }
 
 // ------------------------------------------------------------------ entrada
 function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - HX), Math.floor(ny / T + cy - HY)]; }
@@ -810,7 +832,7 @@ function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
 function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([S.target === e.id ? 'Parar ataque' : 'Atacar', () => attack(e.id)]); if (e.kind === 0 && e.id !== S.myId) { const pt = S.st && S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === e.id); const lead = pt && pt.l === S.myId;
     if (inMine && lead) { o.push(['Passar liderança', () => S.net.send({ t: 'plead', id: e.id })]); o.push(['Expulsar do grupo', () => S.net.send({ t: 'pkick', id: e.id })]); } }
   if (e.id === S.myId && S.st && S.st.pt) o.push(['Sair do grupo', () => S.net.send({ t: 'pleave' })]);
-  if (e.kind === 0 && e.id !== S.myId) o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); chatMode(true); }]); ctxMenu(ev, o); }
+  if (e.kind === 0 && e.id !== S.myId) { o.push(['Mensagem privada', () => { const k = 'pm:' + e.name; if (!S.tabs[k]) S.tabs[k] = { name: e.name, lines: [], unread: 0 }; S.tab = k; renderTabs(); renderLog(); chatMode(true); }]); o.push([isMuted(e.name) ? 'Tirar silêncio' : 'Silenciar', () => toggleMute(e.name)], ['Denunciar', () => reportPlayer(e.name)]); } ctxMenu(ev, o); }
 view.addEventListener('mousedown', (ev) => { if (ev.button !== 0) return; ev.preventDefault(); const [x, y] = tileAt(ev);
   if (ev.shiftKey) return S.net.send({ t: 'look', x, y });
   if (ev.ctrlKey) return useAt(x, y);
@@ -866,8 +888,9 @@ function loginScreen() {
   const ss = { get(k) { try { return JSON.parse(sessionStorage.getItem('rv_' + k)); } catch (e) { return null; } }, set(k, v) { try { if (v == null) sessionStorage.removeItem('rv_' + k); else sessionStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };
   // lista de personagens da conta (vem do servidor depois de entrar na conta)
   S.onChars = (m) => { S.acct = { acc: m.acc, max: m.max, list: m.list }; if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); store.set('lastAcc', m.acc); mode = m.list.length ? 'chars' : 'create'; draw(); };
-  S.onAcct = (m) => { if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); };
+  S.onAcct = (m) => { if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); if (m.email != null) { S.acctEmail = m.email; S.mailOn = m.mailOn; } };
   S.onLoginErr = (m) => { if (m.expired) { ss.set('sess', null); mode = 'login'; draw(); } };
+  if (online && !S.worlds) fetch('/api/mundos').then((r) => r.json()).then((w) => { S.worlds = w; if (w.mundos.length > 1 && mode === 'login' && !$('lWorld')) { const n = $('lName') && $('lName').value, pw = $('lPass') && $('lPass').value; draw(); if ($('lName')) { $('lName').value = n || ''; $('lPass').value = pw || ''; } } }).catch(() => {});
   const charCard = (c) => { const im = SP.creature(RV.lookOf(c.voc, c.outfit || {}), 2, 0); return `<div class="charRow inset" data-n="${esc(c.name)}" tabindex="0"><canvas width="${im.width}" height="${im.height}" data-voc="${esc(c.voc)}"></canvas><div><b>${esc(c.name)}</b>${c.online ? ' <span class="dim">(ainda no jogo)</span>' : ''}<br><span class="dim">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)} · nível ${c.level} · ${esc((RV.MAPS[c.map] || {}).name || '')}</span></div></div>`; };
   const draw = () => {
     const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastAcc', store.get('lastName', '')), keepP = $('lPass') ? $('lPass').value : '';
@@ -875,10 +898,11 @@ function loginScreen() {
     let h = `<div id="loginErr"></div>`;
     if (mode === 'login' || mode === 'newacc') {
       if (!online) h += `<div class="dim" style="margin-bottom:4px">Modo offline (demonstração): o mundo roda neste navegador, com Marcados controlados pelo computador. Para jogar online com amigos, rode o servidor (veja LEIA-ME).</div>`;
+      else if (S.worlds && S.worlds.mundos.length > 1) { const cur = S.worlds.mundos.find((w) => w.url.replace(/^https?:\/\//, '') === location.host) || S.worlds.mundos.find((w) => w.name === S.worlds.atual); h += `<label>Mundo <select id="lWorld">${S.worlds.mundos.map((w) => `<option value="${esc(w.url)}" ${w === cur ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label><div class="dim" style="margin-bottom:4px">Cada mundo tem suas próprias contas e personagens.</div>`; }
       else h += `<div class="dim" style="margin-bottom:4px">Servidor online: ${esc(location.host)}</div>`;
       h += `<label>Conta <input id="lName" maxlength="18" autocomplete="username" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="64" autocomplete="${mode === 'newacc' ? 'new-password' : 'current-password'}" value="${esc(keepP)}"></label>`;
       if (mode === 'newacc') h += `<label>Repita a senha <input id="lPass2" type="password" maxlength="64" autocomplete="new-password"></label><div class="dim">Uma conta guarda até 5 personagens. Quem já tinha personagem: entre com o nome e a senha dele, que ele vira a sua conta.</div>`;
-      else h += `<div class="dim">Na conta você escolhe ou cria personagens. Personagens antigos: use o nome do personagem como conta.</div>`;
+      else h += `<div class="dim">Na conta você escolhe ou cria personagens. Personagens antigos: use o nome do personagem como conta.</div>${online ? `<div style="margin-top:4px"><a href="/recuperar" target="_blank" rel="noopener" style="color:#e0b850">Esqueci a senha</a></div>` : ''}`;
     } else if (mode === 'chars') {
       const L = S.acct.list; h += `<div class="dim" style="margin-bottom:4px">Conta <b>${esc(S.acct.acc)}</b> · ${L.length} de ${S.acct.max} personagens. Clique num personagem para jogar.</div><div class="charList">${L.map(charCard).join('')}</div>`;
     } else {
@@ -886,7 +910,7 @@ function loginScreen() {
       h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
       <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
       <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:80px;height:96px;object-fit:contain;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${(RV.ART ? ['body'] : ['head', 'body', 'legs', 'feet']).map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${(RV.ART ? { body: 'Cor da roupa' } : { head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
-    b.innerHTML = h; f.innerHTML = '';
+    b.innerHTML = h; f.innerHTML = ''; if ($('lWorld')) $('lWorld').onchange = () => { location.href = $('lWorld').value + '/jogar'; };
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
     if (mode === 'login') { btn('Criar conta', () => { mode = 'newacc'; draw(); }); btn('Entrar', () => go()); }
     else if (mode === 'newacc') { btn('Voltar', () => { mode = 'login'; draw(); }); btn('Criar conta', () => go(true)); }
@@ -919,7 +943,7 @@ function loginScreen() {
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
-RV._S = S; RV._ui = { openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true) }; // ganchos para testes automáticos
+RV._S = S; RV._ui = { openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true), report: (n) => reportPlayer(n), options: () => showOptions(), win: (id) => { S.wins[id] = 1; S.topWin = id; soloWin(id); renderSide(); } }; // ganchos para testes automáticos
 // ---------------------------------------------------------------- celular: controles de toque
 const IS_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820 || /[?&]mobile=1/.test(location.search);
 if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) document.body.classList.add('chatOff'); }

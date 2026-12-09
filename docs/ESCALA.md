@@ -25,6 +25,6 @@ Um processo Node usa um núcleo. O caminho mais simples é rodar **vários mundo
 
 1. Copie o serviço `runavar` para `runavar-2` com `PORT=7172` e `RUNAVAR_DATA=/opt/runavar/data2`.
 2. No proxy (Caddy/Nginx), aponte `mundo2.seu-dominio` para a porta 7172.
-3. Divulgue os endereços dos mundos (o site ainda não tem uma tela de escolha de mundo).
+3. Liste os mundos no `config.json` de cada servidor (veja "Vários mundos" em [SERVIDOR.md](SERVIDOR.md)): o site e a tela de entrada mostram a escolha.
 
 Com Upstash, dê a cada mundo um prefixo de chaves diferente com a variável `RUNAVAR_PREFIX` (por exemplo `rv2`). Personagens não passam de um mundo para outro.

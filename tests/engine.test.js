@@ -11,7 +11,7 @@ test('mundo tem pelo menos 25 mapas e todos geram de forma determinística', () 
 });
 
 test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
-  for (let i = 0; i < RV.MAPS.length; i++) {
+  for (let i = 0, n = RV.MAPS.length; i < n; i++) {
     const m = RV.generateMap(i); const [sx, sy] = RV.arrivalTile(m, m.exits[0].x, m.exits[0].y);
     const seen = new Uint8Array(m.w * m.h); const q = [[sx, sy]]; seen[m.i(sx, sy)] = 1;
     while (q.length) { const [x, y] = q.pop(); for (let d = 0; d < 8; d++) { const nx = x + RV.DX[d], ny = y + RV.DY[d]; if (!m.inb(nx, ny) || seen[m.i(nx, ny)]) continue; if (m.exitAt(nx, ny)) { seen[m.i(nx, ny)] = 2; continue; } if (!m.walkable(nx, ny)) continue; seen[m.i(nx, ny)] = 1; q.push([nx, ny]); } }
@@ -26,7 +26,7 @@ test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
 
 test('cada ligação entre mapas funciona nos dois sentidos', () => {
   const w = world(); const p = player(w, 'Viajante', { level: 1000 }); p.quests.main = 2;
-  for (const [a, as, b, bs] of RV.LINKS) {
+  for (const [a, as, b, bs] of RV.LINKS.slice()) {
     const ma = w.maps[RV.MAP_INDEX[a]], ex = ma.exits.find((e) => e.side === as);
     w.place(p, ma.idx, ...RV.arrivalTile(ma, ex.x, ex.y)); w.useExit(p, ex);
     assert.equal(p.map, RV.MAP_INDEX[b], `${a} -> ${b}`);
@@ -527,7 +527,7 @@ test('1.17: mais de 500 tipos de criaturas, cada uma com características, e sem
   assert.ok(Object.keys(RV.MONSTERS).length >= 500, 'quantidade'); const gen = RV.BESTIARIO; assert.equal(new Set(gen.map((k) => RV.MONSTERS[k].name)).size, gen.length, 'nomes únicos');
   for (const k of gen) { const md = RV.MONSTERS[k]; assert.ok(md.traits.length >= 1 && md.desc && md.hp > 0 && md.spr && md.spr.t, k); }
   for (const md of Object.values(RV.MONSTERS)) assert.ok(md.desc, md.name + ' tem descrição');
-  assert.ok(RV.MAPS.filter((d) => d.abyss).length === 40);
+  assert.ok(RV.MAPS.filter((d) => d.abyss).length >= 41);
   const w = world(); const p = player(w, 'Lenda', { level: 500 }); w.gainExp(p, RV.expForLevel(650) - p.exp + 10); assert.ok(p.level >= 650, 'sobe além do 500');
 });
 
@@ -620,4 +620,44 @@ test('1.19: missões em grupo nas regiões ligam NPC, masmorra e chefe', () => {
 test('cores dos desenhos das criaturas são textos (#rrggbb), nunca números', () => {
   const COR = ['c', 'skin', 'head', 'body', 'legs', 'feet', 'robe', 'cape', 'shield', 'eyes', 'orb', 'metal'];
   for (const [id, md] of Object.entries(RV.MONSTERS)) for (const k of (md.spr && (md.spr.t === 'hum' || md.spr.t === 'skel') ? COR : ['c'])) { const v = md.spr && md.spr[k]; if (v) assert.equal(typeof v, 'string', `${id}.${k} = ${v}`); }
+});
+
+test('1.20: Abismo sem fim gera andares em ordem, iguais no servidor e no cliente', () => {
+  const w = world(); const p = player(w, 'Mergulhador', { level: 5000 }); const i40 = RV.MAP_INDEX.abismo_40;
+  const ex = w.maps[i40].exits.find((e) => e.side === 'down'); assert.ok(ex, 'andar 40 tem escada para baixo');
+  w.place(p, i40, ...RV.arrivalTile(w.maps[i40], ex.x, ex.y)); w.useExit(p, ex);
+  assert.equal(RV.MAPS[p.map].abyss, 41); assert.equal(p.depth, 41);
+  for (let k = 41; k < 46; k++) { const m = w.maps[p.map]; const d = m.exits.find((e) => e.side === 'down'); w.place(p, p.map, ...RV.arrivalTile(m, d.x, d.y)); w.useExit(p, d); }
+  assert.equal(RV.MAPS[p.map].abyss, 46); assert.ok(w.maps[p.map].spawns.length > 0, 'andar novo tem criaturas');
+  assert.ok(RV.mapLevel(p.map) > RV.mapLevel(i40), 'mais fundo, mais difícil');
+  // o índice de um andar fundo leva ao mesmo andar (como no cliente, que só recebe o índice)
+  const idx = RV.ABISMO.base + (60 - 41); assert.ok(RV.garanteMapa(idx)); assert.equal(RV.MAPS[idx].id, 'abismo_60');
+  // um jogador salvo num andar fundo volta para lá depois de reiniciar
+  const save = JSON.parse(JSON.stringify(w.serialize(p))); const w2 = world(); const p2 = w2.addPlayer(Object.assign(save, { name: 'Mergulhador2' }), () => {});
+  assert.equal(RV.MAPS[p2.map].abyss, 46);
+});
+
+test('1.20: aprimorar equipamento na bigorna com Fragmentos Abissais', () => {
+  const w = world(); const vi = RV.MAP_INDEX.vila_brasa; const m = w.maps[vi]; const [ax, ay] = m.anvil;
+  const p = player(w, 'Ferreira', { level: 300 }); p.gold = 1e7; w.place(p, vi, ...w.findFree(vi, ax + 1, ay));
+  p.eq.rhand = { k: 'espada_curta', n: 1, r: 2 }; w.addItem(p, 'fragmento_abissal', 200, true);
+  const base = RV.itemStat(p.eq.rhand, 'atk'); const orig = Math.random; Math.random = () => 0;
+  try { for (let i = 0; i < 7; i++) w.handle(p, { t: 'upgrade', w: 'eq', s: 'rhand' }); } finally { Math.random = orig; }
+  assert.equal(RV.upOf(p.eq.rhand), 7); assert.equal(RV.rarIdx(p.eq.rhand.r), 2, 'raridade preservada');
+  assert.ok(RV.itemStat(p.eq.rhand, 'atk') > base); assert.match(RV.itemName(p.eq.rhand), /\+7$/);
+  Math.random = () => 0.999; try { w.handle(p, { t: 'upgrade', w: 'eq', s: 'rhand' }); } finally { Math.random = orig; }
+  assert.equal(RV.upOf(p.eq.rhand), 7, 'falha não perde o nível');
+});
+
+test('1.20: filtro de palavrões, denúncia com histórico do chat e silêncio do administrador', () => {
+  const w = world(); const a = player(w, 'Educado', { level: 5 }), b = player(w, 'Boquirroto', { level: 5 }); pair(w, a, b, 'vila_brasa'); const got = [];
+  w.onSay(b, 'que porra de chefe', 'world');
+  assert.equal(RV.filtraChat('que porra de chefe'), 'que p**** de chefe');
+  assert.equal(RV.filtraChat('o veado e a piranha do pântano'), 'o veado e a piranha do pântano', 'palavras comuns passam');
+  assert.ok(b.chatLog.some(([, , t]) => t.includes('p****')), 'histórico guarda o texto filtrado');
+  w.handle(a, { t: 'report', name: 'Boquirroto', why: 'ofensa', txt: 'xingou no mundo' });
+  const r = w.meta.reports.at(-1); assert.equal(r.name, 'Boquirroto'); assert.equal(r.by, 'Educado'); assert.ok(r.chat.length >= 1);
+  w.handle(a, { t: 'report', name: 'Boquirroto', why: 'ofensa' }); assert.equal(w.meta.reports.length, 1, 'uma denúncia por minuto');
+  b.mutedUntil = w.now + 60e3; const n = b.chatLog.length; w.onSay(b, 'oi de novo', 'world'); assert.equal(b.chatLog.length, n, 'silenciado não fala');
+  assert.ok(w.serialize(b).mutedUntil > 0, 'silêncio é salvo');
 });
