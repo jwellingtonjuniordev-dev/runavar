@@ -131,6 +131,11 @@ function onMsg(m) {
     case 'death': SFX.play('death'); showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
     case 'travelOff': if (S.travel) { S.travel = false; S.path = null; updateTracker(); status('Viagem encerrada: caça automática ligada.'); } break;
+    case 'bestiary': S.bestiary = m.b; renderSide(); break;
+    case 'tpFail': status(m.msg); break;
+    case 'bpFull': { const list = m.items.map((o) => `${o.n > 1 ? o.n + 'x ' : ''}${esc(RV.itemName(o))}`).join(', ');
+      showModal('Mochila cheia', `<p>Não coube na mochila: <b>${list}</b>.</p><p>Quer mandar para o seu baú (depósito)? Você pega depois em qualquer depósito.</p>`, [
+        ['Enviar ao baú', () => { closeModal(); S.net.send({ t: 'bpFull', to: 'bau' }); }], ['Sempre enviar ao baú', () => { closeModal(); S.net.send({ t: 'bpFull', to: 'bau', always: 1 }); }], ['Deixar no chão', () => { closeModal(); S.net.send({ t: 'bpFull', to: 'chao' }); }]]); SFX.play('warn'); break; }
     case 'gate': if (S.travel) toggleTravel(false); showCenter(`Nível ${m.need} necessário`, `${m.name} exige nível ${m.need}. Você está no nível ${m.lv}.`); status(`A escada/passagem para ${m.name} só abre no nível ${m.need}.`); SFX.play('warn'); break;
   }
 }
@@ -176,7 +181,7 @@ function step(d) {
   if (FACE[d] !== S.me.dir) { S.me.dir = FACE[d]; }
   if (!m.walkable(nx, ny, true) || occupied(nx, ny)) { if (!S.path) { S.net.send({ t: 'turn', d: FACE[d] }); status('Não há espaço.'); } S.walkEnd = performance.now() + (S.travel ? 250 : 150); return false; }
   if (m.isPZ(nx, ny) && !m.isPZ(S.me.x, S.me.y) && S.st.pz) { status('Você está em combate: não pode entrar na zona de proteção.'); S.path = null; return false; }
-  const ms = RV.stepTime(m.groundSpeed(nx, ny), S.st.speed, d >= 4); const now = performance.now();
+  const ms = Math.floor(RV.stepTime(m.groundSpeed(nx, ny), S.st.speed, d >= 4) * (S.st.slow ? 1.6 : 1)); const now = performance.now();
   S.me.fx = S.me.x; S.me.fy = S.me.y; S.me.ws = now; S.me.wd = ms; S.me.frame = S.me.frame === 1 ? 2 : 1; S.me.x = nx; S.me.y = ny; S.walkEnd = now + ms;
   S.seq++; S.net.send({ t: 'move', d, s: S.seq }); reveal(); return true;
 }
@@ -252,6 +257,8 @@ function updateTracker() {
   el.style.display = S.opts.tracker === 0 ? 'none' : 'block';
 }
 function setTrack(id) { S.trackId = id; store.set('track_' + S.name, id); S._obj = tracked(); updateTracker(); }
+// cidades (e andares do Abismo já alcançados) por teleporte; locais de missão a pé
+function canTp(i) { const d = RV.MAPS[i]; return !!d && (d.kind === 'town' || (d.abyss && d.abyss <= ((S.st && S.st.depth) || 0))); }
 function toggleTravel(on) { const was = !!S.travel; S.travel = on == null ? !S.travel : on; S.path = null; if (was !== S.travel && S.net) S.net.send({ t: 'travel', v: S.travel ? 1 : 0 }); if (S.travel) S.target = 0; if (S.travel) status('Viajando até: ' + (S._obj ? S._obj.title : '?') + '. Use as setas ou Esc para parar.'); updateTracker(); }
 $('tracker').addEventListener('click', (ev) => { const a = ev.target.dataset.tr; if (a === 'go') toggleTravel(); if (a === 'list') { S.wins.quest = 1; store.set('wins', S.wins); renderSide(); } if (a === 'hide') { S.opts.tracker = 0; store.set('opts', S.opts); updateTracker(); status('Guia oculto. Reative em Opções ou no Diário de Missões.'); } });
 function drawGuide(now, ox, oy, sc) {
@@ -363,6 +370,7 @@ function loop(now) {
   if (!S.map || !S.st) return;
   let dir = -1; for (const k in S.keys) if (S.keys[k] && KEYDIR[k] != null) dir = KEYDIR[k];
   if (dir >= 0 && S.travel) toggleTravel(false);
+  if (S.travel && S._obj && S._obj.map !== S.mapIdx && canTp(S._obj.map) && !(S._tpTry > performance.now() - 9000)) { S._tpTry = performance.now(); S.net.send({ t: 'tp', map: S._obj.map }); status('Teleporte para ' + RV.MAPS[S._obj.map].name + '...'); }
   if (S.travel && dir < 0 && !S.path && canStep()) { const t = trackTarget(); if (!t) toggleTravel(false); else if (t.final && (t.here || Math.max(Math.abs(t.x - S.me.x), Math.abs(t.y - S.me.y)) <= 1)) { toggleTravel(false); status('Você chegou: ' + t.label); showCenter('Destino alcançado', t.label); } else { const pth = findPath(t.x, t.y, t.final && t.near ? 1 : 0) || findPath(t.x, t.y, t.final && t.near ? 1 : 0, true); if (pth && pth.length) S.path = pth; else { toggleTravel(false); status('Caminho bloqueado. Tente andar um pouco e viajar de novo.'); } } }
   if (dir >= 0 && !S.keys.ctrl) { S.path = null; if (canStep()) step(dir); }
   else if (S.path && canStep()) { if (S.path.length) { const d = S.path.shift(); if (!step(d)) { S.path = null; } } else { S.path = null; const f = S.onArrive; S.onArrive = null; f && f(); } }
@@ -448,7 +456,7 @@ function updateStats(old) {
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
 // janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
-const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas'];
+const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best'];
 function soloWin(id) { if (!document.body.classList.contains('mobile')) return; for (const k of WIN_ORDER) if (k !== id && k !== 'cont') S.wins[k] = 0; }
 function winPos(id, w) {
   S.winPos = S.winPos || store.get('winPos', {}); const mob = document.body.classList.contains('mobile');
@@ -475,19 +483,20 @@ function renderSide() {
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
   if (S.wins.trade && S.trade) sw.appendChild(win('trade', 'Negociação com ' + S.trade.with, (b) => renderTrade(b)));
+  if (S.wins.best) sw.appendChild(win('best', 'Bestiário', (b) => { b.style.maxHeight = '60vh'; renderBestiary(b); }));
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
-  if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/20)`, (b) => { b.style.maxHeight = '60vh'; const g = document.createElement('div'); g.className = 'grid4';
+  if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/${S.inv.cap || 40})`, (b) => { b.style.maxHeight = '60vh'; const g = document.createElement('div'); g.className = 'grid4 grid5';
     const info = document.createElement('div'); info.id = 'bpInfo'; info.className = 'inset'; info.innerHTML = '<span class="dim">Passe o mouse (ou toque) num item para ver o que ele dá.</span>';
     const show = (it) => { info.innerHTML = itemHtml(it); };
-    for (let i = 0; i < 20; i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onmouseenter = () => show(it);
+    for (let i = 0; i < (S.inv.cap || 40); i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onmouseenter = () => show(it);
         d.onclick = () => { if (IS_MOBILE && S._bpPick !== i) { S._bpPick = i; show(it); info.insertAdjacentHTML('beforeend', '<div class="dim">Toque de novo para usar/equipar.</div>'); return; } S._bpPick = -1; S.net.send({ t: 'useInv', i }); };
         d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => S.net.send({ t: 'drop', i })]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => S.net.send({ t: 'store', i })]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
         d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
       g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('eq:')) S.net.send({ t: 'useEq', slot: v.slice(3) }); if (v.startsWith('ct:')) S.net.send({ t: 'take', i: +v.slice(3) }); };
-    b.appendChild(g); b.appendChild(info); }));
+    b.appendChild(g); b.appendChild(info); const ab = document.createElement('label'); ab.className = 'dim'; ab.style.cssText = 'display:block;margin-top:4px;font-size:10px'; ab.innerHTML = `<input type="checkbox" ${S.inv.autoBau ? 'checked' : ''}> Mochila cheia: mandar direto ao baú`; ab.querySelector('input').onchange = (ev) => S.net.send({ t: 'autoBau', v: ev.target.checked ? 1 : 0 }); b.appendChild(ab); }));
   if (S.wins.skills) sw.appendChild(win('skills', 'Habilidades', (b) => { b.id = 'skillsBody'; renderSkills(); }));
   if (S.wins.quest) sw.appendChild(win('quest', 'Diário de Missões', (b) => { const q = S.st.q; let h = '<div class="q"><b>A Coroa Partida</b><br>';
     h += q.main === 0 ? '<span class="no">Ainda não começou.</span>' : q.main === 1 ? RV.FRAGMENTS.map((f) => `<span class="${q.frags.includes(f) ? 'ok' : 'no'}">${q.frags.includes(f) ? '✔' : '○'} ${esc(RV.ITEMS[f].name)}</span>`).join('<br>') : q.main === 2 ? 'Coroa restaurada!' : '<span class="ok">Concluída: o Devorador foi selado.</span>';
@@ -641,20 +650,31 @@ function showHelp() { showModal('Controles', `<div class="q">
 <b>Mensagem privada</b>: <i>*Nome* texto</i>. Comandos: /online, /frags, /ajuda.<br>
 <b>PvP</b>: desligue o modo Seguro para atacar Marcados inocentes. Isso dá Marca Branca; 3 mortes injustas em 24h dão Marca Rubra (perde tudo ao morrer). Zona protegida (verde) bloqueia combate.</div>`, [['Ok', closeModal]]); }
 // atlas: todos os mapas, com prévia, nível exigido, PvP e bônus de experiência
+// Bestiário: criaturas derrotadas, com família, nível e características
+function renderBestiary(b) {
+  const all = Object.keys(RV.MONSTERS).filter((k) => !RV.MONSTERS[k].passive || true); const got = S.bestiary || {}; const seen = all.filter((k) => got[k]);
+  const q = (S.bestQ || '').toLowerCase();
+  b.innerHTML = `<div class="dim" style="margin-bottom:4px">${seen.length} de ${all.length} criaturas registradas. Olhe uma criatura (botão direito ou toque longo) para ver as características dela.</div><input id="bestQ" placeholder="Procurar..." value="${esc(S.bestQ || '')}" style="width:100%;margin-bottom:4px"><div class="bestL"></div>`;
+  const L = b.querySelector('.bestL'); const list = seen.filter((k) => !q || RV.MONSTERS[k].name.toLowerCase().includes(q)).sort((a, c) => (RV.MONSTERS[a].lvl || RV.MONSTERS[a].hp / 10) - (RV.MONSTERS[c].lvl || RV.MONSTERS[c].hp / 10));
+  if (!list.length) L.innerHTML = '<div class="dim">Nenhuma ainda. Derrote criaturas para registrá-las aqui.</div>';
+  for (const k of list.slice(0, 120)) { const md = RV.MONSTERS[k]; const d = document.createElement('div'); d.className = 'charRow inset'; d.style.cursor = 'default';
+    const im = SP.creature('m:' + k, 2, 0); d.innerHTML = `<canvas width="${im.width}" height="${im.height}"></canvas><div><b>${esc(md.name)}</b>${md.boss ? ' <span style="color:#ff8040">chefe</span>' : ''} <span class="dim">× ${got[k]}</span><br><span class="dim" style="font-size:10px">${esc(md.desc || `Vida ${md.hp} · experiência ${md.xp}`)}</span></div>`; d.querySelector('canvas').getContext('2d').drawImage(im, 0, 0); L.appendChild(d); }
+  const inp = b.querySelector('#bestQ'); inp.oninput = () => { S.bestQ = inp.value; const pos = inp.selectionStart; renderBestiary(b); const ni = b.querySelector('#bestQ'); ni.focus(); ni.setSelectionRange(pos, pos); };
+}
 const ATLAS_KIND = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
 const PVP_TXT = { safe: '<span style="color:#60e060">Segura</span>', normal: '<span style="color:#e0c060">PvP com Marcas</span>', open: '<span style="color:#ff6040">PvP aberto</span>', arena: '<span style="color:#80a0ff">Arena</span>' };
 function mapThumb(i) { S.mapCache = S.mapCache || {}; if (!S.mapCache[i]) { const m = i === S.mapIdx && S.map ? S.map : RV.generateMap(i); S.mapCache[i] = m._mini || miniOf(m); if (i !== S.mapIdx) S.mapCache['m' + i] = m; } return S.mapCache[i]; }
 function renderAtlas(b) {
   const f = S.atlasF || 'all'; const lvl = S.st ? S.st.lv : 1;
-  b.innerHTML = `<div class="parts" style="margin-bottom:4px">${[['all', 'Todos'], ['town', 'Cidades'], ['hunt', 'Caça']].map(([k, n]) => `<button data-af="${k}" class="${f === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="atl"></div>`;
+  b.innerHTML = `<div class="parts" style="margin-bottom:4px">${[['all', 'Todos'], ['town', 'Cidades'], ['hunt', 'Caça'], ['abyss', 'Abismo']].map(([k, n]) => `<button data-af="${k}" class="${f === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="atl"></div>`;
   b.querySelectorAll('[data-af]').forEach((x) => (x.onclick = () => { S.atlasF = x.dataset.af; renderAtlas(b); }));
   const list = b.querySelector('.atl'); let q = [];
-  RV.MAPS.forEach((d, i) => { const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return;
+  RV.MAPS.forEach((d, i) => { const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return; if ((f === 'abyss') !== !!d.abyss) return; if (d.abyss && d.abyss > ((S.st && S.st.depth) || 0) + 1) return;
     const need = RV.mapLevel(i), ok = lvl >= need; const bonus = Math.round((RV.mapXpBonus(i) - 1) * 100);
     const it = document.createElement('div'); it.className = 'atlas-it' + (i === S.mapIdx ? ' here' : '');
     it.innerHTML = `<canvas width="64" height="64"></canvas><div><b>${esc(d.name)}</b>${i === S.mapIdx ? ' <span class="dim">(você está aqui)</span>' : ''}<br><span class="dim">${ATLAS_KIND[d.kind]}</span> · ${PVP_TXT[d.pvp] || ''}<br>${town ? '<span style="color:#60e060">Aberta a todos</span>' : `<span style="color:${ok ? '#60e060' : '#ff6060'}">${ok ? 'Caça liberada' : 'Bloqueado'} · nível ${need}+</span>${bonus ? ` · <span style="color:#e0c060">+${bonus}% XP</span>` : ''}`}
-      <div style="margin-top:3px;display:flex;gap:3px"><button data-v>Ver mapa</button>${i !== S.mapIdx ? `<button data-g ${ok ? '' : 'disabled title="Nível insuficiente"'}>Ir até lá</button>` : ''}</div></div>`;
-    it.querySelector('[data-v]').onclick = () => showMapView(i); const g = it.querySelector('[data-g]'); if (g) g.onclick = () => { S.dest = i; setTrack('dest'); toggleTravel(true); };
+      <div style="margin-top:3px;display:flex;gap:3px"><button data-v>Ver mapa</button>${i !== S.mapIdx ? (canTp(i) ? `<button data-tp ${ok ? '' : 'disabled title="Nível insuficiente"'}>Teleportar</button>` : `<button data-g ${ok ? '' : 'disabled title="Nível insuficiente"'}>Ir até lá</button>`) : ''}</div></div>`;
+    it.querySelector('[data-v]').onclick = () => showMapView(i); const g = it.querySelector('[data-g]'); if (g) g.onclick = () => { S.dest = i; setTrack('dest'); toggleTravel(true); }; const tp = it.querySelector('[data-tp]'); if (tp) tp.onclick = () => { S.net.send({ t: 'tp', map: i }); S.wins.atlas = 0; renderSide(); };
     list.appendChild(it); q.push([it.querySelector('canvas'), i]); });
   // prévias geradas aos poucos para não travar
   const step = () => { const n = q.shift(); if (!n) return; if (!document.body.contains(n[0])) return; const c = n[0].getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(mapThumb(n[1]), 0, 0, 64, 64); setTimeout(step, 15); }; setTimeout(step, 30);
@@ -734,7 +754,7 @@ function enterGame() {
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }));
-  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   chatMode(false); addLine('default', 'Bem-vindo a Runavar! Ande com WASD ou as setas. Para falar, aperte Enter ou o botão Falar.', '#ffffff');
   requestAnimationFrame(loop); setTimeout(resize, 50);

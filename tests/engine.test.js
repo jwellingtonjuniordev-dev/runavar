@@ -25,7 +25,7 @@ test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
 });
 
 test('cada ligação entre mapas funciona nos dois sentidos', () => {
-  const w = world(); const p = player(w, 'Viajante', { level: 100 }); p.quests.main = 2;
+  const w = world(); const p = player(w, 'Viajante', { level: 1000 }); p.quests.main = 2;
   for (const [a, as, b, bs] of RV.LINKS) {
     const ma = w.maps[RV.MAP_INDEX[a]], ex = ma.exits.find((e) => e.side === as);
     w.place(p, ma.idx, ...RV.arrivalTile(ma, ex.x, ex.y)); w.useExit(p, ex);
@@ -502,4 +502,44 @@ test('1.16.1: caça automática não fica travada por uma viagem antiga', () => 
   w.handle(p, { t: 'travel', v: 1 }); w.run(7000); assert.equal(p.traveling, false, 'viagem sem passos expira');
   w.handle(p, { t: 'travel', v: 1 }); w.reattach(p, () => {}); assert.equal(p.traveling, false, 'reconectar limpa a viagem');
   const xp0 = p.exp; const x0 = p.x, y0 = p.y; w.run(30000); assert.ok(p.exp > xp0 || p.x !== x0 || p.y !== y0, 'caça automática andou ou ganhou experiência');
+});
+
+test('1.17: mochila de 40 espaços e pergunta para mandar ao baú quando enche', () => {
+  const w = world(); const p = player(w, 'Carregador'); while (p.bp.length < RV.bpCap()) p.bp.push({ k: 'espada_curta', n: 1 }); assert.equal(RV.bpCap(), 40);
+  const d0 = p.depot.length; w.addItem(p, 'machado_mao', 1, true); assert.ok(p.inbox.some((o) => o.t === 'bpFull'), 'perguntou'); assert.equal(p.overflow.length, 1);
+  w.handle(p, { t: 'bpFull', to: 'bau' }); assert.equal(p.depot.length, d0 + 1); assert.equal(p.depot[p.depot.length - 1].k, 'machado_mao'); assert.equal((p.overflow || []).length, 0);
+  w.handle(p, { t: 'autoBau', v: 1 }); w.addItem(p, 'maca', 1, true); assert.equal(p.depot[p.depot.length - 1].k, 'maca', 'baú automático');
+  const s = w.serialize(p); assert.equal(s.opts.autoBau, 1);
+});
+
+test('1.17: teleporte para cidades (fora de combate) e andares do Abismo alcançados', () => {
+  const w = world(); const p = player(w, 'Andarilho', { level: 60 }); const porto = RV.MAP_INDEX.porto_salgado, campos = RV.MAP_INDEX.campos_aurora;
+  w.changeMap(p, 0, ...w.maps[0].temple); w.run(9000);
+  w.handle(p, { t: 'tp', map: porto }); assert.equal(p.map, porto, 'chegou à cidade'); const [tx, ty] = w.maps[porto].temple; assert.ok(Math.max(Math.abs(p.x - tx), Math.abs(p.y - ty)) <= 5);
+  w.handle(p, { t: 'tp', map: RV.MAP_INDEX.bosque_sussurrante }); assert.equal(p.map, porto, 'região de caça não é teleporte');
+  w.run(9000); p.hitAt = w.now; w.handle(p, { t: 'tp', map: 0 }); assert.equal(p.map, porto, 'em combate não teleporta'); assert.ok(p.inbox.some((o) => o.t === 'tpFail'));
+  // Abismo: só andares já alcançados
+  w.run(9000); const a3 = RV.MAP_INDEX.abismo_3; w.handle(p, { t: 'tp', map: a3 }); assert.equal(p.map, porto);
+  w.changeMap(p, a3, ...w.findFree(a3, 20, 20)); assert.equal(p.depth, 3); w.run(9000); w.changeMap(p, porto, ...w.maps[porto].temple); w.run(9000); w.handle(p, { t: 'tp', map: a3 }); assert.equal(p.map, a3, 'volta direto ao andar 3');
+});
+
+test('1.17: mais de 500 tipos de criaturas, cada uma com características, e sem limite de nível', () => {
+  assert.ok(Object.keys(RV.MONSTERS).length >= 500, 'quantidade'); const gen = RV.BESTIARIO; assert.equal(new Set(gen.map((k) => RV.MONSTERS[k].name)).size, gen.length, 'nomes únicos');
+  for (const k of gen) { const md = RV.MONSTERS[k]; assert.ok(md.traits.length >= 1 && md.desc && md.hp > 0 && md.spr && md.spr.t, k); }
+  for (const md of Object.values(RV.MONSTERS)) assert.ok(md.desc, md.name + ' tem descrição');
+  assert.ok(RV.MAPS.filter((d) => d.abyss).length === 40);
+  const w = world(); const p = player(w, 'Lenda', { level: 500 }); w.gainExp(p, RV.expForLevel(650) - p.exp + 10); assert.ok(p.level >= 650, 'sobe além do 500');
+});
+
+test('1.17: características das criaturas funcionam (dividir, explodir, refletir, resistir, furtivo, lentidão)', () => {
+  const w = world(); const p = player(w, 'Testador', { level: 400 }); const mi = RV.MAP_INDEX.abismo_10; clearMonsters(w, mi); const [x, y] = openSpot(w, 'abismo_10'); w.changeMap(p, mi, x, y);
+  const find = (f) => RV.BESTIARIO.find((k) => f(RV.MONSTERS[k]) && !RV.MONSTERS[k].boss);
+  const ks = find((m) => m.split); const a = w.spawnMonster(mi, { m: ks, x: x + 3, y }); const before = [...w.ents.values()].filter((e) => e.key === ks && !e.dead).length; w.damage(p, a, 1e7, 'phys', { pierce: 1 }); assert.equal([...w.ents.values()].filter((e) => e.key === ks && !e.dead).length, before - 1 + 2, 'dividiu em dois');
+  clearMonsters(w, mi); w.place(p, mi, x, y);
+  const ke = find((m) => m.deathBlast); const b = w.spawnMonster(mi, { m: ke, x: x + 1, y }); p.outbox = []; w.damage(p, b, 1e7, 'phys', { pierce: 1 }); const hp0 = p.hp; w.run(1200); assert.ok(p.hp < hp0 || p.dead, 'explosão acertou quem ficou perto');
+  const kr = find((m) => m.reflect); const c = w.spawnMonster(mi, { m: kr, x: x + 2, y: y + 2 }); p.hp = p.maxHp; const h1 = p.hp; w.damage(p, c, 500, 'phys', { pierce: 1 }); assert.ok(p.hp < h1, 'refletiu');
+  const kres = find((m) => m.res && m.el === 'fire'); if (kres) { const d = w.spawnMonster(mi, { m: kres, x: x - 2, y }); const hpA = d.hp; w.damage(p, d, 100, 'fire'); const fire = hpA - d.hp; const hpB = d.hp; w.damage(p, d, 100, 'ice'); assert.ok(hpB - d.hp > fire, 'fraco contra gelo, resiste a fogo'); }
+  const ks2 = find((m) => m.stealth); const s = w.spawnMonster(mi, { m: ks2, x: x + 6, y }); const snap = () => { p.inbox.length = 0; w.run(200); return p.inbox.filter((o) => o.t === 's').some((o) => (o.a || []).some((r) => r[0] === s.id)); };
+  if (s.x === x + 6) { s.target = 0; w.place(p, mi, x, y); assert.equal(snap(), false, 'invisível de longe'); }
+  const kl = find((m) => m.slowHit); const l = w.spawnMonster(mi, { m: kl, x: p.x + 1, y: p.y }); w.onHitTraits(l, RV.MONSTERS[kl], p, 10); assert.ok(p.slowUntil > w.now, 'deixou lento');
 });

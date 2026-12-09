@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runavar: administração</title>
+<style>
+body{background:#14100c;color:#e8dcc0;font:14px system-ui,sans-serif;margin:0;padding:16px;max-width:980px;margin:auto}
+h1{font-size:20px;color:#f0c060;margin:0 0 4px}h2{font-size:15px;color:#e0b850;margin:18px 0 6px;border-bottom:1px solid #3a2e20;padding-bottom:3px}
+input,button,textarea{font:inherit;background:#221a12;color:#e8dcc0;border:1px solid #5a4630;border-radius:4px;padding:5px 8px}button{cursor:pointer;background:#3a2a18}button:hover{border-color:#e0b850}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #2a2018;padding:4px 6px;text-align:left}th{color:#b0a080;font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}.dim{color:#9a8a70}.ok{color:#70e070}.err{color:#ff7060}#msg{min-height:18px}
+</style></head><body>
+<h1>Runavar: administração</h1><div class="dim" id="info">Digite o token de administrador para entrar.</div>
+<div class="row" id="login"><input id="tok" type="password" placeholder="Token" style="min-width:260px"><button onclick="entrar()">Entrar</button></div>
+<div id="msg"></div>
+<div id="painel" style="display:none">
+<h2>Jogadores online</h2><table id="on"><thead><tr><th>Personagem</th><th>Conta</th><th>Vocação</th><th>Nível</th><th>Onde (X, Y, Z)</th><th></th></tr></thead><tbody></tbody></table>
+<h2>Aviso para todos</h2><div class="row"><input id="aviso" placeholder="Mensagem que aparece no chat de todos" style="flex:1"><button onclick="acao('aviso',{text:v('aviso')})">Enviar</button></div>
+<h2>Ajustar ou devolver nível</h2><div class="row"><input id="nNome" placeholder="Personagem"><input id="nNivel" type="number" min="1" placeholder="Nível" style="width:90px"><button onclick="acao('nivel',{name:v('nNome'),level:+v('nNivel')})">Aplicar</button><span class="dim">Funciona com o personagem online ou offline.</span></div>
+<h2>Banimentos</h2><div class="row"><input id="bNome" placeholder="Personagem"><input id="bConta" placeholder="Conta (opcional)"><button onclick="acao('banir',{name:v('bNome'),acc:v('bConta')})">Banir</button><button onclick="acao('desbanir',{name:v('bNome'),acc:v('bConta')})">Desbanir</button></div><div class="dim" id="bans"></div>
+<h2>Backups</h2><div class="row"><button onclick="acao('backup')">Fazer backup agora</button><button onclick="acao('ranking')">Refazer ranking</button><span class="dim">Backup automático todo dia; ranking refeito a cada 6 horas.</span></div><ul id="bk"></ul>
+</div>
+<script>
+const v = (id) => document.getElementById(id).value.trim(); let T = sessionStorage.getItem('rvAdmin') || '';
+const msg = (t, ok) => { const m = document.getElementById('msg'); m.textContent = t; m.className = ok ? 'ok' : 'err'; };
+async function api(a, body) { const r = await fetch('/api/admin/' + a + (a.includes('?') ? '' : ''), { method: body ? 'POST' : 'GET', headers: { 'x-admin-token': T, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; }
+async function entrar() { T = document.getElementById('tok').value.trim() || T; try { await carregar(); sessionStorage.setItem('rvAdmin', T); document.getElementById('login').style.display = 'none'; document.getElementById('painel').style.display = ''; } catch (e) { msg('Não entrou: ' + e.message); } }
+async function acao(a, body) { try { const j = await api(a, body || {}); msg('Feito: ' + a + (j.file ? ' (' + j.file + ')' : '') + (j.total != null ? ' (' + j.total + ' personagens)' : ''), true); carregar(); } catch (e) { msg('Erro: ' + e.message); } }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function carregar() {
+  const s = await api('estado'); document.getElementById('info').textContent = `Versão ${s.version} · ${s.online.length} online · ${s.ents} entidades · tick ${s.tickMs} ms · dados em ${s.storage} · no ar há ${Math.round(s.uptime / 60)} min`;
+  document.querySelector('#on tbody').innerHTML = s.online.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.acc)}</td><td>${esc(p.voc)}</td><td>${p.level}</td><td>${esc(p.map)} (${p.x}, ${p.y}, ${p.z})</td><td><button data-k="${esc(p.name)}">Expulsar</button></td></tr>`).join('') || '<tr><td colspan="6" class="dim">Ninguém online.</td></tr>';
+  document.querySelectorAll('#on [data-k]').forEach((b) => (b.onclick = () => acao('expulsar', { name: b.dataset.k })));
+  document.getElementById('bans').textContent = 'Banidos: ' + ([...s.bans.names, ...s.bans.accs.map((a) => 'conta ' + a)].join(', ') || 'ninguém');
+  document.getElementById('bk').innerHTML = s.backups.slice(0, 14).map((f) => `<li><a href="#" data-f="${esc(f)}" style="color:#e0b850">${esc(f)}</a></li>`).join('') || '<li class="dim">Nenhum backup ainda.</li>';
+  document.querySelectorAll('#bk [data-f]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); const r = await fetch('/api/admin/baixar?f=' + encodeURIComponent(a.dataset.f), { headers: { 'x-admin-token': T } }); const bl = await r.blob(); const u = URL.createObjectURL(bl); const x = document.createElement('a'); x.href = u; x.download = a.dataset.f; x.click(); URL.revokeObjectURL(u); }));
+}
+if (T) entrar(); setInterval(() => { if (document.getElementById('painel').style.display === '') carregar().catch(() => {}); }, 10000);
+</script></body></html>

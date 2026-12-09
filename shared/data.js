@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.16.1';
+RV.VERSION = '1.17.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -22,6 +22,8 @@ RV.VOCATIONS = {
 
 // fórmula de experiência no estilo clássico
 // mana de uma magia para a vocação: heróis corpo a corpo gastam menos nas magias de área
+// mochila: 40 espaços (mude em config.json com "bpSlots")
+RV.bpCap = () => (RV.CONFIG && RV.CONFIG.bpSlots) || 40;
 RV.spellMana = (voc, sp) => { const v = RV.VOCATIONS[voc]; return Math.ceil(sp.mana * (v && v.areaMana && ['aoe', 'wave', 'ball'].includes(sp.kind) ? v.areaMana : 1)); };
 RV.expForLevel = (L) => Math.floor((50 / 3) * (L * L * L - 6 * L * L + 17 * L - 12));
 
@@ -336,9 +338,9 @@ RV.NPCS = {
     },
     quest: 'main', bless: 2000 },
   mirela: { name: 'Mirela, a Mercadora', look: { skin: '#e8c0a0', hk: 'hair', head: '#a03a1a', body: '#2a7a4a', legs: '#5a3a1a', feet: '#3a2a1a' },
-    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pao', 'pergaminho_caca', 'mochila', 'anel_vigor', 'anel_mana', 'anel_vento', 'amuleto_guarda', 'amuleto_brasa'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
+    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pocao_vida_suprema', 'pocao_mana_suprema', 'pao', 'pergaminho_caca', 'mochila', 'anel_vigor', 'anel_mana', 'anel_vento', 'amuleto_guarda', 'amuleto_brasa'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
   borin: { name: 'Borin, o Ferreiro', look: { skin: '#d8a070', hk: 'hair', head: '#5a3010', body: '#4a4a4a', legs: '#3a2a1a', feet: '#2a1a10', beard: 1 },
-    greet: 'Hmpf. Armas e armaduras. Diga {trocar}.', shop: { buy: ['faca', 'espada_curta', 'machado_mao', 'maca', 'espada_longa', 'machado_guerra', 'maca_estrela', 'espada_cinza', 'escudo_madeira', 'escudo_ferro', 'escudo_torre', 'elmo_couro', 'elmo_ferro', 'elmo_guerreiro', 'armadura_couro', 'cota_malha', 'armadura_placas', 'calca_couro', 'calca_malha', 'botas_couro', 'anel_forca', 'arco', 'arco_longo', 'besta', 'lanca', 'flecha', 'flecha_perfurante', 'capuz_cacador'], sell: ['espada_longa', 'machado_guerra', 'maca_estrela', 'escudo_torre', 'elmo_guerreiro', 'anel_forca', 'arco_longo', 'arco_composto', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador', 'amuleto_guarda', 'anel_vento', 'faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'espada_cinza', 'machado_runico', 'armadura_placas', 'escudo_glacial', 'besta', 'martelo_jarl', 'armadura_draconica', 'arco_lunar', 'lamina_eclipse'] } },
+    greet: 'Hmpf. Armas e armaduras. Diga {trocar}.', shop: { buy: ['faca', 'espada_curta', 'machado_mao', 'maca', 'espada_longa', 'machado_guerra', 'maca_estrela', 'espada_cinza', 'escudo_madeira', 'escudo_ferro', 'escudo_torre', 'elmo_couro', 'elmo_ferro', 'elmo_guerreiro', 'armadura_couro', 'cota_malha', 'armadura_placas', 'calca_couro', 'calca_malha', 'botas_couro', 'anel_forca', 'arco', 'arco_longo', 'besta', 'lanca', 'flecha', 'flecha_perfurante', 'flecha_runica', 'capuz_cacador'], sell: ['espada_longa', 'machado_guerra', 'maca_estrela', 'escudo_torre', 'elmo_guerreiro', 'anel_forca', 'arco_longo', 'arco_composto', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador', 'amuleto_guarda', 'anel_vento', 'faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'espada_cinza', 'machado_runico', 'armadura_placas', 'escudo_glacial', 'besta', 'martelo_jarl', 'armadura_draconica', 'arco_lunar', 'lamina_eclipse'] } },
   yara: { name: 'Yara das Runas', look: { skin: '#c89060', hk: 'wizard', head: '#3a2a6a', body: '#4a3a8a', legs: '#2a1a4a', feet: '#1a1a2a' },
     greet: 'O véu vibra com sua chegada, {name}. Varinhas e cetros: diga {trocar}. Quer saber de {magias}? Posso também {redistribuir} seus pontos de atributo.', shop: { buy: ['varinha_brasa', 'varinha_fagulha', 'varinha_raio', 'varinha_rubra', 'cetro_gelo', 'cetro_orvalho', 'cetro_raiz', 'cetro_glacial', 'chapeu_mago', 'chapeu_arcano', 'tiara_aurora', 'manto_cinza', 'manto_arcano', 'tunica_ritual', 'anel_mana', 'pocao_mana', 'pocao_mana_forte', 'amuleto_brasa'], sell: ['varinha_fagulha', 'varinha_rubra', 'cetro_orvalho', 'cetro_glacial', 'chapeu_arcano', 'tiara_aurora', 'manto_arcano', 'tunica_ritual', 'varinha_brasa', 'cetro_gelo', 'varinha_raio', 'cetro_raiz', 'chapeu_mago', 'manto_cinza', 'amuleto_lua', 'amuleto_brasa'] },
     keys: { magias: 'Palavras de poder em cinzálico. Todos conhecem {lux} (luz) e vento ash (pressa). Só Ritualistas curam: sana, sana vel, sana grex (grupo), sana kor e sana orbis. Guardiões: kor ash, kor vor, terra kor, kor orbis. Batedores: sagitta, sagitta vor, sagitta tardus (lentidão), sagitta laqueus (rede). Arcanistas: ignis, fulgor, ignis vor, fulgor tardus (lentidão), fulgor nexus (atordoa), cinis vor. Ritualistas: gelu, gelu vor, gelu orbis. Abra o grimório (botão Magias) para ver níveis.' } },
