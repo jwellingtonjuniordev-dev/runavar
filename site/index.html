@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1410">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
 <title>Runavar — A Marca da Cinza</title>
-<meta name="description" content="Runavar: MMORPG 2D PvP online, gratuito, com 26 mapas, 4 vocações e a caça aos sete fragmentos da Coroa de Cinza.">
+<meta name="description" content="Runavar: MMORPG 2D PvP online, gratuito, com 28 mapas, 4 vocações e a caça aos sete fragmentos da Coroa de Cinza.">
 <style>
 /* VOICE: lenda de taverna, épica e direta. IDEA: o site clássico de MMORPG, um pergaminho sobre pedra.
    PICTURE: a Vila de Brasa desenhada com a própria pixel art do jogo. COLOUR: pedra escura, pergaminho, brasa.
@@ -15,9 +19,10 @@
 body{margin:0;background:var(--stone) radial-gradient(ellipse at top,#3a2a1c 0,transparent 60%);color:var(--ink);font:17px/1.6 Lora,Georgia,serif;overflow-x:clip}
 h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0 0 .5em;text-wrap:balance}
 a{color:#8a3d0e}
-canvas.px{image-rendering:pixelated}
+canvas.px{image-rendering:pixelated;object-fit:contain}
 .guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0;list-style:none;counter-reset:g}.guide li{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:12px 14px;counter-increment:g}.guide li b{display:block;font-family:Cinzel,serif;color:#5a2a0a;margin-bottom:4px}.guide li b::before{content:counter(g) ". "}
 .map img.cen{width:100%;aspect-ratio:18/14;object-fit:cover;display:block;border-radius:4px}
+@media(max-width:760px){header.top nav{gap:2px;padding:6px 8px;scrollbar-width:none}header.top nav::-webkit-scrollbar{display:none}header.top a.brand{flex:0 0 auto;margin-right:6px}header.top a.l{flex:0 0 auto;font-size:13px;padding:7px 8px}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Lora:wght@400;600&display=swap">
 </head>
@@ -30,7 +35,7 @@ canvas.px{image-rendering:pixelated}
 .top a.l{color:#e8d8b8;text-decoration:none;padding:8px 10px;border-radius:4px;font-size:15px;white-space:nowrap}
 .top a.l:hover,.top a.l:focus-visible{background:#3a2c20;outline:none}
 </style>
-<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
+<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a></nav></header>
 
 <style>
 .hero{position:relative;min-height:min(560px,80vh);display:grid;place-items:center;overflow:hidden;border-bottom:3px solid var(--edge)}
@@ -95,10 +100,11 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 </style>
 <section class="sheet" id="cadastro">
   <h2>Crie seu Marcado</h2>
-  <p class="dim">Escolha um nome único, uma vocação e as cores da sua roupa. Depois é só entrar no jogo com o mesmo nome e senha, no navegador ou no aplicativo.</p>
+  <p class="dim">Escolha a sua conta, um nome único para o personagem, uma vocação e as cores da roupa. Cada conta guarda até 5 personagens: para criar outro, use a mesma conta e senha aqui ou no próprio jogo.</p>
   <div class="reg">
     <form class="f" id="regForm" novalidate>
-      <label>Nome do personagem<input type="text" id="rName" maxlength="18" autocomplete="username" required><span class="hint" id="nameHint">De 3 a 18 letras.</span></label>
+      <label>Conta<input type="text" id="rAcc" maxlength="18" autocomplete="username"><span class="hint">Deixe vazio para usar o nome do personagem. Conta que já existe: o personagem entra nela (com a senha certa).</span></label>
+      <label>Nome do personagem<input type="text" id="rName" maxlength="18" autocomplete="off" required><span class="hint" id="nameHint">De 3 a 18 letras.</span></label>
       <label>Senha<input type="password" id="rPass" maxlength="64" autocomplete="new-password" required><span class="hint">Pelo menos 6 caracteres.</span></label>
       <label>Repita a senha<input type="password" id="rPass2" maxlength="64" autocomplete="new-password" required></label>
       <input class="hp" type="text" id="rSite" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -121,6 +127,16 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 .marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px}
 .mark{border-left:5px solid var(--edge);background:#f7efdb;padding:10px 14px;border-radius:0 6px 6px 0}.mark b{display:block;font-family:Cinzel,serif}
 </style>
+<section class="sheet" id="celular">
+  <h2>Jogar no celular</h2>
+  <p>Runavar roda no navegador do celular e do tablet, sem baixar nada. A conta é a mesma do computador.</p>
+  <ol class="guide">
+    <li><b>Abra o jogo</b>Toque em <a href="/jogar">Jogar agora</a>. No celular aparecem um direcional, botões de Atacar, Área, Cura, Poção e Auto (caça automática) e o botão Menu para inventário, missões e opções.</li>
+    <li><b>Instale como aplicativo</b>Android (Chrome): menu ⋮ → <i>Instalar aplicativo</i> ou <i>Adicionar à tela inicial</i>. iPhone (Safari): botão Compartilhar → <i>Adicionar à Tela de Início</i>. O jogo abre em tela cheia, como um app.</li>
+    <li><b>Dicas</b>Toque no chão para andar e no monstro para atacar. Toque e segure em algo para ver mais opções. Use a tela deitada para ver mais do mapa.</li>
+  </ol>
+  <p><a class="btn main" href="/jogar">Jogar agora no navegador</a></p>
+</section>
 <section class="sheet" id="guia">
   <h2>Como jogar</h2>
   <p>Um guia rápido para os primeiros minutos. Ele também aparece dentro do jogo no primeiro acesso (e no botão <b>Guia</b>, ao lado do chat).</p>
@@ -201,7 +217,7 @@ const PAL = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '
 const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' } };
 if (typeof RV !== 'undefined' && !RV.lookOf) RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join(',') + (o.sex === 'f' ? ',f' : ''); // core.js antigo em cache
 const look = (v) => RV.lookOf(v, st.outfit);
-const draw = (cv, src) => { const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0, cv.width, cv.height); };
+const draw = (cv, src) => { if (cv.width !== src.width || cv.height !== src.height) { cv.width = src.width; cv.height = src.height; } const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0); };
 
 // cena do topo: a Vila de Brasa com Marcados e criaturas
 function scene() {
@@ -212,7 +228,7 @@ function scene() {
     for (let y = 0; y < H + 1; y++) for (let x = 0; x < W + 1; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, t), x * T, y * T); }
     for (let y = 0; y < H + 2; y++) for (let x = 0; x < W + 2; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty);
       if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); if (k === 'torch' || k === 'brazier') ctx.drawImage(SP.flame(Math.floor(t / 120 + x) % 6), x * T + 8, y * T + 3); }
-      for (const p of people) if (p[0] === x && p[1] === y && m.walkable(tx, ty)) { const s = SP.creatureSize(p[2]); ctx.drawImage(SP.creature(p[2], p[3], Math.floor(t / 400 + x) % 3 === 0 ? 0 : 1 + (Math.floor(t / 400) % 2)), x * T - 8 - (s - 32), y * T - 8 - (s - 32)); } }
+      for (const p of people) if (p[0] === x && p[1] === y && m.walkable(tx, ty)) { const im = SP.creature(p[2], p[3], Math.floor(t / 400 + x) % 3 === 0 ? 0 : 1 + (Math.floor(t / 400) % 2)); const [ox2, oy2] = SP.creatureOffset(im); ctx.drawImage(im, x * T + ox2, y * T + oy2); } }
   };
   frame(0); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { let last = 0; const loop = (t) => { if (t - last > 120) { last = t; frame(Date.now()); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
@@ -237,7 +253,7 @@ function maps() {
   (RV.GUIDE || []).forEach((g) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = g.t; li.append(b, g.d); $('guideList').appendChild(li); });
   RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const cen = RV.ART && RV.ART.cenarios && RV.ART.cenarios[def.id];
     if (cen) { const im = document.createElement('img'); im.className = 'px cen'; im.loading = 'lazy'; im.alt = def.name; im.src = '/arte/' + cen; d.appendChild(im); }
-    const c = document.createElement('canvas'); c.className = 'px'; if (!cen) d.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
+    const c = document.createElement('canvas'); c.className = 'px'; if (!cen) d.appendChild(c); const t = document.createElement('div'); const need = RV.mapLevel ? RV.mapLevel(i) : 0; const bon = RV.mapXpBonus ? Math.round((RV.mapXpBonus(i) - 1) * 100) : 0; t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}${need ? ` · nível ${need}+` : ''}${need && bon ? ` · +${bon}% XP` : ''}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
     if (!cen) setTimeout(() => { const m = RV.generateMap(i); c.width = m.w; c.height = m.h; const x = c.getContext('2d'); const img = x.createImageData(m.w, m.h);
       for (let y = 0; y < m.h; y++) for (let xx = 0; xx < m.w; xx++) { const k = (y * m.w + xx) * 4; let col = RV.GROUNDS[m.g(xx, y)].c[0]; const ob = m.o(xx, y); if (ob) { const od = RV.OBJECTS[ob]; if (od.w) col = '#4a4a4a'; else if (od.big) col = '#1e4a1a'; else if (od.b) col = '#4a4636'; if (od.exit) col = '#ffd040'; } const n = parseInt(col.slice(1), 16); img.data[k] = n >> 16; img.data[k + 1] = (n >> 8) & 255; img.data[k + 2] = n & 255; img.data[k + 3] = 255; }
       x.putImageData(img, 0, 0); }, 30 * i); });
@@ -249,12 +265,12 @@ $('rName').addEventListener('input', () => { clearTimeout(nameT); const n = $('r
   nameT = setTimeout(async () => { try { const r = await (await fetch('/api/check-name?name=' + encodeURIComponent(n))).json(); h.className = 'hint ' + (r.free ? 'ok' : 'bad'); h.textContent = !r.valid ? 'Use só letras, espaços e apóstrofo.' : r.free ? 'Nome disponível.' : 'Esse nome já existe.'; } catch (e) {} }, 350); });
 $('regForm').addEventListener('submit', async (ev) => {
   ev.preventDefault(); const msg = $('regMsg'); const show = (ok, t) => { msg.className = 'msg ' + (ok ? 'ok' : 'bad'); msg.innerHTML = t; };
-  const name = $('rName').value.trim(), pass = $('rPass').value;
+  const name = $('rName').value.trim(), pass = $('rPass').value, acc = $('rAcc').value.trim() || name;
   if (pass !== $('rPass2').value) return show(false, 'As senhas não são iguais.');
   if (pass.length < 6) return show(false, 'A senha precisa ter pelo menos 6 caracteres.');
   $('regBtn').disabled = true;
-  try { const r = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, pass, voc: st.voc, outfit: st.outfit, website: $('rSite').value }) }); const j = await r.json();
-    if (r.ok) { show(true, `${esc(j.name)} despertou em Runavar! Entre no jogo com esse nome e senha. <a href="/jogar">Jogar agora no navegador</a>.`); $('regForm').querySelectorAll('input[type=password]').forEach((i) => (i.value = '')); loadRank(); }
+  try { const r = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acc, name, pass, voc: st.voc, outfit: st.outfit, website: $('rSite').value }) }); const j = await r.json();
+    if (r.ok) { show(true, `${esc(j.name)} despertou em Runavar, na conta <b>${esc(j.acc || acc)}</b>! Entre no jogo com essa conta e senha. <a href="/jogar">Jogar agora no navegador</a>.`); $('regForm').querySelectorAll('input[type=password]').forEach((i) => (i.value = '')); loadRank(); }
     else show(false, esc(j.error || 'Não foi possível criar.'));
   } catch (e) { show(false, 'Servidor indisponível. Tente de novo em instantes.'); }
   $('regBtn').disabled = false;

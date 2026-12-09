@@ -30,10 +30,12 @@ class GameMap {
   o(x, y) { return this.obj[this.i(x, y)]; }
   setG(x, y, v) { if (this.inb(x, y)) this.ground[this.i(x, y)] = v; }
   setO(x, y, v) { if (this.inb(x, y)) this.obj[this.i(x, y)] = v; }
-  walkable(x, y) {
+  // hero = true: heróis atravessam obstáculos naturais (árvores, arbustos, pedras, cristais…).
+  // Paredes, construções, água/lava e a borda do mapa continuam bloqueando todo mundo; monstros ficam presos aos naturais.
+  walkable(x, y, hero) {
     if (!this.inb(x, y)) return false; const i = this.i(x, y);
     const gd = RV.GROUNDS[this.ground[i]]; if (!gd || gd.block) return false;
-    const ob = this.obj[i]; return !ob || !RV.OBJECTS[ob].b;
+    const ob = this.obj[i]; if (!ob) return true; const od = RV.OBJECTS[ob]; return !od.b || (!!hero && !!od.nat);
   }
   blocksProjectile(x, y) { if (!this.inb(x, y)) return true; const ob = this.obj[this.i(x, y)]; return ob && RV.OBJECTS[ob].bp; }
   isPZ(x, y) { return this.inb(x, y) && (this.flags[this.i(x, y)] & 1) === 1; }
@@ -75,7 +77,7 @@ function bfs(m, sx, sy) {
   return dist;
 }
 function randomWalkable(m, r, test, tries = 3000) { for (let t = 0; t < tries; t++) { const x = 2 + Math.floor(r() * (m.w - 4)), y = 2 + Math.floor(r() * (m.h - 4)); if (m.walkable(x, y) && !m.o(x, y) && (!test || test(x, y))) return [x, y]; } return null; }
-const exitObj = (side) => { if (side.startsWith('boat')) return 'boat'; if (side.startsWith('portal')) return 'portal'; if (side === 'sealed') return 'sealed_portal'; if (side === 'down') return 'stairs_down'; if (side === 'up') return 'stairs_up'; return 'pathway'; };
+const exitObj = (side) => { if (side.startsWith('boat')) return 'boat'; if (side.startsWith('portal')) return 'portal'; if (side === 'sealed') return 'sealed_portal'; if (side.startsWith('down')) return 'stairs_down'; if (side === 'up') return 'stairs_up'; return 'pathway'; };
 const EDGE = { n: 1, s: 1, e: 1, w: 1 };
 
 function placeEdgeExit(m, r, side, extra) {
@@ -362,6 +364,9 @@ RV.generateMap = function (idx) {
       left -= Math.max(1, placed);
     }
   });
+  // bigorna da forja nas cidades, perto da praça (posição fixa, não muda o resto do mapa)
+  if (def.kind === 'town' && m._townCenter) { const [cx, cy] = m._townCenter; const npcAt = (x, y) => (m.npcs || []).some((n) => n.x === x && n.y === y);
+    for (const [dx, dy] of [[6, -2], [6, -1], [-6, -2], [-6, 2], [5, 2], [-5, -2], [0, 4], [2, 4], [-2, 4]]) { const x = cx + dx, y = cy + dy; if (m.inb(x, y) && m.walkable(x, y) && !m.o(x, y) && !m.exitAt(x, y) && !npcAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => m.walkable(x + a, y + b)).length >= 3) { m.setO(x, y, O().anvil); m.anvil = [x, y]; break; } } }
   // zona segura no mapa inteiro, se for o caso
   if (def.pvp === 'safe') for (let i = 0; i < m.flags.length; i++) m.flags[i] |= 2;
   // fontes de luz

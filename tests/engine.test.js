@@ -25,7 +25,7 @@ test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
 });
 
 test('cada ligação entre mapas funciona nos dois sentidos', () => {
-  const w = world(); const p = player(w, 'Viajante', { level: 100 }); p.quests.main = 2;
+  const w = world(); const p = player(w, 'Viajante', { level: 1000 }); p.quests.main = 2;
   for (const [a, as, b, bs] of RV.LINKS) {
     const ma = w.maps[RV.MAP_INDEX[a]], ex = ma.exits.find((e) => e.side === as);
     w.place(p, ma.idx, ...RV.arrivalTile(ma, ex.x, ex.y)); w.useExit(p, ex);
@@ -90,9 +90,12 @@ test('mortes injustas: 3 em 24h dão Marca Rubra; morte com Marca Rubra perde tu
 test('morte normal, abençoada e na arena', () => {
   const w = world(); const k = player(w, 'Matador', { level: 50 }); k.secure = false;
   const v = player(w, 'Morto', { level: 30 }); clearMonsters(w, RV.MAP_INDEX.vale_ventos); pair(w, k, v, 'vale_ventos');
-  const xp = v.exp; w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.equal(v.exp, xp - Math.floor(xp * 0.1), 'perde 10%');
+  // quem morre nunca cai de nível; perde parte do progresso dentro do nível
+  const span = (lv) => RV.expForLevel(lv + 1) - RV.expForLevel(lv);
+  v.exp = RV.expForLevel(30) + Math.floor(span(30) * 0.5); const xp = v.exp; w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.equal(v.level, 30); assert.equal(v.exp, xp - Math.floor(span(30) * 0.1), 'perde 10% do nível');
+  const z = player(w, 'Recem', { level: 30 }); z.exp = RV.expForLevel(30) + 5; pair(w, k, z, 'vale_ventos'); w.damage(k, z, 99999, 'phys', { pierce: 1 }); assert.equal(z.level, 30, 'não cai de nível'); assert.equal(z.exp, RV.expForLevel(30));
   const b = player(w, 'Abencoado', { level: 30 }); b.blessed = true; pair(w, k, b, 'vale_ventos'); const bxp = b.exp, nItems = Object.keys(b.eq).length + b.bp.length;
-  w.damage(k, b, 99999, 'phys', { pierce: 1 }); assert.equal(b.exp, bxp - Math.floor(bxp * 0.05)); assert.equal(Object.keys(b.eq).length + b.bp.length, nItems); assert.equal(b.blessed, false, 'bênção consumida');
+  w.damage(k, b, 99999, 'phys', { pierce: 1 }); assert.equal(b.level, 30); assert.equal(b.exp, Math.max(RV.expForLevel(30), bxp - Math.floor(span(30) * 0.05))); assert.equal(Object.keys(b.eq).length + b.bp.length, nItems); assert.equal(b.blessed, false, 'bênção consumida');
   k.whiteUntil = 0; k.redUntil = 0; const ar = player(w, 'Duelista', { level: 30 }); pair(w, k, ar, 'arena_marcados'); const axp = ar.exp;
   w.damage(k, ar, 99999, 'phys', { pierce: 1 }); assert.equal(ar.exp, axp); assert.equal(ar.map, RV.MAP_INDEX.arena_marcados); assert.equal(ar.hp, ar.maxHp); assert.equal(w.skullOf(k), 0);
 });
@@ -145,8 +148,10 @@ test('magias: nível, mana, vocação e exaustão', () => {
   const w = world(); const p = player(w, 'Mago', { voc: 'arcanista', level: 20 });
   w.handle(p, { t: 'say', text: 'kor ash' }); assert.match(p.last(), /vocação não domina/);
   w.handle(p, { t: 'say', text: 'cinis vor' }); assert.match(p.last(), /nível 35/);
-  p.mp = 0; w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /Mana insuficiente/);
-  p.mp = p.maxMp; p.hp = 10; w.handle(p, { t: 'say', text: 'sana' }); assert.ok(p.hp > 10); w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /exausto/);
+  w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /vocação não domina/, 'só a Ritualista cura');
+  const r = player(w, 'Curandeira', { voc: 'ritualista', level: 20 });
+  r.mp = 0; w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /Mana insuficiente/);
+  r.mp = r.maxMp; r.hp = 10; w.handle(r, { t: 'say', text: 'sana' }); assert.ok(r.hp > 10); w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /exausto/);
 });
 
 test('equipamento respeita vocação e nível; poções têm exaustão', () => {
@@ -178,7 +183,7 @@ test('tarefa de caça: atribui, conta e paga uma vez', () => {
 });
 
 test('pontos de atributo: 2 por nível, só gasta o que tem, Yara redistribui', () => {
-  const w = world(); const p = player(w, 'Atleta'); w.gainExp(p, RV.expForLevel(6)); assert.equal(p.level, 6); assert.equal(p.points, 10);
+  const w = world(); const p = player(w, 'Atleta'); p.autoPts = false; w.gainExp(p, RV.expForLevel(6)); assert.equal(p.level, 6); assert.equal(p.points, 10);
   const hp = p.maxHp; w.handle(p, { t: 'attr', k: 'vig' }); assert.equal(p.maxHp, hp + 8); assert.equal(p.points, 9);
   w.handle(p, { t: 'attr', k: '__proto__' }); w.handle(p, { t: 'attr', k: 'toString' }); assert.equal(p.points, 9);
   for (let i = 0; i < 20; i++) w.handle(p, { t: 'attr', k: 'esp' }); assert.equal(p.points, 0); assert.equal(p.attrs.esp, 9);
@@ -232,6 +237,7 @@ test('ataque automático na zona de caça, nunca em cidades; coleta sempre ligad
 
 test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e saída', () => {
   const w = world(); const a = player(w, 'Lider', { level: 20 }), b = player(w, 'Amiga', { level: 20, voc: 'ritualista' }), c = player(w, 'Estranho', { level: 20 });
+  const near = (x, y) => w.changeMap(x, y.map, ...w.findFree(y.map, y.x + 1, y.y)); near(b, a); near(c, a);
   w.handle(a, { t: 'pinvite', name: 'Amiga' }); assert.equal(b.pendingParty, a.party); assert.ok(b.inbox.some((o) => o.t === 'pinv' && o.from === 'Lider'));
   w.handle(c, { t: 'paccept', id: a.party }); assert.equal(c.party || 0, 0, 'sem convite não entra');
   w.handle(b, { t: 'paccept', id: a.party }); assert.equal(b.party, a.party); assert.ok(w.sameParty(a, b));
@@ -251,14 +257,14 @@ test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e
   w.handle(a, { t: 'plead', id: b.id }); assert.equal(w.partyOf(a).leader, b.id);
   w.handle(b, { t: 'pkick', id: a.id }); assert.equal(a.party, 0); assert.equal(b.party, 0, 'grupo de 1 é desfeito'); assert.equal(w.parties.size, 0);
   // comandos de texto e saída ao deslogar
-  w.handle(a, { t: 'say', ch: 'local', text: '/convidar estranho' }); w.handle(c, { t: 'say', ch: 'local', text: '/aceitar' }); assert.ok(w.sameParty(a, c));
+  near(c, a); w.handle(a, { t: 'say', ch: 'local', text: '/convidar estranho' }); w.handle(c, { t: 'say', ch: 'local', text: '/aceitar' }); assert.ok(w.sameParty(a, c));
   w.removePlayer(c, true); assert.equal(a.party, 0); assert.equal(w.parties.size, 0);
 });
 
 test('caça: XP dos monstros multiplicada e Pergaminho da Caça dá +50%', () => {
   const w = world(); const p = player(w, 'Farmador'); const mi = RV.MAP_INDEX.bosque_sussurrante;
   const kill = () => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
-  const base = RV.MONSTERS.lobo.xp; const g1 = kill(); assert.equal(g1, Math.floor(base * RV.CONFIG.farmXp));
+  const base = RV.MONSTERS.lobo.xp * RV.mapXpBonus(mi) * RV.lowLevelXp(p.level); const g1 = kill(); assert.equal(g1, Math.floor(base * RV.CONFIG.farmXp));
   w.addItem(p, 'pergaminho_caca', 1, true); w.handle(p, { t: 'useInv', i: p.bp.findIndex((i) => i.k === 'pergaminho_caca') }); assert.ok(p.xpBoostUntil > w.now);
   const g2 = kill(); assert.equal(g2, Math.floor(base * RV.CONFIG.farmXp * 1.5));
 });
@@ -281,4 +287,337 @@ test('magias de área: cada vocação tem dano em área cedo e acerta vários mo
   const [x, y] = require('./helpers').openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); p.mp = p.maxMp = 2000;
   const mons = []; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { if (!w.free(mi, x + dx, y + dy)) continue; const e = w.spawnMonster(mi, { m: 'lobo', x: x + dx, y: y + dy }); if (e) { e.hp = e.maxHp = 9999; mons.push(e); } }
   assert.ok(mons.length >= 2); for (let k = 0; k < 4; k++) { p.spellCd = {}; p.gcd = 0; w.handle(p, { t: 'say', ch: 'local', text: 'kor vor' }); w.step(100); } assert.ok(mons.filter((e) => e.hp < 9999).length >= 2, 'acertou vários: ' + mons.map((e) => e.hp));
+});
+
+test('raridade: drops com raridade, atributos maiores, venda mais cara, mantida ao equipar', () => {
+  const w = world(); const p = player(w, 'Colecionador', { voc: 'guardiao', level: 30 });
+  w.addItem(p, 'armadura_placas', 1, false, 4); const i = p.bp.findIndex((s) => s.k === 'armadura_placas'); assert.equal(p.bp[i].r, 4);
+  const arm0 = p.arm, hp0 = p.maxHp; w.handle(p, { t: 'useInv', i }); assert.equal(p.eq.body.r, 4);
+  assert.ok(p.arm >= arm0 + Math.round(RV.ITEMS.armadura_placas.arm * 1.8) - (RV.ITEMS[(p.eq.body && 'armadura_placas')].arm), 'armadura maior'); assert.equal(p.maxHp, hp0 + 100);
+  assert.equal(RV.itemStat({ k: 'espada_curta', r: 2 }, 'atk'), Math.round(12 * 1.3));
+  let rs = new Set(); for (let k = 0; k < 4000; k++) rs.add(RV.rollRarity(1)); assert.ok(rs.has(0) && rs.has(1) && rs.has(2) && rs.has(3), 'várias raridades aparecem');
+  // venda: comum primeiro, raro vale mais
+  w.addItem(p, 'espada_curta', 1, false, 0); w.addItem(p, 'espada_curta', 1, false, 2);
+  const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'borin'); w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'trocar' });
+  if (RV.NPCS.borin.shop.sell.includes('espada_curta')) { const g = p.gold; w.handle(p, { t: 'sell', k: 'espada_curta', n: 1 }); assert.equal(p.gold, g + RV.ITEMS.espada_curta.sell); assert.equal(p.bp.find((s) => s.k === 'espada_curta').r, 2); }
+});
+
+test('missões extras: aceitar por botão, progresso por caça, entregar com recompensa rara', () => {
+  const w = world(); const p = player(w, 'Ajudante'); const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'mirela');
+  w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' });
+  assert.ok(p.inbox.filter((o) => o.t === 'npc').pop().opts.some((x) => x[1] === 'extras'));
+  w.handle(p, { t: 'say', text: 'extras' }); assert.ok(p.inbox.filter((o) => o.t === 'npc').pop().opts.some((x) => x[1] === 'aceitar celeiro'));
+  w.handle(p, { t: 'say', text: 'aceitar celeiro' }); assert.equal(p.quests.side.celeiro.s, 1);
+  for (let k = 0; k < 20; k++) w.sideKill(p, 'rato'); w.handle(p, { t: 'say', text: 'extras' }); assert.ok(p.inbox.filter((o) => o.t === 'npc').pop().opts.some((x) => x[1] === 'entregar celeiro'));
+  const e0 = p.exp; w.handle(p, { t: 'say', text: 'entregar celeiro' }); assert.equal(p.quests.side.celeiro.s, 2); assert.ok(p.exp > e0); assert.ok(p.bp.some((s) => s.k === 'botas_couro' && s.r === 1));
+});
+
+test('pontos automáticos seguem a vocação; caça automática procura, ataca e se cura', () => {
+  const w = world(); const a = player(w, 'Arcano', { voc: 'arcanista' }); a.autoPts = true; w.gainExp(a, RV.expForLevel(8)); assert.equal(a.points, 0); assert.ok(a.attrs.foco > a.attrs.vig && a.attrs.esp > 0);
+  const g = player(w, 'Tanque', { voc: 'guardiao' }); g.autoPts = true; w.gainExp(g, RV.expForLevel(8)); assert.ok(g.attrs.vig > g.attrs.forca && g.attrs.forca > 0);
+  const h = player(w, 'Cacador', { level: 20 }); w.handle(h, { t: 'autohunt', v: true }); assert.equal(h.autoHunt, false, 'não liga na cidade');
+  const mi = RV.MAP_INDEX.bosque_sussurrante; const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi);
+  w.changeMap(h, mi, ...w.findFree(mi, mon.x + 6, mon.y)); w.handle(h, { t: 'autohunt', v: true }); assert.equal(h.autoHunt, true);
+  w.run(1500); assert.ok(h.target, 'escolheu alvo');
+  h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
+});
+
+test('mapas: nível mínimo para entrar e caçar; cidades abertas', () => {
+  const w = world(); const p = player(w, 'Novato'); const mi = RV.MAP_INDEX.vila_brasa; const ex = w.maps[mi].exits.find((e) => RV.MAPS[e.to].id === 'bosque_sussurrante');
+  assert.equal(RV.mapLevel(RV.MAP_INDEX.vila_brasa), 0); assert.equal(RV.mapLevel(RV.MAP_INDEX.bosque_sussurrante), 3);
+  w.changeMap(p, mi, ...w.findFree(mi, ex.x, ex.y)); w.useExit(p, ex); assert.equal(p.map, mi, 'nível 1 não entra no bosque'); assert.match(p.last(), /exige nível 3/);
+  p.level = 3; w.useExit(p, ex); assert.equal(p.map, RV.MAP_INDEX.bosque_sussurrante);
+});
+
+test('tutorial fica marcado na conta', () => {
+  const w = world(); const p = player(w, 'Aluno'); w.handle(p, { t: 'flag', k: 'guia' }); assert.equal(p.flags.guia, 1); assert.equal(w.serialize(p).flags.guia, 1);
+  w.handle(p, { t: 'flag', k: '__proto__' }); assert.equal(Object.keys(p.flags).length, 1);
+});
+
+test('caça automática: com o spot limpo (só corpos), segue para outro spot com monstros vivos', () => {
+  const r0 = RV.CONFIG.farmRespawnMs, r1 = RV.CONFIG.respawnMs; RV.CONFIG.farmRespawnMs = RV.CONFIG.respawnMs = 1e9;
+  try {
+    const w = world(); const p = player(w, 'Robo', { level: 60, voc: 'guardiao' }); const mi = RV.MAP_INDEX.bosque_sussurrante; const m = w.maps[mi]; const s0 = m.spots[0];
+    const far = m.spots.reduce((a, s) => (Math.abs(s[0] - s0[0]) + Math.abs(s[1] - s0[1]) > Math.abs(a[0] - s0[0]) + Math.abs(a[1] - s0[1]) ? s : a));
+    for (const e of [...w.ents.values()]) if (e.kind === 'mon' && e.map === mi && !(Math.abs(e.x - far[0]) <= 5 && Math.abs(e.y - far[1]) <= 5)) w.damage(p, e, 1e6, 'phys', { pierce: 1 });
+    w.changeMap(p, mi, ...w.findFree(mi, s0[0], s0[1])); const k0 = p.kills; w.handle(p, { t: 'autohunt', v: true });
+    const seen = new Set(); for (let s = 0; s < 90; s++) { w.run(1000); p.hp = p.maxHp; seen.add(p.x + ',' + p.y); }
+    assert.ok(seen.size > 10, 'não ficou parado indo e voltando: ' + seen.size); assert.ok(p.kills > k0, 'achou e matou monstros no outro spot');
+  } finally { RV.CONFIG.farmRespawnMs = r0; RV.CONFIG.respawnMs = r1; }
+});
+
+test('negociação: botão ao se aproximar, oferta, confirmação dupla e troca de itens e ouro', () => {
+  const w = world(); const a = player(w, 'Vendedor', { level: 10 }), b = player(w, 'Comprador', { level: 10 });
+  const far = w.findFree(a.map, a.x + 8, a.y); w.changeMap(b, a.map, ...far); w.handle(a, { t: 'treq', id: b.id }); assert.match(a.last(), /Chegue mais perto/);
+  w.handle(a, { t: 'pinvite', id: b.id }); assert.match(a.last(), /Chegue mais perto/); assert.equal(b.pendingParty || 0, 0, 'longe não convida para grupo');
+  w.changeMap(b, a.map, ...w.findFree(a.map, a.x + 1, a.y));
+  w.addItem(a, 'espada_curta', 1, false, 3); a.gold = 500; b.gold = 1000;
+  w.handle(a, { t: 'treq', id: b.id }); assert.ok(b.inbox.some((o) => o.t === 'treq' && o.from === 'Vendedor'));
+  w.handle(b, { t: 'tacc', id: a.id }); assert.ok(a.trade && a.trade === b.trade);
+  const i = a.bp.findIndex((x) => x.k === 'espada_curta'); w.handle(a, { t: 'toffer', add: i }); w.handle(b, { t: 'toffer', gold: 300 });
+  w.handle(a, { t: 'tok' }); const st = a.inbox.filter((o) => o.t === 'trade').pop(); assert.equal(st.okMe, true); assert.equal(st.theirs.length, 0); assert.equal(st.tg, 300);
+  w.handle(b, { t: 'toffer', gold: 250 }); assert.equal(a.inbox.filter((o) => o.t === 'trade').pop().okMe, false, 'mudança desfaz a confirmação');
+  w.handle(a, { t: 'tok' }); w.handle(b, { t: 'tok' });
+  assert.ok(b.bp.some((x) => x.k === 'espada_curta' && x.r === 3)); assert.ok(!a.bp.some((x) => x.k === 'espada_curta')); assert.equal(a.gold, 750); assert.equal(b.gold, 750); assert.equal(a.trade, 0);
+  // itens de missão não entram; afastar cancela
+  w.handle(a, { t: 'treq', id: b.id }); w.handle(b, { t: 'tacc', id: a.id }); w.addItem(a, 'frag_ferro', 1); w.handle(a, { t: 'toffer', add: a.bp.findIndex((x) => x.k === 'frag_ferro') }); assert.match(a.last(), /missão/);
+  w.changeMap(b, a.map, ...w.findFree(a.map, a.x + 9, a.y)); w.run(1200); assert.equal(a.trade, 0); assert.equal(b.trade, 0);
+});
+
+test('bônus de experiência para níveis baixos', () => {
+  assert.equal(RV.lowLevelXp(1), 4); assert.equal(RV.lowLevelXp(15), 3); assert.equal(RV.lowLevelXp(45), 1.5); assert.equal(RV.lowLevelXp(100), 1);
+  const w = world(); const lo = player(w, 'Novico', { level: 5 }), hi = player(w, 'Veterano', { level: 80 }); const mi = RV.MAP_INDEX.bosque_sussurrante;
+  const kill = (p) => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
+  const a = kill(lo), b = kill(hi); assert.ok(a >= b * 3.9 && a <= b * 4.1, `nível 5 ganha ~4x: ${a} vs ${b}`);
+});
+
+test('heróis atravessam árvores, arbustos e pedras; monstros, água e paredes continuam bloqueando', () => {
+  const w = world(); const mi = RV.MAP_INDEX.vila_brasa, m = w.maps[mi]; const O = RV.O;
+  for (const k of ['tree', 'pine', 'bush', 'boulder', 'cactus', 'crystal']) assert.ok(RV.OBJECTS[O[k]].nat, k + ' é natural');
+  for (const k of ['w_stone', 'w_hedge', 'barrel', 'table', 'depot', 'statue', 'fountain', 'tent']) assert.ok(!RV.OBJECTS[O[k]].nat, k + ' é construção');
+  // acha um chão livre com vizinho à direita livre para testar
+  let x = 0, y = 0; for (let yy = 4; yy < m.h - 4 && !x; yy++) for (let xx = 4; xx < m.w - 4; xx++) if (m.walkable(xx, yy) && m.walkable(xx + 1, yy) && !m.isPZ(xx, yy) && !m.isPZ(xx + 1, yy) && !m.exitAt(xx + 1, yy) && !w.at(mi, xx, yy) && !w.at(mi, xx + 1, yy)) { x = xx; y = yy; break; }
+  m.setO(x + 1, y, O.tree);
+  assert.equal(m.walkable(x + 1, y), false); assert.equal(m.walkable(x + 1, y, true), true);
+  const p = player(w, 'Andarilho'); w.changeMap(p, mi, x, y); w.run(500); w.handle(p, { t: 'move', d: 1, seq: 1 }); w.run(400);
+  assert.deepEqual([p.x, p.y], [x + 1, y], 'herói entrou na árvore');
+  m.setO(x + 1, y, O.w_stone); assert.equal(m.walkable(x + 1, y, true), false, 'parede bloqueia herói');
+  m.setO(x + 1, y, O.barrel); assert.equal(m.walkable(x + 1, y, true), false, 'construção bloqueia herói');
+  m.setO(x + 1, y, 0); const g0 = m.g(x + 1, y); m.setG(x + 1, y, RV.G.water); assert.equal(m.walkable(x + 1, y, true), false, 'água bloqueia herói'); m.setG(x + 1, y, g0);
+  assert.equal(m.walkable(-1, 0, true), false, 'borda do mapa bloqueia');
+  // monstro não entra na árvore
+  m.setO(x + 1, y, O.tree); const mon = [...w.ents.values()].find((e) => e.kind === 'mon'); w.place(p, mi, ...w.findFree(mi, ...m.temple)); w.place(mon, mi, x, y);
+  assert.equal(w.moveEnt(mon, 1), false, 'monstro fica preso fora da árvore');
+});
+
+
+test('1.14: cura só da Ritualista (individual e em grupo), mana menor para guardião e regeneração maior', () => {
+  const w = world(); const r = player(w, 'Sacerdotisa', { voc: 'ritualista', level: 30 }); const g = player(w, 'Escudeiro', { voc: 'guardiao', level: 30 }); const b = player(w, 'Arqueira', { voc: 'batedor', level: 30 });
+  for (const v of ['guardiao', 'batedor', 'arcanista']) for (const [k, sp] of Object.entries(RV.SPELLS)) if (/^heal/.test(sp.kind)) assert.ok(!sp.voc || !sp.voc.includes(v), k + ' não deve curar ' + v);
+  pair(w, r, g, 'campos_aurora'); { const [x, y] = w.findFree(r.map, r.x, r.y + 1); w.changeMap(b, r.map, x, y); }
+  w.partyInvite(r, g); w.partyAccept(g, g.pendingParty); w.partyInvite(r, b); w.partyAccept(b, b.pendingParty);
+  assert.ok(r.party && r.party === g.party && g.party === b.party, 'grupo formado');
+  // cura individual no aliado selecionado
+  g.hp = 50; r.target = g.id; r.mp = r.maxMp; w.handle(r, { t: 'say', text: 'sana vel' }); assert.ok(g.hp > 50, 'curou o aliado selecionado');
+  // cura do grupo
+  w.run(3500); g.hp = 50; b.hp = 50; r.mp = r.maxMp; w.handle(r, { t: 'say', text: 'sana grex' }); assert.ok(g.hp > 50 && b.hp > 50, 'curou o grupo');
+  // guardião gasta metade da mana nas magias de área
+  assert.equal(RV.spellMana('guardiao', RV.SPELLS['kor vor']), 30); assert.equal(RV.spellMana('guardiao', RV.SPELLS['kor ash']), 30); assert.equal(RV.spellMana('arcanista', RV.SPELLS['ignis vor']), 80);
+  assert.ok(RV.VOCATIONS.guardiao.regenHp >= 2 * Math.max(RV.VOCATIONS.batedor.regenHp, RV.VOCATIONS.arcanista.regenHp, RV.VOCATIONS.ritualista.regenHp));
+});
+
+test('1.14: itens só da própria vocação, lojas com itens para todas e equipamento antigo guardado', () => {
+  const w = world(); const b = player(w, 'Caçadora', { voc: 'batedor', level: 40 });
+  b.bp.push({ k: 'espada_longa', n: 1 }); w.handle(b, { t: 'useInv', i: b.bp.length - 1 }); assert.match(b.last(), /vocação/);
+  b.bp.push({ k: 'arco_longo', n: 1 }); w.handle(b, { t: 'useInv', i: b.bp.length - 1 }); assert.equal(b.eq.rhand.k, 'arco_longo');
+  for (const v of Object.keys(RV.VOCATIONS)) { const sold = new Set(); for (const n of Object.values(RV.NPCS)) if (n.shop) n.shop.buy.forEach((k) => { if (RV.ITEMS[k].slot && RV.ITEMS[k].voc && RV.ITEMS[k].voc.includes(v)) sold.add(k); }); assert.ok(sold.size >= 6, v + ' tem ' + sold.size + ' itens próprios à venda'); }
+  // personagem antigo com arma de outra vocação
+  const save = RV.newCharacter('Antigo', 'arcanista'); save.eq.rhand = { k: 'espada_curta', n: 1 }; const p = w.addPlayer(save, () => {}); assert.ok(!p.eq.rhand, 'tirou a espada'); assert.ok(p.bp.some((x) => x.k === 'espada_curta'));
+});
+
+test('1.14: magias de área miram no grupo maior e controle deixa monstros lentos ou atordoados', () => {
+  const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; const m = w.maps[mi]; clearMonsters(w, mi);
+  const a = player(w, 'Mira', { voc: 'arcanista', level: 40 });
+  let sx = 0, sy = 0; find: for (let y = 4; y < m.h - 4; y++) for (let x = 6; x < m.w - 4; x++) { let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -5; dx <= 3 && ok; dx++) if (!w.free(mi, x + dx, y + dy) || m.isPZ(x + dx, y + dy) || m.exitAt(x + dx, y + dy) || m.blocksProjectile(x + dx, y + dy)) ok = false; if (ok) { sx = x; sy = y; break find; } }
+  assert.ok(sx, 'achou campo aberto'); w.changeMap(a, mi, sx, sy);
+  const mk = (x, y) => w.spawnMonster(mi, { m: 'urso', x, y });
+  const lone = mk(a.x + 2, a.y); const pack = [mk(a.x - 3, a.y), mk(a.x - 3, a.y + 1), mk(a.x - 4, a.y), mk(a.x - 3, a.y - 1)].filter((e) => e.x <= a.x - 3);
+  a.target = lone.id; const hp0 = pack.map((e) => e.hp); a.mp = a.maxMp; w.handle(a, { t: 'say', text: 'ignis orbis' });
+  assert.ok(pack.filter((e, i) => e.hp < hp0[i]).length >= 3, 'acertou o grupo, não o monstro sozinho');
+  w.run(4000); a.mp = a.maxMp; w.handle(a, { t: 'say', text: 'fulgor tardus' }); assert.ok(pack.some((e) => e.slowUntil > w.now), 'lentidão');
+  w.run(1100); a.mp = a.maxMp; w.handle(a, { t: 'say', text: 'fulgor nexus' }); const st = pack.find((e) => e.stunUntil > w.now); assert.ok(st, 'atordoou');
+  const pos = [st.x, st.y]; w.run(1500); assert.deepEqual([st.x, st.y], pos, 'atordoado não anda');
+  for (const v of ['arcanista', 'batedor']) { const own = Object.values(RV.SPELLS).filter((s) => s.voc && s.voc.includes(v)); assert.ok(own.some((s) => s.stun) && own.some((s) => s.slow), v + ' tem controle e lentidão'); }
+});
+
+test('lojas: qualquer mercador compra o que tem preço de venda; itens de missão não', () => {
+  const w = world(); const p = player(w, 'Vendedor', { voc: 'ritualista' });
+  const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'mirela'); w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'trocar' });
+  w.addItem(p, 'arco_longo', 1); w.addItem(p, 'pele_lobo', 3); w.addItem(p, 'frag_ferro', 1);
+  let g = p.gold; w.handle(p, { t: 'sell', k: 'arco_longo', n: 1 }); assert.equal(p.gold, g + RV.ITEMS.arco_longo.sell, 'Mirela compra arco');
+  g = p.gold; w.handle(p, { t: 'sell', k: 'pele_lobo', n: 3 }); assert.equal(p.gold, g + 3 * RV.ITEMS.pele_lobo.sell);
+  g = p.gold; w.handle(p, { t: 'sell', k: 'frag_ferro', n: 1 }); assert.equal(p.gold, g); assert.ok(p.bp.some((x) => x.k === 'frag_ferro'));
+  for (const [k, n] of Object.entries(RV.NPCS)) if (n.shop) assert.ok(n.shop.buy.filter((x) => RV.ITEMS[x] && RV.ITEMS[x].buy > 0).length >= 5, k + ' vende pelo menos 5 itens');
+});
+
+test('1.15: masmorra de dois pisos com Z, missão A Chama Fria em grupo do início ao fim', () => {
+  const w = world(); const vi = RV.MAP_INDEX.vila_brasa, c1 = RV.MAP_INDEX.cripta_brasa, c2 = RV.MAP_INDEX.cripta_brasa_2;
+  assert.equal(RV.mapZ(vi), 0); assert.equal(RV.mapZ(c1), -1); assert.equal(RV.mapZ(c2), -2);
+  const down = w.maps[vi].exits.find((e) => e.to === c1); assert.ok(down, 'escada da vila para a cripta'); assert.equal(RV.OBJECTS[w.maps[vi].o(down.x, down.y)].k, 'stairs_down');
+  assert.ok(w.maps[c1].exits.some((e) => e.to === c2 && e.side === 'down'), 'escada do piso 1 para o piso 2');
+  const a = player(w, 'Tocha', { voc: 'guardiao', level: 8 }), b = player(w, 'Brasa', { voc: 'ritualista', level: 8 });
+  const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'lucena'); assert.ok(npc && npc.map === vi, 'Irmã Lucena na vila');
+  for (const p of [a, b]) { w.changeMap(p, vi, ...w.findFree(vi, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'aceitar chama_fria' }); assert.equal(p.quests.side.chama_fria.s, 1); }
+  w.partyInvite(a, b); w.partyAccept(b, b.pendingParty); assert.ok(a.party && a.party === b.party);
+  // descem pela escada da vila (usando a saída de verdade)
+  for (const p of [a, b]) { w.place(p, vi, ...w.findFree(vi, down.x + 1, down.y)); w.useExit(p, down); assert.equal(p.map, c1); assert.equal(w.serialize(p).z, -1); }
+  assert.equal(a.quests.side.chama_fria.step, 1);
+  // acólitos mortos pelo guardião contam para a ritualista do grupo que está perto
+  clearMonsters(w, c1); const [sx, sy] = openSpot(w, 'cripta_brasa'); w.place(a, c1, sx, sy); w.place(b, c1, ...w.findFree(c1, sx, sy + 1));
+  for (let i = 0; i < 6; i++) { const m = w.spawnMonster(c1, { m: 'acolito_cinza', x: sx + 2, y: sy }); w.damage(a, m, 1e6, 'phys', { pierce: 1 }); }
+  assert.equal(a.quests.side.chama_fria.step, 2); assert.equal(b.quests.side.chama_fria.step, 2, 'grupo recebeu as mortes');
+  const down2 = w.maps[c1].exits.find((e) => e.to === c2);
+  for (const p of [a, b]) { w.place(p, c1, ...w.findFree(c1, down2.x + 1, down2.y)); w.useExit(p, down2); assert.equal(p.map, c2); assert.equal(w.serialize(p).z, -2); }
+  assert.equal(a.quests.side.chama_fria.step, 3);
+  clearMonsters(w, c2); const [bx, by] = openSpot(w, 'cripta_brasa_2'); w.place(a, c2, bx, by); w.place(b, c2, ...w.findFree(c2, bx, by + 1));
+  const boss = w.spawnMonster(c2, { m: 'boss_oco', x: bx + 2, y: by }); w.damage(a, boss, 400, 'phys', { pierce: 1 }); w.damage(b, boss, 1e6, 'ice');
+  assert.equal(a.quests.side.chama_fria.step, 4); assert.equal(b.quests.side.chama_fria.step, 4);
+  // voltam à vila e entregam
+  for (const p of [a, b]) { const xp0 = p.exp, g0 = p.gold; w.changeMap(p, vi, ...w.findFree(vi, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'entregar chama_fria' }); assert.equal(p.quests.side.chama_fria.s, 2); assert.ok(p.exp > xp0 && p.gold > g0); }
+  assert.ok(a.bp.some((x) => x.k === 'espada_longa') && b.bp.some((x) => x.k === 'cetro_orvalho'), 'recompensa da vocação');
+});
+
+test('1.15: monstros preparam ataques visíveis (dá para desviar) e fogem com pouca vida', () => {
+  const w = world(); const c1 = RV.MAP_INDEX.cripta_brasa; clearMonsters(w, c1); const p = player(w, 'Esquiva', { level: 10 });
+  const [sx, sy] = openSpot(w, 'cripta_brasa'); w.changeMap(p, c1, sx, sy); p.outbox.length = 0;
+  const m = w.spawnMonster(c1, { m: 'acolito_cinza', x: sx + 3, y: sy }); m.target = p.id;
+  assert.ok(w.monsterSpell(m, p, RV.MONSTERS.acolito_cinza.spells[0]), 'começou a preparar'); assert.ok(m.charge && m.charge.tiles.some(([x, y]) => x === p.x && y === p.y));
+  assert.ok(p.outbox.some((e) => Array.isArray(e) && e[0] === 'wn'), 'cliente recebeu as casas marcadas');
+  const hp = p.hp; const [ex, ey] = [...[[0, 3], [0, -3], [-3, 0], [3, 3]]].map(([dx, dy]) => [sx + dx, sy + dy]).find(([x, y]) => w.free(c1, x, y)) || [sx, sy + 3]; w.place(p, c1, ex, ey);
+  w.run(1200); assert.equal(p.hp >= hp - 20, true, 'saiu de cima e não levou a explosão');
+  // fuga
+  const f = w.spawnMonster(c1, { m: 'acolito_cinza', x: ex + 1, y: ey }); f.target = p.id; f.hp = Math.floor(f.maxHp * 0.1); const d0 = Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)); w.run(2500);
+  assert.ok(f.fled, 'avisou que fugiu'); assert.ok(f.dead || Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)) >= d0, 'se afastou');
+});
+
+test('1.16: viajando pelo guia o herói ignora monstros (sem alvo automático, sem perseguir, passa por eles) e o bloqueio de nível avisa', () => {
+  const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; clearMonsters(w, mi); const p = player(w, 'Viajante', { level: 30 });
+  const [x, y] = openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); w.run(300);
+  const mon = w.spawnMonster(mi, { m: 'lobo', x: x + 1, y }); assert.deepEqual([mon.x, mon.y], [x + 1, y]);
+  w.handle(p, { t: 'travel', v: 1 }); w.run(900); assert.equal(p.target, 0, 'não escolheu alvo sozinho');
+  w.handle(p, { t: 'move', d: 1, s: 5 }); assert.deepEqual([p.x, p.y], [x + 1, y], 'passou pelo lobo'); assert.deepEqual([mon.x, mon.y], [x, y], 'lobo trocou de lugar'); assert.equal(w.at(mi, x, y), mon); assert.equal(w.at(mi, x + 1, y), p);
+  w.handle(p, { t: 'travel', v: 0 }); w.run(1000); assert.ok(p.target, 'sem viagem volta a atacar sozinho');
+  // sem viagem, não passa por monstros
+  const m2 = w.spawnMonster(mi, { m: 'lobo', x: p.x + 1, y: p.y }); if (m2.x === p.x + 1 && m2.y === p.y) { w.run(400); const px = p.x; w.handle(p, { t: 'move', d: 1, s: 6 }); assert.equal(p.x, px); }
+  // nível baixo na escada: avisa com mensagem própria
+  const lo = player(w, 'Novato', { level: 1 }); const vi = RV.MAP_INDEX.vila_brasa; const ex = w.maps[vi].exits.find((e) => e.to === RV.MAP_INDEX.cripta_brasa); lo.outbox.length = 0;
+  w.changeMap(lo, vi, ...w.findFree(vi, ex.x + 1, ex.y)); w.useExit(lo, ex); assert.equal(lo.map, vi);
+  const gate = lo.inbox.find((o) => o && o.t === 'gate'); assert.ok(gate && gate.need === 3, 'mensagem de nível');
+});
+
+test('1.16.1: caça automática não fica travada por uma viagem antiga', () => {
+  const w = world(); const mi = RV.MAP_INDEX.campos_aurora; const p = player(w, 'Caçador', { level: 10 }); const [x, y] = openSpot(w, 'campos_aurora'); w.changeMap(p, mi, x, y);
+  // viagem ligada e o cliente some sem desligar (recarregou a página, perdeu a conexão)
+  w.handle(p, { t: 'travel', v: 1 }); w.handle(p, { t: 'autohunt', v: true }); assert.equal(p.traveling, false, 'ligar a caça encerra a viagem'); assert.ok(p.inbox.some((o) => o.t === 'travelOff'));
+  w.handle(p, { t: 'travel', v: 1 }); w.run(7000); assert.equal(p.traveling, false, 'viagem sem passos expira');
+  w.handle(p, { t: 'travel', v: 1 }); w.reattach(p, () => {}); assert.equal(p.traveling, false, 'reconectar limpa a viagem');
+  const xp0 = p.exp; const x0 = p.x, y0 = p.y; w.run(30000); assert.ok(p.exp > xp0 || p.x !== x0 || p.y !== y0, 'caça automática andou ou ganhou experiência');
+});
+
+test('1.17: mochila de 40 espaços e pergunta para mandar ao baú quando enche', () => {
+  const w = world(); const p = player(w, 'Carregador'); while (p.bp.length < RV.bpCap()) p.bp.push({ k: 'espada_curta', n: 1 }); assert.equal(RV.bpCap(), 40);
+  const d0 = p.depot.length; w.addItem(p, 'machado_mao', 1, true); assert.ok(p.inbox.some((o) => o.t === 'bpFull'), 'perguntou'); assert.equal(p.overflow.length, 1);
+  w.handle(p, { t: 'bpFull', to: 'bau' }); assert.equal(p.depot.length, d0 + 1); assert.equal(p.depot[p.depot.length - 1].k, 'machado_mao'); assert.equal((p.overflow || []).length, 0);
+  w.handle(p, { t: 'autoBau', v: 1 }); w.addItem(p, 'maca', 1, true); assert.equal(p.depot[p.depot.length - 1].k, 'maca', 'baú automático');
+  const s = w.serialize(p); assert.equal(s.opts.autoBau, 1);
+});
+
+test('1.17: teleporte para cidades (fora de combate) e andares do Abismo alcançados', () => {
+  const w = world(); const p = player(w, 'Andarilho', { level: 60 }); const porto = RV.MAP_INDEX.porto_salgado, campos = RV.MAP_INDEX.campos_aurora;
+  w.changeMap(p, 0, ...w.maps[0].temple); w.run(9000);
+  w.handle(p, { t: 'tp', map: porto }); assert.equal(p.map, porto, 'chegou à cidade'); const [tx, ty] = w.maps[porto].temple; assert.ok(Math.max(Math.abs(p.x - tx), Math.abs(p.y - ty)) <= 5);
+  w.handle(p, { t: 'tp', map: RV.MAP_INDEX.bosque_sussurrante }); assert.equal(p.map, porto, 'região de caça não é teleporte');
+  w.run(9000); p.hitAt = w.now; w.handle(p, { t: 'tp', map: 0 }); assert.equal(p.map, porto, 'em combate não teleporta'); assert.ok(p.inbox.some((o) => o.t === 'tpFail'));
+  // Abismo: só andares já alcançados
+  w.run(9000); const a3 = RV.MAP_INDEX.abismo_3; w.handle(p, { t: 'tp', map: a3 }); assert.equal(p.map, porto);
+  w.changeMap(p, a3, ...w.findFree(a3, 20, 20)); assert.equal(p.depth, 3); w.run(9000); w.changeMap(p, porto, ...w.maps[porto].temple); w.run(9000); w.handle(p, { t: 'tp', map: a3 }); assert.equal(p.map, a3, 'volta direto ao andar 3');
+});
+
+test('1.17: mais de 500 tipos de criaturas, cada uma com características, e sem limite de nível', () => {
+  assert.ok(Object.keys(RV.MONSTERS).length >= 500, 'quantidade'); const gen = RV.BESTIARIO; assert.equal(new Set(gen.map((k) => RV.MONSTERS[k].name)).size, gen.length, 'nomes únicos');
+  for (const k of gen) { const md = RV.MONSTERS[k]; assert.ok(md.traits.length >= 1 && md.desc && md.hp > 0 && md.spr && md.spr.t, k); }
+  for (const md of Object.values(RV.MONSTERS)) assert.ok(md.desc, md.name + ' tem descrição');
+  assert.ok(RV.MAPS.filter((d) => d.abyss).length === 40);
+  const w = world(); const p = player(w, 'Lenda', { level: 500 }); w.gainExp(p, RV.expForLevel(650) - p.exp + 10); assert.ok(p.level >= 650, 'sobe além do 500');
+});
+
+test('1.17: características das criaturas funcionam (dividir, explodir, refletir, resistir, furtivo, lentidão)', () => {
+  const w = world(); const p = player(w, 'Testador', { level: 400 }); const mi = RV.MAP_INDEX.abismo_10; clearMonsters(w, mi); const [x, y] = openSpot(w, 'abismo_10'); w.changeMap(p, mi, x, y);
+  const find = (f) => RV.BESTIARIO.find((k) => f(RV.MONSTERS[k]) && !RV.MONSTERS[k].boss);
+  const ks = find((m) => m.split); const a = w.spawnMonster(mi, { m: ks, x: x + 3, y }); const before = [...w.ents.values()].filter((e) => e.key === ks && !e.dead).length; w.damage(p, a, 1e7, 'phys', { pierce: 1 }); assert.equal([...w.ents.values()].filter((e) => e.key === ks && !e.dead).length, before - 1 + 2, 'dividiu em dois');
+  clearMonsters(w, mi); w.place(p, mi, x, y);
+  const ke = find((m) => m.deathBlast); const b = w.spawnMonster(mi, { m: ke, x: x + 1, y }); p.outbox = []; w.damage(p, b, 1e7, 'phys', { pierce: 1 }); const hp0 = p.hp; w.run(1200); assert.ok(p.hp < hp0 || p.dead, 'explosão acertou quem ficou perto');
+  const kr = find((m) => m.reflect); const c = w.spawnMonster(mi, { m: kr, x: x + 2, y: y + 2 }); p.hp = p.maxHp; const h1 = p.hp; w.damage(p, c, 500, 'phys', { pierce: 1 }); assert.ok(p.hp < h1, 'refletiu');
+  const kres = find((m) => m.res && m.el === 'fire'); if (kres) { const d = w.spawnMonster(mi, { m: kres, x: x - 2, y }); const hpA = d.hp; w.damage(p, d, 100, 'fire'); const fire = hpA - d.hp; const hpB = d.hp; w.damage(p, d, 100, 'ice'); assert.ok(hpB - d.hp > fire, 'fraco contra gelo, resiste a fogo'); }
+  const ks2 = find((m) => m.stealth); const s = w.spawnMonster(mi, { m: ks2, x: x + 6, y }); const snap = () => { p.inbox.length = 0; w.run(200); return p.inbox.filter((o) => o.t === 's').some((o) => (o.a || []).some((r) => r[0] === s.id)); };
+  if (s.x === x + 6) { s.target = 0; w.place(p, mi, x, y); assert.equal(snap(), false, 'invisível de longe'); }
+  const kl = find((m) => m.slowHit); const l = w.spawnMonster(mi, { m: kl, x: p.x + 1, y: p.y }); w.onHitTraits(l, RV.MONSTERS[kl], p, 10); assert.ok(p.slowUntil > w.now, 'deixou lento');
+});
+
+test('1.18: ofícios — minerar, pescar e forjar na bigorna', () => {
+  const w = world(); const p = player(w, 'Artesão', { level: 30 }); p.bp.push({ k: 'picareta', n: 1 }, { k: 'vara_pesca', n: 1 });
+  // pedra numa caverna
+  const mi = RV.MAP_INDEX.minas_ferro, m = w.maps[mi]; let rock = null; for (let y = 1; y < m.h - 1 && !rock; y++) for (let x = 1; x < m.w - 1; x++) { const o = m.o(x, y); if (o && ['rock', 'stalagmite'].includes(RV.OBJECTS[o].k)) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => w.free(mi, x + a, y + b)); if (nb) { rock = [x, y, x + nb[0], y + nb[1]]; break; } } }
+  assert.ok(rock, 'achou uma pedra'); w.changeMap(p, mi, rock[2], rock[3]);
+  for (let i = 0; i < 30; i++) { w.run(1600); w.handle(p, { t: 'use', x: rock[0], y: rock[1] }); }
+  assert.ok(p.bp.some((s) => /^minerio_/.test(s.k)), 'minerou'); assert.ok(p.craft.mine.xp > 0);
+  // água
+  const vi = 1; let water = null; for (const [i, mm] of w.maps.entries()) { if (water) break; for (let y = 1; y < mm.h - 1 && !water; y++) for (let x = 1; x < mm.w - 1; x++) { const g = RV.GROUNDS[mm.g(x, y)]; if (g.k === 'water') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => w.free(i, x + a, y + b) && !mm.exitAt(x + a, y + b)); if (nb) { water = [i, x, y, x + nb[0], y + nb[1]]; break; } } } }
+  assert.ok(water, 'achou água'); w.changeMap(p, water[0], water[3], water[4]); for (let i = 0; i < 30; i++) { w.run(2100); w.handle(p, { t: 'use', x: water[1], y: water[2] }); }
+  assert.ok(p.bp.some((s) => ['peixe', 'peixe_dourado', 'enguia_brilhante', 'perola'].includes(s.k)), 'pescou');
+  // forja
+  const v = w.maps[0]; const [ax, ay] = v.anvil; const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [ax + a, ay + b]).find(([x, y]) => w.free(0, x, y)); w.changeMap(p, 0, ...spot);
+  w.addItem(p, 'minerio_cobre', 3); const g0 = p.gold = 1000; w.handle(p, { t: 'craft', k: 'barra_cobre' }); assert.equal(w.count(p, 'barra_cobre'), 1); assert.equal(p.gold, g0 - 10);
+  w.handle(p, { t: 'craft', k: 'barra_ferro' }); assert.match(p.last(), /Forja nível 5/); assert.ok(p.craft.forge.xp > 0);
+  p.craft.forge.lv = 10; w.handle(p, { t: 'craft', k: 'espada_longa' }); assert.match(p.last(), /Faltam materiais/);
+});
+
+test('1.18: mercado entre jogadores, com venda para quem está offline', () => {
+  const w = world(); const a = player(w, 'Vendedora', { level: 20 }), b = player(w, 'Comprador', { level: 20 }); const t = w.maps[0].temple;
+  w.changeMap(a, 0, ...w.findFree(0, ...t)); w.changeMap(b, 0, ...w.findFree(0, t[0] + 2, t[1])); a.gold = 100; b.gold = 5000;
+  a.bp.push({ k: 'arco_longo', n: 1, r: 2 }); w.handle(a, { t: 'mkSell', i: a.bp.length - 1, price: 1000 }); assert.equal(a.gold, 80, 'taxa de 2%'); assert.ok(!a.bp.some((s) => s.k === 'arco_longo'));
+  const off = w.meta.market[0]; w.handle(b, { t: 'mkBuy', id: off.id }); assert.equal(b.gold, 4000); assert.ok(b.bp.some((s) => s.k === 'arco_longo' && s.r === 2), 'item com raridade'); assert.equal(a.gold, 1080); assert.equal(a.stats.sold, 1);
+  // vendedora offline
+  b.bp.push({ k: 'perola', n: 5 }); w.handle(b, { t: 'mkSell', i: b.bp.length - 1, n: 5, price: 400 }); const save = w.serialize(b); w.removePlayer(b, true);
+  const c = player(w, 'Outra', { level: 5 }); w.changeMap(c, 0, ...w.findFree(0, ...t)); c.gold = 1000; w.handle(c, { t: 'mkBuy', id: w.meta.market[0].id }); assert.equal(w.count(c, 'perola'), 5);
+  const b2 = w.addPlayer(save, () => {}); assert.equal(b2.gold, save.gold + 400, 'recebeu ao voltar'); assert.ok(!w.meta.credits.comprador);
+  // fora da cidade não dá
+  w.changeMap(c, RV.MAP_INDEX.campos_aurora, 30, 30); c.bp.push({ k: 'pao', n: 1 }); w.handle(c, { t: 'mkSell', i: c.bp.length - 1, price: 5 }); assert.match(c.last(), /cidades/);
+});
+
+test('1.18: guildas, chat e guerra sem marca', () => {
+  const w = world(); const a = player(w, 'Fundador', { level: 40 }), b = player(w, 'Recruta', { level: 40 }), c = player(w, 'Rival', { level: 40 });
+  a.gold = c.gold = 20000; w.handle(a, { t: 'gCreate', name: 'Ordem da Brasa', tag: 'OB' }); assert.ok(a.guild); assert.equal(a.gold, 10000);
+  w.handle(a, { t: 'gInvite', name: 'Recruta' }); w.handle(b, { t: 'gAccept', id: a.guild }); assert.equal(b.guild, a.guild);
+  w.handle(b, { t: 'say', ch: 'guild', text: 'olá guilda' }); assert.ok(a.inbox.some((o) => o.t === 'msg' && o.ch === 'guild' && o.text === 'olá guilda'));
+  w.handle(c, { t: 'gCreate', name: 'Clã Rubro', tag: 'CR' }); w.handle(a, { t: 'gWar', tag: 'CR' }); const war = w.meta.wars[0]; w.handle(c, { t: 'gWarAccept', id: war.id }); assert.ok(war.on);
+  const mi = RV.MAP_INDEX.campos_aurora; w.changeMap(a, mi, 30, 30); w.changeMap(c, mi, ...w.findFree(mi, 31, 30));
+  w.damage(a, c, 10, 'phys', { pierce: 1 }); assert.equal(w.skullOf(a), 0, 'guerra: sem marca branca');
+  w.damage(a, c, 1e6, 'phys', { pierce: 1 }); assert.equal(war.ka, 1, 'placar da guerra');
+  w.handle(b, { t: 'gLeave' }); assert.ok(!b.guild); assert.ok(!Object.keys(w.meta.guilds[a.guild].members).includes('Recruta'));
+});
+
+test('1.18: chefe de evento, conquistas com títulos e montaria', () => {
+  const w = world(); const p = player(w, 'Heroína', { level: 120 }); p.send = () => {}; p.inbox.length = 0;
+  const boss = w.startEvent('campos_aurora'); assert.ok(boss && boss.eventBoss); w.changeMap(p, boss.map, ...w.findFree(boss.map, boss.x + 1, boss.y)); const g0 = p.gold;
+  w.damage(p, boss, 1e7, 'phys', { pierce: 1 }); assert.equal(p.stats.events, 1); assert.ok(p.gold >= g0 + 1500);
+  w.run(3500); assert.ok(p.ach.evento && p.ach.nivel_100, 'conquistas'); w.handle(p, { t: 'title', v: 'Centenário' }); assert.equal(p.title, 'Centenário');
+  w.handle(p, { t: 'title', v: 'o Eterno' }); assert.equal(p.title, '', 'título não conquistado não vale');
+  p.hitAt = 0; const s0 = p.speed; p.bp.push({ k: 'montaria_lobo', n: 1 }); w.handle(p, { t: 'useInv', i: p.bp.length - 1 }); assert.equal(p.mount, 'montaria_lobo'); assert.ok(p.speed > s0, 'montaria dá velocidade');
+  w.handle(p, { t: 'mount', k: '' }); assert.equal(p.mount, ''); const saved = w.serialize(p); assert.deepEqual(saved.mounts, ['montaria_lobo']);
+});
+
+test('1.19: O Pacto Cinzento — escolha com consequência e facções', () => {
+  const w = world(); const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'lucena');
+  const mk = (name) => { const p = player(w, name, { level: 12 }); p.quests.side = { chama_fria: { s: 2 } }; w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'aceitar pacto_cinzento' }); const s = p.quests.side.pacto_cinzento; assert.equal(s.s, 1); s.step = 3; return p; };
+  const v = mk('Leal'), a = mk('Traidor');
+  w.handle(v, { t: 'say', text: 'entregar pacto_cinzento' }); assert.equal(v.quests.side.pacto_cinzento.s, 1, 'pergunta antes de decidir');
+  w.handle(v, { t: 'say', text: 'entregar pacto_cinzento vigilia' }); assert.equal(v.faction, 'vigilia'); assert.ok(v.bp.some((x) => x.k === 'amuleto_vigilia'));
+  w.handle(a, { t: 'say', text: 'entregar pacto_cinzento acolitos' }); assert.equal(a.faction, 'acolitos'); assert.ok(a.bp.some((x) => x.k === 'manto_pacto'));
+  // Lucena fecha as portas para quem escolheu os Acólitos
+  a.inbox.length = 0; w.handle(a, { t: 'say', text: 'extras' }); assert.ok(a.inbox.some((o) => o.t === 'msg' && /não tem nada para você/.test(o.text)));
+  // Acólitos não atacam quem fez o pacto
+  const c1 = RV.MAP_INDEX.cripta_brasa; clearMonsters(w, c1); const [x, y] = openSpot(w, 'cripta_brasa');
+  w.changeMap(a, c1, x, y); const m = w.spawnMonster(c1, { m: 'acolito_cinza', x: x + 2, y }); w.run(1500); assert.notEqual(m.target, a.id, 'acólito ignora aliado');
+  w.changeMap(v, c1, ...w.findFree(c1, x, y + 1)); w.changeMap(a, 0, ...w.maps[0].temple); w.run(1500); assert.equal(m.target, v.id, 'acólito ataca a Vigília');
+  assert.equal(w.serialize(a).faction, 'acolitos');
+});
+
+test('1.19: missões em grupo nas regiões ligam NPC, masmorra e chefe', () => {
+  for (const id of ['forja_roubada', 'bruxa_lodo', 'sono_farao', 'inverno_eterno']) { const q = RV.SIDEQUESTS.find((x) => x.id === id); assert.ok(q && q.type === 'steps'); assert.ok(q.steps.some((s) => s.t === 'kill' && RV.MONSTERS[s.m].boss), id + ' tem chefe'); const w = world(); const dmap = RV.MAP_INDEX[q.steps[0].map]; assert.ok(w.maps[dmap].spawns.some((sp) => sp.m === q.steps.find((s) => RV.MONSTERS[s.m] && RV.MONSTERS[s.m].boss).m), id + ': o chefe nasce na masmorra'); }
+});
+
+test('cores dos desenhos das criaturas são textos (#rrggbb), nunca números', () => {
+  const COR = ['c', 'skin', 'head', 'body', 'legs', 'feet', 'robe', 'cape', 'shield', 'eyes', 'orb', 'metal'];
+  for (const [id, md] of Object.entries(RV.MONSTERS)) for (const k of (md.spr && (md.spr.t === 'hum' || md.spr.t === 'skel') ? COR : ['c'])) { const v = md.spr && md.spr[k]; if (v) assert.equal(typeof v, 'string', `${id}.${k} = ${v}`); }
 });

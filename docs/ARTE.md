@@ -29,3 +29,28 @@ A pasta `assets/` guarda o pacote de arte refinado do Runavar (escala nativa de 
 1. Coloque o PNG na pasta certa, no mesmo formato de folha.
 2. Ligue o arquivo à chave do jogo em `assets/indice.json` (por exemplo, `"criaturas": { "goblin": { "arquivo": "criaturas/goblin.png", "quadro": 32 } }`).
 3. Rode `node build.js` e reinicie o servidor (`sudo bash deploy/atualizar.sh` no servidor).
+
+
+## Arte do protótipo em PNG (1.15)
+
+Toda a arte em uso é original e gerada por código em `client/sprites.js`, sem arquivos de outros jogos. Para tê-la em arquivos:
+
+```bash
+python tools/exportar_arte.py          # grava em assets/prototipo/
+```
+
+| Arquivo | Conteúdo |
+|---|---|
+| `herois.png` | 4 vocações × 2 corpos, em quadros de 48 × 48. Linhas: sul, oeste, norte, leste. Colunas: parado, passo 1, passo 2 |
+| `criaturas.png` | Todas as criaturas na mesma organização, em quadros de 64 × 64. Criaturas grandes usam a célula inteira e as comuns ficam embaixo |
+| `chao.png`, `objetos.png`, `itens.png` | Chão (32 × 32), objetos e paredes (até 64 × 64) e itens (32 × 32) |
+| `indice.json` | Nome e posição de cada quadro |
+
+Cada região tem materiais próprios:
+- Vila de Brasa: madeira escura e brasa.
+- Cripta: pedra negra e ruínas.
+- Deserto: arenito.
+- Picos de Gelo: gelo azul.
+- Ermos de Cinza: obsidiana e lava.
+
+Criaturas grandes ultrapassam a casa no desenho, mas ocupam uma casa só para colisão.

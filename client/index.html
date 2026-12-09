@@ -2,7 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
 <title>Runavar — A Marca da Cinza</title>
 <style>/*STYLE*/</style>
 </head>
@@ -26,16 +33,31 @@
       <div id="statusMsg"></div>
       <div id="tracker" class="tw"></div>
       <div id="npcBox" class="tw"></div>
+      <div id="nearBox" class="tw"></div>
+      <div id="mHud"><div class="mbar"><div id="mHp"></div><span id="mHpT"></span></div><div class="mbar"><div id="mMp"></div><span id="mMpT"></span></div><div class="mbar xp"><div id="mXp"></div><span id="mXpT"></span></div></div>
+      <div id="ptChip" class="tw" style="display:none"></div>
+      <div id="dpad" aria-label="Direcional">
+        <button data-k="Numpad7">↖</button><button data-k="Numpad8">▲</button><button data-k="Numpad9">↗</button>
+        <button data-k="Numpad4">◀</button><span></span><button data-k="Numpad6">▶</button>
+        <button data-k="Numpad1">↙</button><button data-k="Numpad2">▼</button><button data-k="Numpad3">↘</button>
+      </div>
+      <div id="mAct">
+        <button id="mAtk" title="Atacar o monstro mais próximo">Atacar</button><button id="mArea" title="Magia de área (atalho F3)">Área</button>
+        <button id="mHeal" title="Cura (atalho F1)">Cura</button><button id="mPot" title="Poção de vida (atalho F5)">Poção</button>
+        <button id="mHunt" title="Caça automática">Auto</button><button id="mMenu" title="Inventário, missões e opções">Menu</button>
+        <button id="mChat" title="Mostrar ou esconder o chat">Chat</button>
+      </div>
     </div>
     <div id="hotbar" class="tw"></div>
     <div id="console" class="tw">
       <div id="tabs"></div>
       <div id="chatlog" class="inset"></div>
-      <div id="chatline"><input id="chatInput" maxlength="200" autocomplete="off" placeholder="Digite para falar. Enter envia. Palavras mágicas lançam magias."><button id="guideBtn">Guia</button><button id="helpBtn">Controles</button></div>
+      <div id="chatline"><input id="chatInput" maxlength="200" autocomplete="off" readonly placeholder="Aperte Enter ou o botão Falar para conversar."><button id="chatBtn">Falar</button><button id="guideBtn">Guia</button><button id="helpBtn">Controles</button></div>
     </div>
   </div>
   <div id="right">
-    <div class="tw" style="padding:3px"><canvas id="mini" width="172" height="112"></canvas><div id="mapName" style="text-align:center;font-size:10px;color:#e0d090;margin-top:2px"></div></div>
+    <button id="mClose" class="mOnly">✕ Fechar menu</button>
+    <div class="tw" style="padding:3px"><canvas id="mini" width="172" height="112"></canvas><div style="display:flex;align-items:center;gap:3px;margin-top:2px"><div id="mapName" style="flex:1;text-align:center;font-size:10px;color:#e0d090"></div><button id="miniZoom" title="Zoom do minimapa (1 pixel por quadrado no 1×)" style="font-size:9px;padding:0 4px">1×</button></div></div>
     <div class="tw" style="padding:2px 0">
       <div class="bar inset" id="hpBar"><div></div><span></span></div>
       <div class="bar inset" id="mpBar"><div></div><span></span></div>
@@ -50,6 +72,7 @@
           <button data-mode="2" title="Defensivo: mais bloqueio">DEF</button>
           <button id="chaseBtn" title="Perseguir o alvo automaticamente">Seguir</button>
           <button id="secureBtn" title="Modo seguro: impede atacar Marcados inocentes">Seguro</button>
+          <button id="huntBtn" title="Caça automática: procura monstros, usa magias de área, cura e bebe poções sozinho (só fora das cidades)">Caça auto</button>
         </div>
       </div>
       <div id="icons"></div>
@@ -58,7 +81,7 @@
     <div id="btnRow">
       <button data-w="skills">Habilidades</button><button data-w="battle">Batalha</button><button data-w="bp">Mochila</button>
       <button data-w="quest">Missões</button><button data-w="spells">Magias</button><button data-w="party">Grupo</button>
-      <button id="optBtn">Opções</button><button id="loreBtn">Crônica</button><button id="worldBtn">Mundo</button><button id="logoutBtn">Sair</button>
+      <button id="optBtn">Opções</button><button id="screenBtn">Tela</button><button id="loreBtn">Crônica</button><button id="worldBtn">Mundo</button><button id="bestBtn" title="Criaturas que você já derrotou">Bestiário</button><button id="mkBtn" title="Comprar e vender entre jogadores (nas cidades)">Mercado</button><button id="gBtn">Guilda</button><button id="achBtn" title="Conquistas, títulos, montarias e ofícios">Conquistas</button><button id="logoutBtn">Sair</button>
     </div>
     <div id="sideWins" style="display:flex;flex-direction:column;gap:4px"></div>
   </div>
@@ -66,5 +89,7 @@
 <div id="ctx" class="tw"></div>
 <div id="modalBg"><div class="modal tw" id="modal"><div class="tb" id="mTitle"></div><div class="mb" id="mBody"></div><div class="mf" id="mFoot"></div></div></div>
 <script>/*SCRIPTS*/</script>
+<div id="floatWins"></div>
+<button id="sideShow" title="Mostrar o painel lateral">◀ Painel</button>
 </body>
 </html>

@@ -1,0 +1,25 @@
+{
+ "name": "Runavar — A Marca da Cinza",
+ "short_name": "Runavar",
+ "start_url": "/jogar",
+ "scope": "/",
+ "display": "fullscreen",
+ "orientation": "any",
+ "background_color": "#1a1410",
+ "theme_color": "#1a1410",
+ "lang": "pt-BR",
+ "description": "MMORPG 2D com PvP no estilo clássico.",
+ "icons": [
+  {
+   "src": "/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

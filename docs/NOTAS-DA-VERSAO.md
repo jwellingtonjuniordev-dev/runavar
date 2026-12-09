@@ -13,6 +13,137 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.19**
+
+- **Escolhas com consequência**: a missão **O Pacto Cinzento** (depois de A Chama Fria, com a Irmã Lucena) termina numa escolha: ficar com a **Vigília** ou se aliar aos **Acólitos**. Quem escolhe os Acólitos não é atacado por eles, mas a Irmã Lucena passa a recusar ajuda. Cada lado dá uma recompensa diferente (Amuleto da Vigília ou Manto do Pacto).
+- **Missões regionais em grupo**: A Forja Roubada (Minas de Ferro), A Bruxa do Lodo (Covil de Morvena), O Sono do Faraó (Tumbas de Sal) e O Inverno Eterno (Fortaleza Glacial). Cada uma termina no chefe da região.
+- **Dia e noite**: um ciclo de 40 minutos escurece o mundo aos poucos. À noite a luz das tochas e magias aparece e a experiência sobe 15%.
+- **Música composta** para cada tipo de região (vila, campo, floresta, caverna, deserto, neve, pântano, abismo), ainda sintetizada pelo próprio jogo.
+- **Animações**: investida, conjuração e queda ao morrer.
+- **Tutorial jogável** para personagens novos: 6 passos curtos (andar, falar com o Ancião, atacar, pegar saque, usar poção, abrir missões), com botão para pular.
+- **Celular**: o tutorial fica entre o mapa e os controles, sem cobrir botões; Mercado, Guilda, Conquistas e Bestiário fecham o menu ao abrir.
+- **Métricas anônimas** no painel admin: mortes, abates, onde e em que nível os jogadores saem, duração das sessões e personagens novos. Nenhum dado pessoal é guardado.
+- **Desempenho**: os mapas guardam a lista das próprias criaturas. No teste com 200 jogadores o turno do servidor levou em média 15,5 ms (veja `docs/ESCALA.md`).
+- **App Android** (TWA) com gerador automático no GitHub Actions. Veja `docs/ANDROID.md`.
+
+**Novidades da 1.18**
+
+- **Ofícios**: mineração (picareta nas rochas fora das cidades), pesca (vara na água) e forja (bigorna da cidade). 26 receitas de barras, armas, armaduras e poções; o nível do ofício sobe com o uso.
+- **Mercado entre jogadores** nas cidades: anuncie itens com preço, compre ofertas de outros jogadores. Anunciar custa 2%; o ouro chega quando você entrar.
+- **Guildas**: fundar (10.000 moedas), convidar, cargos, chat da guilda, sigla sobre o nome. **Guerras entre guildas**: mortes entre guildas em guerra não geram Marca e contam no placar.
+- **Placar da arena**: vitórias e derrotas no PvP da arena.
+- **Chefes de evento**: o Arauto das Eras aparece a cada 6 horas num mapa e o servidor avisa a todos. Quem ajudar a derrotá-lo ganha recompensa.
+- **Conquistas, títulos e montarias**: 26 conquistas, títulos escolhidos por você e 6 montarias que aumentam a velocidade.
+
+**Novidades da 1.17**
+
+- **Mochila com 40 espaços**. Quando enche, o jogo pergunta se quer mandar o item para o baú. Em **Mochila** há a opção de mandar sempre para o baú. O baú guarda 150 itens.
+- **Teleporte para cidades**: no Atlas (botão **Mundo**), **Teleportar** leva direto a qualquer cidade, fora de combate (espera de 8 segundos). O guia de missões teleporta até a cidade mais próxima e o resto do caminho é a pé.
+- **Sem nível máximo**: o nível sobe sem limite.
+- **Abismo das Eras**: 40 andares abaixo da Vila de Brasa (entrada pelo portal), do nível 10 em diante, um andar mais forte que o outro. Os andares já visitados também aparecem no teleporte.
+- **523 criaturas diferentes** (448 novas no Abismo, de 16 famílias e 8 elementos, mais 8 chefes de andar). Cada uma tem características próprias: veneno, roubo de vida, regeneração, explosão ao morrer, divisão, fúria, lentidão, atordoamento, roubo de mana, reflexo, invisibilidade, cura de aliados, salto, aura, resistências e fraquezas, ataque em bando.
+- **Bestiário**: registra cada criatura derrotada e mostra as características dela.
+- Equipamentos de 8 níveis novos para todas as vocações, poções supremas e flechas rúnicas.
+- **Painel admin** em `/admin`: avisos, expulsar, banir, ajustar nível, backup e ranking. **Backup diário** automático (guarda 14 dias) e ranking refeito sozinho a cada 6 horas.
+
+**Novidades da 1.16.1**
+
+- Caça automática corrigida: a viagem pelo guia desligava a caça e o ataque automáticos no servidor e, em alguns casos, eles não voltavam (por exemplo, quando a viagem ficava parada, a conexão caía ou a aba era recarregada no meio do caminho). Agora ligar a **Caça auto** encerra a viagem na hora, uma viagem sem passos há 6 segundos é considerada encerrada e reconectar limpa o estado da viagem.
+
+**Novidades da 1.16**
+
+- **Viagem pelo guia ignora monstros**: com **Viajar até lá** (guia de missões ou Atlas), o herói não escolhe alvo sozinho, não persegue, não liga a caça automática e não para quando leva dano (só avisa se a vida ficar abaixo de 30%). Se um monstro estiver no caminho, o herói troca de lugar com ele e segue; chefes não saem do caminho. Ao chegar, o ataque automático volta ao normal.
+- **Escadas bloqueadas por nível agora avisam na tela**: ao tentar descer para uma região de nível maior que o seu, aparece "Nível N necessário" no meio da tela e a viagem para (antes o herói só voltava um passo, e o aviso ficava escondido no chat). O guia também mostra ⚠ na rota quando um mapa do caminho exige nível maior.
+- Cripta da Chama Velha: a missão A Chama Fria começa no nível 3, o piso 1 abre no nível 3 e o piso 2 no nível 4. Assim nenhuma etapa da missão fica bloqueada por nível.
+
+**Novidades da 1.15**
+
+- **Cripta da Chama Velha**: masmorra de dois pisos sob a Vila de Brasa, ligados por escadas. A escada fica perto do centro da vila. O piso 1 é para o nível 3 em diante e o piso 2 para o nível 5. Os mapas agora têm andar (Z): 0 na superfície, -1 e -2 na cripta. A posição salva inclui X, Y e Z, e o andar aparece embaixo do minimapa.
+- **Missão em grupo A Chama Fria** (nível 2+), com a nova **Irmã Lucena**, da Vigília de Brasa, na praça. Etapas: descer à cripta, derrotar 6 Acólitos Cinzentos, descer ao piso 2, derrotar o Guardião Oco e voltar. As mortes do grupo por perto contam para todos. A recompensa é uma arma rara da sua vocação. O guia de missões leva até cada etapa com **Viajar até lá**.
+- **Monstros com comportamento visível**:
+  - Os Acólitos Cinzentos mantêm distância e **fogem** quando ficam com pouca vida (aparece "foge!").
+  - Ataques especiais de monstros e chefes agora são **preparados**: um "!" aparece sobre o monstro, ele grita o ataque e as casas atingidas ficam vermelhas por quase um segundo. Quem sai de cima não leva o golpe.
+  - Criaturas novas: Acólito Cinzento, Sentinela Óssea e o chefe Guardião Oco (desenho maior que uma casa; a colisão continua sendo de uma casa).
+- **Som original**: efeitos (golpe, arco, varinha, acerto, dano, magias, cura, aviso de ataque, moedas, saque, escadas, nível, missão, morte) e música ambiente gerada para cada tipo de região. Tudo é sintetizado pelo próprio jogo, sem arquivos de áudio. O volume fica em **Opções → Som**.
+- **Escala inteira**: em **Tela → Escala inteira**, cada pixel da arte vira um bloco exato de pixels da tela, sem borrar. Na opção Automática, ela é usada quando custa no máximo 20% do tamanho.
+- **Minimapa** com 1 pixel por casa no zoom 1× (botão ao lado do nome do mapa: 1×, 2×, 4×), revelado conforme você explora.
+- Textos da história num arquivo próprio, fácil de editar: `shared/historia.js` (veja `docs/HISTORIA-DO-AUTOR.md`).
+- Arte do protótipo exportada em PNG: `assets/prototipo/`, gerada por `python tools/exportar_arte.py`.
+- Demonstração automática com duas sessões: `python tools/demo_duas_sessoes.py`. O relatório fica em `docs/demo/RELATORIO.md`.
+- O diálogo de um NPC fecha ao trocar de mapa.
+- Chefes: a morte conta para as missões de todo o grupo que estiver no mesmo mapa, mesmo quem estava longe da luta.
+- Monstros gritam o nome do ataque no máximo uma vez a cada 6 segundos.
+
+**Novidades da 1.14.1**
+
+- Lojas corrigidas: a aba **Vender** mostra tudo o que está na sua mochila e tem preço, e qualquer mercador compra (antes cada um só aceitava uma lista curta, e itens de outra vocação ficavam sem comprador). Itens de missão continuam fora.
+- A aba **Comprar** volta a mostrar todos os itens do mercador: os da sua vocação vêm primeiro e os outros aparecem apagados. O filtro **Só minha vocação** agora começa desligado.
+
+**Novidades da 1.14**
+
+- Grupo: quando você está num grupo aparece no canto da tela o aviso "Grupo · N membros" com os botões **Ver** e **Sair do grupo** (no celular, no canto superior direito).
+- Itens por vocação: armas e armaduras servem só para quem pode usá-las (espadas, machados, maças e escudos para Guardiões; arcos, bestas, lanças e flechas para Batedores; varinhas e chapéus/mantos arcanos para Arcanistas; cetros, tiaras e túnicas para Ritualistas; armaduras pesadas para Guardiões e Batedores). Itens que não servem aparecem apagados com borda vermelha. Quem já usava um item de outra vocação o encontra na mochila (ou no depósito, se a mochila estiver cheia).
+- 22 equipamentos novos à venda: Espada Longa, Machado de Guerra, Maça Estrelada, Escudo Torre, Elmo do Guerreiro, Anel da Força, Arco Longo, Arco Composto, Flecha Perfurante, Capuz do Caçador, Gibão e Botas do Rastreador, Varinha das Fagulhas, Varinha Rubra, Chapéu e Manto Arcanos, Cetro do Orvalho, Cetro Glacial, Tiara da Aurora, Túnica Ritual, Anel do Vento e Amuleto da Guarda. As lojas de Borin, Kaia, Yara e Mirela vendem itens para todas as vocações; o botão **Só minha vocação** filtra a lista.
+- Atributos à vista: ao passar o mouse (ou tocar) num item aparecem ataque, dano, defesa, armadura, mobilidade, regeneração, nível mágico, alcance e resistências, com ▲/▼ mostrando quanto muda em relação ao item equipado. Na loja cada item mostra um resumo e o item escolhido mostra tudo.
+- Celular: barra de experiência (nível e porcentagem) no canto superior esquerdo, junto da vida e da mana.
+- Guardiões gastam metade da mana nas magias de área e regeneram vida bem mais rápido (8 por ciclo, contra 1 a 2 das outras vocações).
+- Magias de área miram sozinhas no grupo de inimigos mais cheio: bolas e chuvas de flechas caem onde há mais monstros juntos, ondas viram para o lado com mais alvos e as tempestades dos magos vão para o grupo mais próximo. O redemoinho do Guardião continua em volta dele.
+- Controle de grupo: Arcanistas ganham **Correntes Arcanas** (fulgor tardus, lentidão) e **Prisão de Raios** (fulgor nexus, atordoa); Batedores ganham **Flecha Gélida** (sagitta tardus, lentidão) e **Flecha de Rede** (sagitta laqueus, atordoa). Chefes sofrem menos.
+- Só a Ritualista cura: Cura Leve, Cura Intensa e Cura Ritual curam o aliado do grupo selecionado (ou ela mesma), e a nova **Cura do Grupo** (sana grex, nível 12) cura todo o grupo por perto. Guardiões, Batedores e Arcanistas usam poções. Na caça automática a Ritualista cura o grupo quando alguém fica abaixo da metade da vida.
+- Animação de ataque: o herói avança um passo curto e mexe a arma (a espada gira com um rastro, o arco é puxado, o cajado e a varinha apontam com um brilho).
+
+**Novidades da 1.13**
+
+- Heróis atravessam a natureza: árvores, pinheiros, palmeiras, arbustos, pedregulhos, cactos, cristais, estalagmites, pingentes de gelo e rochas de lava não seguram mais o seu personagem (andando, clicando no mapa ou na caça automática). Monstros continuam presos por eles. Paredes, construções e móveis, água, lava e a borda do mapa seguem bloqueando todo mundo. As árvores ficam meio transparentes quando o herói passa por trás delas.
+- Contas com vários personagens: cada conta guarda até 5 personagens. Entre com conta e senha, escolha o personagem na lista ou crie outro ali mesmo. Ao clicar em Sair, o jogo volta para a lista (sem pedir a senha de novo por 30 minutos naquela aba). No site, o cadastro tem o campo Conta: deixe vazio para usar o nome do personagem, ou use uma conta que já existe para colocar o personagem nela.
+- Personagens antigos viram conta automaticamente: entre usando o nome do personagem como conta e a mesma senha. O login antigo (nome do personagem + senha) também continua funcionando. Para mudar o limite: `"maxCharsPerAccount": 5` no `config.json`.
+
+**Novidades da 1.12**
+
+- Bônus de iniciante na experiência dos monstros: 4× até o nível 9, 3× do 10 ao 19, 2,5× do 20 ao 29, 2× do 30 ao 39, 1,5× do 40 ao 49 e 1,25× do 50 ao 69. Soma-se aos demais bônus (3× da caça, região, pergaminho e grupo). A janela Habilidades mostra o bônus atual. Para desligar no servidor: `"lowLevelXp": false` no `config.json`.
+
+**Novidades da 1.11.1**
+
+- A morte nunca tira nível: a perda de experiência (10%, 5% com bênção, 3% abaixo do nível 8) agora é calculada sobre o nível atual e para no começo dele.
+
+**Novidades da 1.11**
+
+- Ao subir de nível nenhuma janela abre: com a distribuição automática ligada, os pontos são aplicados em silêncio (aparece só o aviso de nível).
+- Chat só com um gesto: aperte **Enter** ou o botão **Falar** (no celular, **Chat**) para escrever; Enter envia e volta ao modo de jogo; Esc fecha sem enviar. Fora do chat as letras não vão para a conversa.
+- Movimento com **W A S D** (diagonais **Q E Z C**), além das setas e do teclado numérico; atalhos também nas teclas **1–0**. Funciona igual com teclado USB ou Bluetooth ligado ao celular ou tablet.
+
+**Novidades da 1.10**
+
+- Ao chegar a até 3 quadrados de outro jogador aparece uma barra com o nome dele e os botões **Convidar para grupo**, **Negociar** e **Mensagem**. O convite de grupo saiu do menu do botão direito e só funciona de perto (também pelo comando `/convidar`).
+- Negociação entre jogadores: cada lado escolhe até 8 itens da mochila e uma quantia de ouro; qualquer mudança desfaz as confirmações; a troca só acontece quando os dois aceitam, com espaço na mochila conferido. Itens de missão não podem ser negociados. Afastar-se, sair do jogo ou trocar de mapa cancela a negociação.
+
+**Novidades da 1.9**
+
+- Janelas flutuantes começam sempre fechadas a cada entrada no jogo e só abrem quando o jogador clica.
+- Área de jogo maior: a área visível se ajusta ao formato da tela (15×11, 17×13 ou 19×13 quadrados) e o chat padrão ficou mais baixo.
+- Nova janela **Tela** (botão Tela, em Opções ou no Menu do celular): área visível, qualidade dos desenhos, tamanho do chat (ou oculto), painel lateral recolhível e tela cheia.
+- Qualidade automática: quanto maior a janela do jogo e a densidade de pixels da tela, mais detalhados ficam heróis, monstros, NPCs, árvores, objetos e o chão (32, 64 ou 96 pixels por quadrado). Nomes e textos também crescem com a tela.
+- Caça automática não fica mais indo e voltando em spots limpos.
+- Goblins voltaram a ser desenhados corretamente.
+
+**Novidades da 1.8**
+
+- Janelas flutuantes: Mochila, Habilidades, Missões, Magias, Grupo, Batalha, Atlas e contêineres abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição. No celular abre uma janela por vez, centralizada, e o menu lateral fecha sozinho.
+- Cursor: seta normal; vira espada ao passar sobre um monstro.
+- Personagens em alta definição: jogadores, NPCs e monstros humanoides agora têm 40×48 pixels (antes 32×32), mais altos e detalhados.
+- O tutorial fica salvo na conta: quem concluiu ou pulou não o vê de novo, nem em outro aparelho.
+- Atlas de Runavar (botão Mundo): prévia de todos os mapas, filtros Cidades e Caça, nível exigido, tipo de PvP, bônus de experiência, monstros, ligações e botão Ir até lá.
+- Nível mínimo por região: a caça em cada região é liberada a partir do nível exigido; abaixo dele a passagem é bloqueada. Cidades e arena ficam abertas.
+
+**Novidades da 1.7**
+
+- Equipamentos com raridade: Comum, Incomum, Raro, Épico e Lendário. Cada nível aumenta ataque, defesa, armadura e dano (até +80%) e dá vida e mana extras; aparecem com moldura colorida e valem mais na venda. Chefes têm chance 4× maior. Itens lendários são anunciados no chat Mundo.
+- 11 missões extras com nove NPCs (botão Missões extras), com recompensas em experiência, ouro e equipamentos raros, épicos ou lendários. O Diário de Missões mostra o progresso.
+- Mais experiência: monstros dão 3× a experiência base, e cada região dá um bônus crescente (+3% por mapa, até +75%).
+- Caça automática (botão Caça auto ou Auto no celular): procura o spot mais próximo, ataca, usa magias de área com 3+ monstros perto, magias de ataque, cura e poções.
+- Distribuição automática de pontos por vocação (ligada por padrão; desligue em Habilidades).
+- Celular e tablet: direcional, botões Atacar, Área, Cura, Poção, Auto, Menu e Chat, barras de vida e mana na tela, menu lateral e instalação como aplicativo (PWA). Site com seção Jogar no celular.
+
 **Novidades da 1.6**
 
 - Visual de volta ao estilo da 1.4 (personagens, monstros e chão desenhados no estilo clássico). O pacote de arte continua guardado em `assets/` e pode ser religado em `assets/indice.json` (`"ativo": true`).

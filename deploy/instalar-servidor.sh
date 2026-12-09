@@ -39,6 +39,10 @@ if [[ ! -f "$CONF" ]]; then
   echo "    Configuração criada em $CONF"
 fi
 chown -R runavar:runavar /opt/runavar
+# token do painel /admin (gerado uma vez; fica só neste servidor)
+if [[ ! -f /etc/runavar/env ]] || ! grep -q RUNAVAR_ADMIN_TOKEN /etc/runavar/env; then
+  echo "RUNAVAR_ADMIN_TOKEN=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)" >> /etc/runavar/env; chmod 600 /etc/runavar/env
+fi
 
 # serviço systemd
 HOSTBIND=0.0.0.0; [[ $HTTPS -eq 1 ]] && HOSTBIND=127.0.0.1
@@ -55,6 +59,8 @@ Environment=RUNAVAR_DATA=$DADOS
 Environment=RUNAVAR_CONFIG=$CONF
 Environment=PORT=$PORTA
 Environment=HOST=$HOSTBIND
+Environment=RUNAVAR_BACKUP_DIR=$BACKUP
+EnvironmentFile=-/etc/runavar/env
 ExecStart=/usr/bin/node $APP/server/server.js
 Restart=always
 RestartSec=3
@@ -62,7 +68,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=$DADOS
+ReadWritePaths=$DADOS $BACKUP
 
 [Install]
 WantedBy=multi-user.target

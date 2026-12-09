@@ -16,16 +16,17 @@ let R = Math.random; const seed = (s) => { R = RV.rng(s); };
 
 // ---------------------------------------------------------------- buffer de pixels
 class Buf {
-  constructor(w, h) { this.w = w; this.h = h; this.d = new Uint32Array(w * h); this.s = 1; this.ox = 0; this.oy = 0; }
-  tf(s, ox, oy) { this.s = s; this.ox = ox; this.oy = oy; return this; }
-  X(x) { return x * this.s + this.ox; } Y(y) { return y * this.s + this.oy; }
+  // k: qualidade (1 = 32 px por quadrado; 2 = 64 px...). As coordenadas de desenho continuam em 32 px.
+  constructor(w, h, k = 1) { this.k = k; this.w = Math.round(w * k); this.h = Math.round(h * k); this.d = new Uint32Array(this.w * this.h); this.s = 1; this.sy = 1; this.ox = 0; this.oy = 0; }
+  tf(s, ox, oy, sy) { this.s = s; this.sy = sy || s; this.ox = ox; this.oy = oy; return this; }
+  X(x) { return (x * this.s + this.ox) * this.k; } Y(y) { return (y * this.sy + this.oy) * this.k; }
   set(x, y, c) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; this.d[y * this.w + x] = c; }
   get(x, y) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return 0; return this.d[y * this.w + x]; }
   blend(x, y, c, a) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const o = this.d[y * this.w + x]; const [r1, g1, b1, a1] = unpack(o), [r2, g2, b2] = unpack(c); if (!a1) { this.d[y * this.w + x] = pack(r2, g2, b2, Math.round(a * 255)); return; } this.d[y * this.w + x] = pack(r1 + (r2 - r1) * a, g1 + (g2 - g1) * a, b1 + (b2 - b1) * a, a1); }
   // elipse sombreada (luz do noroeste)
   ell(cx, cy, rx, ry, hex, o = {}) {
     if (typeof hex === 'number') hex = toHex(hex);
-    cx = this.X(cx); cy = this.Y(cy); rx *= this.s; ry *= this.s; if (rx <= 0 || ry <= 0) return;
+    cx = this.X(cx); cy = this.Y(cy); rx *= this.s * this.k; ry *= this.sy * this.k; if (rx <= 0 || ry <= 0) return;
     const hi = shade(hex, 1.4), lt = shade(hex, 1.15), bs = C(hex), dk = shade(hex, 0.68), dd = shade(hex, 0.5);
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
       const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / ry, q = nx * nx + ny * ny; if (q > 1) continue;
@@ -45,7 +46,7 @@ class Buf {
     }
   }
   line(x0, y0, x1, y1, hex, w = 1, a) {
-    x0 = this.X(x0); y0 = this.Y(y0); x1 = this.X(x1); y1 = this.Y(y1); const c = typeof hex === 'number' ? hex : C(hex); const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) + 1; const ww = w * this.s;
+    x0 = this.X(x0); y0 = this.Y(y0); x1 = this.X(x1); y1 = this.Y(y1); const c = typeof hex === 'number' ? hex : C(hex); const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) + 1; const ww = w * this.s * this.k;
     for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; for (let dy = 0; dy < ww; dy++) for (let dx = 0; dx < ww; dx++) a ? this.blend(x + dx - ww / 2 + 0.5, y + dy - ww / 2 + 0.5, c, a) : this.set(x + dx - ww / 2 + 0.5, y + dy - ww / 2 + 0.5, c); }
   }
   tri(ax, ay, bx, by, cx, cy, hex, o = {}) {
@@ -57,7 +58,7 @@ class Buf {
     for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) { const px = x + 0.5, py = y + 0.5; const w0 = e(bx, by, cx, cy, px, py), w1 = e(cx, cy, ax, ay, px, py), w2 = e(ax, ay, bx, by, px, py);
       if ((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0)) { if (o.flat) { this.set(x, y, bs); continue; } const v = -((px - mx) * 0.8 + (py - my) * 0.6) / sz; this.set(x, y, v > 0.45 ? hi : v < -0.45 ? dk : bs); } }
   }
-  px(x, y, hex) { const X = this.X(x), Y = this.Y(y), c = typeof hex === 'number' ? hex : C(hex); for (let dy = 0; dy < Math.max(1, this.s); dy++) for (let dx = 0; dx < Math.max(1, this.s); dx++) this.set(X + dx, Y + dy, c); }
+  px(x, y, hex) { const X = this.X(x), Y = this.Y(y), c = typeof hex === 'number' ? hex : C(hex); for (let dy = 0; dy < Math.max(1, Math.round(this.sy * this.k)); dy++) for (let dx = 0; dx < Math.max(1, Math.round(this.s * this.k)); dx++) this.set(X + dx, Y + dy, c); }
   grain(p, amt = 0.15) { for (let i = 0; i < this.d.length; i++) { const c = this.d[i]; if (!(c >>> 24) || R() > p) continue; const [r, g, b, a] = unpack(c); const f = 1 + (R() < 0.5 ? -amt : amt); this.d[i] = pack(Math.min(255, r * f), Math.min(255, g * f), Math.min(255, b * f), a); } }
   outline(f = 0.32) {
     const out = new Uint32Array(this.d);
@@ -113,7 +114,16 @@ function groundTex(gi, v, frame) {
   }
   return (groundCache[key] = b.canvas());
 }
-SP.ground = (gi, x, y, t) => { const tg = themedGround(gi, x, y); if (tg) return tg; const gd = RV.GROUNDS[gi]; if (gd.anim) return groundTex(gi, (x & 1) + (y & 1) * 2, Math.floor(t / 180) % 8); return groundTex(gi, ((x * 73856093) ^ (y * 19349663)) & 3, 0); };
+const hiGroundCache = {};
+function hiGround(c, key) { const q = SP.Q; if (q === 1) return c; const k = key + '|' + q; if (hiGroundCache[k]) return hiGroundCache[k];
+  const o = mkCanvas(32 * q, 32 * q); const ctx = o.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 0, 32 * q, 32 * q);
+  const id = ctx.getImageData(0, 0, o.width, o.height), d = id.data; let sd = (key.length * 7919) % 233280;
+  const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < d.length; i += 4) { const f = 1 + (rnd() - 0.5) * 0.12; d[i] = Math.min(255, d[i] * f); d[i + 1] = Math.min(255, d[i + 1] * f); d[i + 2] = Math.min(255, d[i + 2] * f); }
+  ctx.putImageData(id, 0, 0); o._q = q; return (hiGroundCache[k] = o); }
+SP.ground = (gi, x, y, t) => { const tg = themedGround(gi, x, y); if (tg) return tg; const gd = RV.GROUNDS[gi];
+  const v = gd.anim ? (x & 1) + (y & 1) * 2 : ((x * 73856093) ^ (y * 19349663)) & 3, fr = gd.anim ? Math.floor(t / 180) % 8 : 0;
+  const c = groundTex(gi, v, fr); return SP.Q > 1 ? hiGround(c, gi + ':' + v + ':' + fr) : c; };
 
 // bordas: o chão vizinho de maior prioridade "invade" a borda deste tile
 const borderCache = {};
@@ -154,14 +164,14 @@ function drawObj(k) {
   const od = RV.OBJECTS[RV.O[k]]; if (od && od.w) return drawWall(od, k);
   seed(RV.hashStr(k)); let b;
   const big = od && od.big;
-  if (big) { b = new Buf(64, 64); b.tf(1, 0, 0); } else b = new Buf(32, 32);
+  const K = SP.Q; if (big) { b = new Buf(64, 64, K); b.tf(1, 0, 0); } else b = new Buf(32, 32, K);
   switch (k) {
     case 'tree': { b.rect(41, 40, 6, 18, '#6a4424'); b.line(44, 48, 38, 40, '#5a3a1e', 2); b.line(45, 46, 52, 38, '#5a3a1e', 2);
       const blobs = [[36, 30, 13, 11], [50, 32, 11, 10], [44, 22, 13, 11], [33, 20, 9, 8], [54, 22, 8, 8], [44, 36, 12, 8]]; blobs.forEach(([x, y, rx, ry]) => b.ell(x, y, rx, ry, TREE_COL.tree[0]));
-      blobs.forEach(([x, y, rx, ry]) => b.ell(x - rx * 0.25, y - ry * 0.3, rx * 0.6, ry * 0.55, TREE_COL.tree[1])); for (let i = 0; i < 90; i++) { const x = 24 + R() * 38, y = 12 + R() * 34; if (b.get(x, y) >>> 24) b.set(x, y, R() < 0.5 ? shade('#5aa040', 1) : shade('#1f4a18', 1)); }
+      blobs.forEach(([x, y, rx, ry]) => b.ell(x - rx * 0.25, y - ry * 0.3, rx * 0.6, ry * 0.55, TREE_COL.tree[1])); for (let i = 0; i < 90 * K; i++) { const x = 24 + R() * 38, y = 12 + R() * 34; if (b.get(b.X(x), b.Y(y)) >>> 24) b.set(b.X(x), b.Y(y), R() < 0.5 ? shade('#5aa040', 1) : shade('#1f4a18', 1)); }
       break; }
     case 'pine': { b.rect(42, 48, 5, 12, '#5a3a1e'); [[44, 14, 9], [44, 24, 13], [44, 35, 17], [44, 46, 18]].forEach(([x, y, w]) => b.tri(x, y - 10, x - w, y + 6, x + w, y + 6, TREE_COL.pine[0])); [[44, 14, 9], [44, 24, 13], [44, 35, 17]].forEach(([x, y, w]) => b.tri(x - 1, y - 8, x - w * 0.7, y + 4, x + 1, y + 4, TREE_COL.pine[1], { flat: 1 }));
-      for (let i = 0; i < 40; i++) { const x = 28 + R() * 34, y = 8 + R() * 46; if (b.get(x, y) >>> 24 && R() < 0.5) b.set(x, y, shade('#e8f0f8', 1)); } break; }
+      for (let i = 0; i < 40 * K; i++) { const x = 28 + R() * 34, y = 8 + R() * 46; if (b.get(b.X(x), b.Y(y)) >>> 24 && R() < 0.5) b.set(b.X(x), b.Y(y), shade('#e8f0f8', 1)); } break; }
     case 'palm': { for (let i = 0; i < 26; i++) b.ell(44 + Math.sin(i / 8) * 3 - i * 0.15, 58 - i, 2.6, 1.4, i % 3 ? '#8a6a3a' : '#6a4a2a'); const cx = 42, cy = 30;
       for (let a = 0; a < 7; a++) { const ang = (a / 7) * Math.PI * 2 + 0.3; for (let t = 0; t < 16; t++) b.ell(cx + Math.cos(ang) * t, cy + Math.sin(ang) * t * 0.6 + t * t * 0.03, 2.4 - t * 0.1, 1.5, a % 2 ? '#3a8a2a' : '#2f7020'); }
       b.ell(cx, cy + 2, 2.5, 2, '#6a4020'); b.ell(cx + 3, cy + 3, 2, 2, '#6a4020'); break; }
@@ -214,7 +224,7 @@ function drawObj(k) {
   if (k !== 'web' && k !== 'door' && k !== 'stairs_down' && k !== 'ladder' && k !== 'hole' && k !== 'pathway') b.outline(0.3);
   return b.canvas();
 }
-SP.obj = (k) => objCache[k] || (objCache[k] = drawObj(k));
+SP.obj = (k) => { const key = k + '|' + SP.Q; if (objCache[key]) return objCache[key]; const c = drawObj(k); const od = RV.OBJECTS[RV.O[k]]; c._q = od && od.w ? 1 : SP.Q; return (objCache[key] = c); };
 SP.objOffset = (k) => { const od = RV.OBJECTS[RV.O[k]]; if (od.w) return [-8, -8]; if (od.big) return [-32, -32]; return [0, 0]; };
 // chama animada para tochas e braseiros
 const flameCache = {};
@@ -278,6 +288,7 @@ function themedGround(gi, x, y) {
 // o.style: 'knight' | 'scout' | 'mage' | 'druid' (jogadores); NPCs e monstros usam os mesmos campos de antes.
 // dir: 0 N (costas), 1 L (perfil), 2 S (frente); o oeste é o leste espelhado. f: 0 parado, 1/2 passos.
 const INK = '#120a06';
+const TALL_W = 40, TALL_H = 48;
 function humanoid(b, o, dir, f) {
   const sk = o.skin || '#d8a878', body = o.body || '#5a5a5a', legs = o.legs || '#4a3a2a', feet = o.feet || '#2a2018', head = o.head || '#5a3010';
   const skel = o.skel, side = dir === 1, back = dir === 0, front = dir === 2;
@@ -501,7 +512,7 @@ function snake(b, o, dir, f) { const ph = (f || 0) * 0.8; const n = o.legs ? 8 :
   const hx = 16, hy = 26; b.ell(hx, hy, 4.2, 3.6, o.c); b.px(hx - 2, hy + 1, '#ffe040'); b.px(hx + 2, hy + 1, '#ffe040'); b.px(hx, hy + 4, '#e02020'); }
 function wing(b, o, dir, f) { const up = f === 1 ? -5 : f === 2 ? 3 : 0; const wc = o.w || o.c;
   const wa = o.fairy ? 0.75 : 1;
-  const wb = new Buf(b.w, b.h).tf(b.s, 0, 0); wb.tri(14, 14, 1, 8 + up, 4, 20, wc); wb.tri(18, 14, 31, 8 + up, 28, 20, wc); if (!o.beak && !o.fairy) { wb.tri(4, 20, 7, 16, 9, 21, '#000000'); wb.tri(28, 20, 25, 16, 23, 21, '#000000'); }
+  const wb = new Buf(b.w / b.k, b.h / b.k, b.k).tf(b.s, 0, 0, b.sy); wb.tri(14, 14, 1, 8 + up, 4, 20, wc); wb.tri(18, 14, 31, 8 + up, 28, 20, wc); if (!o.beak && !o.fairy) { wb.tri(4, 20, 7, 16, 9, 21, '#000000'); wb.tri(28, 20, 25, 16, 23, 21, '#000000'); }
   wb.alpha(wa); for (let i = 0; i < wb.d.length; i++) if (wb.d[i] >>> 24 && (wb.d[i] & 0xffffff) !== 0) b.d[i] = wb.d[i];
   b.ell(16, 16, 4, 6.5, o.c); b.ell(16, 23, 3.4, 3, o.c); b.px(15, 24, o.fairy ? '#ffffff' : '#ff2020'); b.px(17, 24, o.fairy ? '#ffffff' : '#ff2020');
   if (o.beak) b.tri(15, 25.5, 17, 25.5, 16, 29, '#e0a020'); if (o.fairy) { b.ell(16, 22, 3, 3, '#ffe0f0'); }
@@ -554,6 +565,7 @@ SP.monsterSize = (key) => { const md = RV.MONSTERS[key]; if (!md) return 32; con
 function lookSpec(look) {
   const [kind, a, b2] = look.split(':');
   if (kind === 'm') { const md = RV.MONSTERS[a]; return { t: md.spr.t, o: md.spr, size: SP.monsterSize(a), ghost: md.ghost }; }
+  if (kind === 'mt') { const mt = RV.MOUNTS[a]; return { t: mt.look.t, o: mt.look, size: 32 }; }
   if (kind === 'n') { const n = RV.NPCS[a]; return { t: 'hum', o: Object.assign({ wpn: null }, n.look), size: 32, ghost: n.ghost, hum: 1 }; }
   // jogador p:voc:head,body,legs,feet
   const [h, bd, lg, ft, sx] = b2.split(','); const v = RV.VOCATIONS[a] || RV.VOCATIONS.guardiao;
@@ -562,20 +574,29 @@ function lookSpec(look) {
   return { t: 'hum', o: { skin: '#e8b890', fem: sx === 'f', style, hk: v.head, head: h, body: bd, legs: lg, feet: ft, wpn, orb, crystal: a === 'ritualista', robe: style === 'mage' || style === 'druid' ? bd : null,
     cape: a === 'guardiao' ? SP.shadeHex(bd, 0.62) : a === 'arcanista' ? SP.shadeHex(lg, 0.8) : null, shield: a === 'guardiao' ? SP.shadeHex(bd, 0.85) : null }, size: 32, hum: 1 };
 }
-SP.creature = (look, dir, frame) => {
-  const key = look + '|' + dir + '|' + frame; if (creatureCache[key]) return creatureCache[key];
+SP.creature = (look, dir, frame, q = SP.Q) => {
+  const key = look + '|' + dir + '|' + frame + '|' + q; if (creatureCache[key]) return creatureCache[key];
   const spec = lookSpec(look); const ac = artCreature(look, dir, frame, spec.ghost); if (ac) return (creatureCache[key] = ac);
   frame = frame > 2 ? frame - 2 : frame; seed(RV.hashStr(look) + frame * 7);
-  const S = spec.size; const b = new Buf(S, S); b.tf(S / 32, 0, 0);
+  // humanoides (jogadores, NPCs, monstros com forma humana) em alta definição: 40x48, mais altos que um quadrado
+  const tall = (spec.t === 'hum' || spec.t === 'skel') && spec.size === 32; const S = spec.size; const b = tall ? new Buf(TALL_W, TALL_H, q) : new Buf(S, S, q); if (tall) b.tf(TALL_W / 32, 0, 0, TALL_H / 32); else b.tf(S / 32, 0, 0);
   const fn = TEMPLATES[spec.t] || humanoid; const o = spec.o;
   if (ROTATED[spec.t]) { fn(b, o, 2, frame); b.tf(1, 0, 0); const rotBy = { 0: 2, 1: 3, 2: 0, 3: 1 }[dir]; b.rot(rotBy); }
   else if (dir === 3) { fn(b, o, 1, frame); b.flipX(); }
   else fn(b, o, dir, frame);
-  if (spec.o.small) { const nb = new Buf(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const sx = Math.floor((x - S * 0.15) / 0.8), sy = Math.floor((y - S * 0.2) / 0.8); nb.d[y * S + x] = b.get(sx, sy); } b.d = nb.d; }
+  // criaturas pequenas (goblins): encolhe 80% mantendo os pés no chão e o corpo centralizado
+  if (spec.o.small) { const W = b.w, H = b.h; const nb = new Buf(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = Math.floor((x - W * 0.1) / 0.8), sy = Math.floor((y - H * 0.2) / 0.8); nb.d[y * W + x] = b.get(sx, sy); } b.d = nb.d; }
   b.grain(0.08, 0.08); b.outline(spec.t === 'hum' || spec.t === 'skel' ? 0.12 : 0.28); if (spec.ghost) b.alpha(0.78);
-  return (creatureCache[key] = b.canvas());
+  const cv = b.canvas(); cv._q = q; return (creatureCache[key] = cv);
 };
-SP.creatureSize = (look) => { const sh = artSheet(look); return sh ? sh.q : lookSpec(look).size; };
+SP.creatureSize = (look) => { const sh = artSheet(look); if (sh) return sh.q; const sp = lookSpec(look); return (sp.t === 'hum' || sp.t === 'skel') && sp.size === 32 ? TALL_H : sp.size; };
+// posição de desenho do sprite em relação ao canto do quadrado: [dx, dy]
+SP.creatureOffset = (img) => { const q = img._q || 1, w = img.width / q, h = img.height / q; return w !== h ? [8 - w / 2, 24 - h] : [-8 - (w - 32), -8 - (h - 32)]; };
+// qualidade gráfica (1 a 3): personagens, monstros, NPCs, árvores e objetos são redesenhados com mais pixels; o chão ganha textura fina
+SP.Q = 1;
+SP.setQuality = (q) => { q = Math.max(1, Math.min(3, q | 0)); if (q === SP.Q) return false; SP.Q = q; for (const c of [creatureCache, objCache, hiGroundCache]) for (const k in c) delete c[k]; return true; };
+// desenha um sprite no tamanho lógico (32 px por quadrado), qualquer que seja a resolução em que foi gerado
+SP.draw = (ctx, img, x, y) => { const q = img._q || 1; if (q === 1) ctx.drawImage(img, x, y); else ctx.drawImage(img, x, y, img.width / q, img.height / q); };
 
 const corpseCache = {};
 SP.corpse = (look, big) => {
@@ -597,6 +618,7 @@ SP.item = (k) => {
   const s = it.spr, c = s.c, c2 = s.c2 || '#5a3a1a'; const sc = s.s || 1; b.tf(sc, 16 - 16 * sc, 16 - 16 * sc);
   switch (s.k) {
     case 'sword': b.line(9, 23, 23, 7, c, 2.5); b.line(10, 22, 22, 8, shade(c, 1.4)); b.line(7, 19, 13, 25, c2, 2); b.line(5, 27, 9, 23, '#5a3a1a', 2); break;
+    case 'gem': b.ell(16, 18, 8, 6.5, shade(c, 0.7)); b.ell(15, 17, 7, 5.5, c); b.ell(13, 15, 3, 2, shade(c, 1.5)); b.px(19, 19, c2); b.px(11, 20, c2); b.px(17, 14, '#ffffff'); break;
     case 'axe': b.line(8, 26, 22, 8, '#6a4a2a', 2); b.ell(21, 11, 5.5, 6, c); b.ell(23, 10, 2.5, 4, shade(c, 1.4) && c2); break;
     case 'club': b.line(8, 26, 19, 13, '#6a4a2a', 2.5); b.ell(21, 10, 5.5, 5.5, c); for (let i = 0; i < 5; i++) b.px(17 + R() * 8, 6 + R() * 8, '#d0d0d0'); break;
     case 'bow': for (let t = -10; t <= 10; t++) b.px(12 + Math.round(Math.cos(t / 7) * 7) - 4, 16 + t, c); b.line(8, 6, 8, 26, c2); break;

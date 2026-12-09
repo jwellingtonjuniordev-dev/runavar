@@ -15,7 +15,17 @@ function fileStore(dir) {
     kind: 'arquivos', where: dir,
     async load(name) { try { return JSON.parse(fs.readFileSync(fileOf(name), 'utf8')); } catch (e) { return null; } },
     async write(s) { const f = fileOf(s.name); fs.writeFileSync(f + '.tmp', JSON.stringify(s)); fs.renameSync(f + '.tmp', f); },
+    // contas (várias personagens por conta) ficam numa subpasta própria
+    async loadAccount(acc) { try { return JSON.parse(fs.readFileSync(path.join(dir, 'contas', encodeURIComponent(key(acc)) + '.json'), 'utf8')); } catch (e) { return null; } },
+    async writeAccount(a) { const d = path.join(dir, 'contas'); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, encodeURIComponent(key(a.acc)) + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(a)); fs.renameSync(f + '.tmp', f); },
     async list() { const out = []; for (const f of fs.readdirSync(dir)) { if (!f.endsWith('.json')) continue; try { out.push(summary(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))); } catch (e) {} } return out; },
+    // dados gerais do servidor (banimentos, métricas...)
+    async loadMeta(k) { try { return JSON.parse(fs.readFileSync(path.join(dir, 'meta', k + '.json'), 'utf8')); } catch (e) { return null; } },
+    async writeMeta(k, v) { const d = path.join(dir, 'meta'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, k + '.json.tmp'), JSON.stringify(v)); fs.renameSync(path.join(d, k + '.json.tmp'), path.join(d, k + '.json')); },
+    // tudo de uma vez (para o backup)
+    async dumpAll() { const read = (d) => { const out = []; if (!fs.existsSync(d)) return out; for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) { try { out.push(JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))); } catch (e) {} } return out; };
+      return { players: read(dir), accounts: read(path.join(dir, 'contas')), meta: Object.fromEntries(read(path.join(dir, 'meta')).map((v, i) => [i, v])) }; },
+    async rebuildRank() { return (await this.list()).length; },
   };
 }
 
@@ -31,8 +41,17 @@ function upstashStore(url, token, prefix = 'rv') {
     kind: 'upstash', where: new URL(url).host,
     async load(name) { const [v] = await run([['GET', pk(name)]]); return v ? JSON.parse(v) : null; },
     async write(s) { await run([['SET', pk(s.name), JSON.stringify(s)], ['HSET', rank, key(s.name), JSON.stringify(summary(s))]]); },
+    async loadAccount(acc) { const [v] = await run([['GET', `${prefix}:a:${key(acc)}`]]); return v ? JSON.parse(v) : null; },
+    async writeAccount(a) { await run([['SET', `${prefix}:a:${key(a.acc)}`, JSON.stringify(a)]]); },
     async list() { const [flat] = await run([['HGETALL', rank]]); const out = []; for (let i = 1; i < (flat || []).length; i += 2) { try { out.push(JSON.parse(flat[i])); } catch (e) {} } return out; },
     async ping() { await run([['PING']]); },
+    async loadMeta(k) { const [v] = await run([['GET', `${prefix}:m:${k}`]]); return v ? JSON.parse(v) : null; },
+    async writeMeta(k, v) { await run([['SET', `${prefix}:m:${k}`, JSON.stringify(v)]]); },
+    async scanKeys(match) { const keys = []; let cur = '0'; do { const [r] = await run([['SCAN', cur, 'MATCH', match, 'COUNT', 500]]); cur = String(r[0]); keys.push(...r[1]); } while (cur !== '0' && keys.length < 200000); return keys; },
+    async mget(keys) { const out = []; for (let i = 0; i < keys.length; i += 200) { const [vals] = await run([['MGET', ...keys.slice(i, i + 200)]]); for (const v of vals || []) if (v) { try { out.push(JSON.parse(v)); } catch (e) {} } } return out; },
+    async dumpAll() { return { players: await this.mget(await this.scanKeys(`${prefix}:p:*`)), accounts: await this.mget(await this.scanKeys(`${prefix}:a:*`)) }; },
+    // o ranking é guardado à parte: refaz a partir dos personagens (corrige qualquer diferença)
+    async rebuildRank() { const players = await this.mget(await this.scanKeys(`${prefix}:p:*`)); const cmds = [['DEL', rank]]; for (const s of players) cmds.push(['HSET', rank, key(s.name), JSON.stringify(summary(s))]); for (let i = 0; i < cmds.length; i += 300) await run(cmds.slice(i, i + 300)); return players.length; },
   };
 }
 

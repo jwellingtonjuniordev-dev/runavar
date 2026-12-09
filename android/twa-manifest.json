@@ -1,0 +1,21 @@
+{
+  "packageId": "com.runavar.jogo",
+  "host": "runavar.com",
+  "name": "Runavar — A Marca da Cinza",
+  "launcherName": "Runavar",
+  "display": "fullscreen",
+  "orientation": "default",
+  "themeColor": "#1a1410",
+  "navigationColor": "#1a1410",
+  "backgroundColor": "#1a1410",
+  "enableNotifications": false,
+  "startUrl": "/jogar",
+  "iconUrl": "https://runavar.com/icon-512.png",
+  "maskableIconUrl": "https://runavar.com/icon-512.png",
+  "appVersionName": "1.19.0",
+  "appVersionCode": 119,
+  "signingKey": { "path": "./android.keystore", "alias": "runavar" },
+  "fallbackType": "customtabs",
+  "enableSiteSettingsShortcut": false,
+  "minSdkVersion": 21
+}

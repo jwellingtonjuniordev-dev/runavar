@@ -49,7 +49,7 @@ As palavras mágicas estão em **cinzálico**, a língua litúrgica da Coroa: *s
 - **Sentinela Varga**: guarda a Cidadela e a Arena; explica as Marcas.
 - **Espírito de Aldric**: o rei morto vaga pelas ruínas da capital, guardando o Portal Selado.
 
-## Os 26 mapas
+## Os mapas
 
 | # | Mapa | Tipo | PvP | Nível sugerido | Identidade |
 |---|---|---|---|---|---|
@@ -79,6 +79,8 @@ As palavras mágicas estão em **cinzálico**, a língua litúrgica da Coroa: *s
 | 24 | Ruínas de Aldrath | Capital em ruína | **Terra sem Lei** | 60+ | Cavaleiros caídos, dragões ancestrais. Espírito de Aldric. Portal Selado. |
 | 25 | Trono do Eclipse | Covil final | Normal | 80+ (grupo) | **Nhal'Zur, o Devorador do Eclipse.** |
 | 26 | Covil de Morvena | Caverna sob o pântano | Normal | 25–35 | **Chefe: Morvena, Mãe do Lodo** (Fragmento do Lodo). |
+| 27 | Cripta da Chama Velha (andar -1) | Masmorra sob a Vila de Brasa | Normal | 3–8 (grupo) | Onde a primeira Chama foi acesa. Acólitos Cinzentos rezam ao frio. Missão **A Chama Fria** (Irmã Lucena). |
+| 28 | Cripta da Chama Velha, Piso 2 (andar -2) | Fundo da cripta | Normal | 5–10 (grupo) | **Chefe: Guardião Oco**, que guarda a Chama Fria. |
 
 ## Arco principal: "A Coroa Partida"
 
