@@ -22,6 +22,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v3
+        with: { packages: 'platform-tools' }
+      - name: Configurar o Bubblewrap (usa o Java e o Android SDK já instalados)
+        run: |
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+          cat ~/.bubblewrap/config.json
       - name: Chave de assinatura
         env: { KEYSTORE_B64: '${{ secrets.ANDROID_KEYSTORE_B64 }}' }
         run: |
