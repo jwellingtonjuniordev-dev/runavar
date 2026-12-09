@@ -17,5 +17,5 @@
   "signingKey": { "path": "./android.keystore", "alias": "runavar" },
   "fallbackType": "customtabs",
   "enableSiteSettingsShortcut": false,
-  "minSdkVersion": 21
+  "minSdkVersion": 24
 }

@@ -25,6 +25,9 @@ jobs:
         with: { packages: 'platform-tools' }
       - name: Configurar o Bubblewrap (usa o Java e o Android SDK já instalados)
         run: |
+          # O Bubblewrap 1.x procura o SDK em $ANDROID_HOME/tools; o GitHub só traz cmdline-tools.
+          [ -e "$ANDROID_HOME/tools" ] || sudo ln -s "$(ls -d $ANDROID_HOME/cmdline-tools/* | sort -V | tail -1)" "$ANDROID_HOME/tools"
+          ls "$ANDROID_HOME/tools/bin"
           mkdir -p ~/.bubblewrap
           echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
           cat ~/.bubblewrap/config.json
