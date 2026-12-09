@@ -130,6 +130,7 @@ function onMsg(m) {
     case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
     case 'death': SFX.play('death'); showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte e recupere o que ficou no seu corpo antes que outro Marcado o saqueie.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
+    case 'travelOff': if (S.travel) { S.travel = false; S.path = null; updateTracker(); status('Viagem encerrada: caça automática ligada.'); } break;
     case 'gate': if (S.travel) toggleTravel(false); showCenter(`Nível ${m.need} necessário`, `${m.name} exige nível ${m.need}. Você está no nível ${m.lv}.`); status(`A escada/passagem para ${m.name} só abre no nível ${m.need}.`); SFX.play('warn'); break;
   }
 }
@@ -503,7 +504,7 @@ function renderSide() {
   renderBattle();
 }
 function countItem(k) { return S.inv ? S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0) : 0; }
-function toggleHunt() { S.net.send({ t: 'autohunt', v: !(S.st && S.st.ah) }); }
+function toggleHunt() { const on = !(S.st && S.st.ah); if (on && S.travel) toggleTravel(false); S.net.send({ t: 'autohunt', v: on }); }
 function renderSkills() { const b = document.getElementById('skillsBody'); if (!b || !S.st) return; const s = S.st; const rows = [['Nível', s.lv], ['Experiência', s.xp], ['Próximo nível', Math.max(0, s.xpB - s.xp)], ['Vida', `${s.hp}/${s.mhp}`], ['Mana', `${s.mp}/${s.mmp}`], ['Nível Mágico', s.ml], ['Combate', s.sk[0]], ['Distância', s.sk[1]], ['Escudo', s.sk[2]], ['Velocidade', s.speed], ['Vocação', RV.VOCATIONS[S.voc].name], ['Marca', ['Limpa', 'Branca', 'Rubra'][s.skull]]];
   let h = rows.map(([a, v]) => `<div class="sk"><span>${a}</span><b>${esc(v)}</b></div>`).join('');
   h += `<div class="sk" style="margin-top:5px;border-top:1px solid #555;padding-top:4px"><span><b style="color:${s.pts ? '#ffd040' : '#ddd'}">Pontos de atributo</b></span><b style="color:${s.pts ? '#ffd040' : '#fff'}">${s.pts}</b></div>`;

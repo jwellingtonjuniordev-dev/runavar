@@ -109,7 +109,7 @@ class World {
     return p;
   }
   resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentM = null; }
-  reattach(p, send) { p.send = send; p.logoutAt = 0; this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); return p; }
+  reattach(p, send) { p.send = send; p.logoutAt = 0; p.traveling = false; this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
@@ -143,7 +143,7 @@ class World {
     if (!p || !this.ents.has(p.id) || p.dead) return;
     const now = this.now;
     switch (m.t) {
-      case 'move': p.manualUntil = now + 1200; this.tryMove(p, m.d | 0, m.s | 0); break;
+      case 'move': p.manualUntil = now + 1200; if (p.traveling) p.travelAt = now; this.tryMove(p, m.d | 0, m.s | 0); break;
       case 'turn': p.dir = (m.d | 0) & 3; break;
       case 'attack': if (!(m.id | 0)) p.autoOffUntil = now + 4000; p.autoT = 0; this.setTarget(p, m.id | 0); break;
       case 'say': this.onSay(p, String(m.text || '').slice(0, 200), m.ch, m.to); break;
@@ -163,8 +163,8 @@ class World {
       case 'autoloot': p.autoloot = RV.CONFIG.forceAutoloot ? true : !!m.v; this.msg(p, 'log', p.autoloot ? 'Coleta automática ligada: o saque dos monstros que você derrotar vai direto para a mochila.' : 'Coleta automática desligada: abra os corpos para pegar os itens.'); break;
       case 'mode': p.mode = [0, 1, 2].includes(m.v) ? m.v : 1; break;
       case 'chase': p.chase = !!m.v; break;
-      case 'travel': p.traveling = !!m.v; if (p.traveling && p.target) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); } break; // viagem do guia: ignora monstros
-      case 'autohunt': if (m.v && !this.isFarmZone(p.map)) { this.msg(p, 'log', 'A caça automática só funciona fora das cidades e da arena.'); p.autoHunt = false; } else { p.autoHunt = !!m.v; this.msg(p, 'log', p.autoHunt ? 'Caça automática ligada: o personagem procura monstros, usa magias de área, cura-se e bebe poções sozinho.' : 'Caça automática desligada.'); } p.dirty.stats = 1; break;
+      case 'travel': p.traveling = !!m.v; p.travelAt = now; if (p.traveling && p.target) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); } break; // viagem do guia: ignora monstros
+      case 'autohunt': if (m.v && p.traveling) { p.traveling = false; this.sendTo(p, { t: 'travelOff' }); } if (m.v && !this.isFarmZone(p.map)) { this.msg(p, 'log', 'A caça automática só funciona fora das cidades e da arena.'); p.autoHunt = false; } else { p.autoHunt = !!m.v; this.msg(p, 'log', p.autoHunt ? 'Caça automática ligada: o personagem procura monstros, usa magias de área, cura-se e bebe poções sozinho.' : 'Caça automática desligada.'); } p.dirty.stats = 1; break;
       case 'flag': if (['guia'].includes(m.k)) { p.flags = p.flags || {}; p.flags[m.k] = 1; p.dirty.stats = 1; } break;
       case 'autopts': p.autoPts = !!m.v; this.autoPoints(p); p.dirty.stats = 1; break;
       case 'pinvite': this.partyInvite(p, m.id ? this.ents.get(m.id | 0) : this.findOnline(String(m.name || ''))); break;
@@ -803,6 +803,7 @@ class World {
     const t = p.target && this.ents.get(p.target);
     if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
     else if (!p.target) this.autoTarget(p);
+    if (p.traveling && now - (p.travelAt || 0) > 6000) p.traveling = false; // viagem sem passos há 6 s: considera encerrada
     if (p.autoHunt && !p.traveling) this.autoHuntTick(p);
     if (p.trade && now >= (p.nextTradeCheck || 0)) { p.nextTradeCheck = now + 500; const tr = this.tradeOf(p); const o = tr && this.tradeOther(tr, p); if (!o || o.map !== p.map || cheb(o, p) > RV.CONFIG.nearRange + 2) this.tradeClose(p, 'se afastou e cancelou'); }
     if (p.pendingParty && now >= (p.nextPartyCheck || 0)) { p.nextPartyCheck = now + 1000; const pt = this.parties.get(p.pendingParty); if (!pt || !(pt.invites.get(p.id) > now)) { p.pendingParty = 0; if (pt) { pt.invites.delete(p.id); if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt); } } }

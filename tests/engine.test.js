@@ -494,3 +494,12 @@ test('1.16: viajando pelo guia o herói ignora monstros (sem alvo automático, s
   w.changeMap(lo, vi, ...w.findFree(vi, ex.x + 1, ex.y)); w.useExit(lo, ex); assert.equal(lo.map, vi);
   const gate = lo.inbox.find((o) => o && o.t === 'gate'); assert.ok(gate && gate.need === 3, 'mensagem de nível');
 });
+
+test('1.16.1: caça automática não fica travada por uma viagem antiga', () => {
+  const w = world(); const mi = RV.MAP_INDEX.campos_aurora; const p = player(w, 'Caçador', { level: 10 }); const [x, y] = openSpot(w, 'campos_aurora'); w.changeMap(p, mi, x, y);
+  // viagem ligada e o cliente some sem desligar (recarregou a página, perdeu a conexão)
+  w.handle(p, { t: 'travel', v: 1 }); w.handle(p, { t: 'autohunt', v: true }); assert.equal(p.traveling, false, 'ligar a caça encerra a viagem'); assert.ok(p.inbox.some((o) => o.t === 'travelOff'));
+  w.handle(p, { t: 'travel', v: 1 }); w.run(7000); assert.equal(p.traveling, false, 'viagem sem passos expira');
+  w.handle(p, { t: 'travel', v: 1 }); w.reattach(p, () => {}); assert.equal(p.traveling, false, 'reconectar limpa a viagem');
+  const xp0 = p.exp; const x0 = p.x, y0 = p.y; w.run(30000); assert.ok(p.exp > xp0 || p.x !== x0 || p.y !== y0, 'caça automática andou ou ganhou experiência');
+});

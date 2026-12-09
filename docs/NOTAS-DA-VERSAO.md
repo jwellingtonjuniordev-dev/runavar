@@ -13,6 +13,10 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.16.1**
+
+- Caça automática corrigida: a viagem pelo guia desligava a caça e o ataque automáticos no servidor e, em alguns casos, eles não voltavam (por exemplo, quando a viagem ficava parada, a conexão caía ou a aba era recarregada no meio do caminho). Agora ligar a **Caça auto** encerra a viagem na hora, uma viagem sem passos há 6 segundos é considerada encerrada e reconectar limpa o estado da viagem.
+
 **Novidades da 1.16**
 
 - **Viagem pelo guia ignora monstros**: com **Viajar até lá** (guia de missões ou Atlas), o herói não escolhe alvo sozinho, não persegue, não liga a caça automática e não para quando leva dano (só avisa se a vida ficar abaixo de 30%). Se um monstro estiver no caminho, o herói troca de lugar com ele e segue; chefes não saem do caminho. Ao chegar, o ataque automático volta ao normal.
