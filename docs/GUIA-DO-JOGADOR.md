@@ -72,6 +72,10 @@ A mochila tem 40 espaços. Quando enche, o jogo pergunta se quer mandar o item p
 - **Denunciar**: no mesmo menu. A administração recebe a denúncia com as últimas mensagens da pessoa.
 - **Esqueceu a senha?** Cadastre seu e-mail em **Opções** enquanto joga. Depois, na tela de entrada, use **Esqueci a senha**.
 
+## 13. Idioma e notificações
+- **English**: na tela de entrada (ou em Opções), escolha *Idioma · Language*.
+- **Notificações**: em Opções → *Ligar notificações*. Você recebe avisos mesmo com o jogo fechado: chefe de evento chegando, alguém da guilda entrou, venda no Mercado.
+
 ## Celular
 Abra https://runavar.com/jogar no navegador do celular. Use o direcional para andar, **Atacar** para o monstro mais próximo, **Auto** para a caça automática e **Menu** para inventário e missões. Para instalar: menu do navegador → *Adicionar à tela inicial*.
 

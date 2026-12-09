@@ -220,7 +220,7 @@ W.marketBuy = function (p, id) {
   if (!this.canAdd(p, o.item.k, o.item.n)) { this.msg(p, 'log', 'Sua mochila está cheia.'); return; }
   M.market.splice(i, 1); p.gold -= o.price; this.addItem(p, o.item.k, o.item.n, true, o.item.r); p.dirty.inv = 1; touch(this);
   const sel = this.findOnline(o.seller); if (sel) { sel.gold += o.price; sel.dirty.inv = 1; (sel.stats = sel.stats || {}).sold = (sel.stats.sold | 0) + 1; this.msg(sel, 'log', `Mercado: ${p.name} comprou ${RV.itemName(o.item)} por ${o.price} moedas.`); }
-  else { M.credits[low(o.seller)] = (M.credits[low(o.seller)] || { gold: 0, sold: 0 }); M.credits[low(o.seller)].gold += o.price; M.credits[low(o.seller)].sold++; }
+  else { M.credits[low(o.seller)] = (M.credits[low(o.seller)] || { gold: 0, sold: 0 }); M.credits[low(o.seller)].gold += o.price; M.credits[low(o.seller)].sold++; if (this.onNotify) this.onNotify('sale', { name: o.seller, buyer: p.name, item: RV.itemName(o.item), price: o.price }); }
   this.msg(p, 'log', `Você comprou ${RV.itemName(o.item)} por ${o.price} moedas.`); this.handleSys(p, { t: 'mkList' });
 };
 W.marketCancel = function (p, id) { const M = metaInit(this); const i = M.market.findIndex((o) => o.id === id && o.seller === p.name); if (i < 0) return; const o = M.market[i]; M.market.splice(i, 1); touch(this); this.addItem(p, o.item.k, o.item.n, true, o.item.r); this.msg(p, 'log', 'Oferta retirada; o item voltou.'); this.handleSys(p, { t: 'mkList' }); };
@@ -263,7 +263,7 @@ const EVENT_MAPS = ['campos_aurora', 'bosque_sussurrante', 'pantano_morvena', 'v
 W.eventTick = function () {
   const M = metaInit(this), now = Date.now(); const every = (RV.CONFIG.eventEveryHours ?? 6) * 3600e3; if (!every) return;
   if (!M.event.next) { M.event.next = now + every; touch(this); }
-  if (!M.event.warned && now >= M.event.next - 10 * 60e3 && !M.event.active) { M.event.warned = 1; this.broadcast({ t: 'msg', ch: 'world', text: 'Um Arauto das Eras vai surgir em 10 minutos. Juntem-se!', sys: 1 }); }
+  if (!M.event.warned && now >= M.event.next - 10 * 60e3 && !M.event.active) { M.event.warned = 1; this.broadcast({ t: 'msg', ch: 'world', text: 'Um Arauto das Eras vai surgir em 10 minutos. Juntem-se!', sys: 1 }); if (this.onNotify) this.onNotify('event', {}); }
   if (now >= M.event.next && !M.event.active) this.startEvent();
   if (M.event.active) { const e = this.ents.get(M.event.active); if (!e || e.dead) { M.event.active = 0; M.event.warned = 0; M.event.next = now + every; touch(this); } }
 };

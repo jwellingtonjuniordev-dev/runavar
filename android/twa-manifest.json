@@ -8,7 +8,7 @@
   "themeColor": "#1a1410",
   "navigationColor": "#1a1410",
   "backgroundColor": "#1a1410",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/jogar",
   "iconUrl": "https://runavar.com/icon-512.png",
   "maskableIconUrl": "https://runavar.com/icon-512.png",

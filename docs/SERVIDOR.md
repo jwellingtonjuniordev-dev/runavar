@@ -102,6 +102,10 @@ RUNAVAR_PUBLIC_URL=https://runavar.com
 
 Também funciona com a **Resend** (`RUNAVAR_EMAIL_PROVIDER=resend`), que exige um domínio próprio verificado. Os jogadores cadastram o e-mail em **Opções**; a página `/recuperar` manda um link que vale 1 hora e só funciona uma vez.
 
+## Notificações (Web Push)
+
+Funcionam sozinhas, sem conta em nenhum serviço: as chaves são criadas na primeira vez e guardadas junto com os dados do mundo. Exigem o jogo em HTTPS. Opcional: `RUNAVAR_PUSH_CONTACT=mailto:voce@exemplo.com` em `/etc/runavar/env`, o contato que os serviços de notificação veem.
+
 ## Moderação
 
 - Filtro de palavrões no chat, ligado por padrão (`"chatFilter": false` no `config.json` desliga).

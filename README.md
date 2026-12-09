@@ -5,6 +5,7 @@ MMORPG 2D **online e PvP** em pixel art no estilo clássico: movimento por casas
 - **68 mapas** com posição em X, Y e Z (andar), 4 vocações, 29 magias, **523 criaturas** com características próprias (19 chefes), 203 itens, 10 NPCs, missão principal, 17 missões extras (uma com escolha de lado) e tarefas de caça. Sem nível máximo.
 - **Abismo das Eras sem fundo**: andares infinitos, cada um mais forte, com criaturas próprias e um chefe a cada 5 andares; equipamentos aprimoráveis até +20.
 - Moderação (silenciar, denunciar, filtro de chat), recuperação de senha por e-mail, vários mundos, vigia do servidor e atualização automática.
+- **Português e inglês**, e notificações no celular e no computador.
 - Ofícios (mineração, pesca, forja), mercado entre jogadores, guildas e guerras, chefes de evento, conquistas, títulos, montarias, ciclo de dia e noite e tutorial jogável.
 - Mochila de 40 espaços com envio para o baú e teleporte entre cidades.
 - **Começo em grupo**: Vila de Brasa (NPCs e comércio) → Campos de Aurora (área selvagem) → **Cripta da Chama Velha**, masmorra de dois pisos ligados por escadas, com a missão **A Chama Fria** feita em grupo do início ao fim.

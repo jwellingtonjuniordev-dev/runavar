@@ -9,11 +9,11 @@ async def main():
     os.makedirs(OUT, exist_ok=True); errs = []
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
-        site = await b.new_page(viewport={'width': 1280, 'height': 900}); site.on('pageerror', lambda e: errs.append('site: ' + str(e)))
+        site = await b.new_page(viewport={'width': 1280, 'height': 900}, locale='pt-BR'); site.on('pageerror', lambda e: errs.append('site: ' + str(e)))
         await site.goto(BASE + '/'); await site.wait_for_timeout(1500); await site.screenshot(path=f'{OUT}/site.png', full_page=True)
         await site.fill('#rName', 'Testador Final'); await site.fill('#rPass', 'segredo123'); await site.fill('#rPass2', 'segredo123')
         await site.click('#vocs button >> nth=2'); await site.click('#regBtn'); await site.wait_for_selector('#regMsg.ok', timeout=5000)
-        g = await b.new_page(viewport={'width': 1280, 'height': 800}); g.on('pageerror', lambda e: errs.append('jogo: ' + str(e)))
+        g = await b.new_page(viewport={'width': 1280, 'height': 800}, locale='pt-BR'); g.on('pageerror', lambda e: errs.append('jogo: ' + str(e)))
         g.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
         await g.goto(BASE + '/jogar'); await g.evaluate("localStorage.setItem('rv_guiaVisto', '1')"); await g.wait_for_timeout(800)
         await g.fill('#lName', 'Testador Final'); await g.fill('#lPass', 'segredo123'); await g.click('#loginFoot button:has-text("Entrar")'); await g.click('.charRow[data-n="Testador Final"]', timeout=8000); await g.wait_for_selector('#game.on', timeout=8000)

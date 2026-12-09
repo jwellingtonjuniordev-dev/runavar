@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.20.0';
+RV.VERSION = '1.21.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -400,7 +400,7 @@ RV.canRarity = (k) => { const it = RV.ITEMS[k]; return !!(it && it.slot && !it.s
 RV.itemStat = (inst, f) => { const it = inst && RV.ITEMS[inst.k]; const v = it && it[f]; if (!v) return v; const m = RV.rarityOf(inst).m * (1 + 0.06 * RV.upOf(inst)); return Array.isArray(v) ? v.map((x) => Math.round(x * m)) : Math.round(v * m); };
 // sorte: 1 = monstro comum; chefes usam 4
 RV.rollRarity = (luck = 1) => { const x = Math.random() / luck; return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
-RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = RV.rarIdx(inst.r), u = RV.upOf(inst); return it ? (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) + (u ? ` +${u}` : '') : inst.k; };
+RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = RV.rarIdx(inst.r), u = RV.upOf(inst); if (!it) return inst.k; if (RV.LANG === 'en' && RV.tr) return (r ? RV.tr(RV.RARITY[r].name) + ' ' : '') + RV.tr(it.name) + (u ? ` +${u}` : ''); return (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) + (u ? ` +${u}` : ''); };
 // custo e chance de aprimorar de +u para +u+1
 RV.upCost = (inst) => { const u = RV.upOf(inst), it = RV.ITEMS[inst.k] || {}; return { frag: 1 + u, gold: Math.round((u + 1) * Math.max(20, it.lvl || 20) * 40), chance: u < 5 ? 1 : Math.max(0.3, 1 - (u - 4) * 0.08) }; };
 

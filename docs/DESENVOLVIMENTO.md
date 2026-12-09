@@ -39,3 +39,9 @@ O CI (`.github/workflows/ci.yml`) roda sintaxe, `npm test`, carga com 80 jogador
 | Navegador | Site, cadastro, login e os 28 mapas sem erros no console |
 
 Bugs encontrados e corrigidos nesta verificação: palavras como `constructor` e `toString` eram aceitas como magia, atributo, vocação e espaço de equipamento, corrompendo o personagem; o limite de login por IP não era configurável.
+
+## Traduções (inglês)
+
+O jogo é escrito em português. A versão em inglês fica em `client/lang-en.js`: cada linha liga o texto em português ao texto em inglês, e `{}` marca a parte que muda (números, nomes). Exemplo: `"Você pegou {} moedas de ouro.": "You picked up {} gold coins."`. As partes que mudam também são traduzidas (nomes de itens, mapas e criaturas). Os nomes das criaturas geradas do Abismo saem em inglês do próprio `shared/bestiario.js`.
+
+Ao criar um texto novo, acrescente a linha em `client/lang-en.js`. Um texto sem tradução aparece em português, sem quebrar nada. Para achar o que falta, abra o jogo com o navegador em inglês e procure palavras em português na tela.

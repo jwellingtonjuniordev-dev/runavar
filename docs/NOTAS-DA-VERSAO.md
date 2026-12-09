@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.21**
+
+- **Versão em inglês**: escolha o idioma na tela de entrada (ou em Opções). Navegadores em inglês já abrem em inglês. Estão traduzidos a interface, o tutorial, o guia, os itens, as criaturas (inclusive as do Abismo sem fim), os mapas, as missões, os diálogos dos NPCs, as mensagens do servidor e o site. O chat dos jogadores nunca é traduzido.
+- **Notificações no celular e no computador**: em Opções → Ligar notificações. Avisa com o jogo fechado quando um chefe de evento vai surgir em 10 minutos, quando alguém da sua guilda entra no jogo e quando um item seu é vendido no Mercado. No máximo um aviso de cada tipo a cada 30 minutos.
+- O app Android também pode receber as notificações.
+
 **Novidades da 1.20**
 
 - **Abismo sem fim**: depois do andar 40 os andares continuam para sempre, cada um mais forte, com 11 criaturas novas e um chefe a cada 5 andares. Os andares são criados na primeira visita e ficam iguais para todos.

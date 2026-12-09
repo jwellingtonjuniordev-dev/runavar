@@ -70,7 +70,7 @@ async def close_modals(s):
     await ev(s, "document.querySelectorAll('#mFoot button').forEach(b => { if (/Fechar|Ok|OK|Entendi|Começar|Continuar/.test(b.textContent)) b.click(); })")
 
 async def login_new(b, s):
-    ctx = await b.new_context(viewport={'width': 1280, 'height': 800}); g = await ctx.new_page(); s['ctx'] = ctx; s['page'] = g; s['errs'] = []
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 800}, locale='pt-BR'); g = await ctx.new_page(); s['ctx'] = ctx; s['page'] = g; s['errs'] = []
     g.on('pageerror', lambda e: s['errs'].append(str(e)))
     await g.goto(BASE + '/jogar'); await g.evaluate("localStorage.setItem('rv_guiaVisto','1')"); await g.wait_for_timeout(500)
     await g.click('#loginFoot button:has-text("Criar conta")'); await g.fill('#lName', s['acc']); await g.fill('#lPass', 'segredo1'); await g.fill('#lPass2', 'segredo1')
@@ -78,7 +78,7 @@ async def login_new(b, s):
     await g.fill('#lChar', s['char']); await g.click(f'.voc[data-v={s["voc"]}]'); await g.click('#loginFoot button:has-text("Criar e entrar")')
     await g.wait_for_selector('#game.on'); await g.wait_for_timeout(1200); await close_modals(s)
 async def login_again(b, s):
-    ctx = await b.new_context(viewport={'width': 1280, 'height': 800}); g = await ctx.new_page(); s['ctx'] = ctx; s['page'] = g
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 800}, locale='pt-BR'); g = await ctx.new_page(); s['ctx'] = ctx; s['page'] = g
     g.on('pageerror', lambda e: s['errs'].append(str(e)))
     await g.goto(BASE + '/jogar'); await g.evaluate("localStorage.setItem('rv_guiaVisto','1')"); await g.wait_for_timeout(500)
     await g.fill('#lName', s['acc']); await g.fill('#lPass', 'segredo1'); await g.click('#loginFoot button:has-text("Entrar")')
