@@ -12,7 +12,7 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 function start(opts = {}) {
   const ROOT = opts.root || path.join(__dirname, '..');
-  for (const f of ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js']) require(path.join(ROOT, f));
+  for (const f of ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js']) require(path.join(ROOT, f));
   const RV = globalThis.RV;
 
   // ------------------------------------------------------------ configuração
@@ -164,7 +164,8 @@ function start(opts = {}) {
   }
   const dlMissing = (label) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runavar: download</title><body style="background:#14100c;color:#e8dcc0;font:16px system-ui;max-width:560px;margin:60px auto;padding:0 20px;line-height:1.5"><h1 style="color:#e0b850">Instalador ainda não disponível</h1><p>O instalador para <b>${label}</b> desta versão ainda está sendo gerado. Volte daqui a alguns minutos.</p><p>Enquanto isso, você pode jogar direto no navegador, sem instalar nada.</p><p><a style="color:#e0b850" href="/jogar">Jogar no navegador</a> · <a style="color:#e0b850" href="/">Voltar ao site</a></p></body>`;
 
-  const admin = setupAdmin({ RV, world, store, log, dataDir: DATA, root: ROOT, send, readBody, ipOf, limited });
+  const admin = setupAdmin({ RV, world, store, log, dataDir: DATA, root: ROOT, send, readBody, ipOf, limited, offsiteFetch: opts.offsiteFetch });
+  world.nameExists = async (name) => { const on = world.findOnline(name); if (on) return on.name; const s0 = await store.load(name).catch(() => null); return s0 ? s0.name : false; };
   const push = setupPush({ RV, store, log, world, fetchImpl: opts.pushFetch });
   const conta = setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf, root: ROOT, sendMail: opts.sendMail });
   const server = http.createServer(async (req, res) => {

@@ -72,7 +72,14 @@ A mochila tem 40 espaços. Quando enche, o jogo pergunta se quer mandar o item p
 - **Denunciar**: no mesmo menu. A administração recebe a denúncia com as últimas mensagens da pessoa.
 - **Esqueceu a senha?** Cadastre seu e-mail em **Opções** enquanto joga. Depois, na tela de entrada, use **Esqueci a senha**.
 
-## 13. Idioma e notificações
+## 13. Amigos e correio
+- **Amigos**: escreva o nome de um personagem e toque em Adicionar. O ponto verde mostra quem está online; você recebe um aviso quando um amigo entra.
+- **Correio** (nas cidades): escreva uma carta, anexe até 5 itens e moedas e envie, mesmo para quem está fora do jogo. Quem recebe pega tudo no botão Correio.
+
+## 14. Inverno das Luzes (dezembro e começo de janeiro)
+Todo dia você ganha um Presente de Inverno. Cace o Ladrão de Presentes (avisado no chat Mundo) para conseguir mais presentes e Sinos de Prata; com 10 sinos você ganha a Rena da Geada.
+
+## 15. Idioma e notificações
 - **English**: na tela de entrada (ou em Opções), escolha *Idioma · Language*.
 - **Notificações**: em Opções → *Ligar notificações*. Você recebe avisos mesmo com o jogo fechado: chefe de evento chegando, alguém da guilda entrou, venda no Mercado.
 

@@ -118,7 +118,7 @@ function onMsg(m) {
     case 'push': status(m.ok ? (m.on ? 'Notificações ligadas neste aparelho.' : 'Notificações desligadas neste aparelho.') : (m.msg || 'Não foi possível ligar as notificações.')); store.set('pushOn', m.ok && m.on ? 1 : 0); if ($('pushBtn')) $('pushBtn').textContent = m.ok && m.on ? 'Desligar notificações' : 'Ligar notificações'; break;
     case 'email': status(m.msg); if (m.ok) S.acctEmail = m.email; if ($('acEm')) $('acEmCur').textContent = S.acctEmail ? 'Cadastrado: ' + S.acctEmail : 'Nenhum e-mail cadastrado.'; break;
     case 'created': setTimeout(showLore, 600); break;
-    case 'welcome': if (m.now) S.timeOff = m.now - Date.now(); SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto') || (S.st && S.st.lv > 5)) { guideDone(); return; } startTutorial(); }, 1500); break;
+    case 'welcome': if (m.now) S.timeOff = m.now - Date.now(); if (m.season != null) S.season = m.season; SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto') || (S.st && S.st.lv > 5)) { guideDone(); return; } startTutorial(); }, 1500); break;
     case 'map': showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
     case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge) renderSide(); if (S.shop && S._shopRedraw && $('sl')) { const sc = $('sl').scrollTop; S._shopRedraw(); if ($('sl')) $('sl').scrollTop = sc; } break;
@@ -138,6 +138,9 @@ function onMsg(m) {
     case 'market': S.market = m; renderSide(); break;
     case 'guild': S.guild = m.g; renderSide(); break;
     case 'ach': S.ach = m; renderSide(); break;
+    case 'friends': S.friends = m.list; if (S.wins.friends) renderSide(); break;
+    case 'mail': S.mailBox = m.box; S.mailUnread = m.box.filter((c) => !c.read).length; mailBadge(); if (S.wins.mail) renderSide(); break;
+    case 'mailNew': S.mailUnread = m.n; mailBadge(); SFX.play('quest'); if (S.wins.mail) S.net.send({ t: 'mailList' }); break;
     case 'gInv': showModal('Convite de guilda', `<p><b>${esc(m.from)}</b> convidou você para a guilda <b>${esc(m.name)} [${esc(m.tag)}]</b>.</p>`, [['Aceitar', () => { closeModal(); S.net.send({ t: 'gAccept', id: m.id }); }], ['Recusar', closeModal]]); break;
     case 'tpFail': status(m.msg); break;
     case 'bpFull': { const list = m.items.map((o) => `${o.n > 1 ? o.n + 'x ' : ''}${esc(RV.itemName(o))}`).join(', ');
@@ -306,6 +309,19 @@ function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = 
 window.addEventListener('resize', () => (S.myId ? applyScreen() : resize()));
 const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
 const PZ_TINT = 'rgba(60,200,60,0.08)';
+function winterScene(m, ox, oy, tms) {
+  if (m.def.kind === 'town' && m.temple) {
+    if (m._xmas === undefined) { m._xmas = null; const [tx, ty] = m.temple; for (let r = 3; r <= 7 && !m._xmas; r++) for (let dy = -r; dy <= r && !m._xmas; dy++) for (let dx = -r; dx <= r; dx++) { const x = tx + dx, y = ty + dy; if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !m.inb(x, y) || !m.walkable(x, y) || m.o(x, y) || m.exitAt(x, y) || !m.walkable(x, y + 1)) continue; m._xmas = [x, y]; break; } }
+    if (m._xmas) { const [x, y] = m._xmas; const px = x * T - ox, py = y * T - oy; const g = (a, b, c, d, e, f, col) => { nctx.fillStyle = col; nctx.beginPath(); nctx.moveTo(a, b); nctx.lineTo(c, d); nctx.lineTo(e, f); nctx.closePath(); nctx.fill(); };
+      nctx.fillStyle = '#5a3a20'; nctx.fillRect(px + 13, py + 24, 6, 7);
+      g(px + 16, py - 22, px + 3, py + 2, px + 29, py + 2, '#1f5a2e'); g(px + 16, py - 10, px, py + 14, px + 32, py + 14, '#246a34'); g(px + 16, py + 1, px - 3, py + 26, px + 35, py + 26, '#2a7a3a');
+      const cols = ['#ff4040', '#ffd040', '#60c0ff', '#ff80e0', '#80ff80']; const pts = [[16, -12], [10, -2], [22, -4], [6, 9], [26, 8], [13, 12], [19, 18], [3, 21], [29, 21], [16, 23]];
+      pts.forEach(([dx, dy], i) => { const on = (Math.floor(tms / 400) + i) % 3 !== 0; nctx.fillStyle = on ? cols[i % cols.length] : '#3a3a3a'; nctx.fillRect(px + dx - 1, py + dy - 1, 3, 3); });
+      nctx.fillStyle = '#ffe060'; nctx.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 2.5 : 6; nctx.lineTo(px + 16 + Math.cos(a) * r, py - 22 + Math.sin(a) * r); } nctx.fill(); }
+  }
+  if (m.def.kind === 'town' || m.def.kind === 'outdoor') { const W = VW * T + 64, H = VH * T + 64; nctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 90; i++) { const h = (i * 2654435761) >>> 0; const sx = ((h % W) + tms * (0.008 + (i % 5) * 0.003) + Math.sin(tms / 900 + i) * 12) % W, sy = (((h >> 8) % H) + tms * (0.03 + (i % 7) * 0.006)) % H; const sz = i % 4 === 0 ? 2 : 1; nctx.fillRect(Math.round(sx) - 32, Math.round(sy) - 32, sz, sz); } }
+}
 function render(now) {
   const m = S.map; if (!m || !S.st) return;
   const [cx, cy] = rpos(S.me, now); const ox = Math.round((cx - HX) * T), oy = Math.round((cy - HY) * T);
@@ -346,6 +362,8 @@ function render(now) {
   // efeitos
   S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85); for (const f of S.fx) { const fr = Math.min(SP.fxFrames - 1, Math.floor((now - f.s) / 85)); nctx.drawImage(SP.fx(f.t, fr), f.x * T - ox, f.y * T - oy); }
   S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
+  // temporada: Inverno das Luzes (neve na superfície e uma árvore enfeitada perto do templo de cada cidade)
+  if (S.season === 'natal' && RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena') winterScene(m, ox, oy, tms);
   // luz
   const surf = RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena'; const amb = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : m.def.light; if (S.opts.light && amb < 250) {
     lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, light.width, light.height); lctx.fillStyle = `rgba(4,2,10,${(1 - amb / 255) * 0.96})`; lctx.fillRect(0, 0, light.width, light.height);
@@ -486,14 +504,15 @@ function updateStats(old) {
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
 // janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
-const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best', 'forge', 'market', 'guild', 'ach'];
+const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best', 'forge', 'market', 'guild', 'ach', 'friends', 'mail'];
 function soloWin(id) { if (!document.body.classList.contains('mobile')) return; for (const k of WIN_ORDER) if (k !== id && k !== 'cont') S.wins[k] = 0; }
+const WIDE_WINS = ['friends', 'mail'];
 function winPos(id, w) {
   S.winPos = S.winPos || store.get('winPos', {}); const mob = document.body.classList.contains('mobile');
   if (mob) { const w = id === 'atlas' ? Math.min(innerWidth * 0.94, 360) : Math.min(innerWidth * 0.92, 330); return [Math.max(4, (innerWidth - w) / 2), 48]; }
   if (S.winPos[id]) return S.winPos[id];
   const r = document.getElementById('right').getBoundingClientRect(); const k = Math.max(0, WIN_ORDER.indexOf(id));
-  return [Math.max(8, r.left - 222 - (k % 3) * 18), 40 + k * 46];
+  const wd = WIDE_WINS.includes(id) ? 290 : 212; return [Math.max(8, r.left - wd - 10 - (k % 3) * 18), 40 + (k % 9) * 46];
 }
 function win(id, title, bodyFn) {
   const w = document.createElement('div'); w.className = 'win tw'; w.dataset.id = id; w.innerHTML = `<div class="tb">${esc(title)}<span><button data-a="min">–</button><button data-a="x">×</button></span></div><div class="body"></div>`;
@@ -517,6 +536,8 @@ function renderSide() {
   if (S.wins.market) sw.appendChild(win('market', 'Mercado', (b) => { b.style.maxHeight = '62vh'; renderMarket(b); }));
   if (S.wins.guild) sw.appendChild(win('guild', 'Guilda', (b) => { b.style.maxHeight = '62vh'; renderGuild(b); }));
   if (S.wins.ach) sw.appendChild(win('ach', 'Conquistas', (b) => { b.style.maxHeight = '62vh'; renderAch(b); }));
+  if (S.wins.friends) sw.appendChild(win('friends', 'Amigos', (b) => { b.style.maxHeight = '60vh'; renderFriends(b); }));
+  if (S.wins.mail) sw.appendChild(win('mail', 'Correio', (b) => { b.style.maxHeight = '64vh'; renderMail(b); }));
   if (S.wins.best) sw.appendChild(win('best', 'Bestiário', (b) => { b.style.maxHeight = '60vh'; renderBestiary(b); }));
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
@@ -726,6 +747,47 @@ function renderUpgrade(b, tabs) {
   b.querySelectorAll('[data-i]').forEach((c) => c.getContext('2d').drawImage(SP.item(c.dataset.i), 0, 0));
   b.querySelectorAll('[data-uw]').forEach((x) => (x.onclick = () => S.net.send({ t: 'upgrade', w: x.dataset.uw, s: x.dataset.uw === 'eq' ? x.dataset.us : +x.dataset.us }))); forgeTabs(b);
 }
+// ------------------------------------------------------------------ amigos e correio
+function mailBadge() { const b = $('mailBtn'); if (b) b.textContent = S.mailUnread ? `Correio (${S.mailUnread})` : 'Correio'; }
+function renderFriends(b) {
+  const L = S.friends || [];
+  b.innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><input id="frName" maxlength="18" placeholder="Nome do personagem" style="flex:1"><button id="frAdd">Adicionar</button></div>` +
+    (L.length ? L.map((f) => `<div class="charRow inset" style="cursor:default;align-items:center"><span style="width:9px;height:9px;border-radius:50%;background:${f.on ? '#50e050' : '#555'};flex:none"></span><div style="flex:1"><b>${esc(f.name)}</b><br><span class="dim" style="font-size:10px">${f.on ? `nível ${f.lv} · ${esc(RV.VOCATIONS[f.voc] ? RV.VOCATIONS[f.voc].name : f.voc)} · ${esc(f.map)}` : 'offline'}</span></div>${f.on ? `<button data-pm="${esc(f.name)}">Mensagem</button>` : ''}<button data-ml="${esc(f.name)}">Carta</button><button data-rm="${esc(f.name)}" title="Remover">✕</button></div>`).join('')
+      : '<div class="dim">Nenhum amigo ainda. Escreva o nome de um personagem e toque em Adicionar. Você recebe um aviso quando ele entrar no jogo.</div>');
+  const add = () => { const n = b.querySelector('#frName').value.trim(); if (n) S.net.send({ t: 'fAdd', name: n }); };
+  b.querySelector('#frAdd').onclick = add; b.querySelector('#frName').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); };
+  b.querySelectorAll('[data-pm]').forEach((x) => (x.onclick = () => chatMode(true, `*${x.dataset.pm}* `)));
+  b.querySelectorAll('[data-ml]').forEach((x) => (x.onclick = () => { S.mailTab = 'new'; S.mailTo = x.dataset.ml; S.mailSel = []; S.wins.mail = 1; S.topWin = 'mail'; soloWin('mail'); S.net.send({ t: 'mailList' }); renderSide(); }));
+  b.querySelectorAll('[data-rm]').forEach((x) => (x.onclick = () => S.net.send({ t: 'fDel', name: x.dataset.rm })));
+}
+function renderMail(b) {
+  if (!S.mailBox && !S._mlReq) { S._mlReq = 1; S.net.send({ t: 'mailList' }); }
+  const tab = S.mailTab || 'box'; S.mailSel = S.mailSel || [];
+  let h = `<div class="parts" style="margin-bottom:4px"><button data-mt="box" class="${tab === 'box' ? 'on' : ''}">Caixa${S.mailUnread ? ` (${S.mailUnread})` : ''}</button><button data-mt="new" class="${tab === 'new' ? 'on' : ''}">Escrever</button></div>`;
+  if (tab === 'box') {
+    const box = S.mailBox || [];
+    h += box.length ? box.map((c) => `<div class="inset" style="padding:6px;margin-bottom:4px;${c.read ? 'opacity:.8' : 'border-color:#e0b850'}"><div style="display:flex;justify-content:space-between"><b>${c.read ? '' : '● '}${esc(c.from)}</b><span class="dim" style="font-size:10px">${new Date(c.at).toLocaleString()}</span></div>${c.txt ? `<div data-notr style="white-space:pre-wrap;margin:4px 0">${esc(c.txt)}</div>` : ''}${c.items.length || c.gold ? `<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap">${c.items.map((it) => `<canvas data-i="${esc(it.k)}" width="32" height="32" title="${esc(RV.itemName(it))}${it.n > 1 ? ' ×' + it.n : ''}"></canvas>`).join('')}${c.gold ? `<span style="color:#ffd040">${c.gold} moedas</span>` : ''}</div>` : ''}
+      <div style="display:flex;gap:4px;margin-top:4px">${c.items.length || c.gold ? `<button data-tk="${c.id}">Pegar</button>` : c.read ? '' : `<button data-tk="${c.id}">Marcar como lida</button>`}<button data-rp="${esc(c.from)}">Responder</button>${c.items.length || c.gold ? '' : `<button data-dl="${c.id}">Apagar</button>`}</div></div>`).join('') : '<div class="dim">Sua caixa está vazia.</div>';
+  } else {
+    const bp = S.inv ? S.inv.bp : []; const fee = 10 + 5 * S.mailSel.length;
+    h += `<div class="dim" style="font-size:10px;margin-bottom:4px">Funciona dentro das cidades. A carta chega mesmo se a pessoa estiver fora do jogo. Custo: 10 moedas + 5 por item (até ${RV.MAIL_ITEMS || 5} itens).</div>
+      <label>Para <input id="mlTo" maxlength="18" value="${esc(S.mailTo || '')}"></label><textarea id="mlTxt" maxlength="500" rows="3" style="width:100%;margin:4px 0" placeholder="Mensagem">${esc(S.mailTxt || '')}</textarea>
+      <label>Moedas <input id="mlGold" type="number" min="0" value="${S.mailGold || 0}" style="width:90px"></label>
+      <div class="dim" style="margin:4px 0">Anexar: toque nos itens da mochila (${S.mailSel.length}/${RV.MAIL_ITEMS || 5})</div><div class="grid4 grid5" id="mlBp"></div>
+      <button id="mlGo" style="margin-top:6px">Enviar (custo ${fee} moedas)</button>`;
+    b.innerHTML = h;
+    const g = b.querySelector('#mlBp'); bp.forEach((it, i) => { const d = document.createElement('div'); d.className = 'slot inset' + (S.mailSel.includes(i) ? ' sel' : ''); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.title = RV.itemName(it); d.onclick = () => { keep(); const j = S.mailSel.indexOf(i); if (j >= 0) S.mailSel.splice(j, 1); else if (S.mailSel.length < (RV.MAIL_ITEMS || 5)) S.mailSel.push(i); renderSide(); }; g.appendChild(d); });
+    const keep = () => { S.mailTo = b.querySelector('#mlTo').value; S.mailTxt = b.querySelector('#mlTxt').value; S.mailGold = +b.querySelector('#mlGold').value || 0; };
+    ['mlTo', 'mlTxt', 'mlGold'].forEach((id) => { const el = b.querySelector('#' + id); el.onkeydown = (e) => e.stopPropagation(); el.oninput = keep; });
+    b.querySelector('#mlGo').onclick = () => { keep(); S.net.send({ t: 'mailSend', to: S.mailTo, txt: S.mailTxt, gold: S.mailGold, items: S.mailSel }); S.mailSel = []; S.mailTxt = ''; S.mailGold = 0; setTimeout(() => { S.mailTab = 'box'; renderSide(); }, 400); };
+  }
+  if (tab === 'box') b.innerHTML = h;
+  b.querySelectorAll('[data-mt]').forEach((x) => (x.onclick = () => { S.mailTab = x.dataset.mt; renderSide(); }));
+  b.querySelectorAll('[data-i]').forEach((c) => c.getContext('2d').drawImage(SP.item(c.dataset.i), 0, 0));
+  b.querySelectorAll('[data-tk]').forEach((x) => (x.onclick = () => S.net.send({ t: 'mailTake', id: +x.dataset.tk })));
+  b.querySelectorAll('[data-dl]').forEach((x) => (x.onclick = () => S.net.send({ t: 'mailDel', id: +x.dataset.dl })));
+  b.querySelectorAll('[data-rp]').forEach((x) => (x.onclick = () => { S.mailTab = 'new'; S.mailTo = x.dataset.rp; renderSide(); }));
+}
 function renderMarket(b) {
   const M = S.market || { offers: [] }; const tab = S.mkTab || 'buy'; const q = (S.mkQ || '').toLowerCase();
   let h = `<div class="parts" style="margin-bottom:4px"><button data-t="buy" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button data-t="sell" class="${tab === 'sell' ? 'on' : ''}">Vender</button><button data-t="mine" class="${tab === 'mine' ? 'on' : ''}">Minhas ofertas</button></div><div class="dim" style="font-size:10px;margin-bottom:4px">Funciona dentro das cidades. Anunciar custa 2% do preço. Se você estiver fora quando venderem, o ouro chega quando você entrar.</div>`;
@@ -888,7 +950,7 @@ function enterGame() {
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }));
   $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; const openW = (id, msg) => { S.wins[id] = S.wins[id] ? 0 : 1; if (S.wins[id]) { S.topWin = id; soloWin(id); if (msg) S.net.send(msg); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); };
-  $('mkBtn').onclick = () => openW('market', { t: 'mkList' }); $('gBtn').onclick = () => openW('guild', { t: 'gInfo' }); $('achBtn').onclick = () => openW('ach', { t: 'achList' });
+  $('mkBtn').onclick = () => openW('market', { t: 'mkList' }); $('frBtn').onclick = () => openW('friends', { t: 'fList' }); $('mailBtn').onclick = () => openW('mail', { t: 'mailList' }); $('gBtn').onclick = () => openW('guild', { t: 'gInfo' }); $('achBtn').onclick = () => openW('ach', { t: 'achList' });
   $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   chatMode(false); addLine('default', 'Bem-vindo a Runavar! Ande com WASD ou as setas. Para falar, aperte Enter ou o botão Falar.', '#ffffff');

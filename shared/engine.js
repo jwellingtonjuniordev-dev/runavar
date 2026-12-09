@@ -108,7 +108,7 @@ class World {
     const moved = []; for (const sl of Object.keys(p.eq || {})) { const it = p.eq[sl]; if (!it || RV.canUse(p.voc, it.k)) continue; delete p.eq[sl]; if (p.bp.length < RV.bpCap()) p.bp.push(it); else p.depot.push(it); moved.push(RV.itemName(it)); }
     this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
     this.players.set(p.id, p);
-    this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), now: Date.now(), name: p.name, voc: p.voc, cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
+    this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), now: Date.now(), name: p.name, voc: p.voc, season: RV.temporada ? (RV.temporada() || {}).id || '' : '', cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
     this.msg(p, 'log', `Bem-vindo a Runavar, ${p.name}. Você está em ${this.maps[p.map].name}.`);
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
@@ -127,7 +127,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.z = RV.mapZ(p.map); return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -677,6 +677,7 @@ class World {
   useInv(p, i) {
     const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it) return;
     if (it.mount && this.learnMount) { p.bp.splice(i, 1); p.dirty.inv = 1; this.learnMount(p, it.mount); this.toggleMount(p, it.mount); return; }
+    if ((it.use === 'gift' || it.use === 'bell') && this.useSeasonItem) return this.useSeasonItem(p, i, it);
     if (it.use) {
       if (this.now < p.potCd) { this.msg(p, 'log', 'Você está exausto.'); return; }
       if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Requer nível ${it.lvl}.`); return; }

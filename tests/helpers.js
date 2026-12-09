@@ -1,6 +1,6 @@
 // Utilitários compartilhados pelos testes
 const path = require('path');
-for (const f of ['data', 'bestiario', 'historia', 'mapgen', 'engine', 'sistemas']) require(path.join(__dirname, '..', 'shared', f + '.js'));
+for (const f of ['data', 'bestiario', 'historia', 'mapgen', 'engine', 'sistemas', 'temporadas', 'social']) require(path.join(__dirname, '..', 'shared', f + '.js'));
 globalThis.RV.CONFIG.nightXp = 1; // testes não dependem da hora do dia
 const RV = globalThis.RV;
 

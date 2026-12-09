@@ -211,3 +211,28 @@ test('1.21: notificações Web Push cifradas (RFC 8291) e assinadas (VAPID)', as
     assert.equal((await fetch(`http://127.0.0.1:${port}/sw.js`)).status, 200);
   } finally { await s3.close(); fs.rmSync(tmp3, { recursive: true, force: true }); }
 });
+
+test('1.22: backup externo (pasta e nuvem S3 com assinatura V4) e restauração', async () => {
+  const { signingKey, signPut } = require('../server/offsite.js');
+  // vetor de teste da documentação da AWS (derivação da chave de assinatura)
+  assert.equal(signingKey('wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', '20120215', 'us-east-1', 'iam').toString('hex'), 'f4780e2d9f65fa895f9c67b32ce1baf0b0d8a43505a000a1a9e090d414db404d');
+  const h = signPut({ url: 'https://s3.exemplo.com/bucket/a.json.gz', body: Buffer.from('x'), key: 'K', secret: 'S', region: 'auto', now: new Date('2026-12-09T10:00:00Z') });
+  assert.match(h.authorization, /^AWS4-HMAC-SHA256 Credential=K\/20261209\/auto\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/);
+  const tmp4 = fs.mkdtempSync(path.join(os.tmpdir(), 'runavar-bk-')); const copy = path.join(tmp4, 'fora'); const puts = [];
+  const s4 = start({ port: 0, host: '127.0.0.1', dataDir: path.join(tmp4, 'dados'), quiet: true, config: Object.assign({}, cfg, { backupDir: path.join(tmp4, 'bk'), backupCopyDir: copy, backupS3: 'https://s3.exemplo.com/bucket', backupS3Key: 'K', backupS3Secret: 'S' }),
+    offsiteFetch: async (url, o) => { puts.push({ url, o }); return { status: 200, text: async () => '' }; } });
+  const { port } = await s4.ready;
+  try {
+    const c = await new Promise((ok) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); ws.onopen = () => ok(ws); });
+    c.send(JSON.stringify({ t: 'login', acc: 'Guardado', pass: 'segredo9', newAcc: 1 })); await sleep(300); c.send(JSON.stringify({ t: 'newchar', name: 'Bem Guardado', voc: 'guardiao' })); await sleep(500); c.close(); await sleep(200);
+    s4.world.meta = Object.assign(s4.world.meta || {}, { guilds: { 1: { id: 1, name: 'Teste', tag: 'TT', members: {} } } }); s4.world.metaDirty = 1; await s4.saveAll();
+    const r = await fetch(`http://127.0.0.1:${port}/api/admin/backup`, { method: 'POST', headers: { 'x-admin-token': cfg.adminToken, 'content-type': 'application/json' }, body: '{}' }); const j = await r.json();
+    assert.deepEqual(j.offsite, ['pasta', 'nuvem']); assert.ok(fs.existsSync(path.join(copy, j.file)), 'cópia na pasta');
+    assert.equal(puts.length, 1); assert.equal(puts[0].url, 'https://s3.exemplo.com/bucket/' + j.file); assert.equal(puts[0].o.method, 'PUT'); assert.match(puts[0].o.headers.authorization, /^AWS4-HMAC-SHA256/);
+    const st = await (await fetch(`http://127.0.0.1:${port}/api/admin/estado`, { headers: { 'x-admin-token': cfg.adminToken } })).json(); assert.equal(st.offsite.s3.ok, true); assert.equal(st.offsite.copy.ok, true);
+    // o backup tem os dados do mundo com nome e restaura num armazenamento vazio
+    const zlib = require('zlib'); const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(copy, j.file)))); assert.ok(b.meta.mundo && b.meta.mundo.guilds, 'dados do mundo no backup');
+    const dest = path.join(tmp4, 'restaurado'); const out = require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'restaurar.js'), path.join(copy, j.file), '--aplicar'], { env: Object.assign({}, process.env, { RUNAVAR_DATA: dest, UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '' }) }).toString();
+    assert.match(out, /Restaurado/); assert.ok(fs.existsSync(path.join(dest, 'meta', 'mundo.json'))); assert.ok(fs.readdirSync(path.join(dest, 'contas')).length >= 1); assert.ok(fs.readdirSync(dest).some((f) => /bem.*guardado/i.test(decodeURIComponent(f))));
+  } finally { await s4.close(); fs.rmSync(tmp4, { recursive: true, force: true }); }
+});

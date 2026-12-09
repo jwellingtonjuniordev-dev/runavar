@@ -64,6 +64,8 @@ function setupPush({ RV, store, log, world, fetchImpl }) {
     if (kind === 'event') { // chefe de evento em 10 minutos: avisa todo mundo inscrito que não está jogando
       ready.then(() => { for (const k of Object.keys(subs)) if (!onlineAcc(k)) notify(k, 'event', { tag: 'event', pt: { title: 'Runavar: chefe de evento!', body: 'Um Arauto das Eras vai surgir em 10 minutos. Entre e junte-se à caçada.' }, en: { title: 'Runavar: event boss!', body: 'A Herald of Ages will appear in 10 minutes. Log in and join the hunt.' } }); });
     }
+    if (kind === 'friend') accOf(d.name).then((acc) => { if (acc && !onlineAcc(String(acc).toLowerCase())) notify(acc, 'friend', { tag: 'friend', pt: { title: `Runavar: ${d.friend} entrou`, body: `Seu amigo ${d.friend} está jogando agora.` }, en: { title: `Runavar: ${d.friend} is online`, body: `Your friend ${d.friend} is playing now.` } }); });
+    if (kind === 'mail') accOf(d.name).then((acc) => { if (acc && !onlineAcc(String(acc).toLowerCase())) notify(acc, 'mail', { tag: 'mail', pt: { title: 'Runavar: carta nova', body: `${d.from} mandou uma carta para ${d.name}.` }, en: { title: 'Runavar: new letter', body: `${d.from} sent a letter to ${d.name}.` } }); });
     if (kind === 'sale') accOf(d.name).then((acc) => { if (acc && !onlineAcc(String(acc).toLowerCase())) notify(acc, 'sale', { tag: 'sale', pt: { title: 'Runavar: venda no Mercado', body: `${d.buyer} comprou ${d.item} por ${d.price} moedas.` }, en: { title: 'Runavar: Market sale', body: `${d.buyer} bought ${d.item} for ${d.price} coins.` } }); });
   };
   async function guildOnline(p) {

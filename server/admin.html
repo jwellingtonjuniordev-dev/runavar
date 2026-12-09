@@ -18,7 +18,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
 <h2>Ajustar ou devolver nível</h2><div class="row"><input id="nNome" placeholder="Personagem"><input id="nNivel" type="number" min="1" placeholder="Nível" style="width:90px"><button onclick="acao('nivel',{name:v('nNome'),level:+v('nNivel')})">Aplicar</button><span class="dim">Funciona com o personagem online ou offline.</span></div>
 <h2>Banimentos</h2><div class="row"><input id="bNome" placeholder="Personagem"><input id="bConta" placeholder="Conta (opcional)"><button onclick="acao('banir',{name:v('bNome'),acc:v('bConta')})">Banir</button><button onclick="acao('desbanir',{name:v('bNome'),acc:v('bConta')})">Desbanir</button></div><div class="dim" id="bans"></div>
 <h2>Métricas (anônimas)</h2><div id="met" class="dim">Sem dados ainda.</div>
-<h2>Backups</h2><div class="row"><button onclick="acao('backup')">Fazer backup agora</button><button onclick="acao('ranking')">Refazer ranking</button><span class="dim">Backup automático todo dia; ranking refeito a cada 6 horas.</span></div><ul id="bk"></ul>
+<h2>Backups</h2><div id="fora" class="dim" style="margin-bottom:6px"></div><div class="row"><button onclick="acao('backup')">Fazer backup agora</button><button onclick="acao('ranking')">Refazer ranking</button><span class="dim">Backup automático todo dia; ranking refeito a cada 6 horas.</span></div><ul id="bk"></ul>
 </div>
 <script>
 const v = (id) => document.getElementById(id).value.trim(); let T = sessionStorage.getItem('rvAdmin') || '';
@@ -39,6 +39,8 @@ async function carregar() {
   box.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => acao('resolver', { id: +b.dataset.r })));
   box.querySelectorAll('[data-ra]').forEach((b) => (b.onclick = () => acao('resolver', { id: +b.dataset.ra, all: 1, name: b.dataset.n })));
   document.getElementById('bans').textContent = 'Banidos: ' + ([...s.bans.names, ...s.bans.accs.map((a) => 'conta ' + a)].join(', ') || 'ninguém');
+  { const o = s.offsite || {}; const f = (x, n) => !x ? `${n}: não configurado` : `${n} (${esc(x.where)}): ${x.at ? (x.ok ? 'último envio ' + new Date(x.at).toLocaleString() + ' · ' + esc(x.file) : 'FALHOU ' + new Date(x.at).toLocaleString() + ' · ' + esc(x.err)) : 'aguardando o próximo backup'}`;
+    document.getElementById('fora').innerHTML = `${f(o.copy, 'Pasta externa')}<br>${f(o.s3, 'Nuvem')}`; document.getElementById('fora').style.color = (o.copy && o.copy.ok === false) || (o.s3 && o.s3.ok === false) ? '#ff7060' : ''; }
   document.getElementById('bk').innerHTML = s.backups.slice(0, 14).map((f) => `<li><a href="#" data-f="${esc(f)}" style="color:#e0b850">${esc(f)}</a></li>`).join('') || '<li class="dim">Nenhum backup ainda.</li>';
   document.querySelectorAll('#bk [data-f]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); const r = await fetch('/api/admin/baixar?f=' + encodeURIComponent(a.dataset.f), { headers: { 'x-admin-token': T } }); const bl = await r.blob(); const u = URL.createObjectURL(bl); const x = document.createElement('a'); x.href = u; x.download = a.dataset.f; x.click(); URL.revokeObjectURL(u); }));
 }
