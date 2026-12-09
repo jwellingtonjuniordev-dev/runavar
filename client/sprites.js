@@ -565,6 +565,7 @@ SP.monsterSize = (key) => { const md = RV.MONSTERS[key]; if (!md) return 32; con
 function lookSpec(look) {
   const [kind, a, b2] = look.split(':');
   if (kind === 'm') { const md = RV.MONSTERS[a]; return { t: md.spr.t, o: md.spr, size: SP.monsterSize(a), ghost: md.ghost }; }
+  if (kind === 'mt') { const mt = RV.MOUNTS[a]; return { t: mt.look.t, o: mt.look, size: 32 }; }
   if (kind === 'n') { const n = RV.NPCS[a]; return { t: 'hum', o: Object.assign({ wpn: null }, n.look), size: 32, ghost: n.ghost, hum: 1 }; }
   // jogador p:voc:head,body,legs,feet
   const [h, bd, lg, ft, sx] = b2.split(','); const v = RV.VOCATIONS[a] || RV.VOCATIONS.guardiao;
@@ -617,6 +618,7 @@ SP.item = (k) => {
   const s = it.spr, c = s.c, c2 = s.c2 || '#5a3a1a'; const sc = s.s || 1; b.tf(sc, 16 - 16 * sc, 16 - 16 * sc);
   switch (s.k) {
     case 'sword': b.line(9, 23, 23, 7, c, 2.5); b.line(10, 22, 22, 8, shade(c, 1.4)); b.line(7, 19, 13, 25, c2, 2); b.line(5, 27, 9, 23, '#5a3a1a', 2); break;
+    case 'gem': b.ell(16, 18, 8, 6.5, shade(c, 0.7)); b.ell(15, 17, 7, 5.5, c); b.ell(13, 15, 3, 2, shade(c, 1.5)); b.px(19, 19, c2); b.px(11, 20, c2); b.px(17, 14, '#ffffff'); break;
     case 'axe': b.line(8, 26, 22, 8, '#6a4a2a', 2); b.ell(21, 11, 5.5, 6, c); b.ell(23, 10, 2.5, 4, shade(c, 1.4) && c2); break;
     case 'club': b.line(8, 26, 19, 13, '#6a4a2a', 2.5); b.ell(21, 10, 5.5, 5.5, c); for (let i = 0; i < 5; i++) b.px(17 + R() * 8, 6 + R() * 8, '#d0d0d0'); break;
     case 'bow': for (let t = -10; t <= 10; t++) b.px(12 + Math.round(Math.cos(t / 7) * 7) - 4, 16 + t, c); b.line(8, 6, 8, 26, c2); break;

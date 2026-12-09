@@ -132,6 +132,11 @@ function onMsg(m) {
     case 'bye': location.reload(); break;
     case 'travelOff': if (S.travel) { S.travel = false; S.path = null; updateTracker(); status('Viagem encerrada: caça automática ligada.'); } break;
     case 'bestiary': S.bestiary = m.b; renderSide(); break;
+    case 'forge': S.wins.forge = 1; S.topWin = 'forge'; soloWin('forge'); renderSide(); break;
+    case 'market': S.market = m; renderSide(); break;
+    case 'guild': S.guild = m.g; renderSide(); break;
+    case 'ach': S.ach = m; renderSide(); break;
+    case 'gInv': showModal('Convite de guilda', `<p><b>${esc(m.from)}</b> convidou você para a guilda <b>${esc(m.name)} [${esc(m.tag)}]</b>.</p>`, [['Aceitar', () => { closeModal(); S.net.send({ t: 'gAccept', id: m.id }); }], ['Recusar', closeModal]]); break;
     case 'tpFail': status(m.msg); break;
     case 'bpFull': { const list = m.items.map((o) => `${o.n > 1 ? o.n + 'x ' : ''}${esc(RV.itemName(o))}`).join(', ');
       showModal('Mochila cheia', `<p>Não coube na mochila: <b>${list}</b>.</p><p>Quer mandar para o seu baú (depósito)? Você pega depois em qualquer depósito.</p>`, [
@@ -141,11 +146,11 @@ function onMsg(m) {
 }
 function onSnap(msg) {
   const now = performance.now(); const ev = msg.ev;
-  for (const row of msg.a || []) { const [id, kind, name, x, y, dir, hp, look, skull, step, lvl] = row;
+  for (const row of msg.a || []) { const [id, kind, name, x, y, dir, hp, look, skull, step, lvl, xt] = row;
     let e = S.ents.get(id);
     if (!e) { e = { id, x, y, fx: x, fy: y, ws: 0, wd: 0, frame: 0 }; S.ents.set(id, e); }
     else if (e.x !== x || e.y !== y) { if (Math.abs(e.x - x) <= 1 && Math.abs(e.y - y) <= 1) { e.fx = e.x; e.fy = e.y; e.ws = now; e.wd = step || 300; e.frame = e.frame === 1 ? 2 : 1; } else e.ws = 0; e.x = x; e.y = y; }
-    Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl }); }
+    Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl }); if (kind === 0) { const [mt, gt, ti] = String(xt || '').split('|'); e.mt = mt; e.gtag = gt; e.title = ti; } }
   for (const id of msg.r || []) S.ents.delete(id);
   if (msg.g) S.ground = msg.g;
   if (!msg.m) { onEvents(ev, now); return; }
@@ -319,7 +324,8 @@ function render(now) {
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
-      const img = SP.creature(e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx, spy = Math.round(ry * T - oy) + cdy;
+      const img = SP.creature(e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
+      if (e.mt && RV.MOUNTS[e.mt]) { const mi = SP.creature('mt:' + e.mt, e.dir & 3, frame); const [mdx, mdy] = SP.creatureOffset(mi); SP.draw(nctx, mi, Math.round(rx * T - ox) + mdx, Math.round(ry * T - oy) + mdy + 4); spy -= 9; }
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
       const swT = e.swing ? now - e.swing : 1e9; if (swT < 320) { const sdx = Math.sign((e.swTx ?? e.x) - e.x), sdy = Math.sign((e.swTy ?? e.y) - e.y), lg = Math.sin(swT / 320 * Math.PI) * 4; SP.draw(nctx, img, spx + sdx * lg, spy + sdy * lg); swings.push([e, swT / 320, Math.round(rx * T - ox), Math.round(ry * T - oy)]); } else SP.draw(nctx, img, spx, spy);
       labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
@@ -349,6 +355,7 @@ function render(now) {
   for (const { e, sx, sy } of labels) {
     if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y = sy * sc; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp);
     if (S.opts.names) { vctx.font = `bold ${fs}px Verdana`; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; vctx.strokeText(e.name, X, Y - 6); vctx.fillStyle = e.isMe ? col : col; vctx.fillText(e.name, X, Y - 6);
+      if (e.kind === 0 && (e.gtag || e.title)) { const sub = `${e.gtag ? '[' + e.gtag + '] ' : ''}${e.title || ''}`; vctx.font = `${Math.max(8, fs - 2)}px Verdana`; vctx.strokeText(sub, X, Y - 7 - fs); vctx.fillStyle = '#e0c070'; vctx.fillText(sub, X, Y - 7 - fs); vctx.font = `bold ${fs}px Verdana`; }
       if (e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); }
       if (ptIds.has(e.id)) { const w = vctx.measureText(e.name).width; const cx = X - w / 2 - 8, cy = Y - 6 - fs / 2 + 1; vctx.beginPath(); vctx.arc(cx, cy, 5, 0, 7); vctx.fillStyle = ptIds.get(e.id) ? '#e0b850' : '#40c060'; vctx.fill(); vctx.lineWidth = 1.5; vctx.strokeStyle = '#000'; vctx.stroke(); } }
     if (S.opts.bars && e.kind !== 2) { vctx.fillStyle = '#000'; vctx.fillRect(X - 14, Y - 2, 28, 4); vctx.fillStyle = col; vctx.fillRect(X - 13, Y - 1, 26 * e.hp / 100, 2); }
@@ -378,7 +385,7 @@ function loop(now) {
 }
 
 // ------------------------------------------------------------------ chat / console
-const CHANNELS = [['default', 'Padrão'], ['log', 'Servidor'], ['party', 'Grupo'], ['world', 'Mundo'], ['trade', 'Comércio'], ['npc', 'NPCs']];
+const CHANNELS = [['default', 'Padrão'], ['log', 'Servidor'], ['party', 'Grupo'], ['guild', 'Guilda'], ['world', 'Mundo'], ['trade', 'Comércio'], ['npc', 'NPCs']];
 function initTabs() { CHANNELS.forEach(([k, n]) => (S.tabs[k] = { name: n, lines: [], unread: 0 })); renderTabs(); }
 function renderTabs() { const el = $('tabs'); el.innerHTML = ''; for (const k in S.tabs) { const t = S.tabs[k]; const d = document.createElement('div'); d.className = 'tab' + (k === S.tab ? ' on' : '') + (t.unread && k !== S.tab ? ' unread' : ''); d.textContent = t.name; d.onclick = () => { S.tab = k; t.unread = 0; renderTabs(); renderLog(); }; if (k.startsWith('pm:')) d.ondblclick = () => { delete S.tabs[k]; S.tab = 'default'; renderTabs(); renderLog(); }; el.appendChild(d); } }
 function renderLog() { const el = $('chatlog'); const t = S.tabs[S.tab]; el.innerHTML = t.lines.map((l) => `<div style="color:${l.c}">${esc(l.txt)}</div>`).join(''); el.scrollTop = el.scrollHeight; }
@@ -389,6 +396,7 @@ function onChat(m) {
     addLine(m.npc ? 'npc' : 'default', `${m.from}${m.lvl ? ' [' + m.lvl + ']' : ''}: ${m.text}`, c); if (m.npc) addLine('default', `${m.from}: ${m.text}`, c);
     const e = [...S.ents.values()].find((x) => x.name === m.from); S.speech = S.speech.filter((q) => q.who !== m.from || isSpell); S.speech.push({ id: e && e.id, x: m.x, y: m.y, who: isSpell ? '' : m.from + (m.npc ? '' : ' diz'), txt: m.text, c, s: performance.now(), d: 2500 + m.text.length * 60 }); return; }
   if (m.ch === 'world' || m.ch === 'trade') { addLine(m.ch, m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#ffa040' : m.ch === 'trade' ? '#c0e0ff' : '#f0f0a0'); if (m.sys) addLine('log', m.text, '#ffa040'); return; }
+  if (m.ch === 'guild') { addLine('guild', m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, '#e0c070'); addLine('default', m.sys ? '[Guilda] ' + m.text : `[Guilda] ${m.from}: ${m.text}`, '#e0c070'); return; }
   if (m.ch === 'party') { addLine('party', m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#80ff80' : '#a0ffa0'); addLine('default', m.sys ? m.text : `[Grupo] ${m.from}: ${m.text}`, '#a0ffa0'); if (m.sys) status(m.text); return; }
   if (m.ch === 'pm') { const k = 'pm:' + m.peer; if (!S.tabs[k]) { S.tabs[k] = { name: m.peer, lines: [], unread: 0 }; renderTabs(); } addLine(k, `${m.from}: ${m.text}`, '#9ad0ff'); if (m.from !== S.name) status(`${m.from}: ${m.text}`); }
 }
@@ -405,7 +413,7 @@ function sendChat() {
   const inp = $('chatInput'); let txt = inp.value.trim(); inp.value = ''; if (!txt) return;
   const pm = txt.match(/^\*([^*]+)\*\s*(.+)$/); if (pm) { S.net.send({ t: 'say', ch: 'pm', to: pm[1].trim(), text: pm[2] }); return; }
   let ch = S.tab; if (ch.startsWith('pm:')) return S.net.send({ t: 'say', ch: 'pm', to: ch.slice(3), text: txt });
-  if (ch === 'world' || ch === 'trade' || ch === 'party') return S.net.send({ t: 'say', ch, text: txt });
+  if (ch === 'world' || ch === 'trade' || ch === 'party' || ch === 'guild') return S.net.send({ t: 'say', ch, text: txt });
   S.net.send({ t: 'say', ch: 'local', text: txt });
 }
 
@@ -456,7 +464,7 @@ function updateStats(old) {
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
 // janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
-const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best'];
+const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best', 'forge', 'market', 'guild', 'ach'];
 function soloWin(id) { if (!document.body.classList.contains('mobile')) return; for (const k of WIN_ORDER) if (k !== id && k !== 'cont') S.wins[k] = 0; }
 function winPos(id, w) {
   S.winPos = S.winPos || store.get('winPos', {}); const mob = document.body.classList.contains('mobile');
@@ -483,6 +491,10 @@ function renderSide() {
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
   if (S.wins.trade && S.trade) sw.appendChild(win('trade', 'Negociação com ' + S.trade.with, (b) => renderTrade(b)));
+  if (S.wins.forge) sw.appendChild(win('forge', 'Forja', (b) => { b.style.maxHeight = '60vh'; renderForge(b); }));
+  if (S.wins.market) sw.appendChild(win('market', 'Mercado', (b) => { b.style.maxHeight = '62vh'; renderMarket(b); }));
+  if (S.wins.guild) sw.appendChild(win('guild', 'Guilda', (b) => { b.style.maxHeight = '62vh'; renderGuild(b); }));
+  if (S.wins.ach) sw.appendChild(win('ach', 'Conquistas', (b) => { b.style.maxHeight = '62vh'; renderAch(b); }));
   if (S.wins.best) sw.appendChild(win('best', 'Bestiário', (b) => { b.style.maxHeight = '60vh'; renderBestiary(b); }));
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
@@ -650,6 +662,60 @@ function showHelp() { showModal('Controles', `<div class="q">
 <b>Mensagem privada</b>: <i>*Nome* texto</i>. Comandos: /online, /frags, /ajuda.<br>
 <b>PvP</b>: desligue o modo Seguro para atacar Marcados inocentes. Isso dá Marca Branca; 3 mortes injustas em 24h dão Marca Rubra (perde tudo ao morrer). Zona protegida (verde) bloqueia combate.</div>`, [['Ok', closeModal]]); }
 // atlas: todos os mapas, com prévia, nível exigido, PvP e bônus de experiência
+// ---------------------------------------------------------------- 1.18: forja, mercado, guilda e conquistas
+const iname = (k, r) => esc(RV.itemName({ k, r: r | 0 }));
+const have = (k) => (S.inv ? S.inv.bp : []).filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
+function renderForge(b) {
+  const lv = ((S.st && S.st.craft && S.st.craft.forge) || {}).lv || 1;
+  b.innerHTML = `<div class="dim" style="margin-bottom:4px">Forja nível ${lv}. Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).</div>` + RV.RECIPES.map((r) => {
+    const ok = lv >= r.lvl && r.need.every(([k, n]) => have(k) >= n) && (S.inv ? S.inv.gold : 0) >= r.gold;
+    return `<div class="charRow inset" style="cursor:default"><canvas data-i="${r.k}" width="32" height="32"></canvas><div style="flex:1"><b>${r.n > 1 ? r.n + '× ' : ''}${iname(r.k)}</b>${lv < r.lvl ? ` <span style="color:#ff7060">(Forja ${r.lvl})</span>` : ''}<br><span class="dim" style="font-size:10px">${r.need.map(([k, n]) => `<span style="color:${have(k) >= n ? '#80e080' : '#ff8070'}">${n}× ${iname(k)} (${have(k)})</span>`).join(', ')}${r.gold ? ` + ${r.gold} moedas` : ''}</span></div><button data-c="${r.k}" ${ok ? '' : 'disabled'}>Forjar</button></div>`; }).join('');
+  b.querySelectorAll('[data-i]').forEach((c) => c.getContext('2d').drawImage(SP.item(c.dataset.i), 0, 0)); b.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => S.net.send({ t: 'craft', k: x.dataset.c })));
+}
+function renderMarket(b) {
+  const M = S.market || { offers: [] }; const tab = S.mkTab || 'buy'; const q = (S.mkQ || '').toLowerCase();
+  let h = `<div class="parts" style="margin-bottom:4px"><button data-t="buy" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button data-t="sell" class="${tab === 'sell' ? 'on' : ''}">Vender</button><button data-t="mine" class="${tab === 'mine' ? 'on' : ''}">Minhas ofertas</button></div><div class="dim" style="font-size:10px;margin-bottom:4px">Funciona dentro das cidades. Anunciar custa 2% do preço. Se você estiver fora quando venderem, o ouro chega quando você entrar.</div>`;
+  if (tab === 'sell') {
+    h += `<div class="dim">Escolha um item da mochila e o preço de cada lote:</div><div class="grid4 grid5" id="mkBp" style="margin:4px 0"></div><div class="row" style="display:flex;gap:4px;align-items:center"><span id="mkSel" class="dim">Nenhum item escolhido</span></div><div style="display:flex;gap:4px;margin-top:4px"><input id="mkN" type="number" min="1" value="1" style="width:60px" title="Quantidade"><input id="mkP" type="number" min="1" placeholder="Preço total" style="width:110px"><button id="mkGo">Anunciar</button></div>`;
+  } else {
+    const list = M.offers.filter((o) => (tab === 'mine' ? o.seller === M.mine : true) && (!q || RV.itemName(o.item).toLowerCase().includes(q))).sort((a, c) => (tab === 'mine' ? c.at - a.at : a.price / a.item.n - c.price / c.item.n));
+    h += `<input id="mkQ" placeholder="Procurar item..." value="${esc(S.mkQ || '')}" style="width:100%;margin-bottom:4px">` + (list.length ? list.slice(0, 150).map((o) => `<div class="charRow inset" style="cursor:default"><canvas data-i="${o.item.k}" width="32" height="32"></canvas><div style="flex:1"><b>${o.item.n > 1 ? o.item.n + '× ' : ''}${iname(o.item.k, o.item.r)}</b><br><span class="dim" style="font-size:10px">${esc(o.seller)} · ${o.price} moedas</span></div><button data-b="${o.id}">${o.seller === M.mine ? 'Retirar' : 'Comprar'}</button></div>`).join('') : '<div class="dim">Nenhuma oferta.</div>');
+  }
+  b.innerHTML = h; b.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => { S.mkTab = x.dataset.t; renderMarket(b); }));
+  b.querySelectorAll('[data-i]').forEach((c) => c.getContext('2d').drawImage(SP.item(c.dataset.i), 0, 0));
+  b.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { const o = (S.market.offers || []).find((y) => y.id === +x.dataset.b); if (o && o.seller === S.market.mine) return S.net.send({ t: 'mkCancel', id: o.id }); showModal('Comprar', `<p>Comprar ${o.item.n > 1 ? o.item.n + '× ' : ''}<b>${iname(o.item.k, o.item.r)}</b> de ${esc(o.seller)} por <b>${o.price}</b> moedas?</p>${itemHtml(o.item)}`, [['Comprar', () => { closeModal(); S.net.send({ t: 'mkBuy', id: o.id }); }], ['Cancelar', closeModal]]); }));
+  const qi = b.querySelector('#mkQ'); if (qi) qi.oninput = () => { S.mkQ = qi.value; const pos = qi.selectionStart; renderMarket(b); const n = b.querySelector('#mkQ'); n.focus(); n.setSelectionRange(pos, pos); };
+  const g = b.querySelector('#mkBp'); if (g) { (S.inv ? S.inv.bp : []).forEach((it, i) => { const d = document.createElement('div'); d.className = 'slot inset' + (S.mkPick === i ? ' sel' : ''); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.title = itemDesc(it); d.onclick = () => { S.mkPick = i; renderMarket(b); }; g.appendChild(d); });
+    const it = S.inv && S.inv.bp[S.mkPick]; if (it) { b.querySelector('#mkSel').innerHTML = `Vendendo: <b>${iname(it.k, it.r)}</b> (tem ${it.n})`; b.querySelector('#mkN').max = it.n; b.querySelector('#mkN').value = it.n; }
+    b.querySelector('#mkGo').onclick = () => { const i = S.mkPick; if (i == null || !S.inv.bp[i]) return status('Escolha um item.'); S.net.send({ t: 'mkSell', i, n: +b.querySelector('#mkN').value, price: +b.querySelector('#mkP').value }); S.mkPick = null; S.mkTab = 'mine'; }; }
+}
+function renderGuild(b) {
+  const g = S.guild; if (!g) { b.innerHTML = `<div class="dim">Você não está numa guilda. Fundar uma custa 10.000 moedas; para entrar numa, peça um convite ao líder.</div><div style="display:flex;gap:4px;margin-top:6px"><input id="gN" placeholder="Nome da guilda" style="flex:1"><input id="gT" placeholder="Sigla" maxlength="4" style="width:60px"><button id="gC">Fundar</button></div>`;
+    b.querySelector('#gC').onclick = () => S.net.send({ t: 'gCreate', name: b.querySelector('#gN').value, tag: b.querySelector('#gT').value }); return; }
+  const R = ['Membro', 'Vice-líder', 'Líder']; const lead = g.rank === 2, mgr = g.rank >= 1;
+  b.innerHTML = `<div><b>${esc(g.name)}</b> [${esc(g.tag)}] · você é ${R[g.rank]}</div><div class="dim" style="font-size:10px">Fale com a guilda na aba Guilda do chat.</div>
+    <div style="margin-top:6px"><b>Membros</b></div>${g.members.sort((a, c) => c.r - a.r).map((m) => `<div style="display:flex;gap:4px;align-items:center;font-size:11px"><span style="flex:1;color:${m.on ? '#80e080' : '#a09080'}">${esc(m.n)} · ${R[m.r]}</span>${lead && m.n !== S.name ? `<button data-pr="${esc(m.n)}" data-r="${m.r === 1 ? 0 : 1}">${m.r === 1 ? 'Rebaixar' : 'Promover'}</button>` : ''}${mgr && m.r < g.rank ? `<button data-k="${esc(m.n)}">Remover</button>` : ''}</div>`).join('')}
+    ${mgr ? `<div style="display:flex;gap:4px;margin-top:6px"><input id="gI" placeholder="Nome do jogador online" style="flex:1"><button id="gIb">Convidar</button></div>` : ''}
+    <div style="margin-top:8px"><b>Guerras</b> <span class="dim" style="font-size:10px">(durante a guerra, as duas guildas lutam sem ganhar marca)</span></div>${(g.wars || []).map((w) => `<div style="font-size:11px">${esc(w.vs)}: ${w.on ? `<b>${w.us} × ${w.them}</b> · termina ${new Date(w.ends).toLocaleString()}` : w.pending ? `convite recebido ${lead ? `<button data-wa="${w.id}">Aceitar guerra</button>` : ''}` : 'aguardando resposta'}</div>`).join('') || '<div class="dim">Nenhuma.</div>'}
+    ${lead ? `<div style="display:flex;gap:4px;margin-top:4px"><input id="gW" placeholder="Sigla da guilda rival" maxlength="4" style="width:150px"><button id="gWb">Declarar guerra</button></div>` : ''}
+    <div style="margin-top:8px"><button id="gL">Sair da guilda</button></div>`;
+  const q = (s) => b.querySelector(s); if (q('#gIb')) q('#gIb').onclick = () => S.net.send({ t: 'gInvite', name: q('#gI').value }); if (q('#gWb')) q('#gWb').onclick = () => S.net.send({ t: 'gWar', tag: q('#gW').value });
+  q('#gL').onclick = () => showModal('Sair da guilda', '<p>Tem certeza?</p>', [['Sair', () => { closeModal(); S.net.send({ t: 'gLeave' }); }], ['Cancelar', closeModal]]);
+  b.querySelectorAll('[data-k]').forEach((x) => (x.onclick = () => S.net.send({ t: 'gKick', name: x.dataset.k }))); b.querySelectorAll('[data-pr]').forEach((x) => (x.onclick = () => S.net.send({ t: 'gRank', name: x.dataset.pr, rank: +x.dataset.r })));
+  b.querySelectorAll('[data-wa]').forEach((x) => (x.onclick = () => S.net.send({ t: 'gWarAccept', id: +x.dataset.wa })));
+}
+function renderAch(b) {
+  const A = S.ach || { got: {}, mounts: [], craft: {} }; const got = A.got || {}; const tab = S.achTab || 'ach';
+  let h = `<div class="parts" style="margin-bottom:4px"><button data-t="ach" class="${tab === 'ach' ? 'on' : ''}">Conquistas</button><button data-t="mt" class="${tab === 'mt' ? 'on' : ''}">Montarias</button><button data-t="of" class="${tab === 'of' ? 'on' : ''}">Ofícios</button></div>`;
+  if (tab === 'ach') { const n = Object.keys(got).length; h += `<div class="dim" style="margin-bottom:4px">${n} de ${RV.ACHIEVEMENTS.length} conquistas. Título: <select id="tSel"><option value="">(nenhum)</option>${RV.ACHIEVEMENTS.filter((a) => got[a.id]).map((a) => `<option ${A.title === a.titulo ? 'selected' : ''}>${esc(a.titulo)}</option>`).join('')}</select></div>`
+    + RV.ACHIEVEMENTS.map((a) => `<div style="font-size:11px;padding:2px 0;color:${got[a.id] ? '#e0d0a0' : '#7a6e5a'}">${got[a.id] ? '★' : '☆'} <b>${esc(a.nome)}</b> · ${esc(a.desc)} <span class="dim">(título: ${esc(a.titulo)})</span></div>`).join(''); }
+  else if (tab === 'mt') { h += `<div class="dim" style="margin-bottom:4px">Montarias aumentam a velocidade. Compre com a Mercadora Mirela, forje, ganhe em conquistas ou de chefes.</div>` + (Object.entries(RV.MOUNTS).map(([k, m]) => { const own = (A.mounts || []).includes(k); return `<div class="charRow inset" style="cursor:default"><canvas data-m="${k}"></canvas><div style="flex:1"><b>${esc(m.name)}</b><br><span class="dim" style="font-size:10px">+${m.speed} de velocidade${own ? '' : ' · ainda não é sua'}</span></div>${own ? `<button data-mt="${A.mount === k ? '' : k}">${A.mount === k ? 'Descer' : 'Montar'}</button>` : ''}</div>`; }).join('')); }
+  else { const C = A.craft || {}; h += [['mine', 'Mineração', 'Picareta em pedras, estalagmites e cristais fora das cidades.'], ['fish', 'Pesca', 'Vara de Pesca na água (lagos, rios e mar).'], ['forge', 'Forja', 'Na bigorna perto da praça de cada cidade.']].map(([k, n, d]) => `<div style="margin:4px 0"><b>${n}</b>: nível ${(C[k] || {}).lv || 1} <span class="dim">(${(C[k] || {}).xp || 0} de experiência)</span><br><span class="dim" style="font-size:10px">${d}</span></div>`).join(''); }
+  b.innerHTML = h; b.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => { S.achTab = x.dataset.t; renderAch(b); }));
+  const sel = b.querySelector('#tSel'); if (sel) sel.onchange = () => { S.net.send({ t: 'title', v: sel.value }); setTimeout(() => S.net.send({ t: 'achList' }), 300); };
+  b.querySelectorAll('[data-m]').forEach((c) => { const im = SP.creature('mt:' + c.dataset.m, 2, 0); c.width = im.width; c.height = im.height; c.style.cssText = 'width:40px;height:40px;object-fit:contain;image-rendering:pixelated'; c.getContext('2d').drawImage(im, 0, 0); });
+  b.querySelectorAll('[data-mt]').forEach((x) => (x.onclick = () => { S.net.send({ t: 'mount', k: x.dataset.mt }); setTimeout(() => S.net.send({ t: 'achList' }), 300); }));
+}
 // Bestiário: criaturas derrotadas, com família, nível e características
 function renderBestiary(b) {
   const all = Object.keys(RV.MONSTERS).filter((k) => !RV.MONSTERS[k].passive || true); const got = S.bestiary || {}; const seen = all.filter((k) => got[k]);
@@ -754,7 +820,9 @@ function enterGame() {
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }));
-  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; const openW = (id, msg) => { S.wins[id] = S.wins[id] ? 0 : 1; if (S.wins[id]) { S.topWin = id; soloWin(id); if (msg) S.net.send(msg); } renderSide(); };
+  $('mkBtn').onclick = () => openW('market', { t: 'mkList' }); $('gBtn').onclick = () => openW('guild', { t: 'gInfo' }); $('achBtn').onclick = () => openW('ach', { t: 'achList' });
+  $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   chatMode(false); addLine('default', 'Bem-vindo a Runavar! Ande com WASD ou as setas. Para falar, aperte Enter ou o botão Falar.', '#ffffff');
   requestAnimationFrame(loop); setTimeout(resize, 50);

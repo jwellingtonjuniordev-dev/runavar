@@ -163,3 +163,4 @@ body.mobile #nearBox{bottom:auto;top:50px;max-width:94%;flex-wrap:wrap;justify-c
 body.mobile #ptChip{top:6px;right:6px;flex-direction:column;align-items:stretch;padding:3px}
 #mBody button.on{color:#e0b850;border-color:#e0b850}
 .grid5{grid-template-columns:repeat(5,36px)}
+.slot.sel{box-shadow:inset 0 0 0 2px #e0b850}

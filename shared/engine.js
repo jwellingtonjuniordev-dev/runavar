@@ -105,6 +105,7 @@ class World {
     this.msg(p, 'log', `Bem-vindo a Runavar, ${p.name}. Você está em ${this.maps[p.map].name}.`);
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
+    if (this.payCredits) this.payCredits(p);
     if ((p.overflow || []).length) this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) });
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
@@ -118,7 +119,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.z = RV.mapZ(p.map); return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -127,7 +128,8 @@ class World {
     let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {};
     let rHp = 0, rMp = 0; for (const s in p.eq) { const inst = p.eq[s], it = inst && RV.ITEMS[inst.k]; if (!it) continue; arm += RV.itemStat(inst, 'arm') || 0; if (s === 'lhand') def += RV.itemStat(inst, 'def') || 0; const rr = RV.rarityOf(inst); rHp += rr.hp; rMp += rr.mp; speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
     p.maxHp += rHp; p.maxMp += rMp; p.arm = arm; p.def = def; p.bonusMl = mlv; p.hpR = hpR; p.mpR = mpR; p.res = res;
-    p.speed = Math.floor((260 + 2 * (p.level - 1) + speed) * (p.hasteUntil > this.now ? 1.35 : 1));
+    const mountSp = p.mount && RV.MOUNTS && RV.MOUNTS[p.mount] ? RV.MOUNTS[p.mount].speed : 0;
+    p.speed = Math.floor((260 + 2 * (p.level - 1) + speed + mountSp) * (p.hasteUntil > this.now ? 1.35 : 1));
   }
   // ------------------------------------------------------------ comunicação
   sendTo(p, o) { if (p.send) p.send(o); }
@@ -167,6 +169,7 @@ class World {
       case 'bpFull': this.overflowAnswer(p, m); break;
       case 'tp': this.teleport(p, m.map | 0); break;
       case 'bestiary': this.sendTo(p, { t: 'bestiary', b: p.bestiary || {} }); break;
+      default: if (this.handleSys) this.handleSys(p, m); break;
       case 'autoBau': p.opts = p.opts || {}; p.opts.autoBau = m.v ? 1 : 0; p.dirty.inv = 1; break;
       case 'travel': p.traveling = !!m.v; p.travelAt = now; if (p.traveling && p.target) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); } break; // viagem do guia: ignora monstros
       case 'autohunt': if (m.v && p.traveling) { p.traveling = false; this.sendTo(p, { t: 'travelOff' }); } if (m.v && !this.isFarmZone(p.map)) { this.msg(p, 'log', 'A caça automática só funciona fora das cidades e da arena.'); p.autoHunt = false; } else { p.autoHunt = !!m.v; this.msg(p, 'log', p.autoHunt ? 'Caça automática ligada: o personagem procura monstros, usa magias de área, cura-se e bebe poções sozinho.' : 'Caça automática desligada.'); } p.dirty.stats = 1; break;
@@ -245,6 +248,7 @@ class World {
   wasAggressor(x, y) { const t = x.aggr && x.aggr.get(y.id); return t && this.now - t < RV.CONFIG.whiteSkullMs; }
   onPvpAggression(a, t) {
     const m = this.maps[a.map]; if (m.def.pvp === 'arena') return;
+    if (this.atWar && this.atWar(a, t)) { a.pzLock = Math.max(a.pzLock, this.now + RV.CONFIG.pzLockMs); return; } // guerra de guildas: sem marca
     a.pzLock = Math.max(a.pzLock, this.now + RV.CONFIG.pzLockMs);
     if (m.def.pvp === 'normal' && !this.skullOf(t) && !this.wasAggressor(t, a) && !this.skullOf(a)) { a.whiteUntil = this.now + RV.CONFIG.whiteSkullMs; this.msg(a, 'log', 'Sua Marca ficou BRANCA: você agrediu um Marcado inocente.'); }
     else if (this.skullOf(a) === 1) a.whiteUntil = Math.max(a.whiteUntil, this.now + RV.CONFIG.whiteSkullMs);
@@ -355,6 +359,7 @@ class World {
       credited.forEach((x) => { x.bestiary = x.bestiary || {}; const first = !x.bestiary[t.key]; x.bestiary[t.key] = (x.bestiary[t.key] | 0) + 1; if (first) { x.dirty.stats = 1; if (RV.MONSTERS[t.key].desc) this.msg(x, 'log', `Bestiário: nova criatura registrada, ${md.name}.`); } });
       // chefes: quem é do grupo e está no mesmo mapa também conta a morte para as missões (mesmo longe da luta)
       if (md.boss) { const pts = new Set([...credited].map((x) => this.partyOf(x)).filter(Boolean)); pts.forEach((pt) => pt.members.forEach((id) => { const x = this.ents.get(id); if (x && x.map === t.map && !credited.has(x)) this.sideKill(x, t.key); })); }
+      if (this.eventReward) this.eventReward(t);
       if (md.boss) this.broadcast({ t: 'msg', ch: 'world', text: `${md.name} foi derrotado(a) por ${top ? top.name : 'alguém'}!`, sys: 1 });
       if (md.final && top) { t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (p && p.kind === 'player') { p.quests.main = 3; this.msg(p, 'log', 'O Eclipse se desfaz. Você selou Nhal\'Zur. Runavar lembrará seu nome.'); } }); }
       if (top) {
@@ -377,11 +382,13 @@ class World {
     const pkillers = []; p.dmgBy.forEach((v, id) => { const k = this.ents.get(id); if (k && k.kind === 'player' && now - v.t < 60e3) pkillers.push(k); });
     const pkillerNames = pkillers.map((k) => k.name);
     if (pvp === 'arena') {
+      if (this.arenaResult) this.arenaResult(pkillers[0], p);
       this.broadcast({ t: 'msg', ch: 'world', text: `[Arena] ${p.name} foi derrotado(a) por ${pkillerNames.join(', ') || (killer ? killer.name : '?')}.`, sys: 1 });
       p.hp = p.maxHp; p.mp = p.maxMp; p.dmgBy.clear(); p.target = 0; p.cond = {};
       const [x, y] = this.findFree(p.map, m.temple[0], m.temple[1]); this.place(p, p.map, x, y);
       this.resetView(p); this.sendTo(p, { t: 'death', arena: 1, text: 'Você caiu na arena. Nenhuma perda.' }); this.sendTo(p, { t: 'map', map: p.map, x, y }); return;
     }
+    if (this.warKill && pkillers[0] && this.atWar(pkillers[0], p)) this.warKill(pkillers[0], p);
     const red = this.skullOf(p) === 2; const blessed = p.blessed && !red;
     const lossPct = p.level < 8 ? 0.03 : blessed ? 0.05 : 0.1;
     // a morte nunca tira nível: perde-se só parte do progresso dentro do nível atual
@@ -494,6 +501,7 @@ class World {
     const low = text.toLowerCase();
     if (low.startsWith('/')) return this.command(p, low);
     if (ch === 'world' || ch === 'trade') { if (p.level < 2 && ch === 'world') { this.msg(p, 'log', 'Alcance o nível 2 para falar no canal Mundo.'); return; } this.broadcast({ t: 'msg', ch, from: p.name, text, lvl: p.level }); return; }
+    if (ch === 'guild') { if (this.guildChat) this.guildChat(p, text); return; }
     if (ch === 'party') { const pt = this.partyOf(p); if (!pt) { this.msg(p, 'log', 'Você não está em um grupo. Convide alguém: botão direito no jogador → Convidar para o grupo.'); return; } this.partySend(pt, { t: 'msg', ch: 'party', from: p.name, text, lvl: p.level }); return; }
     if (ch === 'pm' && to) { const o = [...this.players.values()].find((x) => x.name.toLowerCase() === String(to).toLowerCase()); if (!o) { this.msg(p, 'log', 'Jogador não está online.'); return; } this.sendTo(o, { t: 'msg', ch: 'pm', from: p.name, text, peer: p.name }); this.sendTo(p, { t: 'msg', ch: 'pm', from: p.name, text, peer: o.name }); return; }
     if (own(RV.SPELLS, low)) { this.say(p, text, 'spell'); this.castSpell(p, low); return; }
@@ -649,6 +657,7 @@ class World {
   removeItem(p, k, n) { for (let i = p.bp.length - 1; i >= 0 && n > 0; i--) { const s = p.bp[i]; if (s.k !== k) continue; const r = Math.min(s.n, n); s.n -= r; n -= r; if (s.n <= 0) p.bp.splice(i, 1); } p.dirty.inv = 1; }
   useInv(p, i) {
     const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it) return;
+    if (it.mount && this.learnMount) { p.bp.splice(i, 1); p.dirty.inv = 1; this.learnMount(p, it.mount); this.toggleMount(p, it.mount); return; }
     if (it.use) {
       if (this.now < p.potCd) { this.msg(p, 'log', 'Você está exausto.'); return; }
       if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Requer nível ${it.lvl}.`); return; }
@@ -703,6 +712,7 @@ class World {
       this.sendOpen(p); return;
     }
     const ob = m.o(x, y); const od = ob && RV.OBJECTS[ob];
+    if (this.useSys && this.useSys(p, x, y, od)) return;
     if (od && od.use === 'depot') { if (!m.isPZ(p.x, p.y) && !m.isPZ(x, y + 1)) {} p.open = { type: 'depot', x, y }; this.sendOpen(p); this.msg(p, 'log', 'Depósito aberto. Use "Guardar" no menu de um item da mochila.'); return; }
     if (od && od.use === 'chest') {
       const id = m.id; if (p.quests.chests[id]) { this.msg(p, 'log', 'O baú está vazio.'); return; }
@@ -825,6 +835,7 @@ class World {
   // ------------------------------------------------------------ laço principal
   tick(now) {
     this.now = now || Date.now();
+    if (this.sysTick) this.sysTick(this.now);
     if (this.blasts && this.blasts.length) { const due = this.blasts.filter((b) => b.at <= this.now); this.blasts = this.blasts.filter((b) => b.at > this.now); for (const b of due) this.chargeHit({ map: b.map, kind: 'mon', name: b.name, id: -1 }, b); }
     const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
     for (const e of this.ents.values()) {
@@ -1052,12 +1063,12 @@ class World {
       if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
       let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
-      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0]);
+      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `${e.mount || ''}|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || ''}` : '']);
     }
     const g = []; const gm = this.ground[p.map];
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
-      speed: p.speed, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
+      speed: p.speed, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', mount: p.mount || '', achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
       xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);

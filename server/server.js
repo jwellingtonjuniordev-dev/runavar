@@ -10,7 +10,7 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 function start(opts = {}) {
   const ROOT = opts.root || path.join(__dirname, '..');
-  for (const f of ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js']) require(path.join(ROOT, f));
+  for (const f of ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js']) require(path.join(ROOT, f));
   const RV = globalThis.RV;
 
   // ------------------------------------------------------------ configuração
@@ -304,8 +304,12 @@ function start(opts = {}) {
   const tick = setInterval(() => { const t0 = Date.now(); try { world.tick(t0); } catch (e) { console.error('erro no tick', e); } world.lastTickMs = Date.now() - t0; }, RV.CONFIG.tickMs);
   const autosave = setInterval(() => { for (const p of world.players.values()) store.save(world.serialize(p)); }, (RV.CONFIG.autosaveSec || 60) * 1000);
   const keepalive = setInterval(() => { const now = Date.now(); for (const c of conns) { if (now - c.seen > 90e3) c.close(); else c.ping(); } }, 25e3);
-  const saveAll = () => { for (const p of world.players.values()) store.save(world.serialize(p)); return store.flush(); };
-  const close = async () => { clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
+  // mercado, guildas, guerras e eventos (world.meta) — carregados na subida e salvos a cada 20 s quando mudam
+  const saveMeta = () => { if (!world.metaDirty || !store.writeMeta) return Promise.resolve(); world.metaDirty = 0; return store.writeMeta('mundo', world.meta).catch((e) => { world.metaDirty = 1; log('erro ao salvar o mundo', e.message); }); };
+  if (store.loadMeta) store.loadMeta('mundo').then((m) => { if (m) world.meta = Object.assign(m, world.meta && world.meta.market && world.meta.market.length ? world.meta : {}); }).catch((e) => log('erro ao ler o mundo', e.message));
+  const metaTimer = setInterval(saveMeta, 20000); metaTimer.unref();
+  const saveAll = () => { for (const p of world.players.values()) store.save(world.serialize(p)); saveMeta(); return store.flush(); };
+  const close = async () => { clearInterval(metaTimer); clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); await saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
 
   const ready = new Promise((resolve) => server.listen(PORT, HOST, () => {
     const port = server.address().port; const lan = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);

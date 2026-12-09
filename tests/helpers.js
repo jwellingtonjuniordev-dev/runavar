@@ -1,6 +1,6 @@
 // Utilitários compartilhados pelos testes
 const path = require('path');
-for (const f of ['data', 'bestiario', 'historia', 'mapgen', 'engine']) require(path.join(__dirname, '..', 'shared', f + '.js'));
+for (const f of ['data', 'bestiario', 'historia', 'mapgen', 'engine', 'sistemas']) require(path.join(__dirname, '..', 'shared', f + '.js'));
 const RV = globalThis.RV;
 
 function world() { const w = new RV.World({}); w._t = Date.now(); w.step = (ms = 100) => { w._t += ms; w.tick(w._t); }; w.run = (ms) => { for (let i = 0; i < ms / 100; i++) w.step(100); }; return w; }

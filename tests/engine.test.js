@@ -543,3 +543,56 @@ test('1.17: características das criaturas funcionam (dividir, explodir, refleti
   if (s.x === x + 6) { s.target = 0; w.place(p, mi, x, y); assert.equal(snap(), false, 'invisível de longe'); }
   const kl = find((m) => m.slowHit); const l = w.spawnMonster(mi, { m: kl, x: p.x + 1, y: p.y }); w.onHitTraits(l, RV.MONSTERS[kl], p, 10); assert.ok(p.slowUntil > w.now, 'deixou lento');
 });
+
+test('1.18: ofícios — minerar, pescar e forjar na bigorna', () => {
+  const w = world(); const p = player(w, 'Artesão', { level: 30 }); p.bp.push({ k: 'picareta', n: 1 }, { k: 'vara_pesca', n: 1 });
+  // pedra numa caverna
+  const mi = RV.MAP_INDEX.minas_ferro, m = w.maps[mi]; let rock = null; for (let y = 1; y < m.h - 1 && !rock; y++) for (let x = 1; x < m.w - 1; x++) { const o = m.o(x, y); if (o && ['rock', 'stalagmite'].includes(RV.OBJECTS[o].k)) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => w.free(mi, x + a, y + b)); if (nb) { rock = [x, y, x + nb[0], y + nb[1]]; break; } } }
+  assert.ok(rock, 'achou uma pedra'); w.changeMap(p, mi, rock[2], rock[3]);
+  for (let i = 0; i < 30; i++) { w.run(1600); w.handle(p, { t: 'use', x: rock[0], y: rock[1] }); }
+  assert.ok(p.bp.some((s) => /^minerio_/.test(s.k)), 'minerou'); assert.ok(p.craft.mine.xp > 0);
+  // água
+  const vi = 1; let water = null; for (const [i, mm] of w.maps.entries()) { if (water) break; for (let y = 1; y < mm.h - 1 && !water; y++) for (let x = 1; x < mm.w - 1; x++) { const g = RV.GROUNDS[mm.g(x, y)]; if (g.k === 'water') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => w.free(i, x + a, y + b) && !mm.exitAt(x + a, y + b)); if (nb) { water = [i, x, y, x + nb[0], y + nb[1]]; break; } } } }
+  assert.ok(water, 'achou água'); w.changeMap(p, water[0], water[3], water[4]); for (let i = 0; i < 30; i++) { w.run(2100); w.handle(p, { t: 'use', x: water[1], y: water[2] }); }
+  assert.ok(p.bp.some((s) => ['peixe', 'peixe_dourado', 'enguia_brilhante', 'perola'].includes(s.k)), 'pescou');
+  // forja
+  const v = w.maps[0]; const [ax, ay] = v.anvil; const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [ax + a, ay + b]).find(([x, y]) => w.free(0, x, y)); w.changeMap(p, 0, ...spot);
+  w.addItem(p, 'minerio_cobre', 3); const g0 = p.gold = 1000; w.handle(p, { t: 'craft', k: 'barra_cobre' }); assert.equal(w.count(p, 'barra_cobre'), 1); assert.equal(p.gold, g0 - 10);
+  w.handle(p, { t: 'craft', k: 'barra_ferro' }); assert.match(p.last(), /Forja nível 5/); assert.ok(p.craft.forge.xp > 0);
+  p.craft.forge.lv = 10; w.handle(p, { t: 'craft', k: 'espada_longa' }); assert.match(p.last(), /Faltam materiais/);
+});
+
+test('1.18: mercado entre jogadores, com venda para quem está offline', () => {
+  const w = world(); const a = player(w, 'Vendedora', { level: 20 }), b = player(w, 'Comprador', { level: 20 }); const t = w.maps[0].temple;
+  w.changeMap(a, 0, ...w.findFree(0, ...t)); w.changeMap(b, 0, ...w.findFree(0, t[0] + 2, t[1])); a.gold = 100; b.gold = 5000;
+  a.bp.push({ k: 'arco_longo', n: 1, r: 2 }); w.handle(a, { t: 'mkSell', i: a.bp.length - 1, price: 1000 }); assert.equal(a.gold, 80, 'taxa de 2%'); assert.ok(!a.bp.some((s) => s.k === 'arco_longo'));
+  const off = w.meta.market[0]; w.handle(b, { t: 'mkBuy', id: off.id }); assert.equal(b.gold, 4000); assert.ok(b.bp.some((s) => s.k === 'arco_longo' && s.r === 2), 'item com raridade'); assert.equal(a.gold, 1080); assert.equal(a.stats.sold, 1);
+  // vendedora offline
+  b.bp.push({ k: 'perola', n: 5 }); w.handle(b, { t: 'mkSell', i: b.bp.length - 1, n: 5, price: 400 }); const save = w.serialize(b); w.removePlayer(b, true);
+  const c = player(w, 'Outra', { level: 5 }); w.changeMap(c, 0, ...w.findFree(0, ...t)); c.gold = 1000; w.handle(c, { t: 'mkBuy', id: w.meta.market[0].id }); assert.equal(w.count(c, 'perola'), 5);
+  const b2 = w.addPlayer(save, () => {}); assert.equal(b2.gold, save.gold + 400, 'recebeu ao voltar'); assert.ok(!w.meta.credits.comprador);
+  // fora da cidade não dá
+  w.changeMap(c, RV.MAP_INDEX.campos_aurora, 30, 30); c.bp.push({ k: 'pao', n: 1 }); w.handle(c, { t: 'mkSell', i: c.bp.length - 1, price: 5 }); assert.match(c.last(), /cidades/);
+});
+
+test('1.18: guildas, chat e guerra sem marca', () => {
+  const w = world(); const a = player(w, 'Fundador', { level: 40 }), b = player(w, 'Recruta', { level: 40 }), c = player(w, 'Rival', { level: 40 });
+  a.gold = c.gold = 20000; w.handle(a, { t: 'gCreate', name: 'Ordem da Brasa', tag: 'OB' }); assert.ok(a.guild); assert.equal(a.gold, 10000);
+  w.handle(a, { t: 'gInvite', name: 'Recruta' }); w.handle(b, { t: 'gAccept', id: a.guild }); assert.equal(b.guild, a.guild);
+  w.handle(b, { t: 'say', ch: 'guild', text: 'olá guilda' }); assert.ok(a.inbox.some((o) => o.t === 'msg' && o.ch === 'guild' && o.text === 'olá guilda'));
+  w.handle(c, { t: 'gCreate', name: 'Clã Rubro', tag: 'CR' }); w.handle(a, { t: 'gWar', tag: 'CR' }); const war = w.meta.wars[0]; w.handle(c, { t: 'gWarAccept', id: war.id }); assert.ok(war.on);
+  const mi = RV.MAP_INDEX.campos_aurora; w.changeMap(a, mi, 30, 30); w.changeMap(c, mi, ...w.findFree(mi, 31, 30));
+  w.damage(a, c, 10, 'phys', { pierce: 1 }); assert.equal(w.skullOf(a), 0, 'guerra: sem marca branca');
+  w.damage(a, c, 1e6, 'phys', { pierce: 1 }); assert.equal(war.ka, 1, 'placar da guerra');
+  w.handle(b, { t: 'gLeave' }); assert.ok(!b.guild); assert.ok(!Object.keys(w.meta.guilds[a.guild].members).includes('Recruta'));
+});
+
+test('1.18: chefe de evento, conquistas com títulos e montaria', () => {
+  const w = world(); const p = player(w, 'Heroína', { level: 120 }); p.send = () => {}; p.inbox.length = 0;
+  const boss = w.startEvent('campos_aurora'); assert.ok(boss && boss.eventBoss); w.changeMap(p, boss.map, ...w.findFree(boss.map, boss.x + 1, boss.y)); const g0 = p.gold;
+  w.damage(p, boss, 1e7, 'phys', { pierce: 1 }); assert.equal(p.stats.events, 1); assert.ok(p.gold >= g0 + 1500);
+  w.run(3500); assert.ok(p.ach.evento && p.ach.nivel_100, 'conquistas'); w.handle(p, { t: 'title', v: 'Centenário' }); assert.equal(p.title, 'Centenário');
+  w.handle(p, { t: 'title', v: 'o Eterno' }); assert.equal(p.title, '', 'título não conquistado não vale');
+  p.hitAt = 0; const s0 = p.speed; p.bp.push({ k: 'montaria_lobo', n: 1 }); w.handle(p, { t: 'useInv', i: p.bp.length - 1 }); assert.equal(p.mount, 'montaria_lobo'); assert.ok(p.speed > s0, 'montaria dá velocidade');
+  w.handle(p, { t: 'mount', k: '' }); assert.equal(p.mount, ''); const saved = w.serialize(p); assert.deepEqual(saved.mounts, ['montaria_lobo']);
+});

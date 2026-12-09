@@ -364,6 +364,9 @@ RV.generateMap = function (idx) {
       left -= Math.max(1, placed);
     }
   });
+  // bigorna da forja nas cidades, perto da praça (posição fixa, não muda o resto do mapa)
+  if (def.kind === 'town' && m._townCenter) { const [cx, cy] = m._townCenter; const npcAt = (x, y) => (m.npcs || []).some((n) => n.x === x && n.y === y);
+    for (const [dx, dy] of [[6, -2], [6, -1], [-6, -2], [-6, 2], [5, 2], [-5, -2], [0, 4], [2, 4], [-2, 4]]) { const x = cx + dx, y = cy + dy; if (m.inb(x, y) && m.walkable(x, y) && !m.o(x, y) && !m.exitAt(x, y) && !npcAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => m.walkable(x + a, y + b)).length >= 3) { m.setO(x, y, O().anvil); m.anvil = [x, y]; break; } } }
   // zona segura no mapa inteiro, se for o caso
   if (def.pvp === 'safe') for (let i = 0; i < m.flags.length; i++) m.flags[i] |= 2;
   // fontes de luz
