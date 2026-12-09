@@ -116,7 +116,7 @@ function onMsg(m) {
     case 'chars': if (S.onChars) S.onChars(m); break;
     case 'acct': if (S.onAcct) S.onAcct(m); break;
     case 'created': setTimeout(showLore, 600); break;
-    case 'welcome': SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && S.st.fl.guia) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto')) { guideDone(); return; } if (!$('modalBg').classList.contains('on')) showGuide(0); }, 1500); break;
+    case 'welcome': if (m.now) S.timeOff = m.now - Date.now(); SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto') || (S.st && S.st.lv > 5)) { guideDone(); return; } startTutorial(); }, 1500); break;
     case 'map': showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
     case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.shop && S._shopRedraw && $('sl')) { const sc = $('sl').scrollTop; S._shopRedraw(); if ($('sl')) $('sl').scrollTop = sc; } break;
@@ -124,7 +124,7 @@ function onMsg(m) {
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
     case 'target': S.target = m.id; break;
-    case 'npc': showNpc(m); break;
+    case 'npc': if (S.tut && !m.close) S.tut.talked = 1; showNpc(m); break;
     case 'treq': showModal('Pedido de negociação', `<p><b>${esc(m.from)}</b> quer negociar com você.</p><p class="dim">Cada um escolhe itens e ouro; a troca só acontece quando os dois aceitam.</p>`, [['Aceitar', () => { S.net.send({ t: 'tacc', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'tdec', id: m.id }); closeModal(); }]]); break;
     case 'trade': if (m.close) { S.trade = null; S.wins.trade = 0; } else { S.trade = m; S.wins.trade = 1; S.topWin = 'trade'; } renderSide(); break;
     case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
@@ -170,6 +170,9 @@ function onSnap(msg) {
 function onEvents(ev, now) {
   for (const e of ev || []) {
     if (e[0] === 'fx') { S.fx.push({ x: e[1], y: e[2], t: e[3], s: now }); const sn = { heal: 'heal', holy: 'spell', fire: 'fire', firearea: 'fire', ice: 'ice', energy: 'spell', teleport: 'spell', mana: 'heal' }[e[3]]; if (sn) SFX.play(sn); }
+    else if (e[0] === 'ch') { const en = S.ents.get(e[1]); if (en) en.chargeUntil = now + e[2]; }
+    else if (e[0] === 'dd') (S.dying = S.dying || []).push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
+    else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; } }
     else if (e[0] === 'wn') { (S.warns = S.warns || []).push({ x: e[1], y: e[2], s: now, d: e[3] }); if (Math.abs(e[1] - S.me.x) <= 1 && Math.abs(e[2] - S.me.y) <= 1) SFX.play('warn'); }
     else if (e[0] === 'sw') { const en = S.ents.get(e[1]); { const wk = e[4] && RV.ITEMS[e[4]] ? RV.ITEMS[e[4]].wk : 'melee'; SFX.play(wk === 'dist' ? 'bow' : wk === 'wand' ? 'wand' : 'swing'); } if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
     else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
@@ -327,17 +330,22 @@ function render(now) {
       const img = SP.creature(e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
       if (e.mt && RV.MOUNTS[e.mt]) { const mi = SP.creature('mt:' + e.mt, e.dir & 3, frame); const [mdx, mdy] = SP.creatureOffset(mi); SP.draw(nctx, mi, Math.round(rx * T - ox) + mdx, Math.round(ry * T - oy) + mdy + 4); spy -= 9; }
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
-      const swT = e.swing ? now - e.swing : 1e9; if (swT < 320) { const sdx = Math.sign((e.swTx ?? e.x) - e.x), sdy = Math.sign((e.swTy ?? e.y) - e.y), lg = Math.sin(swT / 320 * Math.PI) * 4; SP.draw(nctx, img, spx + sdx * lg, spy + sdy * lg); swings.push([e, swT / 320, Math.round(rx * T - ox), Math.round(ry * T - oy)]); } else SP.draw(nctx, img, spx, spy);
+      if (e.chargeUntil > now) { const k = 1 - (e.chargeUntil - now) / 900; nctx.save(); nctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(now / 70)); nctx.fillStyle = '#ff3010'; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 26, 12 + k * 8, 5 + k * 3, 0, 0, 7); nctx.fill(); nctx.restore(); }
+      if (e.castAt && now - e.castAt < 380) { const k = (now - e.castAt) / 380; nctx.save(); nctx.globalAlpha = 1 - k; nctx.strokeStyle = { fire: '#ff8030', ice: '#90e0ff', energy: '#c080ff', earth: '#60e060', death: '#a050a0', holy: '#ffe070', heal: '#80ff90' }[e.castEl] || '#ffe070'; nctx.lineWidth = 2; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 24, 6 + k * 18, 3 + k * 8, 0, 0, 7); nctx.stroke(); nctx.restore(); }
+      const shake = e.chargeUntil > now ? Math.round(Math.sin(now / 25) * 1.5) : 0;
+      const swT = e.swing ? now - e.swing : 1e9; if (swT < 320) { const sdx = Math.sign((e.swTx ?? e.x) - e.x), sdy = Math.sign((e.swTy ?? e.y) - e.y), lg = Math.sin(swT / 320 * Math.PI) * 4; SP.draw(nctx, img, spx + sdx * lg, spy + sdy * lg); swings.push([e, swT / 320, Math.round(rx * T - ox), Math.round(ry * T - oy)]); } else SP.draw(nctx, img, spx + shake, spy);
       labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
     } }
   for (const sw of swings) drawSwing(...sw);
+  // morte: a criatura afunda e some
+  if (S.dying && S.dying.length) { S.dying = S.dying.filter((d) => now - d.s < 450); for (const d of S.dying) { const k = (now - d.s) / 450; const img = SP.creature(d.look, d.dir & 3, 0); const [cdx, cdy] = SP.creatureOffset(img); nctx.save(); nctx.globalAlpha = 1 - k; nctx.drawImage(img, 0, 0, img.width, img.height * (1 - k * 0.6), d.x * T - ox + cdx + (img._q ? 0 : 0), d.y * T - oy + cdy + img.height / (img._q || 1) * k * 0.6, img.width / (img._q || 1), img.height / (img._q || 1) * (1 - k * 0.6)); nctx.restore(); } }
   // casas marcadas por um ataque que o monstro está preparando: saia de cima antes de acabar o tempo
   if (S.warns && S.warns.length) { S.warns = S.warns.filter((w) => now - w.s < w.d); for (const w of S.warns) { const k = (now - w.s) / w.d; const px = w.x * T - ox, py = w.y * T - oy; nctx.save(); nctx.globalAlpha = 0.18 + 0.32 * k + 0.12 * Math.sin(now / 60); nctx.fillStyle = '#ff2a10'; nctx.fillRect(px + 1, py + 1, T - 2, T - 2); nctx.globalAlpha = 0.9; nctx.strokeStyle = '#ffd040'; nctx.lineWidth = 1; nctx.strokeRect(px + 1.5 + (1 - k) * 6, py + 1.5 + (1 - k) * 6, T - 3 - (1 - k) * 12, T - 3 - (1 - k) * 12); nctx.restore(); } }
   // efeitos
   S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85); for (const f of S.fx) { const fr = Math.min(SP.fxFrames - 1, Math.floor((now - f.s) / 85)); nctx.drawImage(SP.fx(f.t, fr), f.x * T - ox, f.y * T - oy); }
   S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
   // luz
-  const amb = m.def.light; if (S.opts.light && amb < 250) {
+  const surf = RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena'; const amb = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : m.def.light; if (S.opts.light && amb < 250) {
     lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, light.width, light.height); lctx.fillStyle = `rgba(4,2,10,${(1 - amb / 255) * 0.96})`; lctx.fillRect(0, 0, light.width, light.height);
     lctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { const g = lctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = g; lctx.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -448,7 +456,7 @@ function itemHtml(it) { const rows = itemStats(it).map(([l, v, df]) => `<div><sp
   const req = itemReq(it).map((t) => `<div style="color:${/^Só/.test(t) ? '#ff6060' : '#b0a890'}">${esc(t)}</div>`).join(''); const r = it.r | 0;
   return `<div class="iInfo"><b style="color:${r ? RV.RARITY[r].c : '#f0e0b0'}">${esc(RV.itemName(it))}</b>${rows}${req}${!canUseItem(it.k) ? '<div style="color:#ff6060">Não serve para sua vocação (só vender ou trocar).</div>' : ''}</div>`; }
 function updateStats(old) {
-  const s = S.st; if (!s) return; renderPartyChip(); { const lb = S.voc === 'ritualista' ? 'Cura' : 'Magia'; if ($('mHeal').textContent !== lb) { $('mHeal').textContent = lb; $('mHeal').title = S.voc === 'ritualista' ? 'Cura (atalho F1)' : 'Controle/lentidão (atalho F4)'; } }
+  const s = S.st; if (!s) return; renderPartyChip(); if (S.map) { const z = RV.mapZ(S.mapIdx); const nt = z === 0 && RV.isNight(Date.now() + (S.timeOff || 0)); const txt = S.map.name + (z ? ` · andar ${z}` : nt ? ' · ☾ noite (+15% XP)' : ''); if ($('mapName').textContent !== txt) $('mapName').textContent = txt; } { const lb = S.voc === 'ritualista' ? 'Cura' : 'Magia'; if ($('mHeal').textContent !== lb) { $('mHeal').textContent = lb; $('mHeal').title = S.voc === 'ritualista' ? 'Cura (atalho F1)' : 'Controle/lentidão (atalho F4)'; } }
   $('hpBar').firstChild.style.width = (100 * s.hp / s.mhp) + '%'; $('hpBar').lastChild.textContent = `${s.hp} / ${s.mhp}`;
   $('mpBar').firstChild.style.width = (100 * s.mp / s.mmp) + '%'; $('mpBar').lastChild.textContent = `${s.mp} / ${s.mmp}`;
   $('mHp').style.width = (100 * s.hp / s.mhp) + '%'; $('mHpT').textContent = `${s.hp}/${s.mhp}`; $('mMp').style.width = (100 * s.mp / s.mmp) + '%'; $('mMpT').textContent = `${s.mp}/${s.mmp}`; { const xp = Math.max(0, Math.min(100, 100 * (s.xp - s.xpA) / (s.xpB - s.xpA))); $('mXp').style.width = xp + '%'; $('mXpT').textContent = `Nv ${s.lv} · ${xp.toFixed(1)}%`; }
@@ -630,7 +638,7 @@ function showModal(title, html, btns) { $('mTitle').textContent = title; $('mBod
 function closeModal() { $('modalBg').classList.remove('on'); }
 function ctxMenu(ev, items) { const m = $('ctx'); m.innerHTML = ''; items.forEach(([t, fn]) => { const d = document.createElement('div'); d.textContent = t; d.onclick = () => { m.style.display = 'none'; fn(); }; m.appendChild(d); }); m.style.display = 'block'; m.style.left = Math.min(ev.clientX, innerWidth - 180) + 'px'; m.style.top = Math.min(ev.clientY, innerHeight - items.length * 22 - 10) + 'px'; }
 document.addEventListener('click', (ev) => { if (!$('ctx').contains(ev.target)) $('ctx').style.display = 'none'; });
-function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, clique no Ancião Teodric e escolha Missão. Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', () => (guideSeen() ? closeModal() : showGuide(0))]]); }
+function showLore() { showModal('Crônica de Runavar', RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('') + '<p class="dim">Dica: no templo, clique no Ancião Teodric e escolha Missão. Os Campos de Aurora (oeste) são uma zona segura para os primeiros níveis.</p>', [['Começar', () => (guideSeen() || S.tut || !S.st || S.st.lv <= 5 ? closeModal() : showGuide(0))]]); }
 // conversa com NPC por botões
 function npcTalk(word) { S.net.send({ t: 'say', ch: 'local', text: word }); }
 function showNpc(m) {
@@ -642,6 +650,24 @@ function showNpc(m) {
   box.classList.add('on');
 }
 // o tutorial fica marcado na conta (servidor), não só neste aparelho
+// tutorial jogável: passos curtos que avançam sozinhos quando o jogador faz a ação
+const TUT = [
+  { t: 'Ande pelo mundo', d: () => IS_MOBILE ? 'Toque no mapa onde quer ir (ou use o direcional).' : 'Use W A S D ou as setas. Também dá para clicar no chão.', ok: (s) => s.moved >= 4 },
+  { t: 'Fale com o Ancião Teodric', d: () => 'Ele está no templo. ' + (IS_MOBILE ? 'Toque nele.' : 'Clique nele') + ' e escolha Missão.', ok: (s) => s.talked },
+  { t: 'Abra a mochila', d: () => 'Aperte o botão Mochila. Passe o mouse (ou toque) num item para ver o que ele dá.', ok: () => !!S.wins.bp },
+  { t: 'Vá aos Campos de Aurora', d: () => 'Saia da vila pelo oeste. A seta dourada do guia mostra o caminho; o botão Viajar até lá anda sozinho.', ok: () => S.map && S.map.id === 'campos_aurora' },
+  { t: 'Derrote uma criatura', d: () => 'Chegue perto de um rato ou lobo: o ataque começa sozinho. Clique nele para escolher o alvo.', ok: (s) => s.kills >= 1 },
+  { t: 'Ligue a caça automática', d: () => 'Aperte Caça auto' + (IS_MOBILE ? ' (botão Auto)' : '') + ': o herói procura monstros, cura e usa poções por você.', ok: () => !!(S.st && S.st.ah) },
+];
+function startTutorial() { S.tut = { i: 0, moved: 0, talked: 0, kills: 0, x: S.me.x, y: S.me.y, xp: S.st ? S.st.xp : 0 }; renderTut(); }
+function renderTut() { let el = $('tutBox'); const T0 = S.tut; if (!T0) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'tutBox'; el.className = 'tw'; $('viewWrap').appendChild(el); }
+  const st = TUT[T0.i]; el.innerHTML = `<div class="dim" style="font-size:10px">Tutorial · passo ${T0.i + 1} de ${TUT.length}</div><b>${esc(st.t)}</b><div style="font-size:11px">${esc(st.d())}</div><div style="text-align:right;margin-top:3px"><button id="tutSkip">Pular tutorial</button></div>`;
+  $('tutSkip').onclick = endTutorial; }
+function endTutorial(done) { S.tut = null; renderTut(); guideDone(); if (S.net) S.net.send({ t: 'flag', k: 'tut' }); if (done) { showCenter('Tutorial concluído!', 'Abra o Guia quando quiser rever as dicas.'); SFX.play('quest'); } }
+function tickTutorial() { const T0 = S.tut; if (!T0 || !S.st) return; if (S.me.x !== T0.x || S.me.y !== T0.y) { T0.moved++; T0.x = S.me.x; T0.y = S.me.y; } if (S.st.xp > T0.xp && S.map && S.map.def.kind !== 'town') T0.kills++; T0.xp = S.st.xp;
+  if (TUT[T0.i].ok(T0)) { T0.i++; SFX.play('loot'); if (T0.i >= TUT.length) return endTutorial(true); renderTut(); } }
+setInterval(tickTutorial, 400);
 function guideSeen() { return !!(store.get('guiaVisto') || (S.st && S.st.fl && S.st.fl.guia)); }
 function guideDone() { store.set('guiaVisto', 1); if (S.net && S.myId) S.net.send({ t: 'flag', k: 'guia' }); }
 function showGuide(i = 0) {
@@ -820,9 +846,9 @@ function enterGame() {
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }));
-  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; const openW = (id, msg) => { S.wins[id] = S.wins[id] ? 0 : 1; if (S.wins[id]) { S.topWin = id; soloWin(id); if (msg) S.net.send(msg); } renderSide(); };
+  $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; const openW = (id, msg) => { S.wins[id] = S.wins[id] ? 0 : 1; if (S.wins[id]) { S.topWin = id; soloWin(id); if (msg) S.net.send(msg); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); };
   $('mkBtn').onclick = () => openW('market', { t: 'mkList' }); $('gBtn').onclick = () => openW('guild', { t: 'gInfo' }); $('achBtn').onclick = () => openW('ach', { t: 'achList' });
-  $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
+  $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (document.body.classList.contains('mobile')) $('right').classList.remove('open'); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   chatMode(false); addLine('default', 'Bem-vindo a Runavar! Ande com WASD ou as setas. Para falar, aperte Enter ou o botão Falar.', '#ffffff');
   requestAnimationFrame(loop); setTimeout(resize, 50);

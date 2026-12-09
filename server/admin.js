@@ -52,7 +52,7 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send, readBody, ipOf
     if (!authed(req)) { send(res, 401, { error: 'token inválido' }); return true; }
     const act = p.slice(11); let b = {}; if (req.method === 'POST') { try { b = JSON.parse((await readBody(req)) || '{}'); } catch (e) { send(res, 400, { error: 'pedido inválido' }); return true; } }
     if (act === 'estado') { const files = fs.existsSync(BDIR) ? fs.readdirSync(BDIR).filter((f) => f.endsWith('.json.gz')).sort().reverse() : [];
-      send(res, 200, { version: RV.VERSION, online: online(), tickMs: world.lastTickMs || 0, ents: world.ents.size, bans, backups: files, storage: store.kind, uptime: process.uptime() }); return true; }
+      send(res, 200, { metrics: (world.meta && world.meta.metrics) || null, version: RV.VERSION, online: online(), tickMs: world.lastTickMs || 0, ents: world.ents.size, bans, backups: files, storage: store.kind, uptime: process.uptime() }); return true; }
     if (act === 'aviso' && b.text) { world.broadcast({ t: 'msg', ch: 'world', text: '[Aviso] ' + String(b.text).slice(0, 300), sys: 1 }); log('aviso do administrador:', b.text); send(res, 200, { ok: true }); return true; }
     if (act === 'expulsar' && b.name) { const on = world.findOnline(b.name); if (on && on.send) { world.msg(on, 'log', 'Você foi desconectado por um administrador.'); on.send({ t: 'bye', kicked: 1 }); world.removePlayer(on, true); } send(res, 200, { ok: !!on }); return true; }
     if (act === 'banir' && (b.name || b.acc)) { if (b.name && !bans.names.includes(low(b.name))) bans.names.push(low(b.name)); if (b.acc && !bans.accs.includes(low(b.acc))) bans.accs.push(low(b.acc)); await saveBans();

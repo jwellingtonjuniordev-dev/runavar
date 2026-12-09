@@ -53,7 +53,7 @@ const SFX = {
 };
 let pending = null, curRegion = null, musTimer = null, musNodes = [];
 
-// trilhas ambiente geradas: pedal grave + melodia que passeia pela escala da região
+// trilhas ambiente: pedal grave + tema composto da região (shared em MELODIAS)
 const THEMES = {
   town:    { root: 196, scale: [0, 2, 4, 7, 9, 12, 14], bpm: 84, wave: 'triangle', pad: 'sine', density: 0.55 },
   outdoor: { root: 220, scale: [0, 2, 5, 7, 9, 12], bpm: 76, wave: 'sine', pad: 'triangle', density: 0.4 },
@@ -64,14 +64,28 @@ const THEMES = {
   jungle:  { root: 185, scale: [0, 3, 5, 7, 10, 12], bpm: 92, wave: 'square', pad: 'triangle', density: 0.5 },
   ash:     { root: 87, scale: [0, 1, 3, 6, 7, 10, 12], bpm: 56, wave: 'sawtooth', pad: 'sawtooth', density: 0.28 },
 };
+// temas compostos (graus da escala da região; null = pausa; o número é a duração em tempos). Tocam em laço,
+// com variação leve de oitava na segunda volta para não cansar.
+const MELODIAS = {
+  town:    { mel: [[0, 1], [2, 1], [4, 2], [5, 1], [4, 1], [2, 2], [0, 1], [2, 1], [4, 1], [6, 1], [5, 4], [4, 1], [2, 1], [0, 2], [1, 1], [2, 1], [0, 4]], bass: [0, 3, 4, 0] },
+  outdoor: { mel: [[0, 2], [4, 1], [5, 1], [4, 2], [2, 2], [3, 1], [4, 1], [2, 2], [0, 2], [null, 1], [5, 1], [4, 1], [3, 1], [2, 4]], bass: [0, 2, 3, 0] },
+  cave:    { mel: [[0, 3], [null, 1], [1, 2], [0, 2], [null, 2], [3, 3], [2, 1], [0, 4], [null, 4]], bass: [0, 0, 3, 0] },
+  dungeon: { mel: [[0, 2], [2, 1], [3, 1], [2, 2], [1, 2], [0, 2], [null, 1], [4, 1], [3, 2], [2, 2], [0, 4]], bass: [0, 3, 1, 0] },
+  desert:  { mel: [[0, 1], [1, 1], [3, 2], [4, 1], [3, 1], [1, 2], [0, 1], [1, 1], [3, 1], [5, 1], [4, 4]], bass: [0, 0, 3, 4] },
+  ice:     { mel: [[4, 2], [3, 1], [2, 1], [3, 2], [null, 2], [2, 2], [1, 1], [0, 1], [1, 4], [null, 2]], bass: [0, 3, 2, 0] },
+  jungle:  { mel: [[0, 1], [0, 1], [2, 1], [3, 1], [2, 1], [0, 1], [4, 2], [3, 1], [2, 1], [0, 2], [null, 2]], bass: [0, 2, 0, 3] },
+  ash:     { mel: [[0, 3], [1, 1], [0, 2], [null, 2], [4, 2], [3, 2], [1, 4], [null, 4]], bass: [0, 1, 0, 3] },
+};
 function stopMusic() { clearInterval(musTimer); musTimer = null; musNodes.forEach((n) => { try { n.stop(); } catch (e) {} }); musNodes = []; }
 function startMusic(th) {
   const pad = ctx.createOscillator(), pg = ctx.createGain(), lp = ctx.createBiquadFilter(); pad.type = th.pad; pad.frequency.value = th.root / 2; lp.type = 'lowpass'; lp.frequency.value = 420; pg.gain.value = 0.05;
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 0.025; lfo.connect(lg); lg.connect(pg.gain);
   pad.connect(lp); lp.connect(pg); pg.connect(musBus); pad.start(); lfo.start(); musNodes.push(pad, lfo);
-  let step = 0, deg = 0; const beat = 60 / th.bpm;
+  const comp = MELODIAS[curRegion]; let step = 0, deg = 0, ni = 0, wait = 0, loop = 0; const beat = 60 / th.bpm;
   musTimer = setInterval(() => { if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.05; step++;
-    if (step % 8 === 1) tone(th.root / 2 * Math.pow(2, th.scale[[0, 3, 4, 0][(step >> 3) % 4] % th.scale.length] / 12), t, beat * 7, th.pad, 0.035, musBus);
+    if (step % 8 === 1) { const b = comp ? comp.bass[(step >> 3) % comp.bass.length] : [0, 3, 4, 0][(step >> 3) % 4]; tone(th.root / 2 * Math.pow(2, th.scale[b % th.scale.length] / 12), t, beat * 7, th.pad, 0.035, musBus); }
+    if (comp) { if (wait > 0) { wait--; return; } const [d, len] = comp.mel[ni]; ni = (ni + 1) % comp.mel.length; if (ni === 0) loop++; wait = len - 1;
+      if (d != null) { const oct = loop % 2 && d < 3 ? 2 : 1; tone(th.root * oct * Math.pow(2, th.scale[d % th.scale.length] / 12), t, beat * len * 0.92, th.wave, 0.05, musBus); } return; }
     if (Math.random() < th.density) { deg = Math.max(0, Math.min(th.scale.length - 1, deg + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)])); const f = th.root * Math.pow(2, th.scale[deg] / 12); tone(f, t, beat * (Math.random() < 0.3 ? 2 : 1) * 0.95, th.wave, 0.045, musBus); }
   }, beat * 1000);
 }

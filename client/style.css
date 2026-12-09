@@ -164,3 +164,6 @@ body.mobile #ptChip{top:6px;right:6px;flex-direction:column;align-items:stretch;
 #mBody button.on{color:#e0b850;border-color:#e0b850}
 .grid5{grid-template-columns:repeat(5,36px)}
 .slot.sel{box-shadow:inset 0 0 0 2px #e0b850}
+#tutBox{position:absolute;left:50%;transform:translateX(-50%);top:8px;z-index:6;max-width:330px;padding:6px 10px;background:rgba(20,14,8,.92);border:1px solid #e0b850;border-radius:4px;box-shadow:0 0 12px rgba(224,184,80,.35)}
+body.mobile #tutBox{top:auto;bottom:150px;max-width:86%}
+@media (orientation:portrait){body.mobile #tutBox{top:37%;bottom:auto;max-width:92%}}

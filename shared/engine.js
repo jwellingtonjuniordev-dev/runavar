@@ -77,12 +77,12 @@ class World {
     });
   }
   // ------------------------------------------------------------ entidades
-  addEnt(e) { e.id = this.nextId++; e.dir = e.dir ?? 2; e.nextMove = 0; e.nextAttack = 0; e.lastStep = 400; e.cond = {}; this.ents.set(e.id, e); this.occ[e.map][this.maps[e.map].i(e.x, e.y)] = e.id; return e; }
-  removeEnt(e) { const m = this.maps[e.map]; const i = m.i(e.x, e.y); if (this.occ[e.map][i] === e.id) this.occ[e.map][i] = 0; this.ents.delete(e.id); }
+  addEnt(e) { this._byMap = null; e.id = this.nextId++; e.dir = e.dir ?? 2; e.nextMove = 0; e.nextAttack = 0; e.lastStep = 400; e.cond = {}; this.ents.set(e.id, e); this.occ[e.map][this.maps[e.map].i(e.x, e.y)] = e.id; return e; }
+  removeEnt(e) { this._byMap = null; const m = this.maps[e.map]; const i = m.i(e.x, e.y); if (this.occ[e.map][i] === e.id) this.occ[e.map][i] = 0; this.ents.delete(e.id); }
   at(mi, x, y) { const m = this.maps[mi]; if (!m.inb(x, y)) return null; const id = this.occ[mi][m.i(x, y)]; return id ? this.ents.get(id) : null; }
   free(mi, x, y, hero) { return this.maps[mi].walkable(x, y, hero) && !this.at(mi, x, y); }
   findFree(mi, x, y) { if (this.free(mi, x, y)) return [x, y]; for (let r = 1; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (this.free(mi, x + dx, y + dy) && !this.maps[mi].exitAt(x + dx, y + dy)) return [x + dx, y + dy]; return [x, y]; }
-  place(e, mi, x, y) { const om = this.maps[e.map]; const oi = om.i(e.x, e.y); if (this.occ[e.map][oi] === e.id) this.occ[e.map][oi] = 0; e.map = mi; e.x = x; e.y = y; this.occ[mi][this.maps[mi].i(x, y)] = e.id; }
+  place(e, mi, x, y) { if (e.map !== mi) this._byMap = null; const om = this.maps[e.map]; const oi = om.i(e.x, e.y); if (this.occ[e.map][oi] === e.id) this.occ[e.map][oi] = 0; e.map = mi; e.x = x; e.y = y; this.occ[mi][this.maps[mi].i(x, y)] = e.id; }
   spawnMonster(mi, s) {
     const d = RV.MONSTERS[s.m]; const [x, y] = this.findFree(mi, s.x, s.y);
     return this.addEnt({ kind: 'mon', key: s.m, name: d.name, map: mi, x, y, hp: d.hp, maxHp: d.hp, speed: d.speed, spawn: s, dmgBy: new Map(), summoned: s.summon });
@@ -101,11 +101,11 @@ class World {
     const moved = []; for (const sl of Object.keys(p.eq || {})) { const it = p.eq[sl]; if (!it || RV.canUse(p.voc, it.k)) continue; delete p.eq[sl]; if (p.bp.length < RV.bpCap()) p.bp.push(it); else p.depot.push(it); moved.push(RV.itemName(it)); }
     this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
     this.players.set(p.id, p);
-    this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), name: p.name, voc: p.voc, cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
+    this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), now: Date.now(), name: p.name, voc: p.voc, cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
     this.msg(p, 'log', `Bem-vindo a Runavar, ${p.name}. Você está em ${this.maps[p.map].name}.`);
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
-    if (this.payCredits) this.payCredits(p);
+    if (this.payCredits) this.payCredits(p); p.loginAt = Date.now(); if (this.metric) this.metric('login', p);
     if ((p.overflow || []).length) this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) });
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
@@ -116,10 +116,11 @@ class World {
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
     if (!force && p.pzLock > this.now) { p.send = null; p.logoutAt = p.pzLock; return; } // bloqueio de logout em combate
+    if (this.metric) this.metric('logout', p, Date.now() - (p.loginAt || Date.now()));
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.z = RV.mapZ(p.map); return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -173,7 +174,7 @@ class World {
       case 'autoBau': p.opts = p.opts || {}; p.opts.autoBau = m.v ? 1 : 0; p.dirty.inv = 1; break;
       case 'travel': p.traveling = !!m.v; p.travelAt = now; if (p.traveling && p.target) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); } break; // viagem do guia: ignora monstros
       case 'autohunt': if (m.v && p.traveling) { p.traveling = false; this.sendTo(p, { t: 'travelOff' }); } if (m.v && !this.isFarmZone(p.map)) { this.msg(p, 'log', 'A caça automática só funciona fora das cidades e da arena.'); p.autoHunt = false; } else { p.autoHunt = !!m.v; this.msg(p, 'log', p.autoHunt ? 'Caça automática ligada: o personagem procura monstros, usa magias de área, cura-se e bebe poções sozinho.' : 'Caça automática desligada.'); } p.dirty.stats = 1; break;
-      case 'flag': if (['guia'].includes(m.k)) { p.flags = p.flags || {}; p.flags[m.k] = 1; p.dirty.stats = 1; } break;
+      case 'flag': if (['guia', 'tut'].includes(m.k)) { p.flags = p.flags || {}; p.flags[m.k] = 1; p.dirty.stats = 1; } break;
       case 'autopts': p.autoPts = !!m.v; this.autoPoints(p); p.dirty.stats = 1; break;
       case 'pinvite': this.partyInvite(p, m.id ? this.ents.get(m.id | 0) : this.findOnline(String(m.name || ''))); break;
       case 'paccept': this.partyAccept(p, m.id | 0); break;
@@ -338,7 +339,7 @@ class World {
   die(t, killer) {
     const m = this.maps[t.map];
     if (t.kind === 'mon') {
-      const md = RV.MONSTERS[t.key]; t.dead = true;
+      const md = RV.MONSTERS[t.key]; t.dead = true; this.event(t.map, t.x, t.y, ['dd', t.x, t.y, 'm:' + t.key, t.dir | 0]);
       if (md.deathBlast) { const tiles = []; const r = md.deathBlast.r || 1; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tiles.push([t.x + dx, t.y + dy]); (this.blasts = this.blasts || []).push({ map: t.map, at: this.now + 900, tiles, s: { d: md.deathBlast.d, el: md.el && md.el !== 'phys' ? md.el : 'fire' }, name: md.name }); for (const [x, y] of tiles) if (m.inb(x, y)) this.event(t.map, x, y, ['wn', x, y, 900]); this.text(t.map, t.x, t.y, 'vai explodir!', '#ff4040'); }
       if (md.split && !t.splitChild) for (let i = 0; i < md.split; i++) { const [x, y] = this.findFree(t.map, t.x + (i ? 1 : -1), t.y); const c = this.spawnMonster(t.map, { m: t.key, x, y, summon: 1 }); c.summoned = 1; c.splitChild = 1; c.maxHp = c.hp = Math.max(1, Math.floor(md.hp * 0.4)); this.fx(t.map, x, y, 'poison'); }
       const items = []; let gold = 0;
@@ -353,13 +354,14 @@ class World {
       pools.forEach((xp, pt) => { const near = this.partyNear(pt, t); const vocs = new Set(near.map((x) => x.voc)).size;
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
         near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
-      const zone = RV.mapXpBonus(t.map); xpOf.forEach((xp, p) => this.gainExp(p, xp * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
+      const zone = RV.mapXpBonus(t.map); const night = RV.mapZ(t.map) === 0 && RV.isNight(Date.now()) ? (RV.CONFIG.nightXp ?? 1.15) : 1; xpOf.forEach((xp, p) => this.gainExp(p, xp * night * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
       credited.forEach((p) => { this.sideKill(p, t.key); const tk = p.quests.task; if (tk && tk.m === t.key && tk.p < tk.n) { tk.p++; p.dirty.stats = 1; if (tk.p === tk.n) this.msg(p, 'log', `Tarefa concluída: ${tk.n}x ${md.name}. Volte a quem te contratou.`); }
         p.kills++; if (p.target === t.id) { p.target = 0; p.autoT = 0; } });
       credited.forEach((x) => { x.bestiary = x.bestiary || {}; const first = !x.bestiary[t.key]; x.bestiary[t.key] = (x.bestiary[t.key] | 0) + 1; if (first) { x.dirty.stats = 1; if (RV.MONSTERS[t.key].desc) this.msg(x, 'log', `Bestiário: nova criatura registrada, ${md.name}.`); } });
       // chefes: quem é do grupo e está no mesmo mapa também conta a morte para as missões (mesmo longe da luta)
       if (md.boss) { const pts = new Set([...credited].map((x) => this.partyOf(x)).filter(Boolean)); pts.forEach((pt) => pt.members.forEach((id) => { const x = this.ents.get(id); if (x && x.map === t.map && !credited.has(x)) this.sideKill(x, t.key); })); }
       if (this.eventReward) this.eventReward(t);
+      if (this.metric && killer && killer.kind === 'player') this.metric('kill', killer);
       if (md.boss) this.broadcast({ t: 'msg', ch: 'world', text: `${md.name} foi derrotado(a) por ${top ? top.name : 'alguém'}!`, sys: 1 });
       if (md.final && top) { t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (p && p.kind === 'player') { p.quests.main = 3; this.msg(p, 'log', 'O Eclipse se desfaz. Você selou Nhal\'Zur. Runavar lembrará seu nome.'); } }); }
       if (top) {
@@ -389,6 +391,7 @@ class World {
       this.resetView(p); this.sendTo(p, { t: 'death', arena: 1, text: 'Você caiu na arena. Nenhuma perda.' }); this.sendTo(p, { t: 'map', map: p.map, x, y }); return;
     }
     if (this.warKill && pkillers[0] && this.atWar(pkillers[0], p)) this.warKill(pkillers[0], p);
+    if (this.metric) this.metric('death', p);
     const red = this.skullOf(p) === 2; const blessed = p.blessed && !red;
     const lossPct = p.level < 8 ? 0.03 : blessed ? 0.05 : 0.1;
     // a morte nunca tira nível: perde-se só parte do progresso dentro do nível atual
@@ -473,16 +476,17 @@ class World {
         this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
       }
     }
-    this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;
+    this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd; this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy')]);
     if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     return true;
   }
   // inimigo que uma magia de área deste herói pode acertar
+  entsOn(mi) { if (!this._byMap) return [...this.ents.values()].filter((e) => e.map === mi); return this._byMap.get(mi) || []; }
   isFoe(p, e) { return !!(e && e !== p && !e.dead && e.map === p.map && (e.kind === 'mon' ? !this.maps[p.map].isPZ(e.x, e.y) : e.kind === 'player' && p.target === e.id && this.canAttack(p, e, true))); }
   countFoes(p, tiles) { let n = 0; for (const [x, y] of tiles) { const e = this.maps[p.map].inb(x, y) && this.at(p.map, x, y); if (e && this.isFoe(p, e)) n++; } return n; }
   // centro com mais inimigos dentro do raio r, entre os inimigos a até 'range' casas e com linha de visão (o alvo atual desempata)
   bestCenter(p, r, range, allowSelf) {
-    const foes = []; for (const e of this.ents.values()) if (this.isFoe(p, e) && cheb(p, e) <= range && this.los(p.map, p, e)) foes.push(e);
+    const foes = []; for (const e of this.entsOn(p.map)) if (this.isFoe(p, e) && cheb(p, e) <= range && this.los(p.map, p, e)) foes.push(e);
     let best = null, bn = 0; const near = (c) => foes.filter((e) => (e.x - c.x) ** 2 + (e.y - c.y) ** 2 <= r * r + 1).length;
     if (allowSelf) { const n = near(p); if (n > 0) { best = { x: p.x, y: p.y }; bn = n; } }
     for (const e of foes) { const n = near(e) + (e.id === p.target ? 0.5 : 0); if (n > bn) { bn = n; best = e; } }
@@ -539,7 +543,7 @@ class World {
     if (npc && (npc.map !== p.map || cheb(npc, p) > 4)) { p.talk = null; npc = null; this.sendTo(p, { t: 'npc', close: 1 }); }
     if (isHi) { let best = null, bd = 9; for (const e of this.ents.values()) if (e.kind === 'npc' && e.map === p.map && cheb(e, p) <= 4 && cheb(e, p) < bd) { bd = cheb(e, p); best = e; }
       if (!best) return; p.talk = best.id; const d = RV.NPCS[best.key]; best.dir = Math.abs(p.x - best.x) > Math.abs(p.y - best.y) ? (p.x > best.x ? 1 : 3) : (p.y > best.y ? 2 : 0);
-      this.npcSay(best, p, d.greet); return; }
+      this.npcSay(best, p, (d.greetBy && d.greetBy[p.faction]) || d.greet); return; }
     if (!npc) return;
     if (/\b(extras?|aceitar|entregar)\b/.test(low) && RV.SIDEQUESTS.some((q) => q.npc === npc.key)) return this.sideTalk(p, npc, low);
     const d = RV.NPCS[npc.key];
@@ -776,7 +780,7 @@ class World {
     if (e.charge) { if (now < e.charge.at) return; const c = e.charge; e.charge = null; this.chargeHit(e, c); e.nextAttack = now + RV.CONFIG.attackMs; return; }
     let t = e.target && this.ents.get(e.target);
     if (t && (t.map !== e.map || t.dead || cheb(t, e) > 12 || this.maps[e.map].isPZ(t.x, t.y) || t.kind !== 'player')) { t = null; e.target = 0; }
-    if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.players.values()) { if (p.map !== e.map || p.dead) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
+    if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.players.values()) { if (p.map !== e.map || p.dead) continue; if (md.faction && p.faction === md.faction) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
     if (t && !md.passive) {
       const d = cheb(e, t);
       // recuar: com pouca vida, monstros comuns fogem do alvo (e avisam)
@@ -821,7 +825,7 @@ class World {
     const m = this.maps[e.map];
     if (s.k === 'heal') { if (e.hp > e.maxHp * 0.7) return false; this.heal(e, rnd(s.d[0], s.d[1])); return true; }
     if (s.k === 'summon') { const count = [...this.ents.values()].filter((x) => x.summoner === e.id).length; if (count >= 3) return false; const [x, y] = this.findFree(e.map, e.x + rnd(-1, 1), e.y + rnd(-1, 1)); const sm = this.spawnMonster(e.map, { m: s.m, x, y, summon: 1 }); sm.summoner = e.id; sm.summoned = 1; this.fx(e.map, x, y, 'teleport'); this.say(e, 'Venham, crias!'); return true; }
-    const prep = (tiles, el, ms) => { e.charge = { at: this.now + ms, tiles, s }; for (const [x, y] of tiles) if (m.inb(x, y)) this.event(e.map, x, y, ['wn', x, y, ms]); this.text(e.map, e.x, e.y, '!', '#ff4040'); if (s.cast && !(e.shoutAt > this.now - 6000)) { e.shoutAt = this.now; this.say(e, s.cast); } e.nextMove = Math.max(e.nextMove, this.now + ms); return true; };
+    const prep = (tiles, el, ms) => { e.charge = { at: this.now + ms, tiles, s }; this.event(e.map, e.x, e.y, ['ch', e.id, ms]); for (const [x, y] of tiles) if (m.inb(x, y)) this.event(e.map, x, y, ['wn', x, y, ms]); this.text(e.map, e.x, e.y, '!', '#ff4040'); if (s.cast && !(e.shoutAt > this.now - 6000)) { e.shoutAt = this.now; this.say(e, s.cast); } e.nextMove = Math.max(e.nextMove, this.now + ms); return true; };
     if (s.k === 'blast') { if (cheb(e, t) > 5 || !this.los(e.map, e, t)) return false; const tiles = []; const r = s.r || 1; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tiles.push([t.x + dx, t.y + dy]); return prep(tiles, s.el, 900); }
     if ((s.k === 'wave' || s.k === 'aoe') && !s.instant) { if (s.k === 'wave') { if (cheb(e, t) > 4) return false; const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y); const d = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); e.dir = d; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const tiles = []; [0, 1, 1, 2].forEach((w, i) => { for (let k = -w; k <= w; k++) tiles.push([e.x + fx * (i + 1) + sx * k, e.y + fy * (i + 1) + sy * k]); }); return prep(tiles, s.el, 800); }
       if (cheb(e, t) > (s.r || 2)) return false; const tiles = []; const r = s.r || 2; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && dx * dx + dy * dy <= r * r + 1) tiles.push([e.x + dx, e.y + dy]); return prep(tiles, s.el, 700); }
@@ -835,6 +839,8 @@ class World {
   // ------------------------------------------------------------ laço principal
   tick(now) {
     this.now = now || Date.now();
+    // índice por mapa (montado uma vez por tick): evita percorrer todas as criaturas do mundo em cada busca
+    this._byMap = new Map(); for (const e of this.ents.values()) { let a = this._byMap.get(e.map); if (!a) this._byMap.set(e.map, (a = [])); a.push(e); }
     if (this.sysTick) this.sysTick(this.now);
     if (this.blasts && this.blasts.length) { const due = this.blasts.filter((b) => b.at <= this.now); this.blasts = this.blasts.filter((b) => b.at > this.now); for (const b of due) this.chargeHit({ map: b.map, kind: 'mon', name: b.name, id: -1 }, b); }
     const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
@@ -887,19 +893,26 @@ class World {
     const prog = (q) => q.type === 'steps' ? (() => { const s = st[q.id] || {}; const c = q.steps[s.step | 0] || {}; return c.t === 'kill' ? `${c.d} (${s.p | 0}/${c.n})` : c.d || ''; })() : q.type === 'kill' ? `${(st[q.id] || {}).p || 0}/${q.n} ${RV.MONSTERS[q.m].name}` : `${Math.min(this.count(p, q.k), q.n)}/${q.n} ${RV.ITEMS[q.k].name}`;
     const rew = (q) => `${q.xp} XP, ${q.gold} moedas e ${RV.itemName({ k: q.itemBy ? q.itemBy[p.voc] || q.item[0] : q.item[0], r: q.item[1] })}`;
     const pick = list.find((q) => low.includes(q.id));
+    const ref = RV.NPCS[npc.key].refuse && RV.NPCS[npc.key].refuse[p.faction]; if (ref) { this.npcSay(npc, p, ref); return; }
     if (pick && /entregar/.test(low)) {
       if (!this.sideDone(p, pick)) { this.npcSay(npc, p, `Ainda falta: ${prog(pick)}.`); return; }
+      // escolha com consequência: o jogador decide o destino da missão (e a facção)
+      if (pick.choice) { const key = Object.keys(pick.choice).find((k) => low.includes(' ' + k)); if (!key) { this.npcSay(npc, p, pick.choiceAsk || 'O que você decide?', Object.entries(pick.choice).map(([k, c]) => [c.label, `entregar ${pick.id} ${k}`])); return; }
+        const c = pick.choice[key]; st[pick.id] = { s: 2, choice: key }; p.faction = c.faction || p.faction; this.gainExp(p, pick.xp); p.gold += pick.gold; if (c.item) this.addItem(p, c.item, 1, true, 2); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
+        this.npcSay(npc, p, c.say.replace('{name}', p.name)); this.msg(p, 'log', `Sua escolha em ${pick.name}: ${c.label}. ${c.efeito || ''}`); return; }
       if (pick.type === 'bring') this.removeItem(p, pick.k, pick.n);
       st[pick.id] = { s: 2 }; this.gainExp(p, pick.xp); p.gold += pick.gold; this.addItem(p, pick.itemBy ? pick.itemBy[p.voc] || pick.item[0] : pick.item[0], 1, true, pick.item[1]);
       if (pick.done) { this.npcSay(npc, p, pick.done.replace('{name}', p.name)); } p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
       this.npcSay(npc, p, `Muito obrigado! Recompensa: ${rew(pick)}. Quer ver outras {extras}?`); return; }
     if (pick && /aceitar/.test(low)) {
       if (p.level < pick.lvl) { this.npcSay(npc, p, `Volte no nível ${pick.lvl}.`); return; }
+      if (pick.requires && !(st[pick.requires] && st[pick.requires].s === 2)) { this.npcSay(npc, p, `Antes, conclua: ${(RV.SIDEQUESTS.find((x) => x.id === pick.requires) || {}).name}.`); return; }
       if (st[pick.id]) { this.npcSay(npc, p, st[pick.id].s === 2 ? 'Você já fez essa missão.' : `Você já aceitou. Progresso: ${prog(pick)}.`); return; }
       st[pick.id] = { s: 1, p: 0, step: 0 }; p.dirty.stats = 1; this.npcSay(npc, p, `${pick.desc} Recompensa: ${rew(pick)}.`); if (pick.type === 'steps') { this.msg(p, 'log', `${pick.name}: ${pick.steps[0].d}`); this.skipReach(p, pick, st[pick.id]); } return; }
     const opts = []; const lines = list.map((q) => { const s = st[q.id];
-      if (s && s.s === 2) return `${q.name}: feita`;
+      if (s && s.s === 2) return `${q.name}: feita${s.choice && q.choice ? ` (${q.choice[s.choice].label.toLowerCase()})` : ''}`;
       if (s && s.s === 1) { if (this.sideDone(p, q)) opts.push([`Entregar: ${q.name}`, 'entregar ' + q.id]); return `${q.name}: ${prog(q)}`; }
+      if (q.requires && !(st[q.requires] && st[q.requires].s === 2)) return `${q.name}: depois de ${(RV.SIDEQUESTS.find((x) => x.id === q.requires) || {}).name}`;
       if (p.level >= q.lvl) { opts.push([`Aceitar: ${q.name}`, 'aceitar ' + q.id]); return `${q.name} (nível ${q.lvl}): ${rew(q)}`; }
       return `${q.name}: a partir do nível ${q.lvl}`; });
     this.npcSay(npc, p, 'Missões extras: ' + lines.join('; ') + '.', opts);
@@ -922,7 +935,7 @@ class World {
     p.huntSkip = p.huntSkip || {}; for (const k in p.huntSkip) if (p.huntSkip[k] < now) delete p.huntSkip[k];
     let t = p.target && this.ents.get(p.target);
     if (t && (t.dead || t.kind !== 'mon' || t.map !== p.map || p.huntSkip[t.id])) { t = null; p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
-    if (!t) { let best = null, bd = 11; for (const e of this.ents.values()) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || m.isPZ(e.x, e.y) || p.huntSkip[e.id]) continue; const d = cheb(p, e); if (d < bd) { bd = d; best = e; } }
+    if (!t) { let best = null, bd = 11; for (const e of this.entsOn(p.map)) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || m.isPZ(e.x, e.y) || p.huntSkip[e.id] || (p.faction && RV.MONSTERS[e.key].faction === p.faction)) continue; const d = cheb(p, e); if (d < bd) { bd = d; best = e; } }
       if (best) { p.target = best.id; p.autoT = best.id; this.sendTo(p, { t: 'target', id: best.id }); t = best; } }
     // sem progresso por 5 s (não chega perto nem acerta): ignora esse monstro por 20 s e procura outro
     if (t) { if (p.huntT !== t.id) { p.huntT = t.id; p.huntT0 = now; p.huntD0 = cheb(p, t); p.huntHp0 = t.hp; }
@@ -934,7 +947,7 @@ class World {
     // sem monstros por perto: segue para um spot com monstros vivos (o spot escolhido fica fixo até chegar;
     // spots já visitados e vazios ficam de lado por 40 s, para não ir e voltar entre dois spots)
     if (!t && now >= p.nextMove && m.spots && m.spots.length && !(p.manualUntil > now)) {
-      p.spotSeen = p.spotSeen || {}; const alive = (sx, sy) => { let n = 0; for (const e of this.ents.values()) if (e.kind === 'mon' && !e.dead && e.map === p.map && Math.abs(e.x - sx) <= 6 && Math.abs(e.y - sy) <= 6) n++; return n; };
+      p.spotSeen = p.spotSeen || {}; const alive = (sx, sy) => { let n = 0; for (const e of this.entsOn(p.map)) if (e.kind === 'mon' && !e.dead && e.map === p.map && Math.abs(e.x - sx) <= 6 && Math.abs(e.y - sy) <= 6) n++; return n; };
       let goal = p.huntSpot != null && p.huntSpotMap === p.map ? m.spots[p.huntSpot] : null;
       if (goal && Math.max(Math.abs(goal[0] - p.x), Math.abs(goal[1] - p.y)) <= 2) { p.spotSeen[p.huntSpot] = now; goal = null; p.huntSpot = null; }
       if (!goal) { let bi = -1, bs = -1e9; m.spots.forEach(([x, y], k) => { const d = Math.abs(x - p.x) + Math.abs(y - p.y); if (d <= 2) { p.spotSeen[k] = now; return; } const fresh = !(p.spotSeen[k] > now - 40000); const n = alive(x, y); const score = (n ? 1000 + n * 10 : fresh ? 500 : 0) - d; if (score > bs) { bs = score; bi = k; } });
@@ -1053,13 +1066,13 @@ class World {
     const now = this.now; if (!RV.CONFIG.autoAttack || p.traveling || now < (p.nextAuto || 0) || p.autoOffUntil > now) return; p.nextAuto = now + 400;
     const m = this.maps[p.map]; if (!this.isFarmZone(p.map) || m.isPZ(p.x, p.y)) return;
     let best = null, bd = RV.CONFIG.autoAttackRange + 1;
-    for (const e of this.ents.values()) { if (e.kind !== 'mon' || e.dead || e.map !== p.map) continue; const d = cheb(p, e); if (d < bd && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)) { bd = d; best = e; } }
+    for (const e of this.entsOn(p.map)) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || (p.faction && RV.MONSTERS[e.key].faction === p.faction)) continue; const d = cheb(p, e); if (d < bd && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)) { bd = d; best = e; } }
     if (!best) return; p.target = best.id; p.autoT = best.id; p.nextAttack = Math.max(p.nextAttack || 0, now + 200); this.sendTo(p, { t: 'target', id: best.id });
   }
   flush(p) {
     if (!p.send) { p.outbox.length = 0; return; }
     const m = this.maps[p.map]; const ents = [];
-    for (const e of this.ents.values()) {
+    for (const e of this.entsOn(p.map)) {
       if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
       let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;

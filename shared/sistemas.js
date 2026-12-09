@@ -253,5 +253,15 @@ W.checkAch = function (p) {
 };
 // placar da arena
 W.arenaResult = function (winner, loser) { if (winner && winner.kind === 'player') { (winner.stats = winner.stats || {}).arenaWins = (winner.stats.arenaWins | 0) + 1; } if (loser) (loser.stats = loser.stats || {}).arenaLosses = (loser.stats.arenaLosses | 0) + 1; };
+// métricas anônimas (sem nomes): onde se morre, onde se para de jogar, quanto dura uma sessão
+W.metric = function (kind, p, extra) {
+  const M = metaInit(this); const m = (M.metrics = M.metrics || { since: Date.now(), deaths: {}, kills: {}, logoutMap: {}, logoutLv: {}, sessions: 0, sessionMin: 0, newChars: {} });
+  const map = p && RV.MAPS[p.map] ? RV.MAPS[p.map].id : '?'; const day = new Date().toISOString().slice(0, 10);
+  if (kind === 'death') m.deaths[map] = (m.deaths[map] || 0) + 1;
+  else if (kind === 'kill') m.kills[map] = (m.kills[map] || 0) + 1;
+  else if (kind === 'login') { if (p && p.level <= 1 && !p.exp) m.newChars[day] = (m.newChars[day] || 0) + 1; }
+  else if (kind === 'logout') { m.sessions++; m.sessionMin += Math.round((extra || 0) / 60000); m.logoutMap[map] = (m.logoutMap[map] || 0) + 1; const b = Math.floor((p.level || 1) / 10) * 10; m.logoutLv[b] = (m.logoutLv[b] || 0) + 1; }
+  touch(this);
+};
 W.sysTick = function (now) { this.eventTick(); if (now >= (this.nextAch || 0)) { this.nextAch = now + 3000; for (const p of this.players.values()) if (p.send) this.checkAch(p); } };
 })();

@@ -596,3 +596,28 @@ test('1.18: chefe de evento, conquistas com títulos e montaria', () => {
   p.hitAt = 0; const s0 = p.speed; p.bp.push({ k: 'montaria_lobo', n: 1 }); w.handle(p, { t: 'useInv', i: p.bp.length - 1 }); assert.equal(p.mount, 'montaria_lobo'); assert.ok(p.speed > s0, 'montaria dá velocidade');
   w.handle(p, { t: 'mount', k: '' }); assert.equal(p.mount, ''); const saved = w.serialize(p); assert.deepEqual(saved.mounts, ['montaria_lobo']);
 });
+
+test('1.19: O Pacto Cinzento — escolha com consequência e facções', () => {
+  const w = world(); const npc = [...w.ents.values()].find((e) => e.kind === 'npc' && e.key === 'lucena');
+  const mk = (name) => { const p = player(w, name, { level: 12 }); p.quests.side = { chama_fria: { s: 2 } }; w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y)); w.handle(p, { t: 'say', text: 'oi' }); w.handle(p, { t: 'say', text: 'aceitar pacto_cinzento' }); const s = p.quests.side.pacto_cinzento; assert.equal(s.s, 1); s.step = 3; return p; };
+  const v = mk('Leal'), a = mk('Traidor');
+  w.handle(v, { t: 'say', text: 'entregar pacto_cinzento' }); assert.equal(v.quests.side.pacto_cinzento.s, 1, 'pergunta antes de decidir');
+  w.handle(v, { t: 'say', text: 'entregar pacto_cinzento vigilia' }); assert.equal(v.faction, 'vigilia'); assert.ok(v.bp.some((x) => x.k === 'amuleto_vigilia'));
+  w.handle(a, { t: 'say', text: 'entregar pacto_cinzento acolitos' }); assert.equal(a.faction, 'acolitos'); assert.ok(a.bp.some((x) => x.k === 'manto_pacto'));
+  // Lucena fecha as portas para quem escolheu os Acólitos
+  a.inbox.length = 0; w.handle(a, { t: 'say', text: 'extras' }); assert.ok(a.inbox.some((o) => o.t === 'msg' && /não tem nada para você/.test(o.text)));
+  // Acólitos não atacam quem fez o pacto
+  const c1 = RV.MAP_INDEX.cripta_brasa; clearMonsters(w, c1); const [x, y] = openSpot(w, 'cripta_brasa');
+  w.changeMap(a, c1, x, y); const m = w.spawnMonster(c1, { m: 'acolito_cinza', x: x + 2, y }); w.run(1500); assert.notEqual(m.target, a.id, 'acólito ignora aliado');
+  w.changeMap(v, c1, ...w.findFree(c1, x, y + 1)); w.changeMap(a, 0, ...w.maps[0].temple); w.run(1500); assert.equal(m.target, v.id, 'acólito ataca a Vigília');
+  assert.equal(w.serialize(a).faction, 'acolitos');
+});
+
+test('1.19: missões em grupo nas regiões ligam NPC, masmorra e chefe', () => {
+  for (const id of ['forja_roubada', 'bruxa_lodo', 'sono_farao', 'inverno_eterno']) { const q = RV.SIDEQUESTS.find((x) => x.id === id); assert.ok(q && q.type === 'steps'); assert.ok(q.steps.some((s) => s.t === 'kill' && RV.MONSTERS[s.m].boss), id + ' tem chefe'); const w = world(); const dmap = RV.MAP_INDEX[q.steps[0].map]; assert.ok(w.maps[dmap].spawns.some((sp) => sp.m === q.steps.find((s) => RV.MONSTERS[s.m] && RV.MONSTERS[s.m].boss).m), id + ': o chefe nasce na masmorra'); }
+});
+
+test('cores dos desenhos das criaturas são textos (#rrggbb), nunca números', () => {
+  const COR = ['c', 'skin', 'head', 'body', 'legs', 'feet', 'robe', 'cape', 'shield', 'eyes', 'orb', 'metal'];
+  for (const [id, md] of Object.entries(RV.MONSTERS)) for (const k of (md.spr && (md.spr.t === 'hum' || md.spr.t === 'skel') ? COR : ['c'])) { const v = md.spr && md.spr[k]; if (v) assert.equal(typeof v, 'string', `${id}.${k} = ${v}`); }
+});

@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.18.0';
+RV.VERSION = '1.19.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -407,6 +407,10 @@ RV.MAP_LEVEL = { campos_aurora: 1, cripta_brasa: 3, cripta_brasa_2: 4, bosque_su
   picos_gelo: 30, catacumbas: 35, fortaleza_glacial: 38, selva_ixtal: 40, templo_esmeralda: 48, ermos_cinza: 50, caldeirao: 58, abismo_cristal: 62, floresta_lunar: 66, ruinas_aldrath: 72, trono_eclipse: 80 };
 // andar (Z) de cada mapa: 0 na superfície; cavernas e masmorras ficam abaixo (-1, -2...)
 RV.mapZ = (mi) => { const d = RV.MAPS[mi]; if (!d) return 0; if (d.z != null) return d.z; return d.kind === 'cave' || d.kind === 'dungeon' ? -1 : 0; };
+// dia e noite na superfície: um ciclo de 40 minutos (25 de dia, 5 de entardecer, 7 de noite, 3 de amanhecer)
+RV.DAY_MS = 40 * 60e3;
+RV.dayLight = (now) => { const t = (((now % RV.DAY_MS) + RV.DAY_MS) % RV.DAY_MS) / RV.DAY_MS; if (t < 0.625) return 255; if (t < 0.75) return Math.round(255 - (t - 0.625) / 0.125 * 185); if (t < 0.925) return 70; return Math.round(70 + (t - 0.925) / 0.075 * 185); };
+RV.isNight = (now) => RV.dayLight(now) < 140;
 RV.mapLevel = (mi) => { const d = RV.MAPS[mi]; return (d && RV.MAP_LEVEL[d.id]) || 0; };
 
 // bônus de experiência de cada mapa: regiões mais distantes rendem mais

@@ -50,4 +50,50 @@ RV.SIDEQUESTS.unshift({
     { t: 'talk', d: 'Volte à Irmã Lucena, na praça da Vila de Brasa.' },
   ],
 });
+
+// ---------------------------------------------------------------- 1.19: escolha com consequência (facções)
+// Depois de A Chama Fria, a Irmã Lucena pede a relíquia dos Acólitos. O jogador decide a quem ela pertence.
+// Vigília: Lucena confia em você e os Acólitos continuam hostis. Acólitos: eles deixam de atacar você,
+// mas a Vigília fecha as portas (Lucena não oferece mais missões). A escolha fica salva no personagem.
+RV.ITEMS.amuleto_vigilia = { name: 'Amuleto da Vigília', slot: 'neck', arm: 4, hpRegen: 2, lvl: 6, sell: 0, spr: { k: 'amulet', c: '#c0a040', c2: '#ff6020' } };
+RV.ITEMS.manto_pacto = { name: 'Manto do Pacto Cinzento', slot: 'body', arm: 5, mlv: 2, lvl: 6, sell: 0, spr: { k: 'robe', c: '#5a5a66', c2: '#a0a0b0' } };
+RV.MONSTERS.acolito_cinza.faction = 'acolitos';
+RV.NPCS.lucena.greetBy = { vigilia: 'A Vigília se lembra de você, {name}. A Chama arde mais forte quando você desce. Tenho {extras}.', acolitos: 'Você cheira a cinza fria, {name}. Saia da minha praça.' };
+RV.NPCS.lucena.refuse = { acolitos: 'Você escolheu os Acólitos. A Vigília não tem nada para você.' };
+RV.SIDEQUESTS.push({
+  id: 'pacto_cinzento', npc: 'lucena', name: 'O Pacto Cinzento', lvl: 6, type: 'steps', requires: 'chama_fria', xp: 6000, gold: 600, item: ['amuleto_vigilia', 2],
+  desc: 'Os Acólitos guardam uma relíquia no fundo da cripta: um braseiro apagado de antes da Chama. Recupere-o. Depois decida a quem ele pertence.',
+  steps: [
+    { t: 'reach', map: 'cripta_brasa_2', d: 'Desça ao segundo piso da Cripta da Chama Velha.' },
+    { t: 'kill', m: 'acolito_cinza', n: 10, map: 'cripta_brasa_2', d: 'Derrote 10 Acólitos Cinzentos que guardam a relíquia.' },
+    { t: 'kill', m: 'sentinela_ossea', n: 3, map: 'cripta_brasa_2', d: 'Derrote 3 Sentinelas Ósseas e pegue o Braseiro Apagado.' },
+    { t: 'talk', d: 'Volte à Irmã Lucena e decida o destino do Braseiro Apagado.' },
+  ],
+  choiceAsk: 'O Braseiro Apagado é de antes da Chama. A Vigília quer guardá-lo. Os Acólitos dizem que ele prova que o frio veio primeiro. O que você faz?',
+  choice: {
+    vigilia: { label: 'Entregar à Vigília', faction: 'vigilia', item: 'amuleto_vigilia', say: 'Sabia que podia confiar em você, {name}. Leve o Amuleto da Vigília.', efeito: 'A Vigília confia em você; os Acólitos continuam hostis.' },
+    acolitos: { label: 'Ficar com os Acólitos', faction: 'acolitos', item: 'manto_pacto', say: 'Então é assim. Vá embora, {name}. A Vigília não esquece.', efeito: 'Os Acólitos Cinzentos não atacam mais você, mas a Vigília fechou as portas.' },
+  },
+});
+
+// ---------------------------------------------------------------- 1.19: missões em grupo nas regiões
+// Uma por região, todas em etapas: chegar à masmorra, abrir caminho e derrubar o chefe. Mortes do grupo por perto contam para todos.
+RV.SIDEQUESTS.push(
+  { id: 'forja_roubada', npc: 'borin', name: 'A Forja Roubada', lvl: 10, type: 'steps', xp: 9000, gold: 900, item: ['machado_guerra', 2], itemBy: { guardiao: 'machado_guerra', batedor: 'arco_longo', arcanista: 'varinha_fagulha', ritualista: 'cetro_orvalho' },
+    desc: 'Os gnolls das Minas de Ferro roubaram a bigorna-mãe da minha família. O rei deles, Grakk, dorme em cima dela.',
+    done: 'Ela voltou! Agora cada martelada nesta cidade é sua também, {name}.',
+    steps: [{ t: 'reach', map: 'minas_ferro', d: 'Desça às Minas de Ferro (escada na Vila de Brasa).' }, { t: 'kill', m: 'gnoll_mineiro', n: 8, map: 'minas_ferro', d: 'Derrote 8 Gnolls Mineiros.' }, { t: 'kill', m: 'boss_grakk', n: 1, map: 'minas_ferro', d: 'Derrote Grakk, o rei dos gnolls.' }, { t: 'talk', d: 'Volte a Borin, o ferreiro.' }] },
+  { id: 'bruxa_lodo', npc: 'capitao', name: 'A Mãe do Lodo', lvl: 25, type: 'steps', xp: 30000, gold: 2500, item: ['amuleto_guarda', 3],
+    desc: 'Meus marinheiros somem no Pântano de Morvena. Dizem que a Mãe do Lodo os puxa para o covil debaixo da lama.',
+    done: 'O pântano está quieto pela primeira vez em anos. O porto te deve, {name}.',
+    steps: [{ t: 'reach', map: 'covil_morvena', d: 'Entre no Covil de Morvena (escada no Pântano de Morvena).' }, { t: 'kill', m: 'bruxa_pantano', n: 8, map: 'covil_morvena', d: 'Derrote 8 Bruxas do Pântano.' }, { t: 'kill', m: 'boss_morvena', n: 1, map: 'covil_morvena', d: 'Derrote a Mãe do Lodo.' }, { t: 'talk', d: 'Volte ao Capitão em Porto Salgado.' }] },
+  { id: 'sono_farao', npc: 'caçadora', name: 'O Sono do Faraó', lvl: 28, type: 'steps', xp: 38000, gold: 3000, item: ['anel_vento', 3],
+    desc: 'As Tumbas de Sal acordaram. Akhet, o faraó sem rosto, quer o oásis de volta. Leve companhia: as múmias andam em bando.',
+    done: 'O deserto voltou a dormir. Fique com isto, {name}: ventos bons para quem caça.',
+    steps: [{ t: 'reach', map: 'tumbas_sal', d: 'Entre nas Tumbas de Sal (no Deserto de Kahrsun).' }, { t: 'kill', m: 'mumia', n: 10, map: 'tumbas_sal', d: 'Derrote 10 Múmias.' }, { t: 'kill', m: 'boss_akhet', n: 1, map: 'tumbas_sal', d: 'Derrote Akhet, o faraó sem rosto.' }, { t: 'talk', d: 'Volte a Kaia, no Oásis de Ammar.' }] },
+  { id: 'inverno_eterno', npc: 'sentinela', name: 'O Inverno Eterno', lvl: 36, type: 'steps', xp: 60000, gold: 5000, item: ['escudo_torre', 3], itemBy: { guardiao: 'escudo_torre', batedor: 'gibao_rastreador', arcanista: 'manto_arcano', ritualista: 'tunica_ritual' },
+    desc: 'Hjalmor, o rei de gelo, quer cobrir a Cidadela de neve. Os guerreiros dele já marcham na Fortaleza Glacial.',
+    done: 'A Cidadela não vai congelar este ano. Obrigado, {name}.',
+    steps: [{ t: 'reach', map: 'fortaleza_glacial', d: 'Entre na Fortaleza Glacial (nos Picos de Gelo).' }, { t: 'kill', m: 'guerreiro_gelo', n: 10, map: 'fortaleza_glacial', d: 'Derrote 10 Guerreiros de Gelo.' }, { t: 'kill', m: 'boss_hjalmor', n: 1, map: 'fortaleza_glacial', d: 'Derrote Hjalmor, o rei de gelo.' }, { t: 'talk', d: 'Volte à Sentinela na Cidadela da Pedra.' }] },
+);
 })();

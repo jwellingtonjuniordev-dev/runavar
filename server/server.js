@@ -181,6 +181,7 @@ function start(opts = {}) {
       }
       if (req.method === 'GET' && p.startsWith('/arte/cenarios/')) { const n = p.slice(15); if (!/^[a-z_]+\.png$/.test(n)) return send(res, 404, 'não encontrado', 'text/plain; charset=utf-8'); const f = path.join(ROOT, 'assets', 'cenarios', n); if (!fs.existsSync(f)) return send(res, 404, 'não encontrado', 'text/plain; charset=utf-8'); return send(res, 200, readCached('cen:' + n, () => fs.readFileSync(f)), 'image/png', { 'cache-control': 'public, max-age=86400' }); }
       if (req.method === 'GET' && (p === '/manifest.webmanifest' || p === '/icon-192.png' || p === '/icon-512.png' || p === '/favicon.ico')) { const f = path.join(ROOT, 'site', p === '/favicon.ico' ? 'icon-192.png' : p.slice(1)); return send(res, 200, readCached('pwa:' + p, () => fs.readFileSync(f)), p.endsWith('.png') || p === '/favicon.ico' ? 'image/png' : 'application/manifest+json; charset=utf-8', { 'cache-control': 'public, max-age=86400' }); }
+      if (req.method === 'GET' && p === '/.well-known/assetlinks.json') { const f = path.join(ROOT, 'server', 'assetlinks.json'); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f, 'utf8'), 'application/json') : send(res, 404, '[]', 'application/json'); }
       if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, tickMs: world.lastTickMs || 0 });
       if (req.method === 'GET' && p === '/api/ranking') {
         const by = url.searchParams.get('by') === 'pvp' ? 'pvp' : 'level'; const all = await allChars();

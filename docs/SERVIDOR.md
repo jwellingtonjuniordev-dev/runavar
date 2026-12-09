@@ -77,6 +77,15 @@ Mudanças na configuração valem após reiniciar o servidor.
 - Para apagar um personagem: remova o arquivo com o personagem offline.
 - Senha esquecida: `node tools/senha.js "Nome" novaSenha` (no VPS: `sudo -u runavar RUNAVAR_DATA=/opt/runavar/data node /opt/runavar/app/tools/senha.js "Nome" novaSenha`).
 
+## Painel admin e backups
+
+- O painel fica em `/admin` e só liga com um token: variável `RUNAVAR_ADMIN_TOKEN` ou `"adminToken"` no `config.json`. O instalador do VPS gera um token em `/etc/runavar/env` (veja com `sudo cat /etc/runavar/env`).
+- No painel: jogadores online, avisos para todos, expulsar, banir e desbanir, ajustar nível, fazer backup na hora, refazer o ranking, baixar o último backup e métricas anônimas (mortes, abates, mapas e níveis em que os jogadores saem, duração das sessões).
+- **Backup diário** em `.json.gz` na pasta `RUNAVAR_BACKUP_DIR` (padrão: `backups` ao lado dos dados), no horário `backupHour` (UTC, padrão 4), guardando os últimos `backupKeep` (padrão 14).
+- O ranking é refeito sozinho a cada 6 horas.
+- Chefe de evento: `eventEveryHours` (padrão 6; 0 desliga).
+- Mercado, guildas, guerras e eventos ficam num registro próprio do mundo, salvo a cada 20 segundos quando muda.
+
 ## Segurança implementada
 
 - O servidor é **autoritativo**: valida velocidade de movimento, alcance de ataque e de uso, posse de itens, vocação e nível, conversa com NPC antes de comprar, quantidades.

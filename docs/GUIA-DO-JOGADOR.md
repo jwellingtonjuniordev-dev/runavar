@@ -51,6 +51,22 @@ Comece pelo **Ancião Teodric**, no templo da Vila Brasa.
 - Com o modo **Seguro** ligado, você não ataca inocentes por engano.
 - Matar inocentes dá **Marca Branca**; três mortes injustas em 24 h dão **Marca Rubra**, e quem tem Marca Rubra perde tudo ao morrer.
 
+## 9. Viajar
+- **Mundo** (Atlas) → **Teleportar**: vai direto para qualquer cidade, fora de combate. Andares do Abismo já visitados também aparecem.
+- **Viajar até lá** no guia de missões teleporta até a cidade mais próxima e segue a pé até o local da missão.
+
+## 10. Mochila e baú
+A mochila tem 40 espaços. Quando enche, o jogo pergunta se quer mandar o item para o baú (150 espaços). Na janela da Mochila dá para marcar *Mandar sempre para o baú*.
+
+## 11. Depois do começo
+- **Abismo das Eras** (portal na Vila de Brasa, nível 10+): 40 andares, cada um mais forte. Não existe nível máximo.
+- **Bestiário**: cada criatura derrotada fica registrada com suas características (veneno, invisibilidade, explosão ao morrer…).
+- **Forja**: picareta nas rochas, vara de pesca na água, bigorna na cidade para criar equipamentos.
+- **Mercado**: venda e compre itens de outros jogadores dentro das cidades.
+- **Guilda**: funde (10.000 moedas) ou peça convite; guildas podem declarar guerra.
+- **Conquistas**: dão títulos e montarias.
+- **Noite**: o mundo escurece a cada 40 minutos e a experiência sobe 15%.
+
 ## Celular
 Abra https://runavar.com/jogar no navegador do celular. Use o direcional para andar, **Atacar** para o monstro mais próximo, **Auto** para a caça automática e **Menu** para inventário e missões. Para instalar: menu do navegador → *Adicionar à tela inicial*.
 
@@ -59,5 +75,5 @@ Botão **Tela** (no celular: Menu → Tela): escolha quanto do mapa ver, a quali
 
 ## Dúvidas comuns
 - **Morri, e agora?** Você volta no templo. Sem a bênção (NPC, palavra `abençoar`) perde um pouco do progresso do nível atual (nunca o nível) e pode perder alguns itens.
-- **Mochila cheia?** Venda o saque para os mercadores (`trocar`) ou guarde no depósito da cidade.
+- **Mochila cheia?** Aceite mandar para o baú, venda o saque para os mercadores (`trocar`) ou ponha no Mercado.
 - **Lento para andar?** Pântano e lama são mais lentos; estradas e pisos de pedra são os mais rápidos.

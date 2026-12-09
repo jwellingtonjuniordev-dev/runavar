@@ -13,6 +13,39 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.19**
+
+- **Escolhas com consequência**: a missão **O Pacto Cinzento** (depois de A Chama Fria, com a Irmã Lucena) termina numa escolha: ficar com a **Vigília** ou se aliar aos **Acólitos**. Quem escolhe os Acólitos não é atacado por eles, mas a Irmã Lucena passa a recusar ajuda. Cada lado dá uma recompensa diferente (Amuleto da Vigília ou Manto do Pacto).
+- **Missões regionais em grupo**: A Forja Roubada (Minas de Ferro), A Bruxa do Lodo (Covil de Morvena), O Sono do Faraó (Tumbas de Sal) e O Inverno Eterno (Fortaleza Glacial). Cada uma termina no chefe da região.
+- **Dia e noite**: um ciclo de 40 minutos escurece o mundo aos poucos. À noite a luz das tochas e magias aparece e a experiência sobe 15%.
+- **Música composta** para cada tipo de região (vila, campo, floresta, caverna, deserto, neve, pântano, abismo), ainda sintetizada pelo próprio jogo.
+- **Animações**: investida, conjuração e queda ao morrer.
+- **Tutorial jogável** para personagens novos: 6 passos curtos (andar, falar com o Ancião, atacar, pegar saque, usar poção, abrir missões), com botão para pular.
+- **Celular**: o tutorial fica entre o mapa e os controles, sem cobrir botões; Mercado, Guilda, Conquistas e Bestiário fecham o menu ao abrir.
+- **Métricas anônimas** no painel admin: mortes, abates, onde e em que nível os jogadores saem, duração das sessões e personagens novos. Nenhum dado pessoal é guardado.
+- **Desempenho**: os mapas guardam a lista das próprias criaturas. No teste com 200 jogadores o turno do servidor levou em média 15,5 ms (veja `docs/ESCALA.md`).
+- **App Android** (TWA) com gerador automático no GitHub Actions. Veja `docs/ANDROID.md`.
+
+**Novidades da 1.18**
+
+- **Ofícios**: mineração (picareta nas rochas fora das cidades), pesca (vara na água) e forja (bigorna da cidade). 26 receitas de barras, armas, armaduras e poções; o nível do ofício sobe com o uso.
+- **Mercado entre jogadores** nas cidades: anuncie itens com preço, compre ofertas de outros jogadores. Anunciar custa 2%; o ouro chega quando você entrar.
+- **Guildas**: fundar (10.000 moedas), convidar, cargos, chat da guilda, sigla sobre o nome. **Guerras entre guildas**: mortes entre guildas em guerra não geram Marca e contam no placar.
+- **Placar da arena**: vitórias e derrotas no PvP da arena.
+- **Chefes de evento**: o Arauto das Eras aparece a cada 6 horas num mapa e o servidor avisa a todos. Quem ajudar a derrotá-lo ganha recompensa.
+- **Conquistas, títulos e montarias**: 26 conquistas, títulos escolhidos por você e 6 montarias que aumentam a velocidade.
+
+**Novidades da 1.17**
+
+- **Mochila com 40 espaços**. Quando enche, o jogo pergunta se quer mandar o item para o baú. Em **Mochila** há a opção de mandar sempre para o baú. O baú guarda 150 itens.
+- **Teleporte para cidades**: no Atlas (botão **Mundo**), **Teleportar** leva direto a qualquer cidade, fora de combate (espera de 8 segundos). O guia de missões teleporta até a cidade mais próxima e o resto do caminho é a pé.
+- **Sem nível máximo**: o nível sobe sem limite.
+- **Abismo das Eras**: 40 andares abaixo da Vila de Brasa (entrada pelo portal), do nível 10 em diante, um andar mais forte que o outro. Os andares já visitados também aparecem no teleporte.
+- **523 criaturas diferentes** (448 novas no Abismo, de 16 famílias e 8 elementos, mais 8 chefes de andar). Cada uma tem características próprias: veneno, roubo de vida, regeneração, explosão ao morrer, divisão, fúria, lentidão, atordoamento, roubo de mana, reflexo, invisibilidade, cura de aliados, salto, aura, resistências e fraquezas, ataque em bando.
+- **Bestiário**: registra cada criatura derrotada e mostra as características dela.
+- Equipamentos de 8 níveis novos para todas as vocações, poções supremas e flechas rúnicas.
+- **Painel admin** em `/admin`: avisos, expulsar, banir, ajustar nível, backup e ranking. **Backup diário** automático (guarda 14 dias) e ranking refeito sozinho a cada 6 horas.
+
 **Novidades da 1.16.1**
 
 - Caça automática corrigida: a viagem pelo guia desligava a caça e o ataque automáticos no servidor e, em alguns casos, eles não voltavam (por exemplo, quando a viagem ficava parada, a conexão caía ou a aba era recarregada no meio do caminho). Agora ligar a **Caça auto** encerra a viagem na hora, uma viagem sem passos há 6 segundos é considerada encerrada e reconectar limpa o estado da viagem.
