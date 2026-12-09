@@ -22,6 +22,15 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v3
+        with: { packages: 'platform-tools' }
+      - name: Configurar o Bubblewrap (usa o Java e o Android SDK já instalados)
+        run: |
+          # O Bubblewrap 1.x procura o SDK em $ANDROID_HOME/tools; o GitHub só traz cmdline-tools.
+          [ -e "$ANDROID_HOME/tools" ] || sudo ln -s "$(ls -d $ANDROID_HOME/cmdline-tools/* | sort -V | tail -1)" "$ANDROID_HOME/tools"
+          ls "$ANDROID_HOME/tools/bin"
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+          cat ~/.bubblewrap/config.json
       - name: Chave de assinatura
         env: { KEYSTORE_B64: '${{ secrets.ANDROID_KEYSTORE_B64 }}' }
         run: |
@@ -34,7 +43,7 @@ jobs:
           BUBBLEWRAP_KEY_PASSWORD: '${{ secrets.ANDROID_KEY_PASSWORD }}'
         run: |
           D='${{ inputs.dominio }}'
-          node -e "const f='twa-manifest.json',m=require('./'+f);m.host='$D';m.iconUrl='https://$D/icon-512.png';m.maskableIconUrl=m.iconUrl;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
+          node -e "const f='twa-manifest.json',m=require('./'+f);m.host='$D';m.webManifestUrl='https://$D/manifest.webmanifest';m.fullScopeUrl='https://$D/';m.iconUrl='https://$D/icon-512.png';m.maskableIconUrl=m.iconUrl;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
           npm i -g @bubblewrap/cli@1
           yes | bubblewrap update --skipVersionUpgrade || true
           yes "" | bubblewrap build --skipPwaValidation

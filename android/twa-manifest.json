@@ -14,8 +14,29 @@
   "maskableIconUrl": "https://runavar.com/icon-512.png",
   "appVersionName": "1.19.0",
   "appVersionCode": 119,
-  "signingKey": { "path": "./android.keystore", "alias": "runavar" },
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "runavar"
+  },
   "fallbackType": "customtabs",
   "enableSiteSettingsShortcut": false,
-  "minSdkVersion": 21
+  "minSdkVersion": 24,
+  "splashScreenFadeOutDuration": 300,
+  "webManifestUrl": "https://runavar.com/manifest.webmanifest",
+  "fullScopeUrl": "https://runavar.com/",
+  "navigationColorDark": "#1a1410",
+  "navigationDividerColor": "#1a1410",
+  "navigationDividerColorDark": "#1a1410",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.19.0"
 }
