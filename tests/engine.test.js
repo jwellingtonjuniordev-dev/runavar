@@ -516,6 +516,43 @@ test('1.27: o aviso dura até o ataque do chefe, inclusive após atordoamento', 
   assert.ok(impact > release, 'a resolução chega antes do impacto visual');
 });
 
+test('1.28: dois ataques ativos chegam ao segundo jogador ao entrar na área', () => {
+  const w = world(), mapId = 'cripta_brasa_2', mi = RV.MAP_INDEX[mapId];
+  clearMonsters(w, mi);
+  const a = player(w, 'Sentinela', { level: 20 }), b = player(w, 'Reforco', { level: 20 });
+  const [x, y] = openSpot(w, mapId);
+  w.changeMap(a, mi, x, y);
+  const oco = w.spawnMonster(mi, { m: 'boss_oco', x: x + 1, y });
+  const ixquema = w.spawnMonster(mi, { m: 'boss_ixquema', x, y: y + 1 });
+  assert.ok(w.monsterSpell(oco, a, RV.MONSTERS.boss_oco.spells.find((entry) => entry.k === 'blast')));
+  assert.ok(w.monsterSpell(ixquema, a, RV.MONSTERS.boss_ixquema.spells[0]));
+  w.flush(a);
+  const expected = [oco.id, ixquema.id];
+  assert.deepEqual(a.inbox.findLast((event) => event.aw).aw[1].map(([owner]) => owner), expected);
+
+  w.changeMap(b, mi, ...w.findFree(mi, x - 1, y));
+  b.inbox.length = 0;
+  w.now += 350;
+  w.flush(b);
+  const [serverNow, attacks] = b.inbox.find((event) => event.aw).aw;
+  assert.deepEqual(attacks.map(([owner]) => owner), expected);
+  assert.ok(attacks.every(([, start, end, , tiles]) =>
+    serverNow > start && serverNow < end && tiles.some(([tx, ty]) => tx === x && ty === y)));
+  assert.ok(!b.inbox.some((event) => event.ev?.some(([kind]) => kind === 'wn')));
+  b.inbox.length = 0;
+  w.flush(b);
+  assert.ok(!b.inbox.some((event) => event.aw), 'não reenvia a mesma área em cada atualização');
+
+  w.now = ixquema.charge.at;
+  w.monsterThink(ixquema);
+  w.flush(b);
+  assert.deepEqual(b.inbox.findLast((event) => event.aw).aw[1].map(([owner]) => owner), [oco.id]);
+  w.now = oco.charge.at;
+  w.monsterThink(oco);
+  w.flush(b);
+  assert.deepEqual(b.inbox.findLast((event) => event.aw).aw[1], []);
+});
+
 test('1.16: viajando pelo guia o herói ignora monstros (sem alvo automático, sem perseguir, passa por eles) e o bloqueio de nível avisa', () => {
   const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; clearMonsters(w, mi); const p = player(w, 'Viajante', { level: 30 });
   const [x, y] = openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); w.run(300);

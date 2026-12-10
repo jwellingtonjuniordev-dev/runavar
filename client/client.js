@@ -68,7 +68,7 @@ class LocalNet {
 // ------------------------------------------------------------------ mapa e minimapa
 function loadMap(idx) { if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
-  S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.path = null;
+  S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.path = null; S.warns = []; S.syncedWarnings = false;
   buildMiniBase(); const m = S.map; { const z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
   showCenter(m.name, m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
 }
@@ -158,6 +158,7 @@ function onSnap(msg) {
     Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl }); if (kind === 0) { const [mt, gt, ti, eq] = String(xt || '').split('|'); e.mt = mt; e.gtag = gt; e.title = ti; e.eq = eq || ''; } }
   for (const id of msg.r || []) S.ents.delete(id);
   if (msg.g) S.ground = msg.g;
+  if (msg.aw) syncWarnings(msg.aw, now);
   if (!msg.m) { onEvents(ev, now); return; }
   const me = msg.m;
   const old = S.st; S.st = me; S.target = me.tgt; if (me.depth && RV.abismoAte && me.depth >= RV.ABISMO.max) RV.abismoAte(me.depth);
@@ -171,6 +172,28 @@ function onSnap(msg) {
   if (S.travel && old && me.hp < old.hp && me.hp < me.mhp * 0.3 && !(S._travWarn > performance.now() - 8000)) { S._travWarn = performance.now(); status('Cuidado: vida baixa durante a viagem. Beba uma poção ou aperte Esc para parar.'); }
   onEvents(ev, now);
   updateStats(old);
+}
+function syncWarnings([serverNow, attacks], now) {
+  S.syncedWarnings = true;
+  const previous = S.warns || [];
+  const warns = previous.filter((warning) => warning.owner == null);
+  const known = new Set(previous.map((warning) => warning.owner));
+  let shouldWarn = false;
+  for (const [owner, start, deadline, element, tiles] of attacks) {
+    const s = now + start - serverNow, d = Math.max(1, deadline - start);
+    const entity = S.ents.get(owner);
+    if (entity) {
+      entity.chargeStart = s;
+      entity.chargeUntil = s + d;
+      entity.releaseAt = null;
+    }
+    for (const [x, y] of tiles) {
+      warns.push({ x, y, owner, element, s, d });
+      if (!known.has(owner) && Math.abs(x - S.me.x) <= 1 && Math.abs(y - S.me.y) <= 1) shouldWarn = true;
+    }
+  }
+  S.warns = warns;
+  if (shouldWarn) SFX.play('warn');
 }
 function onEvents(ev, now) {
   for (const e of ev || []) {
@@ -194,7 +217,12 @@ function onEvents(ev, now) {
       if (S.warns && e[5] != null) S.warns = S.warns.filter((warning) => warning.owner !== e[5]);
     }
     else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; } }
+    else if (e[0] === 'su') {
+      const en = S.ents.get(e[1]);
+      if (en) en.summonAt = now;
+    }
     else if (e[0] === 'wn') {
+      if (S.syncedWarnings && e[4] != null) continue;
       const warns = S.warns || (S.warns = []);
       const existing = e[4] == null ? null : warns.find(w => w.owner === e[4] && w.x === e[1] && w.y === e[2]);
       if (existing) { existing.s = now; existing.d = e[3]; }
@@ -402,6 +430,9 @@ function render(now) {
         if (e.chargeUntil > now) {
           const duration = e.chargeUntil - e.chargeStart;
           pose = boss && now - e.chargeStart >= duration * 0.53 ? 12 : 11;
+        } else if (e.look === 'm:boss_morvena' && e.summonAt != null && now - e.summonAt < 650) {
+          const elapsed = now - e.summonAt;
+          pose = elapsed < 170 ? 12 : elapsed < 380 ? 13 : 14;
         } else if (boss && e.releaseAt != null && now - e.releaseAt < 560) {
           pose = now - e.releaseAt < 195 ? 13 : 14;
         }
@@ -410,7 +441,7 @@ function render(now) {
       if (SP.HD) { const sw = sz > 32 ? 40 : 22; nctx.drawImage(SP.shadow(sw), Math.round(rx * T - ox) + 16 - sw / 2, Math.round(ry * T - oy) + 21); }
       if (e.mt && RV.MOUNTS[e.mt]) { const mi = SP.creature('mt:' + e.mt, e.dir & 3, frame); const [mdx, mdy] = SP.creatureOffset(mi); SP.draw(nctx, mi, Math.round(rx * T - ox) + mdx, Math.round(ry * T - oy) + mdy + 4); spy -= 9; }
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
-      if (e.chargeUntil > now) { const k = 1 - (e.chargeUntil - now) / 900; nctx.save(); nctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(now / 70)); nctx.fillStyle = '#ff3010'; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 26, 12 + k * 8, 5 + k * 3, 0, 0, 7); nctx.fill(); nctx.restore(); }
+      if (e.chargeUntil > now) { const k = Math.max(0, Math.min(1, (now - e.chargeStart) / Math.max(1, e.chargeUntil - e.chargeStart))); nctx.save(); nctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(now / 70)); nctx.fillStyle = '#ff3010'; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 26, 12 + k * 8, 5 + k * 3, 0, 0, 7); nctx.fill(); nctx.restore(); }
       if (e.castAt && now - e.castAt < 380) { const k = (now - e.castAt) / 380; nctx.save(); nctx.globalAlpha = 1 - k; nctx.strokeStyle = { fire: '#ff8030', ice: '#90e0ff', energy: '#c080ff', earth: '#60e060', death: '#a050a0', holy: '#ffe070', heal: '#80ff90' }[e.castEl] || '#ffe070'; nctx.lineWidth = 2; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 24, 6 + k * 18, 3 + k * 8, 0, 0, 7); nctx.stroke(); nctx.restore(); }
       const shake = e.chargeUntil > now ? Math.round(Math.sin(now / 25) * 1.5) : 0;
       if (swT < 320) { const sdx = Math.sign((e.swTx ?? e.x) - e.x), sdy = Math.sign((e.swTy ?? e.y) - e.y), lg = Math.sin(swT / 320 * Math.PI) * 4; SP.draw(nctx, img, spx + sdx * lg, spy + sdy * lg); swings.push([e, swT / 320, Math.round(rx * T - ox), Math.round(ry * T - oy)]); } else SP.draw(nctx, img, spx + shake, spy);
@@ -440,11 +471,23 @@ function render(now) {
   }
   if (SP.HD && S.warns?.length) {
     S.warns = S.warns.filter((warning) => now - warning.s < warning.d);
+    // Um contorno por casa. A barra representa o ataque que chega primeiro.
+    const areas = new Map(), colors = { fire: '#c84a1a', ice: '#237fba', death: '#8b5ed3', earth: '#4d872f', energy: '#7662cf' };
     for (const w of S.warns) {
+      const key = w.x + ',' + w.y, previous = areas.get(key);
+      if (!previous) areas.set(key, { first: w, second: null });
+      else if (w.s + w.d < previous.first.s + previous.first.d) {
+        previous.second = previous.first;
+        previous.first = w;
+      } else if (!previous.second || w.s + w.d < previous.second.s + previous.second.d) {
+        previous.second = w;
+      }
+    }
+    for (const { first: w, second } of areas.values()) {
       const x = w.x * T - ox, y = w.y * T - oy;
       const progress = Math.max(0, Math.min(1, (now - w.s) / w.d));
       nctx.save();
-      nctx.fillStyle = ({ fire: '#c84a1a', ice: '#237fba', death: '#8b5ed3' })[w.element] || '#cf432c';
+      nctx.fillStyle = colors[w.element] || '#cf432c';
       nctx.globalAlpha = 0.26 + 0.29 * progress;
       nctx.fillRect(x + 1, y + 1, T - 2, T - 2);
       nctx.globalAlpha = 0.95;
@@ -454,6 +497,15 @@ function render(now) {
       nctx.strokeStyle = '#fff0cc';
       nctx.lineWidth = 1;
       nctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
+      if (second) {
+        nctx.fillStyle = '#211829';
+        nctx.fillRect(x + 4, y + 4, 17, 7);
+        nctx.fillStyle = colors[second.element] || '#b14428';
+        nctx.fillRect(x + 5, y + 6, 6, 3);
+        nctx.fillStyle = '#fff0cc';
+        nctx.fillRect(x + 13, y + 7, 5, 1);
+        nctx.fillRect(x + 15, y + 5, 1, 5);
+      }
       nctx.fillStyle = '#fff0cc';
       nctx.fillRect(x + 4, y + T - 6, Math.floor((T - 8) * progress), 2);
       nctx.restore();
