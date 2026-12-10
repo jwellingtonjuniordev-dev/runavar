@@ -13,6 +13,17 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.23**
+
+- **Gráficos detalhados** (ligados por padrão; em Tela → Gráficos dá para voltar ao Clássico):
+  - **Chão**: relevo e 8 variações por terreno, com tufos de grama, flores raras, pedrinhas, rachaduras, ondulações na areia e brilho na neve.
+  - **Construções e calçadas**: pedras irregulares no calçamento, tábuas com pregos e nós, lajotas com chanfro e veios no mármore.
+  - **Transições e água**: as transições entre terrenos ficaram arredondadas, inclusive nos cantos, e a beira da água ganhou espuma animada.
+  - **Sombras**: aparecem ao pé das paredes, sob árvores, objetos e personagens.
+  - **Paredes**: tijolos, pedras e troncos em relevo, com musgo nas ruínas.
+  - **Objetos e itens**: os objetos ganharam luz de contorno, e os ícones de itens passaram a ter o dobro de resolução, com metal brilhando, facetas nas gemas, vidro nas poções, rebites nos escudos e pedra bruta nos minérios.
+- Comando de teste `/ir mapa x y` para ir a um ponto exato (só com testCommands).
+
 **Novidades da 1.22**
 
 - **Inverno das Luzes (Natal, de 1º de dezembro a 6 de janeiro)**: neve caindo nas cidades e regiões abertas e uma árvore enfeitada perto do templo de cada cidade.

@@ -8,8 +8,8 @@
 const RV = globalThis.RV, SP = RV.SP; if (!SP || !SP._u) return;
 const { shade, C, pack, unpack, toHex } = SP._u;
 let pref = 'hd'; try { pref = localStorage.getItem('rv_gfx') || 'hd'; } catch (e) {}
-SP.HD = pref !== 'classico';
 SP.setGfx = (hd) => { try { localStorage.setItem('rv_gfx', hd ? 'hd' : 'classico'); } catch (e) {} location.reload(); };
+SP.HD = pref !== 'classico';
 if (!SP.HD) return;
 
 const mk = (w, h) => SP.mkCanvas(w, h);
@@ -43,7 +43,7 @@ function groundHD(gi, v, fr) {
     for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q + (v & 1) * 32, y = Y / q + (v >> 1 & 1) * 32;
       const w = Math.sin((x * Math.PI) / 16 + t) * 0.9 + Math.sin((y * Math.PI) / 10.67 + x * 0.1 + t * 0.7) + Math.sin(((x + y) * Math.PI) / 32 + t * 1.3) * 0.8 + (n2(x / 4, y / 4) - 0.5) * 1.2;
       let c = w > 1.5 ? c2 : w > 0.4 ? mix(c0, c2, 0.35) : w > -0.6 ? c0 : w > -1.6 ? c1 : c3;
-      if (pat === 'water') { if (w > 2.25) c = C('#d8ecff'); else if (w > 1.95) c = mix(c2, C('#d8ecff'), 0.5); }
+      if (pat === 'water') { if (w > 2.4) c = C('#d8ecff'); else if (w > 2.1) c = mix(c2, C('#d8ecff'), 0.4); }
       else { if (w > 2.1) c = C('#ffe680'); else if (w > 1.7) c = c3; else if (w < -1.4) c = mix(c1, C('#3a0a00'), 0.5); }
       d[Y * N + X] = c; }
   } else if (pat === 'cobble') {
@@ -80,11 +80,11 @@ function groundHD(gi, v, fr) {
     const grassy = k === 'grass' || k === 'jungle' || k === 'moon';
     if (grassy) {
       for (let i = 0; i < 46; i++) { const x = r() * 32, y = 2 + r() * 30, h = 2 + Math.floor(r() * 3), lean = (r() - 0.5) * 0.8; for (let j = 0; j < h; j++) put(x + lean * j, y - j, j === h - 1 ? mul(c2, 1.12) : j === 0 ? c1 : c2); }
-      if (k === 'grass' && v >= 5) { const fl = ['#f0e040', '#ffffff', '#e04060', '#80a0ff', '#e080f0'][v % 5]; for (let i = 0; i < 3 + (v & 1) * 2; i++) { const x = 3 + r() * 26, y = 3 + r() * 26; put(x, y + 1, C('#2a6a20')); put(x - 1, y, C(fl)); put(x + 1, y, C(fl)); put(x, y - 1, C(fl)); put(x, y + 1, C(fl)); put(x, y, C('#f0c020')); } }
+      if (k === 'grass' && v === 7) { const fl = ['#f0e040', '#ffffff', '#e04060', '#80a0ff', '#e080f0'][Math.floor(r() * 5)]; for (let i = 0; i < 3; i++) { const x = 3 + r() * 26, y = 3 + r() * 26; put(x, y + 1, C('#2a6a20')); put(x - 1, y, C(fl)); put(x + 1, y, C(fl)); put(x, y - 1, C(fl)); put(x, y + 1, C(fl)); put(x, y, C('#f0c020')); } }
       if (k === 'grass' && v === 3) for (let i = 0; i < 4; i++) { const x = 4 + r() * 24, y = 4 + r() * 24; put(x, y, C('#8a8680')); put(x + 1, y, C('#a8a49c')); put(x, y + 1, C('#5a5650')); }
       if (k === 'moon') for (let i = 0; i < 3; i++) put(r() * 32, r() * 32, C(gd.c[3]));
     } else if (k === 'sand') {
-      for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const w = Math.sin((y + ox * 0.3) * 0.9 + n2(x / 4, y / 4) * 5 + x * 0.15); if (w > 0.93) d[Y * N + X] = mix(d[Y * N + X], c2, 0.6); else if (w < -0.95) d[Y * N + X] = mix(d[Y * N + X], c3, 0.5); }
+      for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const w = Math.sin((y + ox * 0.3) * 0.9 + n2(x / 4, y / 4) * 5 + x * 0.15); if (w > 0.95) d[Y * N + X] = mix(d[Y * N + X], c2, 0.45); else if (w < -0.93) d[Y * N + X] = mix(d[Y * N + X], c3, 0.55); }
       if (v === 6) { const x = 6 + r() * 20, y = 6 + r() * 20; put(x, y, C('#f4e8d8')); put(x + 1, y, C('#e8c8b0')); put(x, y + 1, C('#c8a088')); }
     } else if (k === 'snow') {
       for (let i = 0; i < 10; i++) put(r() * 32, r() * 32, C('#ffffff'));
@@ -131,7 +131,7 @@ SP.wallShade = (side) => { const q = SP.Q, key = 'ws:' + side + ':' + q; if (fCa
   return (fCache[key] = toCanvas(d, N, N, q)); };
 // sombra oval sob criaturas e objetos
 SP.shadow = (w) => { const key = 'sh:' + w; if (fCache[key]) return fCache[key]; const W = Math.round(w), H = Math.max(4, Math.round(w * 0.38)); const c = mk(W, H); const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); g.addColorStop(0, 'rgba(0,0,0,0.38)'); g.addColorStop(0.7, 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); g.addColorStop(0, 'rgba(0,0,0,0.3)'); g.addColorStop(0.7, 'rgba(0,0,0,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.setTransform(1, 0, 0, H / W, 0, 0); ctx.fillStyle = g; ctx.fillRect(0, 0, W, W); return (fCache[key] = c); };
 
 // ---------------------------------------------------------------- LUZ DE CONTORNO (objetos e itens)
@@ -211,7 +211,11 @@ function itemHD(k) {
     case 'meat': b.ell(17, 16, 9, 7, c); b.ell(17, 16, 5.4, 4.2, '#e07a6a'); b.ell(16, 14.8, 2.4, 1.6, '#f0a090'); b.line(6, 25, 10, 21, '#efe8d8', 3); b.ell(5.5, 25.5, 1.8, 1.8, '#efe8d8'); break;
     case 'hide': b.ell(16, 17, 11, 9, c); b.tri(5, 10, 9, 14, 4, 16, c); b.tri(27, 10, 23, 14, 28, 16, c); b.ell(13, 14, 5, 3.6, L(c, 1.18)); for (let i = 0; i < 40; i++) b.px(7 + SP._u.rnd() * 18, 10 + SP._u.rnd() * 14, L(c, SP._u.rnd() < 0.5 ? 0.82 : 1.15)); break;
     case 'tooth': b.tri(10, 8, 22, 8, 16, 27, c); b.ell(16, 9, 6, 3, c); b.tri(11, 8, 15, 8, 15.5, 23, L(c, 1.2)); break;
-    case 'gem': b.tri(16, 5, 6.5, 15, 25.5, 15, L(c, 1.25)); b.tri(6.5, 15, 25.5, 15, 16, 27.5, c); b.tri(16, 5, 6.5, 15, 16, 15, L(c, 1.5)); b.tri(6.5, 15, 16, 15, 16, 27.5, L(c, 0.85)); b.line(6.5, 15, 25.5, 15, L(c, 1.7), 0.6); b.px(11.5, 11, '#ffffff'); b.px(12.5, 10, '#ffffff'); b.px(20, 19, L(c, 1.6)); break;
+    case 'gem':
+      if (k === 'presente_inverno') { b.rect(7, 13, 18, 14, c); b.rect(6, 10, 20, 4, L(c, 1.15)); b.rect(14.5, 10, 3, 17, c2); b.rect(6, 11, 20, 1.5, L(c, 1.35)); b.ell(13, 8, 3.4, 2.4, c2); b.ell(19, 8, 3.4, 2.4, c2); b.ell(16, 9.2, 1.6, 1.6, L(c2, 0.8)); break; }
+      if (k === 'sino_prata') { b.ell(16, 16, 7, 8, c); b.rect(9, 16, 14, 7, c); b.ell(16, 23.5, 9, 2.4, L(c, 0.85)); b.ell(13, 13, 2.2, 3.4, '#ffffff'); b.ell(16, 26, 1.8, 1.8, '#c0a040'); b.ell(16, 7.5, 2, 1.6, L(c, 0.8)); break; }
+      if (/^minerio|^perola/.test(k)) { b.ell(16, 19, 9, 7.5, L(c, 0.8)); b.ell(15, 18, 8, 6.5, c); b.ell(12.5, 15.5, 3.2, 2.4, L(c, 1.35)); for (let i = 0; i < 5; i++) b.px(10 + SP._u.rnd() * 12, 16 + SP._u.rnd() * 6, c2); b.px(19, 20, L(c, 0.6)); break; }
+      b.tri(16, 5, 6.5, 15, 25.5, 15, L(c, 1.25)); b.tri(6.5, 15, 25.5, 15, 16, 27.5, c); b.tri(16, 5, 6.5, 15, 16, 15, L(c, 1.5)); b.tri(6.5, 15, 16, 15, 16, 27.5, L(c, 0.85)); b.line(6.5, 15, 25.5, 15, L(c, 1.7), 0.6); b.px(11.5, 11, '#ffffff'); b.px(12.5, 10, '#ffffff'); b.px(20, 19, L(c, 1.6)); break;
     case 'scroll': b.rect(8, 8, 16, 17, c); b.ell(8, 16.5, 2.6, 8.6, L(c, 0.8)); b.ell(24, 16.5, 2.6, 8.6, L(c, 1.1)); for (let y = 11; y < 23; y += 2.4) b.line(11, y, 11 + 4 + ((y * 7) % 6), y, '#7a5a3a', 0.6); b.ell(16, 24.5, 3, 2.6, c2); b.px(15, 23.8, L(c2, 1.6)); break;
     case 'bone': b.line(8, 22, 24, 10, c, 3); b.line(8.5, 21, 23.5, 9, L(c, 1.25), 0.7); b.ell(7, 23, 2.6, 2.6, c); b.ell(25, 9, 2.6, 2.6, c); b.ell(9.5, 24.5, 2.2, 2.2, c); b.ell(23, 7, 2.2, 2.2, c); break;
     case 'orb': b.ell(16, 16, 9.5, 9.5, L(c, 0.75)); b.ell(16, 16, 8.6, 8.6, c); b.ell(18, 18, 4.5, 4.5, L(c, 1.25)); b.ell(13, 12.5, 3, 2.4, '#ffffff'); b.px(20.5, 21, '#ffffff'); break;
@@ -221,7 +225,5 @@ function itemHD(k) {
   b.tf(1, 0, 0); b.outline(0.28); const cv = rim(b.canvas(), 1); cv._q = 2; return cv;
 }
 SP.item = (k) => { if (iCache[k]) return iCache[k]; const A = RV.ART; if (A && A.itens && A.itens[k]) return _item(k); return (iCache[k] = itemHD(k)); };
-// desenha um ícone ocupando a tela (canvas) inteira, em qualquer resolução
-SP.drawIcon = (ctx, k) => { const img = SP.item(k); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height); };
 const _set = SP.setQuality; SP.setQuality = (q) => { const ch = _set(q); if (ch) { for (const o of [gCache, bCache, fCache, wCache]) for (const k in o) delete o[k]; } return ch; };
 })();

@@ -1604,6 +1604,9 @@ RV.EN = {
 "{} itens e {} moedas": "{} items and {} coins",
 "{} item e {} moedas": "{} item and {} coins",
 "Silenciar": "Mute",
-"Negociar": "Trade"
+"Negociar": "Trade",
+"Gráficos": "Graphics",
+"Detalhados": "Detailed",
+"Clássicos": "Classic"
 };
 })();
