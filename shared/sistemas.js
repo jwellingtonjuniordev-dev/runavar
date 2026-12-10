@@ -294,5 +294,5 @@ W.metric = function (kind, p, extra) {
   else if (kind === 'logout') { m.sessions++; m.sessionMin += Math.round((extra || 0) / 60000); m.logoutMap[map] = (m.logoutMap[map] || 0) + 1; const b = Math.floor((p.level || 1) / 10) * 10; m.logoutLv[b] = (m.logoutLv[b] || 0) + 1; }
   touch(this);
 };
-W.sysTick = function (now) { this.eventTick(); if (now >= (this.nextAch || 0)) { this.nextAch = now + 3000; for (const p of this.players.values()) if (p.send) this.checkAch(p); } };
+W.sysTick = function (now) { this.eventTick(); if (this.seasonTick && now >= (this.nextSeason || 0)) { this.nextSeason = now + 3000; this.seasonTick(Date.now()); if (this.socialTick) this.socialTick(); } if (now >= (this.nextAch || 0)) { this.nextAch = now + 3000; for (const p of this.players.values()) if (p.send) this.checkAch(p); } };
 })();

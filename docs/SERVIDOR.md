@@ -86,6 +86,38 @@ Mudanças na configuração valem após reiniciar o servidor.
 - Chefe de evento: `eventEveryHours` (padrão 6; 0 desliga).
 - Mercado, guildas, guerras e eventos ficam num registro próprio do mundo, salvo a cada 20 segundos quando muda.
 
+## Backup fora do servidor
+
+O backup diário fica em `/opt/runavar/backups`. Se o disco do servidor falhar, ele vai junto. Para mandar uma cópia de cada backup para fora:
+
+**Nuvem (recomendado): Backblaze B2, grátis até 10 GB, sem cartão de crédito**
+1. Crie a conta em backblaze.com. Em **Buckets**, crie um bucket privado (ex.: `runavar-backups`) e anote o *Endpoint* (ex.: `s3.us-east-005.backblazeb2.com`).
+2. Em **Application Keys**, crie uma chave só para esse bucket, com leitura e escrita. Anote o *keyID* e a *applicationKey*.
+3. No servidor:
+```
+sudo bash deploy/backup-externo.sh nuvem https://s3.us-east-005.backblazeb2.com/runavar-backups SEU_KEYID SUA_APPLICATIONKEY us-east-005
+sudo bash deploy/backup-externo.sh testar
+```
+4. Para apagar as cópias antigas sozinho, crie em **Lifecycle Settings** do bucket uma regra personalizada: esconder os arquivos 30 dias depois do envio e apagar 1 dia depois de escondidos.
+
+Também funciona com o Cloudflare R2 (região `auto`), o Wasabi ou a AWS S3.
+
+**Outro disco** (HD externo formatado em ext4): `sudo bash deploy/backup-externo.sh pasta /media/HD/runavar-backups`.
+
+O painel `/admin`, em Backups, mostra quando saiu a última cópia ou o erro, se falhou. Para desligar: `sudo bash deploy/backup-externo.sh desligar`.
+
+**Restaurar** (com o servidor desligado):
+```
+sudo systemctl stop runavar
+sudo -u runavar RUNAVAR_DATA=/opt/runavar/data node /opt/runavar/app/tools/restaurar.js runavar-AAAA-MM-DD-HH-MM.json.gz            # mostra o conteúdo
+sudo -u runavar RUNAVAR_DATA=/opt/runavar/data node /opt/runavar/app/tools/restaurar.js runavar-AAAA-MM-DD-HH-MM.json.gz --aplicar  # grava
+sudo systemctl start runavar
+```
+
+## Temporadas
+
+O Inverno das Luzes liga sozinho de 1º de dezembro a 6 de janeiro. No `config.json`, `"forceSeason": "natal"` força a temporada (para testar) e `"nenhuma"` desliga. `"natalEveryMin"` muda o intervalo do Ladrão de Presentes (padrão 120 minutos).
+
 ## Recuperação de senha por e-mail
 
 Desligada até você configurar um serviço de envio. O mais simples é a **Brevo** (grátis, 300 e-mails por dia, sem precisar de domínio próprio):

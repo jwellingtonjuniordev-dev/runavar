@@ -661,3 +661,44 @@ test('1.20: filtro de palavrões, denúncia com histórico do chat e silêncio d
   b.mutedUntil = w.now + 60e3; const n = b.chatLog.length; w.onSay(b, 'oi de novo', 'world'); assert.equal(b.chatLog.length, n, 'silenciado não fala');
   assert.ok(w.serialize(b).mutedUntil > 0, 'silêncio é salvo');
 });
+
+test('1.22: Inverno das Luzes — presente diário, presentes, sinos, rena e Ladrão de Presentes', () => {
+  assert.equal(RV.temporada(Date.UTC(2026, 11, 24)).id, 'natal'); assert.equal(RV.temporada(Date.UTC(2027, 0, 3)).id, 'natal'); assert.equal(RV.temporada(Date.UTC(2027, 6, 1)), null);
+  RV.CONFIG.forceSeason = 'natal';
+  try {
+    const w = world(); const p = player(w, 'Natalino', { level: 30 }); p.send = () => {}; const now = Date.now();
+    w.seasonTick(now); assert.equal(w.count(p, 'presente_inverno'), 1, 'presente do dia'); w.seasonTick(now + 5000); assert.equal(w.count(p, 'presente_inverno'), 1, 'só um por dia');
+    w.addItem(p, 'presente_inverno', 30, true); const g0 = p.gold;
+    for (let i = 0; i < 31; i++) { const k = p.bp.findIndex((s) => s.k === 'presente_inverno'); p.potCd = 0; w.useInv(p, k); }
+    assert.equal(w.count(p, 'presente_inverno'), 0); assert.equal(p.stats.gifts, 31); assert.ok(p.gold > g0 || p.bp.length > 1, 'presentes dão coisas');
+    w.checkAch(p); assert.ok(p.ach.espirito_inverno, 'conquista Espírito do Inverno');
+    p.mounts = []; w.addItem(p, 'sino_prata', 10, true); const n0 = w.count(p, 'sino_prata'); w.useInv(p, p.bp.findIndex((s) => s.k === 'sino_prata'));
+    assert.ok(p.mounts.includes('montaria_rena')); assert.equal(w.count(p, 'sino_prata'), n0 - 10);
+    const msgs = []; const orig = w.broadcast.bind(w); w.broadcast = (m) => { msgs.push(m.text); orig(m); };
+    w.seasonTick(now + 120e3); const ladroes = [...w.ents.values()].filter((e) => /^ladrao_presentes_/.test(e.key) && !e.dead);
+    assert.equal(ladroes.length, 3, 'três Ladrões, um por faixa de nível'); assert.ok(msgs.some((t) => /Ladrão de Presentes apareceu/.test(t)));
+    w.seasonTick(now + 240e3); assert.equal([...w.ents.values()].filter((e) => /^ladrao_presentes_/.test(e.key) && !e.dead).length, 3, 'não duplica');
+  } finally { delete RV.CONFIG.forceSeason; }
+});
+
+test('1.22: amigos (aviso ao entrar) e correio com itens e moedas para quem está offline', async () => {
+  const w = world(); const a = player(w, 'Remetente', { level: 20 }), b = player(w, 'Destinataria', { level: 20 }); pair(w, a, b, 'vila_brasa');
+  const logs = (p) => { const out = []; const o = w.msg.bind(w); w.msg = (pp, ch, t) => { if (pp === p) out.push(t); o(pp, ch, t); }; return out; };
+  a.send = b.send = () => {}; w.socialTick();
+  w.handle(a, { t: 'fAdd', name: 'destinataria' }); assert.deepEqual(a.friends, ['Destinataria'], 'nome corrigido pelo jogador online');
+  assert.ok(w.meta.fans.destinataria.includes('Remetente'));
+  const la = logs(a); w.removePlayer(b, true); w.socialTick(); assert.ok(la.some((t) => /Destinataria saiu/.test(t)), 'avisa quando o amigo sai');
+  // correio para quem está offline (o servidor confere se o nome existe)
+  w.nameExists = async (n) => (n.toLowerCase() === 'destinataria' ? 'Destinataria' : false);
+  w.addItem(a, 'pocao_vida', 5, true); a.gold = 1000; const i = a.bp.findIndex((s) => s.k === 'pocao_vida'); const nPot = a.bp[i].n;
+  w.handle(a, { t: 'mailSend', to: 'Destinataria', txt: 'Boa caçada!', gold: 300, items: [i] }); await new Promise((r) => setTimeout(r, 10));
+  assert.equal(a.gold, 1000 - 300 - 15, 'moedas enviadas + custo'); assert.ok(!a.bp.some((s) => s.k === 'pocao_vida'), 'poções saíram da mochila');
+  const c = w.meta.mail.destinataria[0]; assert.equal(c.from, 'Remetente'); assert.equal(c.gold, 300); assert.equal(c.items[0].k, 'pocao_vida'); assert.equal(c.items[0].n, nPot);
+  w.handle(a, { t: 'mailSend', to: 'Ninguem Existe', txt: 'oi' }); await new Promise((r) => setTimeout(r, 10)); assert.ok(!w.meta.mail['ninguem existe']);
+  // ela volta, recebe o aviso e pega a carta
+  const b2 = player(w, 'Destinataria', { level: 20 }); b2.send = () => {}; const lb = logs(b2); w.socialTick();
+  assert.ok(lb.some((t) => /1 carta nova/.test(t))); assert.ok(la.some((t) => /Destinataria entrou/.test(t)));
+  const g0 = b2.gold, p0 = w.count(b2, 'pocao_vida'); w.handle(b2, { t: 'mailTake', id: c.id }); assert.equal(b2.gold, g0 + 300); assert.equal(w.count(b2, 'pocao_vida'), p0 + nPot);
+  w.handle(b2, { t: 'mailDel', id: c.id }); assert.ok(!w.meta.mail.destinataria, 'carta apagada');
+  assert.deepEqual(w.serialize(a).friends, ['Destinataria'], 'amigos são salvos');
+});

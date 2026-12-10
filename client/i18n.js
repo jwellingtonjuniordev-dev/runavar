@@ -35,12 +35,13 @@ function trCore(t, depth) {
   if (rar) { const base = trCore(rar[1], depth); if (base !== rar[1] || rar[2]) return (rar[2] ? tr(rar[2][0].toUpperCase() + rar[2].slice(1)) + ' ' : '') + base + (rar[3] || ''); }
   // pontuação no começo (": texto", "· texto")
   const lead = /^((?:\d\d:\d\d\s)?[\s:;,.·—–(\-◆✔⚠★☆•▲▼]+|\d\d:\d\d\s)([\s\S]+)$/.exec(t); if (lead) { const r = trCore(lead[2], depth); if (r !== lead[2]) return lead[1] + r; }
-  for (const p of pats) { const m = p.re.exec(t); if (!m) continue; let i = 1; return p.v.replace(/\{\}/g, () => tr(m[i++] || '', depth + 1)); }
-  if (depth < 2) {
+  const bal = (x) => { let d = 0; for (const ch of x) { if (ch === '(') d++; else if (ch === ')' && --d < 0) return false; } return d === 0; };
+  for (const p of pats) { const m = p.re.exec(t); if (!m || !m.slice(1).every(bal)) continue; let i = 1; return p.v.replace(/\{\}/g, () => tr(m[i++] || '', depth + 1)); }
+  if (depth < 4) {
     // várias frases: traduz uma a uma
+    const semi = t.split('; '); if (semi.length > 1) { const out = semi.map((x) => tr(x, depth + 1)); if (out.some((x, i) => x !== semi[i])) return out.join('; '); }
     const parts = t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"(])/); if (parts.length > 1) { const out = parts.map((x) => tr(x, depth + 1)); if (out.some((x, i) => x !== parts[i])) return out.join(' '); }
     const dots = t.split(' · '); if (dots.length > 1) { const out = dots.map((x) => tr(x, depth + 1)); if (out.some((x, i) => x !== dots[i])) return out.join(' · '); }
-    const semi = t.split('; '); if (semi.length > 1) { const out = semi.map((x) => tr(x, depth + 1)); if (out.some((x, i) => x !== semi[i])) return out.join('; '); }
     // "A → B", "Rótulo: valor", "texto (detalhe)", "3 casas"
     for (const sep of [' → ', ': ', ', ']) { const xs = t.split(sep); if (xs.length > 1) { const out = xs.map((x) => tr(x, depth + 1)); if (out.some((x, i) => x !== xs[i])) return out.join(sep); } }
     const par = /^([\s\S]*?)\s*\(([^()]+)\)$/.exec(t); if (par) { const a = par[1] ? tr(par[1], depth + 1) : '', b = tr(par[2], depth + 1); if (a !== par[1] || b !== par[2]) return (a ? a + ' ' : '') + '(' + b + ')'; }

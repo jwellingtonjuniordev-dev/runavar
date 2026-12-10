@@ -13,6 +13,21 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.22**
+
+- **Inverno das Luzes (Natal, de 1º de dezembro a 6 de janeiro)**: neve caindo nas cidades e regiões abertas e uma árvore enfeitada perto do templo de cada cidade.
+  - **Presente de Inverno por dia** para cada personagem. Ao abrir, pode dar moedas, poções, pergaminhos, Sinos de Prata ou, com sorte, um equipamento raro ou a Rena da Geada.
+  - **Ladrão de Presentes**: aparece a cada 2 horas em três lugares, um para cada faixa de nível (15, 70 e 250). Chama Bonecos de Neve Furiosos e deixa cair presentes e sinos.
+  - **Rena da Geada**: junte 10 Sinos de Prata para ganhar a montaria. Ela fica com você depois da temporada.
+  - Conquista **Espírito do Inverno**, por abrir 25 presentes, com o título "Portador das Luzes".
+  - O jogo agora tem um calendário de temporadas, pronto para outros eventos por data.
+- **Amigos**: botão Amigos. Mostra quem está online, onde e em que nível. Avisa quando um amigo entra ou sai, também por notificação com o jogo fechado.
+- **Correio**: botão Correio. Envia cartas com texto, até 5 itens e moedas, inclusive para quem está fora do jogo. Funciona nas cidades e custa 10 moedas mais 5 por item. Quem recebe é avisado ao entrar ou por notificação.
+- **Backup fora do servidor**: o backup diário também é copiado para um armazenamento na nuvem compatível com S3 (Backblaze B2, Cloudflare R2…) ou para outro disco. O painel admin mostra a última cópia.
+  - Para ligar: `sudo bash deploy/backup-externo.sh nuvem ...`
+  - Para restaurar: `node tools/restaurar.js arquivo.json.gz --aplicar`
+  - Os backups agora também guardam o mercado, as guildas, o correio e os banimentos.
+
 **Novidades da 1.21**
 
 - **Versão em inglês**: escolha o idioma na tela de entrada (ou em Opções). Navegadores em inglês já abrem em inglês. Estão traduzidos a interface, o tutorial, o guia, os itens, as criaturas (inclusive as do Abismo sem fim), os mapas, as missões, os diálogos dos NPCs, as mensagens do servidor e o site. O chat dos jogadores nunca é traduzido.

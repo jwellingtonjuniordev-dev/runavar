@@ -127,6 +127,7 @@ canvas{image-rendering:pixelated}#battleBody canvas,.voc canvas,#npcBox .hd canv
 #floatWins{position:fixed;inset:0;pointer-events:none;z-index:30}
 #floatWins .win{position:absolute;pointer-events:auto;width:212px;max-height:72vh;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(0,0,0,.7);margin:0}
 #floatWins .win .body{overflow:auto}
+#floatWins .win[data-id=friends],#floatWins .win[data-id=mail]{width:290px}body.mobile #floatWins .win[data-id=friends],body.mobile #floatWins .win[data-id=mail]{width:min(92vw,330px)}
 #floatWins .win .tb{cursor:move;touch-action:none;padding:4px 6px}
 #floatWins .win.top{z-index:2}
 body.mobile #floatWins .win{width:min(92vw,330px);max-height:64vh}

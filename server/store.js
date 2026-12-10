@@ -24,7 +24,8 @@ function fileStore(dir) {
     async writeMeta(k, v) { const d = path.join(dir, 'meta'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, k + '.json.tmp'), JSON.stringify(v)); fs.renameSync(path.join(d, k + '.json.tmp'), path.join(d, k + '.json')); },
     // tudo de uma vez (para o backup)
     async dumpAll() { const read = (d) => { const out = []; if (!fs.existsSync(d)) return out; for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) { try { out.push(JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))); } catch (e) {} } return out; };
-      return { players: read(dir), accounts: read(path.join(dir, 'contas')), meta: Object.fromEntries(read(path.join(dir, 'meta')).map((v, i) => [i, v])) }; },
+      const md = path.join(dir, 'meta'); const meta = {}; if (fs.existsSync(md)) for (const f of fs.readdirSync(md)) if (f.endsWith('.json')) { try { meta[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(md, f), 'utf8')); } catch (e) {} }
+      return { players: read(dir), accounts: read(path.join(dir, 'contas')), meta }; },
     async rebuildRank() { return (await this.list()).length; },
   };
 }
@@ -49,7 +50,7 @@ function upstashStore(url, token, prefix = 'rv') {
     async writeMeta(k, v) { await run([['SET', `${prefix}:m:${k}`, JSON.stringify(v)]]); },
     async scanKeys(match) { const keys = []; let cur = '0'; do { const [r] = await run([['SCAN', cur, 'MATCH', match, 'COUNT', 500]]); cur = String(r[0]); keys.push(...r[1]); } while (cur !== '0' && keys.length < 200000); return keys; },
     async mget(keys) { const out = []; for (let i = 0; i < keys.length; i += 200) { const [vals] = await run([['MGET', ...keys.slice(i, i + 200)]]); for (const v of vals || []) if (v) { try { out.push(JSON.parse(v)); } catch (e) {} } } return out; },
-    async dumpAll() { return { players: await this.mget(await this.scanKeys(`${prefix}:p:*`)), accounts: await this.mget(await this.scanKeys(`${prefix}:a:*`)) }; },
+    async dumpAll() { const mk = await this.scanKeys(`${prefix}:m:*`); const meta = {}; for (const k of mk) { const v = await this.loadMeta(k.slice(prefix.length + 3)); if (v != null) meta[k.slice(prefix.length + 3)] = v; } return { players: await this.mget(await this.scanKeys(`${prefix}:p:*`)), accounts: await this.mget(await this.scanKeys(`${prefix}:a:*`)), meta }; },
     // o ranking é guardado à parte: refaz a partir dos personagens (corrige qualquer diferença)
     async rebuildRank() { const players = await this.mget(await this.scanKeys(`${prefix}:p:*`)); const cmds = [['DEL', rank]]; for (const s of players) cmds.push(['HSET', rank, key(s.name), JSON.stringify(summary(s))]); for (let i = 0; i < cmds.length; i += 300) await run(cmds.slice(i, i + 300)); return players.length; },
   };

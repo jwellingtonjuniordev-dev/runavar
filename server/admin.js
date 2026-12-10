@@ -3,8 +3,10 @@
 // Backups: um arquivo .json.gz por dia em RUNAVAR_BACKUP_DIR (padrão: pasta "backups" ao lado dos dados),
 // guardando os últimos "backupKeep" (padrão 14). Hora do backup diário: "backupHour" (UTC, padrão 4).
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
+const { setupOffsite } = require('./offsite.js');
 
-function setupAdmin({ RV, world, store, log, dataDir, root, send, readBody, ipOf, limited }) {
+function setupAdmin({ RV, world, store, log, dataDir, root, send, readBody, ipOf, limited, offsiteFetch }) {
+  const offsite = setupOffsite({ RV, log, fetchImpl: offsiteFetch });
   const TOKEN = process.env.RUNAVAR_ADMIN_TOKEN || RV.CONFIG.adminToken || '';
   const BDIR = process.env.RUNAVAR_BACKUP_DIR || RV.CONFIG.backupDir || path.join(dataDir, '..', 'backups');
   const KEEP = RV.CONFIG.backupKeep || 14;
@@ -20,7 +22,9 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send, readBody, ipOf
     const file = path.join(BDIR, `runavar-${stamp}.json.gz`);
     fs.writeFileSync(file, zlib.gzipSync(JSON.stringify({ version: RV.VERSION, at: Date.now(), reason, ...dump })));
     const all = fs.readdirSync(BDIR).filter((f) => /^runavar-.*\.json\.gz$/.test(f)).sort(); while (all.length > KEEP) fs.unlinkSync(path.join(BDIR, all.shift()));
-    log(`backup ${reason}: ${dump.players.length} personagens, ${dump.accounts.length} contas → ${file}`); return { file: path.basename(file), players: dump.players.length, accounts: dump.accounts.length };
+    log(`backup ${reason}: ${dump.players.length} personagens, ${dump.accounts.length} contas → ${file}`);
+    const fora = offsite.enabled ? await offsite.send(file) : [];
+    return { file: path.basename(file), players: dump.players.length, accounts: dump.accounts.length, offsite: fora };
   }
   const lastBackupAge = () => { try { const f = fs.readdirSync(BDIR).filter((x) => x.endsWith('.json.gz')).sort().pop(); return f ? Date.now() - fs.statSync(path.join(BDIR, f)).mtimeMs : Infinity; } catch (e) { return Infinity; } };
   async function rebuildRank() { try { const n = await store.rebuildRank(); log('ranking refeito a partir de', n, 'personagens'); return n; } catch (e) { log('erro ao refazer ranking', e.message); return -1; } }
@@ -52,7 +56,7 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send, readBody, ipOf
     if (!authed(req)) { send(res, 401, { error: 'token inválido' }); return true; }
     const act = p.slice(11); let b = {}; if (req.method === 'POST') { try { b = JSON.parse((await readBody(req)) || '{}'); } catch (e) { send(res, 400, { error: 'pedido inválido' }); return true; } }
     if (act === 'estado') { const files = fs.existsSync(BDIR) ? fs.readdirSync(BDIR).filter((f) => f.endsWith('.json.gz')).sort().reverse() : [];
-      send(res, 200, { metrics: (world.meta && world.meta.metrics) || null, version: RV.VERSION, online: online(), tickMs: world.lastTickMs || 0, ents: world.ents.size, bans, backups: files, storage: store.kind, uptime: process.uptime() }); return true; }
+      send(res, 200, { metrics: (world.meta && world.meta.metrics) || null, version: RV.VERSION, online: online(), tickMs: world.lastTickMs || 0, ents: world.ents.size, bans, backups: files, offsite: offsite.status, storage: store.kind, uptime: process.uptime() }); return true; }
     if (act === 'aviso' && b.text) { world.broadcast({ t: 'msg', ch: 'world', text: '[Aviso] ' + String(b.text).slice(0, 300), sys: 1 }); log('aviso do administrador:', b.text); send(res, 200, { ok: true }); return true; }
     if (act === 'expulsar' && b.name) { const on = world.findOnline(b.name); if (on && on.send) { world.msg(on, 'log', 'Você foi desconectado por um administrador.'); on.send({ t: 'bye', kicked: 1 }); world.removePlayer(on, true); } send(res, 200, { ok: !!on }); return true; }
     if (act === 'banir' && (b.name || b.acc)) { if (b.name && !bans.names.includes(low(b.name))) bans.names.push(low(b.name)); if (b.acc && !bans.accs.includes(low(b.acc))) bans.accs.push(low(b.acc)); await saveBans();
@@ -70,6 +74,6 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send, readBody, ipOf
       res.writeHead(200, { 'content-type': 'application/gzip', 'content-disposition': `attachment; filename="${path.basename(f)}"`, 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(res); return true; }
     send(res, 404, { error: 'ação desconhecida' }); return true;
   }
-  return { handle, backup, rebuildRank, isBanned, setLevel, enabled: !!TOKEN, backupDir: BDIR };
+  return { handle, backup, rebuildRank, isBanned, setLevel, enabled: !!TOKEN, backupDir: BDIR, offsite };
 }
 module.exports = { setupAdmin };
