@@ -26,12 +26,22 @@ function olhaEsq(f) {
 const meanCache = {}, normCache = {};
 // chão que no pacote original é escuro demais para uma área aberta: cor média desejada (o relevo é mantido)
 const LIFT = { road: [132, 116, 94] };
+// chão granulado demais no pacote original (pontinhos que "chiam" na tela): mistura cada pixel com os vizinhos
+const SMOOTH = { dirt: 0.55, cave: 0.35, mud: 0.4 };
+function suaviza(d, k) {
+  const src = d.slice(); const at = (x, y, j) => src[(((y + 32) % 32) * 32 + ((x + 32) % 32)) * 4 + j];
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) for (let j = 0; j < 3; j++) {
+    const avg = (at(x - 1, y, j) + at(x + 1, y, j) + at(x, y - 1, j) + at(x, y + 1, j) + at(x, y, j) * 2) / 6;
+    d[(y * 32 + x) * 4 + j] = at(x, y, j) * (1 - k) + avg * k;
+  }
+}
 function meanOf(c) { const d = c.getContext('2d').getImageData(0, 0, 32, 32).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return n ? [r / n, g / n, b / n] : [0, 0, 0]; }
 function normTile(k, file, mirror) {
   const ck = file + (mirror ? '|m' : ''); if (normCache[ck]) return normCache[ck]; const src = cut(file); if (!src) return null;
   if (!meanCache[k]) { const ms = D.chao[k].map((f) => cut(f)).filter(Boolean).map(meanOf); meanCache[k] = [0, 1, 2].map((j) => ms.reduce((a, m) => a + m[j], 0) / ms.length); }
   const want = LIFT[k] || meanCache[k], have = meanOf(src); const mul = !!LIFT[k]; const c = mk(32, 32), x = c.getContext('2d'); if (mirror) { x.translate(32, 0); x.scale(-1, 1); } x.drawImage(src, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
   const id = x.getImageData(0, 0, 32, 32), d = id.data; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = mul ? d[i + j] * want[j] / Math.max(1, have[j]) : d[i + j] + (want[j] - have[j]) * 0.85;
+  if (SMOOTH[k]) suaviza(d, SMOOTH[k]);
   x.putImageData(id, 0, 0); return (normCache[ck] = c);
 }
 SP.groundArt = (k, variant, frame) => {
@@ -142,8 +152,8 @@ const silhouette = '#211c26';
 // Herói ilustrado em camadas (peças do Dungeon Crawl Stone Soup, CC0), na mesma escala dos NPCs e monstros.
 // Pele, cabelo e barba seguem a criação do personagem; roupa, elmo, arma e escudo seguem o equipamento.
 const dollCache = new Map();
-function dollLayers(look, eq) {
-  const ck = look + '|' + eq; if (dollCache.has(ck)) return dollCache.get(ck);
+function dollLayers(look, eq, back = false) {
+  const ck = look + '|' + eq + (back ? '|b' : ''); if (dollCache.has(ck)) return dollCache.get(ck);
   const [, voc, appearance = ''] = look.split(':');
   const [hairTint, , , , sexMark, skinIndex, hairIndex, beard] = appearance.split(',');
   const sex = sexMark === 'f' ? 'f' : 'm'; const B = D.boneco;
@@ -153,31 +163,74 @@ function dollLayers(look, eq) {
   const L = [base, 'player/boots/' + nu.feet, 'player/legs/' + nu.legs, 'player/body/' + nu.body];
   if (BI[eFeet]) L[1] = 'player/' + BI[eFeet]; if (BI[eLegs]) L[2] = 'player/' + BI[eLegs]; if (BI[eBody]) L[3] = 'player/' + BI[eBody];
   if (BI[eR]) L.push('player/' + BI[eR]); if (BI[eL]) L.push('player/' + BI[eL]);
-  L.push('player/hair/' + hairs[hi % hairs.length]);
-  if (sex === 'm' && beard && beard !== '0' && B.barba) L.push('player/beard/' + B.barba[hi % B.barba.length]);
-  if (BI[eHead]) L.push('player/' + BI[eHead]);
+  const hairF = 'player/hair/' + hairs[hi % hairs.length]; L.push(hairF);
+  if (!back && sex === 'm' && beard && beard !== '0' && B.barba) L.push('player/beard/' + B.barba[hi % B.barba.length]);
   const c = mk(32, 32), x = c.getContext('2d'); for (const f of L) { const t = cut(f); if (t) x.drawImage(t, 0, 0); }
+  if (back) {
+    // de costas: o cabelo desce sobre o rosto e o corpo fica um pouco mais na sombra
+    const h = cut(hairF); if (h) { x.drawImage(h, 0, 2); x.drawImage(h, 0, 4); }
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(18,12,28,0.2)'; x.fillRect(0, 0, 32, 32); x.globalCompositeOperation = 'source-over';
+  }
+  if (BI[eHead]) { const t = cut('player/' + BI[eHead]); if (t) x.drawImage(t, 0, 0); }
   if (dollCache.size > 300) dollCache.delete(dollCache.keys().next().value);
   dollCache.set(ck, c); return c;
 }
+// ---------------------------------------------------------------- VISTAS E PASSOS
+// Os desenhos originais olham para a frente. Daqui saem as quatro vistas:
+//  - sul: o desenho original;
+//  - norte: de costas (espelhado e na sombra; no herói, o cabelo cobre o rosto);
+//  - leste/oeste: de perfil (corpo mais estreito, virado para onde anda).
+// No passo, as pernas se alternam: uma sobe enquanto a outra apoia (de frente e de costas)
+// ou uma vai à frente enquanto a outra fica atrás (de perfil).
+const viewCache = new WeakMap();
+function vista(src, dir, esq, biped, back) {
+  let m = viewCache.get(src); if (!m) viewCache.set(src, (m = {})); const k = dir + (back ? 'b' : '');
+  if (m[k]) return m[k];
+  const c = mk(32, 32), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  if (dir === 0) {
+    x.translate(32, 0); x.scale(-1, 1); x.drawImage(back || src, 0, 0);
+    if (!back) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = biped ? 'rgba(18,12,28,0.26)' : 'rgba(18,12,28,0.14)'; x.fillRect(0, 0, 32, 32); }
+  } else if (dir === 1 || dir === 3) {
+    const flip = (dir === 3 && !esq) || (dir === 1 && esq);
+    if (flip) { x.translate(32, 0); x.scale(-1, 1); }
+    if (biped) x.drawImage(src, 3, 0, 26, 32); else x.drawImage(src, 0, 0);
+  } else x.drawImage(src, 0, 0);
+  return (m[k] = c);
+}
+// desenha a vista com o passo do quadro (0 parado, 1–4 andando) em x, num quadro de lado "size"
+function passo(x, img, dir, frame, biped, size, ox = 0, oy = 0) {
+  const s = size / 32, st = [0, -1, 0, 1, 0][frame] || 0, seam = 22;
+  if (!st || !biped) { x.drawImage(img, ox, oy - (st ? s : 0), size, size); return; }
+  x.drawImage(img, 0, 0, 32, seam, ox, oy - s, size, seam * s);
+  const lh = 32 - seam;
+  if (dir === 1 || dir === 3) {
+    // de perfil: uma perna à frente, outra atrás
+    x.drawImage(img, 0, seam, 16, lh, ox + st * s, oy + (seam - 1) * s, 16 * s, (lh + 1) * s);
+    x.drawImage(img, 16, seam, 16, lh, ox + 16 * s - st * s, oy + (seam - 1) * s, 16 * s, (lh + 1) * s);
+  } else {
+    // de frente ou de costas: a perna que avança sobe um pixel, a outra apoia
+    const up = (left) => (st < 0) === left ? -s : 0;
+    x.drawImage(img, 0, seam, 16, lh, ox, oy + (seam - 1) * s + up(true), 16 * s, (lh + 1) * s);
+    x.drawImage(img, 16, seam, 16, lh, ox + 16 * s, oy + (seam - 1) * s + up(false), 16 * s, (lh + 1) * s);
+  }
+}
 function boneco(look, eq, dir, frame) {
-  const doll = dollLayers(look, eq); const voc = look.split(':')[1];
+  const front = dollLayers(look, eq), voc = look.split(':')[1];
+  const img = dir === 0 ? vista(front, 0, false, true, dollLayers(look, eq, true)) : vista(front, dir, false, true);
   // quadro 40 × 36 com o boneco no meio: sobra espaço para o avanço do golpe e o brilho da magia
   const W = 40, H = 36, c = mk(W, H), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  const side = dir === 1 || dir === 3;
-  const walk = frame >= 1 && frame <= 4, bob = frame === 1 || frame === 3 ? -1 : 0, lean = frame === 1 ? -1 : frame === 3 ? 1 : 0;
-  let dx = walk ? lean : 0, dy = walk ? bob : 0, rot = 0;
-  if (frame === 5) { dx = side ? -2 : 0; dy = dir === 2 ? -1 : dir === 0 ? 1 : 0; }  // golpe: prepara (recua o corpo)
-  if (frame === 6) { dx = side ? 3 : 0; dy = dir === 2 ? 2 : dir === 0 ? -2 : 0; }   // golpe: avança
-  if (frame === 7) dx = -1;                                          // arco: puxa a corda
-  if (frame === 8) dx = 1;                                           // arco: solta
-  if (frame === 9) dy = -1;                                          // magia: concentra
-  if (frame === 10) dy = -2;                                         // magia: lança
-  x.save(); if (dir === 3) { x.translate(W, 0); x.scale(-1, 1); }
-  x.translate(4 + 16 + dx, 4 + 30 + dy); x.rotate(rot); x.drawImage(doll, -16, -30);
-  x.restore();
-  if (frame === 9 || frame === 10) {
-    const col = (vocationColors[voc] || vocationColors.guardiao)[1], hx = dir === 3 ? W - 11 : 11, hy = 19 + dy, r = frame === 10 ? 4 : 2.5;
+  const side = dir === 1 || dir === 3, fwd = dir === 3 ? -1 : 1;
+  let dx = 0, dy = 0;
+  if (frame === 5) { dx = side ? -2 * fwd : 0; dy = dir === 2 ? -1 : dir === 0 ? 1 : 0; }   // golpe: prepara (recua o corpo)
+  if (frame === 6) { dx = side ? 3 * fwd : 0; dy = dir === 2 ? 2 : dir === 0 ? -2 : 0; }    // golpe: avança
+  if (frame === 7) dx = side ? -fwd : 0;                                                     // arco: puxa a corda
+  if (frame === 8) dx = side ? fwd : 0;                                                      // arco: solta
+  if (frame === 9) dy = -1;                                                                  // magia: concentra
+  if (frame === 10) dy = -2;                                                                 // magia: lança
+  passo(x, img, dir, frame >= 1 && frame <= 4 ? frame : 0, true, 32, 4 + dx, 4 + dy);
+  if ((frame === 9 || frame === 10) && dir !== 0) {
+    const col = (vocationColors[voc] || vocationColors.guardiao)[1];
+    const hx = side ? (dir === 3 ? 9 : W - 9) : 12, hy = 19 + dy, r = frame === 10 ? 4 : 2.5;
     const g = x.createRadialGradient(hx, hy, 0, hx, hy, r + 3); g.addColorStop(0, '#fff6d8'); g.addColorStop(0.35, col); g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g; x.beginPath(); x.arc(hx, hy, r + 3, 0, Math.PI * 2); x.fill();
   }
@@ -329,6 +382,14 @@ SP.creature = (look, dir, frame, q) => {
   const type = lk.startsWith('m:') ? RV.MONSTERS[lk.slice(2)]?.spr.t : null;
   const stride = [0, -1, 0, 1, 0][frame] || 0;
   const scale = width / 32;
+  const biped = lk.startsWith('n:') || ['hum', 'skel', 'golem', 'ent'].includes(type);
+  if (frame <= 4 && !['rat', 'quad', 'spider', 'crab'].includes(type)) {
+    // quatro vistas e passo de pernas alternadas (veja vista() e passo())
+    const view = vista(src, dir, esq, biped);
+    if (type === 'ghost' || type === 'wing') { const rise = stride ? scale * 3 : 0; x.drawImage(view, 0, -rise, width, height); }
+    else passo(x, view, dir, frame, biped, width);
+    c._q = 1; c._off = big ? [-16, -34] : [0, -3]; return (cCache[key] = c);
+  }
   if (flip) { x.translate(width, 0); x.scale(-1, 1); }
   if (frame >= 11 && SP.bossSequence(lk)) {
     bossPose(x, src, lk, frame, width);
