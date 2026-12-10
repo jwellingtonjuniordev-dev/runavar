@@ -101,7 +101,7 @@ $('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.g
 function drawSwing(e, t, cx, cy) {
   const dx = Math.sign((e.swTx ?? e.x) - e.x), dy = Math.sign((e.swTy ?? e.y) - e.y); const lunge = Math.sin(t * Math.PI) * 4;
   const w = e.wpn; const it = w && RV.ITEMS[w]; const wk = it ? it.wk : 'melee'; const ice = it && (it.el === 'ice' || it.spr.k === 'rod');
-  const ang0 = Math.atan2(dy || (dx ? 0 : 1), dx || (dy ? 0 : 1)); const px = cx + 16 + dx * (6 + lunge), py = cy + 14 + dy * (6 + lunge); const icon = it ? SP.item(w) : null;
+  const ang0 = Math.atan2(dy || (dx ? 0 : 1), dx || (dy ? 0 : 1)); const px = cx + 16 + dx * (6 + lunge), py = cy + 14 + dy * (6 + lunge); const icon = it && !(SP.directionalHeroes && e.kind === 0) ? SP.item(w) : null;
   nctx.save(); nctx.translate(px, py);
   if (wk === 'melee') { const a = ang0 - 1.4 + t * 2.8; nctx.rotate(a + Math.PI / 4); if (icon) nctx.drawImage(icon, -8, -32, 30, 30); nctx.restore(); nctx.save(); nctx.globalAlpha = 0.75 * (1 - t * 0.6); nctx.strokeStyle = '#ffffff'; nctx.lineWidth = 3; nctx.beginPath(); nctx.arc(px, py, 20, ang0 - 1.4 + Math.max(0, t - 0.45) * 2.8, ang0 - 1.4 + t * 2.8); nctx.stroke(); }
   else if (wk === 'dist') { const pull = t < 0.6 ? t / 0.6 : 1 - (t - 0.6) / 0.4; nctx.rotate(ang0); if (icon) nctx.drawImage(icon, -12 - pull * 4, -14, 28, 28); nctx.strokeStyle = '#e8e0c8'; nctx.lineWidth = 1; nctx.beginPath(); nctx.moveTo(-2 - pull * 6, -9); nctx.lineTo(-6 - pull * 8, 0); nctx.lineTo(-2 - pull * 6, 9); nctx.stroke(); }
@@ -310,13 +310,14 @@ window.addEventListener('resize', () => (S.myId ? applyScreen() : resize()));
 const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
 const PZ_TINT = 'rgba(60,200,60,0.08)';
 // gráficos detalhados: cantos arredondados, espuma na água e sombra ao pé das paredes
+const FACADES = new Set(['w_stone', 'w_brick', 'w_wood', 'w_sand']);
 const NOSHADOW = new Set(['door', 'stairs_down', 'stairs_up', 'ladder', 'hole', 'web', 'portal', 'sealed_portal', 'pathway', 'torch', 'sign', 'banner']);
 const DIAG = [['nw', -1, -1], ['ne', 1, -1], ['sw', -1, 1], ['se', 1, 1]], ORTO = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
 function hdGroundExtras(m, x, y, g, p, px, py, tms) {
   for (const [cn, dx, dy] of DIAG) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 === g || RV.GROUNDS[g2].p <= p) continue;
     const a = m.inb(x + dx, y) ? m.g(x + dx, y) : -1, b = m.inb(x, y + dy) ? m.g(x, y + dy) : -1;
-    if (a !== g2 && b !== g2 && (a < 0 || RV.GROUNDS[a].p <= RV.GROUNDS[g2].p) && (b < 0 || RV.GROUNDS[b].p <= RV.GROUNDS[g2].p)) SP.draw(nctx, SP.corner(g2, cn, false), px, py);
-    else if (a === g2 && b === g2) SP.draw(nctx, SP.corner(g2, cn, true), px, py); }
+    if (a !== g2 && b !== g2 && (a < 0 || RV.GROUNDS[a].p <= RV.GROUNDS[g2].p) && (b < 0 || RV.GROUNDS[b].p <= RV.GROUNDS[g2].p)) SP.draw(nctx, SP.corner(g2, cn, false, x + dx, y + dy), px, py);
+    else if (a === g2 && b === g2) SP.draw(nctx, SP.corner(g2, cn, true, x + dx, y + dy), px, py); }
   if (RV.GROUNDS[g].pat === 'water') { const fr = Math.floor(tms / 200) % 8; for (const [sd, dx, dy] of ORTO) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (RV.GROUNDS[g2].pat !== 'water' && !RV.GROUNDS[g2].block) SP.draw(nctx, SP.foam(sd, fr), px, py); } }
   const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; if (!od.w && (od.b || od.k === 'rock') && !NOSHADOW.has(od.k)) { const sw = od.big ? 34 : 22; nctx.drawImage(SP.shadow(sw), px + 16 - sw / 2 + (od.big ? 3 : 1), py + 24); } }
   const wn = m.inb(x, y - 1) && m.o(x, y - 1), ww = m.inb(x - 1, y) && m.o(x - 1, y);
@@ -343,7 +344,7 @@ function render(now) {
   const outG = RV.G[m.def.base] || 1, outO = m._outO || (m._outO = (() => { if (m.def.wall && m.def.kind !== 'town') return m.def.wall; const big = (m.def.deco || []).find((d) => RV.OBJECTS[RV.O[d]].big); return big || 'boulder'; })());
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x * T - ox, py = y * T - oy; if (!m.inb(x, y)) { SP.draw(nctx, SP.ground(outG, x, y, tms), px, py); continue; } const g = m.g(x, y); SP.draw(nctx, SP.ground(g, x, y, tms), px, py);
     const p = RV.GROUNDS[g].p; const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
-    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && RV.GROUNDS[g2].p > p) SP.draw(nctx, SP.border(g2, sd), px, py); }
+    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && RV.GROUNDS[g2].p > p) SP.draw(nctx, SP.border(g2, sd, x + dx, y + dy), px, py); }
     if (SP.HD) hdGroundExtras(m, x, y, g, p, px, py, tms);
     if (m.isPZ(x, y) && m.def.pvp !== 'safe') { nctx.fillStyle = PZ_TINT; nctx.fillRect(px, py, T, T); } }
   // criaturas por tile
@@ -354,14 +355,30 @@ function render(now) {
   const labels = [], swings = [];
   for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
-    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms), px + dx, py + dy); if (see) nctx.restore();
+    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
+        m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
       const swT = e.swing ? now - e.swing : 1e9;
-      const pose = SP.dcssReady && e.kind === 0 && swT < 320 ? (swT < 100 ? 5 : 6) : frame;
-      const img = SP.creature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, e.dir & 3, pose); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
+      const castT = e.castAt ? now - e.castAt : Infinity;
+      let pose = frame, facing = e.dir & 3;
+      if (SP.directionalHeroes && e.kind === 0) {
+        if (castT < 380 && castT <= swT) {
+          pose = castT < 145 ? 9 : 10;
+        } else if (swT < 320) {
+          const weapon = RV.ITEMS[e.wpn];
+          const kind = weapon?.spr.k;
+          const base = weapon?.wk === 'wand' ? 9 : kind === 'bow' || kind === 'xbow' ? 7 : 5;
+          pose = base + (swT >= (base === 7 ? 165 : 110) ? 1 : 0);
+          const dx = (e.swTx ?? e.x) - e.x, dy = (e.swTy ?? e.y) - e.y;
+          if (dx || dy) facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+        }
+      } else if (SP.dcssReady && e.kind === 1 && e.chargeUntil > now) {
+        pose = 11;
+      }
+      const img = SP.creature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, facing, pose); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
       if (SP.HD) { const sw = sz > 32 ? 40 : 22; nctx.drawImage(SP.shadow(sw), Math.round(rx * T - ox) + 16 - sw / 2, Math.round(ry * T - oy) + 21); }
       if (e.mt && RV.MOUNTS[e.mt]) { const mi = SP.creature('mt:' + e.mt, e.dir & 3, frame); const [mdx, mdy] = SP.creatureOffset(mi); SP.draw(nctx, mi, Math.round(rx * T - ox) + mdx, Math.round(ry * T - oy) + mdy + 4); spy -= 9; }
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }

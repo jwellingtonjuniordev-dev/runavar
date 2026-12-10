@@ -1,9 +1,7 @@
 // RUNAVAR — ilustrações do modo "Gráficos Detalhados" (carregado depois de arte-hd.js)
 // ------------------------------------------------------------------------------------------------
-// Itens, monstros, NPCs, montarias e heróis desenhados à mão, do pacote de ilustrações do
-// Dungeon Crawl Stone Soup (domínio público, CC0 — veja assets/dcss/CREDITOS.txt).
-// O herói é montado em camadas (corpo, cabelo, roupa, botas, elmo, arma e escudo) e mostra o que
-// está equipado. O que não tiver desenho aqui continua com o desenho próprio do jogo.
+// Itens, monstros, NPCs e montarias usam ilustrações do Dungeon Crawl Stone Soup
+// (veja assets/dcss/CREDITOS.txt). O herói tem um desenho próprio com equipamento em camadas.
 (function () {
 const RV = globalThis.RV, SP = RV && RV.SP, D = RV && RV.DCSS;
 if (!SP || !SP.HD || !D || typeof Image === 'undefined' || !globalThis.document) return;
@@ -32,12 +30,48 @@ SP.groundArt = (k, variant, frame) => {
 SP.wallArt = (k) => cut(D.paredes[k]);
 
 const originalObj = SP.obj, originalOffset = SP.objOffset, objectCache = {};
-SP.obj = (k, x = 0, y = 0, time = 0) => {
+function biomeTree(kind, variant) {
+  const b = new SP.Buf(64, 64);
+  SP._u.seed(RV.hashStr(kind) + variant);
+  if (kind === 'pine') {
+    b.line(33, 60, 33, 18, '#614531', 7);
+    b.line(31, 59, 31, 40, '#936846', 2);
+    for (const [top, w] of [[30, 20], [20, 17], [11, 13], [4, 9]]) {
+      const col = variant === 1 ? '#355d50' : '#2e6456';
+      b.tri(32 + variant * 2, top, 32 - w, top + 23, 33 + w, top + 22, col);
+      for (let i = 0; i < 7; i++) {
+        const x = 25 + SP._u.rnd() * 14, y = top + 10 + SP._u.rnd() * 10;
+        b.line(x, y, x + (i % 2 ? 3 : -3), y + 3, i % 2 ? '#66877c' : '#22443f');
+      }
+    }
+  } else {
+    b.line(37, 60, 34, 41, '#76523a', 8);
+    b.line(34, 43, 26, 22, '#9a6a47', 7);
+    for (let i = 0; i < 6; i++) b.line(26 + i * 1.8, 24 + i * 5, 30 + i * 1.7, 23 + i * 5, '#d4a266', 2);
+    const tips = [[6, 14], [10, 34], [18, 8], [37, 6], [53, 12], [57, 30], [40, 35]];
+    tips.forEach(([tx, ty], i) => {
+      const x = tx + variant * (i % 2 ? 2 : -1), midX = (26 + x) / 2, midY = (22 + ty) / 2 - 5;
+      const col = i % 2 ? '#487c38' : '#629649';
+      b.tri(26, 23, midX, midY - 5, x, ty, col);
+      b.tri(26, 23, x, ty, midX + 3, midY + 5, '#3e6e37');
+      b.line(26, 22, midX, midY, '#8eaa56');
+      b.line(midX, midY, x, ty, '#8eaa56');
+    });
+    b.ell(26, 23, 4, 3, '#725132');
+  }
+  return b.outline(0.35).canvas();
+}
+SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
+  if (k === 'pine' || k === 'palm') {
+    const variant = ((x * 13 + y * 31) & 3) % 3, key = k + ':' + variant;
+    if (!objectCache[key]) objectCache[key] = biomeTree(k, variant);
+    return objectCache[key];
+  }
   const tiles = D.objetos[k];
-  if (!atlas || !tiles) return originalObj(k);
+  if (!atlas || !tiles) return originalObj(k, x, y, time, facade);
   const index = k === 'fountain' ? Math.floor(time / 300) : ((x * 73856093) ^ (y * 19349663)) >>> 0;
   const file = tiles[index % tiles.length], sprite = cut(file);
-  if (!sprite) return originalObj(k);
+  if (!sprite) return originalObj(k, x, y, time, facade);
   if (!RV.OBJECTS[RV.O[k]].big) return sprite;
   if (!objectCache[file]) {
     const canvas = mk(64, 64), ctx = canvas.getContext('2d');
@@ -47,7 +81,7 @@ SP.obj = (k, x = 0, y = 0, time = 0) => {
   }
   return objectCache[file];
 };
-SP.objOffset = (k) => atlas && D.objetos[k] && RV.OBJECTS[RV.O[k]].big ? [-16, -32] : originalOffset(k);
+SP.objOffset = (k) => (k === 'pine' || k === 'palm' || (atlas && D.objetos[k])) && RV.OBJECTS[RV.O[k]].big ? [-16, -32] : originalOffset(k);
 
 const originalFx = SP.fx, fxCache = {};
 SP.fx = (type, frame) => {
@@ -73,55 +107,179 @@ const _item = SP.item; const iCache = {};
 SP.item = (k) => { if (!atlas || !D.itens[k]) return _item(k); if (iCache[k]) return iCache[k]; const c = cut(D.itens[k]); return (iCache[k] = c || _item(k)); };
 
 // ------------------------------------------------------------------ criaturas e heróis
-const _creature = SP.creature, _size = SP.creatureSize, _off = SP.creatureOffset; const cCache = {};
-const nu = D.boneco.nu, base = D.boneco.base, cabelo = D.boneco.cabelo, BI = D.boneco.item;
-const hashS = (s) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-// camadas do herói, na ordem do Dungeon Crawl: capa, corpo, botas, pernas, roupa, cabelo, elmo, arma, escudo
-function boneco(look, eq, frame) {
-  const m = /^p:([^:]+):(.*)$/.exec(look); if (!m) return null; const voc = m[1]; const parts = m[2].split(','); const sex = parts[4] === 'f' ? 'f' : 'm';
-  const [eHead, eBody, eLegs, eFeet, eR, eL] = (eq || '').split('.'); const v = nu[voc] || nu.guardiao;
-  const hairs = cabelo[sex], hairIndex = Number(parts[6] || 0);
-  const hair = 'player/hair/' + (hairs[hairIndex - 1] || hairs[hashS(parts[0] || '') % hairs.length]);
-  const skin = Number(parts[5] || 0), beard = Number(parts[7] || 0);
-  const L = [base[sex], 'player/boots/' + v.feet, 'player/legs/' + v.legs, 'player/body/' + v.body];
-  if (BI[eFeet]) L[1] = 'player/' + BI[eFeet]; if (BI[eLegs]) L[2] = 'player/' + BI[eLegs]; if (BI[eBody]) L[3] = 'player/' + BI[eBody];
-  L.push(hair, BI[eHead] && 'player/' + BI[eHead], BI[eR] && 'player/' + BI[eR], BI[eL] && 'player/' + BI[eL]);
-  const canvas = mk(32, 32), ctx = canvas.getContext('2d');
-  const step = frame === 1 ? -1 : frame === 3 ? 1 : 0;
-  L.forEach((file, i) => {
-    const tile = file && cut(file);
-    if (!tile) return;
-    if (i === 0 && skin) {
-      ctx.drawImage(tile, 0, 0);
-      const image = ctx.getImageData(0, 0, 32, 32), pixels = image.data;
-      const tone = skin === 1 ? [0.83, 0.72, 0.63] : [0.55, 0.43, 0.36];
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i + 3] && pixels[i] > pixels[i + 1] + 15) {
-          for (let channel = 0; channel < 3; channel++) pixels[i + channel] *= tone[channel];
-        }
-      }
-      ctx.putImageData(image, 0, 0);
-    } else if (i === 1 && step) {
-      ctx.drawImage(tile, 0, 0, 16, 32, -1, step, 16, 32);
-      ctx.drawImage(tile, 16, 0, 16, 32, 17, -step, 16, 32);
+const _creature = SP.creature, _size = SP.creatureSize, _off = SP.creatureOffset; const cCache = {}, heroCache = new Map();
+const vocationColors = {
+  guardiao: ['#9ca8af', '#ae4734'],
+  batedor: ['#898354', '#426944'],
+  arcanista: ['#665297', '#975fd0'],
+  ritualista: ['#456d98', '#5cabbd'],
+};
+const skinColors = ['#e1aa7d', '#b77b51', '#79513b'];
+const hairColors = ['#2b2428', '#613c2c', '#9c4a31', '#d2ab56', '#c5c5ce'];
+const metal = ['#221e24', '#edbf78'];
+const silhouette = '#211c26';
+
+// Desenho do Runavar em 48 × 52, com uma âncora fixa sob os pés.
+function boneco(look, eq, dir, frame) {
+  const [, voc, appearance] = look.split(':');
+  const [hairTint, coatTint, pantsTint, bootTint, sex, skinIndex, hairIndex, beard] = appearance.split(',');
+  const [helm, armor, legs, boots, weapon, shield] = (eq || '').split('.').map((key) => RV.ITEMS[key]?.spr);
+  const [armorTint, emblem] = vocationColors[voc] || vocationColors.guardiao;
+  const skin = skinColors[Number(skinIndex)] || skinColors[0];
+  const hair = hairColors[Number(hairIndex) - 1] || hairTint || hairColors[1];
+  const coat = armor?.c || coatTint || armorTint, trim = armor?.c2 || emblem;
+  const pants = legs?.c || pantsTint || '#524454', shoes = boots?.c || bootTint || '#614634';
+  const hood = helm?.c || coat;
+  const robe = armor ? armor.k === 'robe' : voc === 'arcanista' || voc === 'ritualista';
+  const back = dir === 0, side = dir === 1 || dir === 3;
+  const step = frame < 5 ? [0, -3, -1, 3, 1][frame] || 0 : 0;
+  const release = frame === 6 || frame === 8 || frame === 10;
+  const sword = frame === 5 || frame === 6;
+  const bow = frame === 7 || frame === 8;
+  const magic = frame === 9 || frame === 10;
+  const lift = Math.abs(step) === 3 ? 1 : 0;
+  const lean = release && side ? 2 : 0;
+  const b = new SP.Buf(48, 52);
+  SP._u.seed(RV.hashStr(look));
+  const rect = (x, y, w, h, color) => b.rect(x, y, w, h, color, { flat: 1 });
+  const shade = SP.shadeHex;
+  const plate = (x, y, w, h, color) => {
+    b.rect(x, y, w, h, color);
+    b.line(x, y + h - 1, x + w - 1, y + h - 1, shade(color, 0.62));
+    b.px(x + 1, y + 1, shade(color, 1.32));
+  };
+  const leg = (x, stride, far) => {
+    const toe = side ? Math.sign(stride) * 2 + 2 : 0;
+    const foot = 46 + (side ? -Math.max(0, stride) : stride);
+    const color = far ? shade(pants, 0.75) : pants;
+    b.line(x, 32, x + toe, foot - 5, silhouette, 8);
+    b.line(x, 32, x + toe, foot - 5, color, 6);
+    plate(x + toe - 3, foot - 5, side ? 8 : 7, 6, far ? shade(shoes, 0.77) : shoes);
+    if (legs) rect(x + toe - 2, foot - 9, 4, 2, legs.c2 || shade(color, 1.3));
+  };
+
+  leg(side ? 21 : 20, step, true);
+  leg(side ? 26 : 28, -step, false);
+
+  const cx = 24 + lean, shoulder = 21 - lift;
+  const arm = (x, y, hx, hy, far = false) => {
+    const color = far ? shade(coat, 0.74) : coat;
+    b.line(x, y, hx, hy, silhouette, 7);
+    b.line(x, y, hx, hy, color, 5);
+    plate(x - 3, y - 2, 6, 5, color);
+    plate(hx - 2, hy - 2, 4, 4, far ? shade(skin, 0.78) : skin);
+  };
+  const farHand = [side ? cx + 7 : cx - 10, shoulder + 10 - step];
+  const frontHand = [side ? cx + 4 : cx + 10, shoulder + 10 + step];
+  if (sword) {
+    frontHand[0] += release ? (side ? 9 : 4) : -4;
+    frontHand[1] += release ? (side || back ? -3 : 1) : -12;
+  } else if (bow) {
+    frontHand[0] += side ? 8 : 3;
+    frontHand[1] -= side || back ? 8 : 3;
+    farHand[0] = frontHand[0] - (release ? 2 : 7);
+    farHand[1] = frontHand[1] + 1;
+  } else if (magic) {
+    frontHand[0] += release ? 7 : 3;
+    frontHand[1] -= release ? 6 : 12;
+    farHand[1] -= 7;
+  }
+  arm(cx + (side ? 3 : -7), shoulder, ...farHand, true);
+
+  const width = side ? 11 : sex === 'f' ? 14 : 16;
+  const left = cx - (width >> 1);
+  if (robe || back) {
+    const hem = robe ? 41 : 38;
+    b.tri(left, shoulder, left - 3, hem, cx + 3 + step, hem + 1, shade(coat, 0.82));
+    b.tri(cx + 4, shoulder, cx + 10, hem - 1, left - 3, hem, coat);
+    b.line(left - 2, hem - 1, cx + 9, hem - 1, trim);
+  }
+  plate(left, shoulder - 2, width, 15, coat);
+  rect(left, shoulder + 10, width, 2, shade(shoes, 0.72));
+  if (back) {
+    b.line(left + 3, shoulder - 1, left + 3, shoulder + 9, trim, 2);
+    b.line(left + width - 3, shoulder - 1, left + width - 3, shoulder + 9, shade(coat, 0.64), 2);
+    b.tri(cx - 4, shoulder + 3, cx + 4, shoulder + 3, cx, shoulder + 9, emblem);
+    b.px(cx, shoulder + 5, shade(emblem, 1.5));
+  } else {
+    b.line(left + 1, shoulder + 1, left + width - 2, shoulder + 1, shade(coat, 1.23));
+    b.line(left + 2, shoulder + 3, cx, shoulder + 7, trim);
+    b.line(cx, shoulder + 6, left + width - 2, shoulder + 3, emblem, 2);
+    rect(cx - 2, shoulder + 10, 4, 2, metal[1]);
+  }
+
+  const headX = cx + (side ? 2 : 0), headY = shoulder - 8;
+  b.ell(headX, headY, side ? 5 : 6, 7, skin);
+  if (helm) {
+    b.ell(headX, headY - 2, side ? 6 : 7, 6, hood);
+    const brim = helm.k === 'hat' || helm.k === 'crown' ? 8 : 6;
+    if (helm.k === 'hat') b.tri(headX - 5, headY - 4, headX - 2, headY - 13, headX + 5, headY - 4, hood);
+    if (back) plate(headX - 5, headY - 1, 10, 7, hood);
+    b.line(headX - brim, headY - 2, headX + brim, headY - 2, helm.c2 || shade(hood, 0.67), 2);
+  } else {
+    b.ell(headX - (side ? 1 : 0), headY - 3, side ? 5 : 6, 5, hair);
+    if (back || sex === 'f') plate(headX - 5, headY - 1, back ? 10 : 3, back ? 8 : 6, hair);
+  }
+  if (!back) {
+    const eye = headX + (side ? 3 : -3);
+    b.px(eye, headY, silhouette);
+    if (!side) b.px(headX + 2, headY, silhouette);
+    if (side) b.px(headX + 5, headY + 1, skin);
+    const beardLength = Number(beard) || 0;
+    if (beardLength) plate(headX - (side ? 0 : 3), headY + 3, side ? 4 : 7, beardLength, hair);
+  }
+
+  const paintShield = (x, y) => {
+    b.ell(x, y, side ? 4 : 6, 7, shield.c2 || metal[1]);
+    b.ell(x, y, side ? 3 : 5, 6, shield.c);
+    plate(x - 1, y - 2, 3, 3, shield.c2 || metal[1]);
+  };
+  if (shield && side) paintShield(farHand[0], farHand[1] + 1);
+  arm(cx + (side ? -3 : 7), shoulder, ...frontHand);
+  if (shield && !side) paintShield(farHand[0], farHand[1] + 1);
+  if (weapon) {
+    const [x, y] = frontHand;
+    const dx = side ? 1 : back ? -1 : 1;
+    const kind = weapon.k;
+    if ((kind === 'bow' || kind === 'xbow') && bow && !side) {
+      const sign = back ? -1 : 1;
+      const draw = release ? 0 : -5 * sign;
+      b.line(x - 9, y, x, y + 3 * sign, weapon.c, 2);
+      b.line(x, y + 3 * sign, x + 7, y, weapon.c, 2);
+      b.line(x - 9, y, x, y + draw, '#e1d7bc');
+      b.line(x, y + draw, x + 7, y, '#e1d7bc');
+      b.line(x, y + draw, x, y + sign * (release ? 11 : 7), '#e5c785');
+    } else if (kind === 'bow' || kind === 'xbow') {
+      b.line(x, y - 8, x + 5 * dx, y, weapon.c, 2);
+      b.line(x + 5 * dx, y, x, y + 8, weapon.c, 2);
+      const pull = bow && !release ? -5 : 0;
+      b.line(x, y - 8, x + pull * dx, y, '#e1d7bc');
+      b.line(x + pull * dx, y, x, y + 8, '#e1d7bc');
+      if (bow) b.line(x + pull * dx, y, Math.min(46, x + 9 * dx), y, '#e5c785');
     } else {
-      const windup = frame === 5, strike = frame === 6;
-      const arm = i === 6 ? (windup ? -3 : strike ? 4 : step) : i === 7 ? -step : 0;
-      ctx.drawImage(tile, arm, i === 6 && (windup || strike) ? -3 : 0);
+      const staff = kind === 'wand' || kind === 'rod';
+      const reach = staff || kind === 'spear' ? 13 : 10;
+      const tipX = Math.max(3, Math.min(44, x + (release ? reach : 4) * dx));
+      const tipY = y + (release && !side && !back ? 10 : -(release && side ? 2 : reach));
+      const shaft = staff || kind === 'axe' || kind === 'club' || kind === 'spear';
+      b.line(x - dx, y + 3, tipX, tipY, metal[0], 5);
+      b.line(x, y + 2, tipX, tipY, shaft ? (weapon.c2 || shoes) : weapon.c, 3);
+      if (staff || kind === 'axe' || kind === 'club') b.ell(tipX, tipY, kind === 'axe' ? 4 : 3, 3, staff ? (weapon.c2 || trim) : weapon.c);
+      else b.line(x + dx, y - 2, tipX, tipY, shade(weapon.c, 1.35));
+      b.line(x - 2, y - 1, x + 2, y - 1, shaft ? shoes : (weapon.c2 || metal[1]), 2);
     }
-    if (i === 4 && beard) {
-      ctx.fillStyle = '#633c28';
-      if (beard === 1) {
-        ctx.fillRect(14, 7, 1, 1);
-        ctx.fillRect(16, 7, 1, 1);
-      } else {
-        ctx.fillRect(14, 7, 4, 2);
-        if (beard === 3) ctx.fillRect(15, 9, 2, 2);
-        ctx.fillStyle = '#9b6442';
-        ctx.fillRect(15, 8, 2, 1);
-      }
-    }
-  });
+  }
+  if (magic) {
+    const [x, y] = frontHand;
+    const glow = release ? 4 : 2;
+    b.ell(x + 2, y - 4, glow, glow, emblem, { flat: 1 });
+    b.px(x + 2, y - 4, '#fff3ce');
+    b.px(x - 2, y - 8, emblem);
+  }
+  if (dir === 3) b.flipX();
+  const canvas = b.outline(0.35).canvas();
+  canvas._q = 1;
+  canvas._off = [-8, -23];
   return canvas;
 }
 const elementColors = {
@@ -155,32 +313,44 @@ SP.creature = (look, dir, frame, q) => {
   const bar = look.indexOf('|'); const lk = bar < 0 ? look : look.slice(0, bar); const eq = bar < 0 ? '' : look.slice(bar + 1);
   if (!atlas) return _creature(lk, dir, frame, q);
   const key = look + '|' + dir + '|' + frame + '|' + (q ?? SP.Q); if (cCache[key]) return cCache[key];
-  let src = null, esq = false;
-  const hero = lk.startsWith('p:');
-  if (hero) src = boneco(lk, eq, frame);
-  else {
-    const file = fonte(lk);
-    if (file) {
-      src = cut(file); esq = olhaEsq(file);
-      const monster = lk.startsWith('m:') && RV.MONSTERS[lk.slice(2)];
-      if (src && monster?.tier) src = monsterColor(src, monster.el, file);
-    }
+  if (lk.startsWith('p:')) {
+    if (heroCache.has(key)) return heroCache.get(key);
+    if (heroCache.size >= 640) heroCache.delete(heroCache.keys().next().value);
+    const sprite = boneco(lk, eq, dir, frame);
+    heroCache.set(key, sprite);
+    return sprite;
   }
-  if (!src) return (cCache[key] = _creature(lk, dir, frame, q));
-  const big = !hero && !lk.startsWith('n:') && _size(lk) >= 64;
-  const width = big ? 64 : hero ? 40 : 32, height = hero ? 48 : width;
+  let src = null, esq = false;
+  const file = fonte(lk);
+  if (file) {
+    src = cut(file); esq = olhaEsq(file);
+    const monster = lk.startsWith('m:') && RV.MONSTERS[lk.slice(2)];
+    if (src && monster?.tier) src = monsterColor(src, monster.el, file);
+  }
+  if (!src) return (cCache[key] = _creature(lk, dir, frame === 11 ? 0 : frame, q));
+  const big = !lk.startsWith('n:') && _size(lk) >= 64;
+  const width = big ? 64 : 32, height = width;
   const c = mk(width, height); const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   // virado para onde anda: para a esquerda quando vai para oeste, para a direita quando vai para leste
   const flip = (dir === 3 && !esq) || (dir === 1 && esq);
-  // passo: o corpo sobe um pixel e balança de leve a cada passo
-  const up = frame === 1 || frame === 3 ? 1 : 0; const lean = frame === 1 ? -1 : frame === 3 ? 1 : 0;
+  const type = lk.startsWith('m:') ? RV.MONSTERS[lk.slice(2)]?.spr.t : null;
+  const stride = [0, -1, 0, 1, 0][frame] || 0;
+  const scale = width / 32;
   if (flip) { x.translate(width, 0); x.scale(-1, 1); }
-  if (hero) x.drawImage(src, lean + 1, 2 - up, 38, 45);
-  else {
-    const stretch = up * (big ? 2 : 1);
-    x.drawImage(src, lean + stretch, -stretch, width - stretch * 2, height + stretch);
+  if (frame === 11) {
+    // Comprime o corpo ao iniciar uma carga, mantendo os pés junto ao chão.
+    x.drawImage(src, -scale, 4 * scale, width + 2 * scale, height - 4 * scale);
+  } else if (stride && ['rat', 'quad', 'spider', 'crab'].includes(type)) {
+    const seam = 23;
+    const shift = stride * scale;
+    x.drawImage(src, 0, 0, 32, seam, 0, -scale, width, seam * scale);
+    x.drawImage(src, 0, seam, 16, 32 - seam, shift, (seam - 1) * scale, width / 2, (33 - seam) * scale);
+    x.drawImage(src, 16, seam, 16, 32 - seam, width / 2 - shift, (seam - 1) * scale, width / 2, (33 - seam) * scale);
+  } else {
+    const rise = stride ? scale * (type === 'ghost' || type === 'wing' ? 3 : 1) : 0;
+    x.drawImage(src, stride * scale, -rise, width, height);
   }
-  c._q = 1; c._off = big ? [-16, -34] : hero ? [-4, -18] : [0, -3]; return (cCache[key] = c);
+  c._q = 1; c._off = big ? [-16, -34] : [0, -3]; return (cCache[key] = c);
 };
 SP.creatureSize = (look) => { const bar = look.indexOf('|'); return _size(bar < 0 ? look : look.slice(0, bar)); };
 SP.creatureOffset = (img) => img._off || _off(img);
@@ -190,6 +360,7 @@ im.onload = () => {
   const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); atlas = c;
   SP.clearCaches();
   SP.dcssReady = true;
+  SP.directionalHeroes = true;
   if (RV._ui) RV._ui.redrawIcons();
 };
 im.src = D.img;

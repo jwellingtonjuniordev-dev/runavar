@@ -38,12 +38,16 @@ function groundHD(gi, v, fr) {
     if (gd.pat === 'water') {
       ctx.scale(q, q);
       const phase = fr * Math.PI / 4;
-      for (let i = 0; i < 3; i++) {
-        const x = 2 + i * 10, y = 5 + ((i * 11 + v * 3) % 22);
-        ctx.fillStyle = `rgba(133,211,235,${0.13 + 0.1 * Math.sin(phase + i + v)})`;
-        ctx.fillRect(x, y, 5 + (i % 2), 1);
+      for (let i = 0; i < 4; i++) {
+        const x = 1 + (i * 19 + v * 7) % 25, y = 4 + (i * 11 + v * 3) % 25;
+        const alpha = (gd.k === 'water' ? 0.31 : 0.16) + 0.09 * Math.sin(phase + i + v);
+        ctx.fillStyle = `rgba(132,221,233,${alpha})`;
+        ctx.fillRect(x, y, 4 + i % 2, 1);
         ctx.fillRect(x + 2, y + 1, 5, 1);
       }
+    } else {
+      ctx.fillStyle = v % 2 ? '#f5cb7910' : '#18334012';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     canvas._q = q;
     return (gCache[key] = canvas);
@@ -117,27 +121,51 @@ function groundHD(gi, v, fr) {
   return (gCache[key] = toCanvas(d, N, N, q));
 }
 const _ground = SP.ground;
-SP.ground = (gi, x, y, t) => { const gd = RV.GROUNDS[gi]; if (!gd) return _ground(gi, x, y, t);
-  if (gd.anim) return groundHD(gi, (x & 1) + (y & 1) * 2, Math.floor(t / 180) % 8);
-  return groundHD(gi, (((x * 73856093) ^ (y * 19349663)) >>> 0) % 8, 0); };
+function groundVariant(x, y) {
+  const hash = Math.imul(x, 73856093) ^ Math.imul(y, 19349663);
+  return (hash ^ hash >>> 11 ^ hash >>> 21) & 7;
+}
+SP.ground = (gi, x, y, t) => {
+  const gd = RV.GROUNDS[gi];
+  if (!gd) return _ground(gi, x, y, t);
+  const variant = groundVariant(x, y);
+  return groundHD(gi, variant, gd.anim ? Math.floor(t / 180) % 8 : 0);
+};
 
 // ---------------------------------------------------------------- TRANSIÇÕES ARREDONDADAS
 // a borda do terreno vizinho entra no tile em curva suave, com uma linha de sombra e uma de luz
 const bCache = {};
-function edgeMask(side, seedN) { const r = RV.rng(seedN); const ph = r() * 6, ph2 = r() * 6; return (i) => 4.2 + Math.sin(i * 0.33 + ph) * 1.6 + Math.sin(i * 0.9 + ph2) * 0.7; }
-function maskedFrom(gi, test) {
-  const q = SP.Q, N = 32 * q; const tex = groundHD(gi, 0, 0); const ctx = tex.getContext('2d'); const src = new Uint32Array(ctx.getImageData(0, 0, N, N).data.buffer);
+function edgeMask(seed) {
+  const r = RV.rng(seed), phase = r() * Math.PI * 2;
+  return (i) => 4.2 + Math.sin(i * Math.PI / 32) * (Math.sin(i * 0.31 + phase) * 2.25 + Math.sin(i * 0.84 + phase) * 0.65);
+}
+function maskedFrom(gi, variant, test) {
+  const q = SP.Q, N = 32 * q; const tex = groundHD(gi, variant, 0); const ctx = tex.getContext('2d'); const src = new Uint32Array(ctx.getImageData(0, 0, N, N).data.buffer);
   const d = new Uint32Array(N * N);
   for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const m = test(X / q + 0.5 / q, Y / q + 0.5 / q); if (m > 0) d[Y * N + X] = m > 1.2 ? src[Y * N + X] : m > 0.6 ? mul(src[Y * N + X], 0.82) : pack(0, 0, 0, 60); }
   return toCanvas(d, N, N, q);
 }
-SP.border = (gi, side) => { const key = gi + ':' + side + ':' + SP.Q; if (bCache[key]) return bCache[key];
-  const dep = edgeMask(side, gi * 31 + side.charCodeAt(0));
-  return (bCache[key] = maskedFrom(gi, (x, y) => { const [i, dd] = side === 'n' ? [x, y] : side === 's' ? [x, 32 - y] : side === 'w' ? [y, x] : [y, 32 - x]; return dep(i) - dd + 0.5; })); };
-// cantos: só o vizinho na diagonal (curva pequena) ou os dois lados iguais (canto de dentro arredondado)
-SP.corner = (gi, c, inner) => { const key = gi + ':' + c + ':' + (inner ? 1 : 0) + ':' + SP.Q; if (bCache[key]) return bCache[key];
-  const cx = c[1] === 'w' ? 0 : 32, cy = c[0] === 'n' ? 0 : 32; const R0 = inner ? 9.5 : 5.2;
-  return (bCache[key] = maskedFrom(gi, (x, y) => { const ax = Math.abs(x - cx), ay = Math.abs(y - cy); if (!inner) return R0 - Math.hypot(ax, ay) + 0.5; if (ax >= R0 || ay >= R0) return 0; return Math.hypot(ax - R0, ay - R0) - R0 + 0.5; })); };
+SP.border = (gi, side, tx = 0, ty = 0) => {
+  const v = groundVariant(tx, ty), key = [gi, side, v, SP.Q].join(':');
+  if (bCache[key]) return bCache[key];
+  const dep = edgeMask(gi * 31 + v * 97 + side.charCodeAt(0));
+  return (bCache[key] = maskedFrom(gi, v, (x, y) => {
+    const [i, dd] = side === 'n' ? [x, y] : side === 's' ? [x, 32 - y] : side === 'w' ? [y, x] : [y, 32 - x];
+    return dep(i) - dd + 0.5;
+  }));
+};
+SP.corner = (gi, c, inner, tx = 0, ty = 0) => {
+  const v = groundVariant(tx, ty), key = [gi, c, inner, v, SP.Q].join(':');
+  if (bCache[key]) return bCache[key];
+  const cx = c[1] === 'w' ? 0 : 32, cy = c[0] === 'n' ? 0 : 32;
+  const radius = (inner ? 9.5 : 5.2) + (v % 3 - 1) * 0.4;
+  return (bCache[key] = maskedFrom(gi, v, (x, y) => {
+    const ax = Math.abs(x - cx), ay = Math.abs(y - cy);
+    if (!inner) return radius - Math.hypot(ax, ay) + 0.5;
+    if (ax >= radius || ay >= radius) return 0;
+    return Math.hypot(ax - radius, ay - radius) - radius + 0.5;
+  }));
+};
 // espuma na beira da água (animada)
 const fCache = {};
 SP.foam = (side, fr) => { const q = SP.Q, key = side + ':' + fr + ':' + q; if (fCache[key]) return fCache[key]; const N = 32 * q; const d = new Uint32Array(N * N); const t = (fr / 8) * Math.PI * 2;
@@ -166,9 +194,9 @@ function rim(c, strength = 1) {
 
 // ---------------------------------------------------------------- PAREDES EM RELEVO
 const wCache = {};
-function wallHD(k, od) {
-  const q = SP.Q; const W = 40 * q; const d = new Uint32Array(W * W); const [base, dark, light] = od.c.map((h) => C(h)); const r = RV.rng(RV.hashStr(k) + 5);
-  const n2 = noise(RV.hashStr(k) + 1, 8), n3 = noise(RV.hashStr(k) + 2, 16);
+function wallHD(k, od, variant, facade) {
+  const q = SP.Q; const W = 40 * q; const d = new Uint32Array(W * W); const [base, dark, light] = od.c.map((h) => C(h)); const r = RV.rng(RV.hashStr(k) + 5 + variant * 17);
+  const n2 = noise(RV.hashStr(k) + 1 + variant * 31, 8), n3 = noise(RV.hashStr(k) + 2 + variant * 43, 16);
   const rocky = k === 'w_cave' || k === 'w_obsidian', leafy = k === 'w_hedge' || k === 'w_jungle', icy = k === 'w_ice' || k === 'w_crystal', wood = k === 'w_wood';
   const pts = []; for (let i = 0; i < 9; i++) pts.push([r() * 32, r() * 32, r()]);
   const topCol = (x, y) => {
@@ -195,7 +223,32 @@ function wallHD(k, od) {
     ctx.globalCompositeOperation = 'source-atop';
     ctx.globalAlpha = k === 'w_ruin' ? 0.58 : 0.8;
     if (k === 'w_ruin') ctx.filter = 'saturate(0.35)';
+    if (variant & 1) {
+      ctx.translate(32 * q, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(texture, 0, 0, 32 * q, 32 * q);
+  }
+  if (facade) {
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(q, 0, 0, q, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = k === 'w_wood' ? '#523322' : '#392b31';
+    ctx.fillRect(0, 23, 32, 3);
+    ctx.fillRect(0, 31, 34, 3);
+    ctx.fillStyle = k === 'w_brick' ? '#d79a66' : '#b2a28a';
+    ctx.fillRect(0, 23, 32, 1);
+    ctx.fillRect(0, 31, 34, 1);
+    if (variant !== 0) {
+      ctx.fillStyle = '#322629';
+      ctx.fillRect(9, 25, 14, 7);
+      ctx.fillStyle = variant === 2 ? '#c59058' : '#6a8184';
+      ctx.fillRect(11, 26, 10, 4);
+      ctx.fillStyle = '#322629';
+      ctx.fillRect(15, 25, 2, 6);
+    }
   }
   return canvas;
 }
@@ -207,9 +260,16 @@ SP.clearCaches = () => {
   }
 };
 const _obj = SP.obj;
-SP.obj = (k) => { const key = k + '|' + SP.Q; if (wCache[key]) return wCache[key]; const od = RV.OBJECTS[RV.O[k]];
-  if (od && od.w) return (wCache[key] = wallHD(k, od));
-  const c = _obj(k); const flat = ['web', 'door', 'stairs_down', 'ladder', 'hole', 'pathway'].includes(k); return (wCache[key] = flat ? c : rim(c, od && od.big ? 0.9 : 1)); };
+SP.obj = (k, x = 0, y = 0, _t = 0, facade = false) => {
+  const od = RV.OBJECTS[RV.O[k]];
+  const variant = od?.w ? groundVariant(x, y) % 3 : 0;
+  const key = [k, SP.Q, variant, facade].join('|');
+  if (wCache[key]) return wCache[key];
+  if (od?.w) return (wCache[key] = wallHD(k, od, variant, facade));
+  const c = _obj(k);
+  const flat = ['web', 'door', 'stairs_down', 'ladder', 'hole', 'pathway'].includes(k);
+  return (wCache[key] = flat ? c : rim(c, od?.big ? 0.9 : 1));
+};
 
 // ---------------------------------------------------------------- ÍCONES DE ITENS (64 px)
 const iCache = {};

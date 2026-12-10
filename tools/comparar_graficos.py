@@ -17,11 +17,61 @@ SCENES = [
     ('porto', 'Porto Salgado', 'porto_salgado', 41, 14),
     ('cripta', 'Cripta da Chama Velha', 'cripta_brasa', 8, 9),
 ]
-MODES = [
-    ('antes', '1.24 · Detalhado'),
-    ('depois', '1.25 · Detalhado'),
-    ('classico', '1.25 · Clássico'),
-]
+DIRECTIONS = """
+() => {
+  const { SP, VOCATIONS } = RV;
+  const canvas = document.createElement('canvas');
+  canvas.id = 'direcoes';
+  canvas.width = 672; canvas.height = 428;
+  Object.assign(canvas.style, { position: 'fixed', inset: '0', zIndex: '999999' });
+  document.body.append(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#181716'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const columns = [
+    ['Parado', 'guardiao', 0], ['Passo A', 'guardiao', 1], ['Passo B', 'guardiao', 3],
+    ['Prepara golpe', 'guardiao', 5], ['Golpe', 'guardiao', 6],
+    ['Puxa o arco', 'batedor', 7], ['Dispara', 'batedor', 8],
+    ['Prepara magia', 'arcanista', 9], ['Lança magia', 'arcanista', 10],
+  ];
+  const looks = {};
+  for (const voc of Object.keys(VOCATIONS)) {
+    const p = RV.newCharacter('', voc, { head:'#7a4a1a', body:'#2a5a9a', legs:'#4a3a2a', feet:'#3a2a1a' });
+    looks[voc] = RV.lookOf(voc, p.outfit) + (SP.HD ? '|' + RV.equipmentLook(p.eq) : '');
+  }
+  ctx.textAlign = 'center';
+  ctx.font = '12px system-ui';
+  const actions = (frame) => SP.directionalHeroes ? frame : frame >= 7 ? 0 : frame;
+  const directions = [0, 1, 2, 3];
+  directions.forEach((dir, row) => {
+    const y = 16 + row * 103;
+    ctx.fillStyle = '#ead9bc';
+    ctx.fillText(['Norte', 'Leste', 'Sul', 'Oeste'][dir], 29, y + 42);
+    columns.forEach(([label, voc, frame], i) => {
+      const x = 56 + i * 68;
+      ctx.fillStyle = '#28231f'; ctx.fillRect(x, y, 65, 87);
+      const sprite = SP.creature(looks[voc], dir, actions(frame));
+      const scale = 1.2 / (sprite._q || 1);
+      const w = Math.round(sprite.width * scale), h = Math.round(sprite.height * scale);
+      ctx.drawImage(sprite, x + Math.round((65 - w) / 2), y + 65 - h, w, h);
+      ctx.fillStyle = '#ede1ce'; ctx.fillText(label, x + 32, y + 82, 62);
+    });
+  });
+  if (SP.directionalHeroes) {
+    const bytes = (voc, dir, frame) => SP.creature(looks[voc], dir, frame).toDataURL();
+    if (new Set(directions.map(dir => bytes('guardiao', dir, 0))).size !== 4) {
+      throw new Error('Direções do herói indistinguíveis');
+    }
+    for (const dir of directions) {
+      for (const [voc, frames] of [['guardiao', [0,1,3,5,6]], ['batedor', [0,7,8]], ['arcanista', [0,9,10]]]) {
+        if (new Set(frames.map(frame => bytes(voc, dir, frame))).size !== frames.length) {
+          throw new Error('Quadros repetidos para ' + voc + ' na direção ' + dir);
+        }
+      }
+    }
+  }
+}
+"""
 GRID = """
 () => {
   const { SP, ITEMS, MONSTERS, VOCATIONS } = RV;
@@ -98,7 +148,10 @@ async def capture(browser, base, mode, output, mobile=False):
     await page.fill('#lPass2', password)
     await buttons.get_by_text('Criar conta', exact=True).click()
     await page.fill('#lChar', character)
-    if mode == 'depois':
+    version = await page.evaluate('RV.VERSION')
+    if mode == 'classico':
+        assert not await page.evaluate('RV.SP.HD')
+    if mode != 'classico':
         await page.wait_for_function('RV.SP.dcssReady')
     if mobile:
         for field, value in [('skin', '2'), ('hair', '2'), ('beard', '2')]:
@@ -120,7 +173,7 @@ async def capture(browser, base, mode, output, mobile=False):
           const c = RV._S.acct.list[0];
           return c.eq.includes('espada_curta') && c.outfit.skin === 2;
         }""")
-        await page.wait_for_function("document.querySelector('.charRow canvas').width === 40")
+        await page.wait_for_function("document.querySelector('.charRow canvas').width === (RV.SP.directionalHeroes ? 48 : 40)")
         await page.locator(f'.charRow[data-n="{character}"]').tap()
         await page.wait_for_selector('#game.on')
         await page.wait_for_function('RV._S.st && RV._S.ents.get(RV._S.myId)')
@@ -144,37 +197,59 @@ async def capture(browser, base, mode, output, mobile=False):
             )
             await page.wait_for_timeout(250)
             await screenshot(page.locator('#view'), output / f'{slug}-{mode}.webp')
+        if mode != 'classico':
+            await page.evaluate('RV._S.opts.light = 1')
+            await page.wait_for_timeout(250)
+            await screenshot(page.locator('#view'), output / f'cripta-luz-{mode}.webp')
         await page.evaluate(GRID)
         await screenshot(page.locator('#comparacao'), output / f'grade-{mode}.webp')
+        await page.locator('#comparacao').evaluate('(canvas) => canvas.remove()')
+        await page.evaluate(DIRECTIONS)
+        await screenshot(page.locator('#direcoes'), output / f'direcoes-{mode}.webp')
     await context.close()
     if errors:
         raise RuntimeError(f'{mode}: {errors}')
     print(f'{mode}{" (celular)" if mobile else ""}: capturas concluídas', flush=True)
+    return version
 
 
-def page(output):
+def page(output, versions):
+    modes = [
+        ('antes', f'{versions["antes"]} · Detalhado'),
+        ('depois', f'{versions["depois"]} · Detalhado'),
+        ('classico', f'{versions["classico"]} · Clássico'),
+    ]
+    title = f'Runavar {versions["depois"]} · Antes e depois'
     content = []
-    for slug, label, *_ in [*SCENES, ('grade', 'Heróis, criaturas, itens e efeitos')]:
+    for slug, label, *_ in [
+        ('direcoes', 'Movimento nas quatro direções'), *SCENES,
+        ('cripta-luz', 'Cripta com iluminação dinâmica'), ('grade', 'Heróis, criaturas, itens e efeitos'),
+    ]:
+        shown = modes[:2] if slug == 'cripta-luz' else modes
         figures = ''.join(
-            f'<figure><img src="{slug}-{mode}.webp" alt="{html.escape(label)} · {version}" loading="lazy">'
+            f'<figure><a href="{slug}-{mode}.webp"><img src="{slug}-{mode}.webp" '
+            f'alt="{html.escape(label)} · {version}" loading="lazy"></a>'
             f'<figcaption>{version}</figcaption></figure>'
-            for mode, version in MODES
+            for mode, version in shown
         )
-        content.append(f'<section><h2>{html.escape(label)}</h2><div class="grid">{figures}</div></section>')
+        layout = 'grid pair' if len(shown) == 2 else 'grid'
+        content.append(f'<section><h2>{html.escape(label)}</h2><div class="{layout}">{figures}</div></section>')
     (output / 'index.html').write_text('''<!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Runavar 1.25 · Antes e depois</title>
+<title>__TITLE__</title>
 <style>
   :root{color-scheme:dark;font:16px/1.5 system-ui;background:#191613;color:#f0e5d4}
   main{max-width:1500px;margin:auto;padding:20px}h1,h2{font-family:Georgia,serif;color:#f4d69f}
   h1{margin-bottom:0}section{margin:2rem 0}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+  figure a{display:block}figure a:focus-visible{outline:2px solid #ffd587}
   figure{margin:0;border:1px solid #6d5542;background:#26201b}figcaption{padding:7px 10px}
   img{width:100%;display:block;image-rendering:pixelated}.mobile{max-width:700px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   @media(max-width:850px){.grid{grid-template-columns:1fr}.mobile{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<main><h1>Runavar 1.25 · Antes e depois</h1>
-<p>As cenas usam as mesmas coordenadas e a iluminação dinâmica foi desligada para comparar as texturas. A grade mostra os mesmos personagens, itens e efeitos em cada versão.</p>
-''' + '\n'.join(content) + '''
+<main><h1>__TITLE__</h1>
+<p>As cenas usam as mesmas coordenadas. As primeiras capturas usam luz uniforme, e a seção da cripta com iluminação dinâmica mostra o resultado em jogo.</p>
+'''.replace('__TITLE__', title) + '\n'.join(content) + '''
 <section><h2>Teste no celular</h2><div class="grid mobile">
 <figure><img src="criacao-celular.webp" alt="Escolhas de pele, cabelo e barba"><figcaption>Criação</figcaption></figure>
 <figure><img src="jogo-celular.webp" alt="Jogo com os controles de toque"><figcaption>Jogo</figcaption></figure>
@@ -195,10 +270,11 @@ async def main():
     async with async_playwright() as playwright:
         chrome = os.environ.get('CHROME_PATH')
         browser = await playwright.chromium.launch(executable_path=chrome)
+        versions = {}
         for mode, base in [('antes', args.antes), ('depois', args.depois), ('classico', args.depois)]:
-            await capture(browser, base, mode, args.saida)
+            versions[mode] = await capture(browser, base, mode, args.saida)
         await capture(browser, args.depois, 'depois', args.saida, mobile=True)
-    page(args.saida)
+    page(args.saida, versions)
 
 
 if __name__ == '__main__':
