@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.31**
+
+- **Quatro direções:** heróis, NPCs e monstros de corpo humano (humanoides, esqueletos, golens e árvores vivas) agora aparecem de frente, de costas e de perfil, conforme o lado para onde andam. De costas, o cabelo do herói cobre o rosto e o corpo fica na sombra.
+- **Passos de verdade:** ao andar, as pernas se alternam. De frente e de costas, uma perna sobe enquanto a outra apoia; de perfil, uma vai à frente e a outra fica atrás.
+- Golpe, arco e magia do herói avançam para o lado em que ele olha.
+- Animais desenhados de perfil continuam virando para o lado em que andam, com as patas em movimento.
+
 **Novidades da 1.30**
 
 - **Heróis ilustrados de novo:** no modo Detalhado, o herói voltou a ser a ilustração em camadas da 1.24, no lugar do desenho por código. Ele continua mostrando o elmo, a roupa, a calça, as botas, a arma e o escudo equipados.
