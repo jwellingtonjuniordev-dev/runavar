@@ -26,12 +26,22 @@ function olhaEsq(f) {
 const meanCache = {}, normCache = {};
 // chão que no pacote original é escuro demais para uma área aberta: cor média desejada (o relevo é mantido)
 const LIFT = { road: [132, 116, 94] };
+// chão granulado demais no pacote original (pontinhos que "chiam" na tela): mistura cada pixel com os vizinhos
+const SMOOTH = { dirt: 0.55, cave: 0.35, mud: 0.4 };
+function suaviza(d, k) {
+  const src = d.slice(); const at = (x, y, j) => src[(((y + 32) % 32) * 32 + ((x + 32) % 32)) * 4 + j];
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) for (let j = 0; j < 3; j++) {
+    const avg = (at(x - 1, y, j) + at(x + 1, y, j) + at(x, y - 1, j) + at(x, y + 1, j) + at(x, y, j) * 2) / 6;
+    d[(y * 32 + x) * 4 + j] = at(x, y, j) * (1 - k) + avg * k;
+  }
+}
 function meanOf(c) { const d = c.getContext('2d').getImageData(0, 0, 32, 32).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return n ? [r / n, g / n, b / n] : [0, 0, 0]; }
 function normTile(k, file, mirror) {
   const ck = file + (mirror ? '|m' : ''); if (normCache[ck]) return normCache[ck]; const src = cut(file); if (!src) return null;
   if (!meanCache[k]) { const ms = D.chao[k].map((f) => cut(f)).filter(Boolean).map(meanOf); meanCache[k] = [0, 1, 2].map((j) => ms.reduce((a, m) => a + m[j], 0) / ms.length); }
   const want = LIFT[k] || meanCache[k], have = meanOf(src); const mul = !!LIFT[k]; const c = mk(32, 32), x = c.getContext('2d'); if (mirror) { x.translate(32, 0); x.scale(-1, 1); } x.drawImage(src, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
   const id = x.getImageData(0, 0, 32, 32), d = id.data; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = mul ? d[i + j] * want[j] / Math.max(1, have[j]) : d[i + j] + (want[j] - have[j]) * 0.85;
+  if (SMOOTH[k]) suaviza(d, SMOOTH[k]);
   x.putImageData(id, 0, 0); return (normCache[ck] = c);
 }
 SP.groundArt = (k, variant, frame) => {

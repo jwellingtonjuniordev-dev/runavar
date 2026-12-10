@@ -189,6 +189,36 @@ SP.macro = (ctx, ox, oy, w, h) => {
   ctx.restore();
 };
 
+// ---------------------------------------------------------------- DESGASTE DOS PISOS CONSTRUÍDOS
+// Em lajotas, mármore e arenito: rachaduras, cantos lascados, laje mais escura e (no arenito) areia
+// acumulada, sorteados por casa. Quebra a monotonia de pátios e salões grandes.
+const wCache2 = {};
+SP.desgaste = (gi, h) => {
+  const gd = RV.GROUNDS[gi]; if (!gd || gd.pat !== 'tiles') return null;
+  const kind = h % 13; if (kind > 4) return null; const v = (h >>> 4) & 3; const key = gi + ':' + kind + ':' + v + ':' + SP.Q;
+  if (wCache2[key] !== undefined) return wCache2[key];
+  const q = SP.Q, c = mk(32 * q, 32 * q), x = c.getContext('2d'); x.scale(q, q); const r = RV.rng(h % 9973 + gi * 31);
+  const dark = 'rgba(20,14,10,0.5)', lite = 'rgba(255,245,220,0.35)';
+  const px = (X, Y, col) => { x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), 1, 1); };
+  const line = (x0, y0, x1, y1, col) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; for (let i = 0; i <= n; i++) px(x0 + (x1 - x0) * i / (n || 1), y0 + (y1 - y0) * i / (n || 1), col); };
+  const blob = (cx, cy, rx, ry, col) => { x.fillStyle = col; for (let Y = -ry; Y <= ry; Y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (Y * Y) / (ry * ry)))); x.fillRect(Math.round(cx - w), Math.round(cy + Y), w * 2, 1); } };
+  if (kind === 0 || kind === 1) { // rachadura em zigue-zague
+    // cada rachadura segue uma direção sorteada, quebrando para os lados a cada trecho
+    const ang = r() * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang); let X = 16 - ca * 9, Y = 16 - sa * 9;
+    for (let i = 0; i < 4; i++) { const len = 3 + r() * 3, side = (r() - 0.5) * 4; const nx = X + ca * len - sa * side, ny = Y + sa * len + ca * side; line(X, Y, nx, ny, dark); line(X + 1, Y + 1, nx + 1, ny + 1, lite); X = nx; Y = ny; }
+  } else if (kind === 2) { // canto lascado
+    const cx = v & 1 ? 27 : 4, cy = v & 2 ? 27 : 4; blob(cx, cy, 3, 2, 'rgba(25,18,12,0.45)'); px(cx + 1, cy - 1, lite);
+  } else if (kind === 3) { // laje gasta, mais escura
+    x.fillStyle = 'rgba(30,22,16,0.16)'; x.fillRect(2 + v * 3, 3 + v * 2, 12, 9);
+  } else if (gd.k === 'sandstone') { // areia trazida pelo vento
+    blob(8 + v * 5, 24, 9, 4, 'rgba(214,180,118,0.75)'); blob(11 + v * 5, 23, 5, 2, 'rgba(240,212,150,0.7)');
+  } else { // musgo entre as pedras
+    for (let i = 0; i < 7; i++) px(4 + r() * 24, 4 + r() * 24, 'rgba(70,110,60,0.6)');
+  }
+  c._q = q;
+  return (wCache2[key] = c);
+};
+
 // ---------------------------------------------------------------- TRANSIÇÕES ARREDONDADAS
 // a borda do terreno vizinho entra no tile em curva suave, com uma linha de sombra e uma de luz
 const bCache = {};

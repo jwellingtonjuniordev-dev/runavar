@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.32**
+
+- **Terra mais lisa:** o chão de terra, de caverna e de lama deixou de "chiar" com pontinhos.
+- **Florestas menos enfileiradas:** árvores grandes ficam alguns pixels fora da fileira; na borda do mapa, as árvores aparecem em posições soltas, com uma sombra que dá profundidade.
+- **Pisos com desgaste:** lajotas, mármore e arenito ganharam rachaduras em direções variadas, cantos lascados, lajes gastas, musgo e, no deserto, areia acumulada pelo vento.
+
 **Novidades da 1.31**
 
 - **Quatro direções:** heróis, NPCs e monstros de corpo humano (humanoides, esqueletos, golens e árvores vivas) agora aparecem de frente, de costas e de perfil, conforme o lado para onde andam. De costas, o cabelo do herói cobre o rosto e o corpo fica na sombra.
