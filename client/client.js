@@ -155,7 +155,7 @@ function onSnap(msg) {
     let e = S.ents.get(id);
     if (!e) { e = { id, x, y, fx: x, fy: y, ws: 0, wd: 0, frame: 0 }; S.ents.set(id, e); }
     else if (e.x !== x || e.y !== y) { if (Math.abs(e.x - x) <= 1 && Math.abs(e.y - y) <= 1) { e.fx = e.x; e.fy = e.y; e.ws = now; e.wd = step || 300; e.frame = e.frame === 1 ? 2 : 1; } else e.ws = 0; e.x = x; e.y = y; }
-    Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl }); if (kind === 0) { const [mt, gt, ti] = String(xt || '').split('|'); e.mt = mt; e.gtag = gt; e.title = ti; } }
+    Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl }); if (kind === 0) { const [mt, gt, ti, eq] = String(xt || '').split('|'); e.mt = mt; e.gtag = gt; e.title = ti; e.eq = eq || ''; } }
   for (const id of msg.r || []) S.ents.delete(id);
   if (msg.g) S.ground = msg.g;
   if (!msg.m) { onEvents(ev, now); return; }
@@ -359,7 +359,7 @@ function render(now) {
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
-      const img = SP.creature(e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
+      const img = SP.creature(e.eq ? e.look + '|' + e.eq : e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
       if (SP.HD) { const sw = sz > 32 ? 40 : 22; nctx.drawImage(SP.shadow(sw), Math.round(rx * T - ox) + 16 - sw / 2, Math.round(ry * T - oy) + 21); }
       if (e.mt && RV.MOUNTS[e.mt]) { const mi = SP.creature('mt:' + e.mt, e.dir & 3, frame); const [mdx, mdy] = SP.creatureOffset(mi); SP.draw(nctx, mi, Math.round(rx * T - ox) + mdx, Math.round(ry * T - oy) + mdy + 4); spy -= 9; }
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
@@ -1042,7 +1042,7 @@ function loginScreen() {
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
-RV._S = S; RV._ui = { openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true), report: (n) => reportPlayer(n), options: () => showOptions(), win: (id) => { S.wins[id] = 1; S.topWin = id; soloWin(id); renderSide(); } }; // ganchos para testes automáticos
+RV._S = S; RV._ui = { redrawIcons: () => { try { if (S.st) { renderInv(); renderSide(); } } catch (e) {} }, openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true), report: (n) => reportPlayer(n), options: () => showOptions(), win: (id) => { S.wins[id] = 1; S.topWin = id; soloWin(id); renderSide(); } }; // ganchos para testes automáticos
 // ---------------------------------------------------------------- celular: controles de toque
 const IS_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820 || /[?&]mobile=1/.test(location.search);
 if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) document.body.classList.add('chatOff'); }

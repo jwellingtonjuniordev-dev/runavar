@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.24**
+
+- **Ilustrações novas no modo Gráficos Detalhados:** todos os 540 monstros, os NPCs, as montarias e 182 itens ganharam desenhos feitos à mão (pacote do Dungeon Crawl Stone Soup, domínio público — créditos em assets/dcss/CREDITOS.txt).
+- **Heróis mostram o equipamento:** o boneco do herói é montado em camadas (corpo, cabelo, roupa, calça, botas, elmo, arma e escudo) e muda conforme o que está equipado, para você e para quem te vê.
+- Monstros viram para o lado em que andam e balançam a cada passo.
+- O modo Clássico continua igual.
+
 **Novidades da 1.23**
 
 - **Gráficos detalhados** (ligados por padrão; em Tela → Gráficos dá para voltar ao Clássico):

@@ -1,8 +1,8 @@
 // Gera dist/index.html (arquivo único, sem dependências) a partir de client/ e shared/
 const fs = require('fs'), path = require('path');
 const R = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
-const { artScript } = require('./client/assets-build.js');
-const scripts = ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'client/lang-en.js', 'client/i18n.js', 'client/sprites.js', 'client/arte-hd.js', 'client/audio.js'].map((f) => `/* ${f} */\n` + R(f)).join('\n') + '\n' + artScript(__dirname) + '\n/* client/client.js */\n' + R('client/client.js');
+const { artScript, dcssScript } = require('./client/assets-build.js');
+const scripts = ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'client/lang-en.js', 'client/i18n.js', 'client/sprites.js', 'client/arte-hd.js', '@dcss', 'client/arte-dcss.js', 'client/audio.js'].map((f) => (f === '@dcss' ? dcssScript(__dirname) : `/* ${f} */\n` + R(f))).join('\n') + '\n' + artScript(__dirname) + '\n/* client/client.js */\n' + R('client/client.js');
 if (/<\/script/i.test(scripts)) throw new Error('script contém </script>');
 const html = R('client/index.html').replace('/*STYLE*/', () => R('client/style.css')).replace('/*SCRIPTS*/', () => scripts);
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });

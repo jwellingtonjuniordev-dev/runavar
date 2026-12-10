@@ -239,6 +239,7 @@ SP.flame = (f) => { if (flameCache[f]) return flameCache[f]; seed(500 + f); cons
 const ART = { img: {}, ok: false, ver: 0, cut: {} };
 SP.art = ART;
 function artClearCaches() { for (const c of [creatureCache, itemCache, fxCache, tsCache, recolorCache]) for (const k in c) delete c[k]; }
+SP.clearCaches = () => { artClearCaches(); for (const k in corpseCache) delete corpseCache[k]; };
 SP.loadArt = (done) => {
   const A = RV.ART; if (!A || !A.files || typeof Image === 'undefined' || !globalThis.document) { done && done(false); return; }
   const list = Object.keys(A.files); let left = list.length;
