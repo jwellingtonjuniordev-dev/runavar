@@ -348,7 +348,7 @@ class World {
   die(t, killer) {
     const m = this.maps[t.map];
     if (t.kind === 'mon') {
-      const md = RV.MONSTERS[t.key]; t.dead = true; this.event(t.map, t.x, t.y, ['dd', t.x, t.y, 'm:' + t.key, t.dir | 0]);
+      const md = RV.MONSTERS[t.key]; t.dead = true; this.event(t.map, t.x, t.y, ['dd', t.x, t.y, 'm:' + t.key, t.dir | 0, t.id]);
       if (md.deathBlast) { const tiles = []; const r = md.deathBlast.r || 1; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tiles.push([t.x + dx, t.y + dy]); (this.blasts = this.blasts || []).push({ map: t.map, at: this.now + 900, tiles, s: { d: md.deathBlast.d, el: md.el && md.el !== 'phys' ? md.el : 'fire' }, name: md.name }); for (const [x, y] of tiles) if (m.inb(x, y)) this.event(t.map, x, y, ['wn', x, y, 900]); this.text(t.map, t.x, t.y, 'vai explodir!', '#ff4040'); }
       if (md.split && !t.splitChild) for (let i = 0; i < md.split; i++) { const [x, y] = this.findFree(t.map, t.x + (i ? 1 : -1), t.y); const c = this.spawnMonster(t.map, { m: t.key, x, y, summon: 1 }); c.summoned = 1; c.splitChild = 1; c.maxHp = c.hp = Math.max(1, Math.floor(md.hp * 0.4)); this.fx(t.map, x, y, 'poison'); }
       const items = []; let gold = 0;
@@ -791,9 +791,22 @@ class World {
   }
   monsterThink(e) {
     const md = RV.MONSTERS[e.key], now = this.now;
-    if (e.stunUntil > now) { if (e.charge) e.charge.at = Math.max(e.charge.at, e.stunUntil); return; }
-    // ataque preparado: as casas marcadas explodem quando o tempo acaba (dá para sair de cima)
-    if (e.charge) { if (now < e.charge.at) return; const c = e.charge; e.charge = null; this.chargeHit(e, c); e.nextAttack = now + RV.CONFIG.attackMs; return; }
+    if (e.stunUntil > now) {
+      if (e.charge && e.stunUntil > e.charge.at) {
+        e.charge.at = e.stunUntil;
+        this.warnCharge(e);
+      }
+      return;
+    }
+    if (e.charge) {
+      if (now < e.charge.at) return;
+      const charge = e.charge;
+      e.charge = null;
+      this.event(e.map, e.x, e.y, ['cr', e.id]);
+      this.chargeHit(e, charge);
+      e.nextAttack = now + RV.CONFIG.attackMs;
+      return;
+    }
     let t = e.target && this.ents.get(e.target);
     if (t && (t.map !== e.map || t.dead || cheb(t, e) > 12 || this.maps[e.map].isPZ(t.x, t.y) || t.kind !== 'player')) { t = null; e.target = 0; }
     if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.players.values()) { if (p.map !== e.map || p.dead) continue; if (md.faction && p.faction === md.faction) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
@@ -841,14 +854,32 @@ class World {
     const m = this.maps[e.map];
     if (s.k === 'heal') { if (e.hp > e.maxHp * 0.7) return false; this.heal(e, rnd(s.d[0], s.d[1])); return true; }
     if (s.k === 'summon') { const count = [...this.ents.values()].filter((x) => x.summoner === e.id).length; if (count >= 3) return false; const [x, y] = this.findFree(e.map, e.x + rnd(-1, 1), e.y + rnd(-1, 1)); const sm = this.spawnMonster(e.map, { m: s.m, x, y, summon: 1 }); sm.summoner = e.id; sm.summoned = 1; this.fx(e.map, x, y, 'teleport'); this.say(e, 'Venham, crias!'); return true; }
-    const prep = (tiles, el, ms) => { e.charge = { at: this.now + ms, tiles, s }; this.event(e.map, e.x, e.y, ['ch', e.id, ms]); for (const [x, y] of tiles) if (m.inb(x, y)) this.event(e.map, x, y, ['wn', x, y, ms]); this.text(e.map, e.x, e.y, '!', '#ff4040'); if (s.cast && !(e.shoutAt > this.now - 6000)) { e.shoutAt = this.now; this.say(e, s.cast); } e.nextMove = Math.max(e.nextMove, this.now + ms); return true; };
-    if (s.k === 'blast') { if (cheb(e, t) > 5 || !this.los(e.map, e, t)) return false; const tiles = []; const r = s.r || 1; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tiles.push([t.x + dx, t.y + dy]); return prep(tiles, s.el, 900); }
-    if ((s.k === 'wave' || s.k === 'aoe') && !s.instant) { if (s.k === 'wave') { if (cheb(e, t) > 4) return false; const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y); const d = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); e.dir = d; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const tiles = []; [0, 1, 1, 2].forEach((w, i) => { for (let k = -w; k <= w; k++) tiles.push([e.x + fx * (i + 1) + sx * k, e.y + fy * (i + 1) + sy * k]); }); return prep(tiles, s.el, 800); }
-      if (cheb(e, t) > (s.r || 2)) return false; const tiles = []; const r = s.r || 2; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && dx * dx + dy * dy <= r * r + 1) tiles.push([e.x + dx, e.y + dy]); return prep(tiles, s.el, 700); }
+    const prep = (tiles, ms) => {
+      e.charge = { at: this.now + ms, tiles, s };
+      this.warnCharge(e);
+      this.text(e.map, e.x, e.y, '!', '#ff4040');
+      if (s.cast && !(e.shoutAt > this.now - 6000)) {
+        e.shoutAt = this.now;
+        this.say(e, s.cast);
+      }
+      e.nextMove = Math.max(e.nextMove, this.now + ms);
+      return true;
+    };
+    if (s.k === 'blast') { if (cheb(e, t) > 5 || !this.los(e.map, e, t)) return false; const tiles = []; const r = s.r || 1; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tiles.push([t.x + dx, t.y + dy]); return prep(tiles, 900); }
+    if ((s.k === 'wave' || s.k === 'aoe') && !s.instant) { if (s.k === 'wave') { if (cheb(e, t) > 4) return false; const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y); const d = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); e.dir = d; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const tiles = []; [0, 1, 1, 2].forEach((w, i) => { for (let k = -w; k <= w; k++) tiles.push([e.x + fx * (i + 1) + sx * k, e.y + fy * (i + 1) + sy * k]); }); return prep(tiles, 800); }
+      if (cheb(e, t) > (s.r || 2)) return false; const tiles = []; const r = s.r || 2; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && dx * dx + dy * dy <= r * r + 1) tiles.push([e.x + dx, e.y + dy]); return prep(tiles, 700); }
     const hitTiles = (tiles, fxName) => tiles.forEach(([x, y]) => { if (!m.inb(x, y)) return; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); });
     if (s.k === 'wave') { if (cheb(e, t) > 4) return false; const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y); const d = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); e.dir = d; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const tiles = []; [0, 1, 1, 2].forEach((w, i) => { for (let k = -w; k <= w; k++) tiles.push([e.x + fx * (i + 1) + sx * k, e.y + fy * (i + 1) + sy * k]); }); hitTiles(tiles, ELFX[s.el]); return true; }
     if (s.k === 'aoe') { if (cheb(e, t) > (s.r || 2)) return false; const tiles = []; const r = s.r || 2; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && dx * dx + dy * dy <= r * r + 1) tiles.push([e.x + dx, e.y + dy]); hitTiles(tiles, ELFX[s.el] === 'blood' ? 'hit' : ELFX[s.el]); return true; }
     return false;
+  }
+  warnCharge(e) {
+    const { tiles, at, s } = e.charge;
+    const remaining = at - this.now, map = this.maps[e.map];
+    this.event(e.map, e.x, e.y, ['ch', e.id, remaining]);
+    for (const [x, y] of tiles) {
+      if (map.inb(x, y)) this.event(e.map, x, y, ['wn', x, y, remaining, e.id, s.el]);
+    }
   }
   chargeHit(e, c) { const m = this.maps[e.map], s = c.s; const fxName = ELFX[s.el] === 'blood' ? 'hit' : ELFX[s.el] || 'hit';
     for (const [x, y] of c.tiles) { if (!m.inb(x, y)) continue; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); } }

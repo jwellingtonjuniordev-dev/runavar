@@ -15,6 +15,9 @@ SCENES = [
     ('vila', 'Vila de Brasa', 'vila_brasa', 27, 25),
     ('bosque', 'Bosque Sussurrante', 'bosque_sussurrante', 8, 23),
     ('porto', 'Porto Salgado', 'porto_salgado', 41, 14),
+    ('pantano', 'Pântano de Morvena', 'pantano_morvena', 30, 20),
+    ('deserto', "Deserto de Kahr’Sun", 'deserto_kahrsun', 54, 22),
+    ('gelo', 'Picos de Gelo Eterno', 'picos_gelo', 10, 32),
     ('cripta', 'Cripta da Chama Velha', 'cripta_brasa', 8, 9),
 ]
 DIRECTIONS = """
@@ -70,6 +73,38 @@ DIRECTIONS = """
       }
     }
   }
+}
+"""
+BOSSES = """
+() => {
+  const { SP, MONSTERS } = RV;
+  const canvas = document.createElement('canvas');
+  canvas.id = 'chefes';
+  canvas.width = 672; canvas.height = 314;
+  Object.assign(canvas.style, { position: 'fixed', inset: '0', zIndex: '999999' });
+  document.body.append(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#181716'; ctx.fillRect(0, 0, 672, 314);
+  ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+  const columns = [['Parado', 0], ['Preparação', 11], ['Carga', 12], ['Impacto', 13], ['Recuperação', 14]];
+  ['boss_oco', 'boss_akhet', 'boss_hjalmor'].forEach((key, row) => {
+    const y = 12 + row * 100, look = 'm:' + key;
+    ctx.fillStyle = '#ead9bc'; ctx.fillText(MONSTERS[key].name, 64, y + 44, 120);
+    const images = new Set();
+    columns.forEach(([label, frame], i) => {
+      const x = 132 + i * 106;
+      const pose = SP.bossSequence?.(look) ? frame : SP.HD && (frame === 11 || frame === 12) ? 11 : 0;
+      const sprite = SP.creature(look, 1, pose);
+      images.add(sprite.toDataURL());
+      ctx.fillStyle = '#28231f'; ctx.fillRect(x, y, 101, 88);
+      ctx.drawImage(sprite, x + 18, y + 3, 64, 64);
+      ctx.fillStyle = '#ede1ce'; ctx.fillText(label, x + 50, y + 81);
+    });
+    if (SP.bossSequence?.(look) && images.size !== columns.length) {
+      throw new Error('Quadros repetidos no chefe ' + key);
+    }
+  });
 }
 """
 GRID = """
@@ -206,6 +241,9 @@ async def capture(browser, base, mode, output, mobile=False):
         await page.locator('#comparacao').evaluate('(canvas) => canvas.remove()')
         await page.evaluate(DIRECTIONS)
         await screenshot(page.locator('#direcoes'), output / f'direcoes-{mode}.webp')
+        await page.locator('#direcoes').evaluate('(canvas) => canvas.remove()')
+        await page.evaluate(BOSSES)
+        await screenshot(page.locator('#chefes'), output / f'chefes-{mode}.webp')
     await context.close()
     if errors:
         raise RuntimeError(f'{mode}: {errors}')
@@ -222,6 +260,7 @@ def page(output, versions):
     title = f'Runavar {versions["depois"]} · Antes e depois'
     content = []
     for slug, label, *_ in [
+        ('chefes', 'Preparação, ataque e recuperação dos chefes'),
         ('direcoes', 'Movimento nas quatro direções'), *SCENES,
         ('cripta-luz', 'Cripta com iluminação dinâmica'), ('grade', 'Heróis, criaturas, itens e efeitos'),
     ]:

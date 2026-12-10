@@ -116,6 +116,12 @@ const vocationColors = {
 };
 const skinColors = ['#e1aa7d', '#b77b51', '#79513b'];
 const hairColors = ['#2b2428', '#613c2c', '#9c4a31', '#d2ab56', '#c5c5ce'];
+const heroMotion = {
+  guardiao: { stride: 0.8, lift: 1, casting: 0, mantle: 6 },
+  batedor: { stride: 1.48, lift: 2, casting: 1, mantle: 0 },
+  arcanista: { stride: 0.8, lift: 1, casting: -2, mantle: 9 },
+  ritualista: { stride: 1, lift: 0, casting: 4, mantle: 12 },
+};
 const metal = ['#221e24', '#edbf78'];
 const silhouette = '#211c26';
 
@@ -132,12 +138,14 @@ function boneco(look, eq, dir, frame) {
   const hood = helm?.c || coat;
   const robe = armor ? armor.k === 'robe' : voc === 'arcanista' || voc === 'ritualista';
   const back = dir === 0, side = dir === 1 || dir === 3;
-  const step = frame < 5 ? [0, -3, -1, 3, 1][frame] || 0 : 0;
+  const motion = heroMotion[voc] || heroMotion.guardiao;
+  const gait = [0, -3, -1, 3, 1][frame] || 0;
+  const step = Math.round(gait * motion.stride);
   const release = frame === 6 || frame === 8 || frame === 10;
   const sword = frame === 5 || frame === 6;
   const bow = frame === 7 || frame === 8;
   const magic = frame === 9 || frame === 10;
-  const lift = Math.abs(step) === 3 ? 1 : 0;
+  const lift = Math.abs(gait) === 3 ? motion.lift : 0;
   const lean = release && side ? 2 : 0;
   const b = new SP.Buf(48, 52);
   SP._u.seed(RV.hashStr(look));
@@ -150,7 +158,7 @@ function boneco(look, eq, dir, frame) {
   };
   const leg = (x, stride, far) => {
     const toe = side ? Math.sign(stride) * 2 + 2 : 0;
-    const foot = 46 + (side ? -Math.max(0, stride) : stride);
+    const foot = 45 + (side ? -Math.max(0, stride) : stride);
     const color = far ? shade(pants, 0.75) : pants;
     b.line(x, 32, x + toe, foot - 5, silhouette, 8);
     b.line(x, 32, x + toe, foot - 5, color, 6);
@@ -161,7 +169,8 @@ function boneco(look, eq, dir, frame) {
   leg(side ? 21 : 20, step, true);
   leg(side ? 26 : 28, -step, false);
 
-  const cx = 24 + lean, shoulder = 21 - lift;
+  const cx = 24 + lean + (side && voc === 'batedor' && gait ? 1 : 0);
+  const shoulder = 21 - lift;
   const arm = (x, y, hx, hy, far = false) => {
     const color = far ? shade(coat, 0.74) : coat;
     b.line(x, y, hx, hy, silhouette, 7);
@@ -181,15 +190,16 @@ function boneco(look, eq, dir, frame) {
     farHand[1] = frontHand[1] + 1;
   } else if (magic) {
     frontHand[0] += release ? 7 : 3;
-    frontHand[1] -= release ? 6 : 12;
-    farHand[1] -= 7;
+    frontHand[1] -= (release ? 6 : 12) + motion.casting;
+    farHand[0] -= voc === 'ritualista' ? 3 : 0;
+    farHand[1] -= voc === 'ritualista' ? 13 : 7;
   }
   arm(cx + (side ? 3 : -7), shoulder, ...farHand, true);
 
   const width = side ? 11 : sex === 'f' ? 14 : 16;
   const left = cx - (width >> 1);
-  if (robe || back) {
-    const hem = robe ? 41 : 38;
+  if (robe || (back && motion.mantle)) {
+    const hem = shoulder + 11 + (robe ? Math.max(9, motion.mantle) : motion.mantle);
     b.tri(left, shoulder, left - 3, hem, cx + 3 + step, hem + 1, shade(coat, 0.82));
     b.tri(cx + 4, shoulder, cx + 10, hem - 1, left - 3, hem, coat);
     b.line(left - 2, hem - 1, cx + 9, hem - 1, trim);
@@ -272,9 +282,16 @@ function boneco(look, eq, dir, frame) {
   if (magic) {
     const [x, y] = frontHand;
     const glow = release ? 4 : 2;
-    b.ell(x + 2, y - 4, glow, glow, emblem, { flat: 1 });
-    b.px(x + 2, y - 4, '#fff3ce');
-    b.px(x - 2, y - 8, emblem);
+    if (voc === 'ritualista') {
+      b.line(x - glow, y - 4, x, y - 8, emblem, 2);
+      b.line(x, y - 8, x + glow, y - 4, emblem, 2);
+      b.line(farHand[0] - 2, farHand[1] - 4, farHand[0] + 2, farHand[1] - 4, '#b8ecde', 2);
+      b.px(x, y - 5, '#fff3ce');
+    } else {
+      b.ell(x + 2, y - 4, glow, glow, emblem, { flat: 1 });
+      b.px(x + 2, y - 4, '#fff3ce');
+      b.px(x - 2, y - 8, emblem);
+    }
   }
   if (dir === 3) b.flipX();
   const canvas = b.outline(0.35).canvas();
@@ -305,6 +322,67 @@ function monsterColor(sprite, element, file) {
   ctx.putImageData(image, 0, 0);
   return (variants[key] = canvas);
 }
+const bossPalettes = {
+  'm:boss_oco': ['#9d756e', '#f3a55e', '#ffe4a0'],
+  'm:boss_akhet': ['#8e77b7', '#c4a4ec', '#f0d7ff'],
+  'm:boss_hjalmor': ['#5488ad', '#8fdbf5', '#e3faff'],
+};
+SP.bossSequence = (look) => !!bossPalettes[look];
+
+function bossPose(ctx, src, look, frame, size) {
+  const scale = size / 64;
+  const [stone, glow, shine] = bossPalettes[look];
+  const raised = frame === 12, impact = frame === 13, recover = frame === 14;
+  const height = raised ? 63 : impact ? 57 : recover ? 58 : 54;
+  const width = raised ? 58 : impact ? 67 : 64;
+  ctx.drawImage(src, (64 - width) * scale / 2, (64 - height) * scale, width * scale, height * scale);
+
+  const b = new SP.Buf(64, 64);
+  SP._u.seed(RV.hashStr(look) + frame);
+  if (look === 'm:boss_oco') {
+    // O guardião ergue os fragmentos e os derruba contra o chão.
+    const floats = raised ? [[10, 14], [53, 12], [33, 5]] : [
+      [10, impact ? 53 : recover ? 58 : 38], [53, impact ? 49 : recover ? 58 : 34], [34, impact ? 57 : recover ? 61 : 17],
+    ];
+    for (const [x, y] of floats) {
+      b.tri(x - 5, y + 3, x + 1, y - 6, x + 6, y + 2, stone);
+      b.tri(x - 5, y + 3, x + 6, y + 2, x + 1, y + 6, '#51414b');
+      b.line(x - 3, y + 1, x + 1, y - 2, glow, 2);
+    }
+    if (impact) {
+      b.line(5, 58, 21, 54, shine, 2);
+      b.line(42, 55, 59, 59, shine, 2);
+    }
+  } else if (look === 'm:boss_akhet') {
+    // Os selos se aproximam da coroa, rompem e caem ao redor do rei.
+    const points = raised ? [[15, 13], [49, 13], [32, 6]] : impact ? [[7, 45], [55, 44], [31, 57]] : [[11, 33], [53, 30], [32, recover ? 56 : 13]];
+    for (const [x, y] of points) {
+      b.line(x - 4, y, x, y - 5, glow, 2);
+      b.line(x, y - 5, x + 4, y, glow, 2);
+      b.line(x + 4, y, x, y + 5, stone);
+      b.line(x, y + 5, x - 4, y, stone);
+      if (!recover) b.px(x, y, shine);
+    }
+    if (impact) {
+      b.line(7, 49, 17, 54, glow, 2);
+      b.line(45, 54, 57, 48, glow, 2);
+    }
+  } else {
+    // O Jarl levanta o martelo, atinge a frente e recolhe a arma.
+    const [hx, hy] = raised ? [46, 10] : impact ? [53, 51] : recover ? [43, 46] : [44, 24];
+    b.line(36, 34, hx, hy, '#253b50', 5);
+    b.line(36, 34, hx, hy, '#a08a6d', 2);
+    b.rect(hx - 6, hy - 4, 12, 8, stone);
+    b.line(hx - 5, hy - 3, hx + 5, hy - 3, glow, 2);
+    b.px(hx + 3, hy - 4, shine);
+    if (impact) {
+      b.tri(41, 58, 54, 41, 50, 59, glow);
+      b.tri(52, 59, 61, 43, 59, 59, shine);
+    }
+  }
+  ctx.drawImage(b.canvas(), 0, 0, size, size);
+}
+
 function fonte(look) {
   const k = look.slice(look.indexOf(':') + 1);
   if (look.startsWith('m:')) return D.criaturas[k]; if (look.startsWith('n:')) return D.npcs[k]; if (look.startsWith('mt:')) return D.montarias[k]; return null;
@@ -337,7 +415,9 @@ SP.creature = (look, dir, frame, q) => {
   const stride = [0, -1, 0, 1, 0][frame] || 0;
   const scale = width / 32;
   if (flip) { x.translate(width, 0); x.scale(-1, 1); }
-  if (frame === 11) {
+  if (frame >= 11 && SP.bossSequence(lk)) {
+    bossPose(x, src, lk, frame, width);
+  } else if (frame === 11) {
     // Comprime o corpo ao iniciar uma carga, mantendo os pés junto ao chão.
     x.drawImage(src, -scale, 4 * scale, width + 2 * scale, height - 4 * scale);
   } else if (stride && ['rat', 'quad', 'spider', 'crab'].includes(type)) {

@@ -480,6 +480,42 @@ test('1.15: monstros preparam ataques visíveis (dá para desviar) e fogem com p
   assert.ok(f.fled, 'avisou que fugiu'); assert.ok(f.dead || Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)) >= d0, 'se afastou');
 });
 
+test('1.27: o aviso dura até o ataque do chefe, inclusive após atordoamento', () => {
+  const w = world(), mapId = 'cripta_brasa_2', mi = RV.MAP_INDEX[mapId];
+  clearMonsters(w, mi);
+  const p = player(w, 'Sentinela', { level: 20 });
+  const [x, y] = openSpot(w, mapId);
+  w.changeMap(p, mi, x, y);
+  const boss = w.spawnMonster(mi, { m: 'boss_oco', x: x + 1, y });
+  const spell = RV.MONSTERS.boss_oco.spells.find((entry) => entry.k === 'blast');
+  p.outbox.length = 0;
+
+  assert.ok(w.monsterSpell(boss, p, spell));
+  assert.deepEqual(p.outbox.find((event) => event[0] === 'wn' && event[1] === x && event[2] === y),
+    ['wn', x, y, 900, boss.id, 'ice']);
+  const initialDeadline = boss.charge.at;
+  boss.stunUntil = initialDeadline + 400;
+  w.now = initialDeadline - 100;
+  p.outbox.length = 0;
+  w.monsterThink(boss);
+  assert.deepEqual(p.outbox.find((event) => event[0] === 'ch'), ['ch', boss.id, 500]);
+  assert.ok(p.outbox.some((event) => event[0] === 'wn' && event[3] === 500));
+  assert.equal(boss.charge.at, boss.stunUntil);
+
+  w.now = initialDeadline;
+  p.outbox.length = 0;
+  w.monsterThink(boss);
+  assert.equal(p.outbox.length, 0, 'o ataque não saiu no prazo anterior');
+
+  w.now = boss.stunUntil;
+  w.monsterThink(boss);
+  assert.equal(boss.charge, null);
+  const release = p.outbox.findIndex((event) => event[0] === 'cr');
+  const impact = p.outbox.findIndex((event) => event[0] === 'fx');
+  assert.deepEqual(p.outbox[release], ['cr', boss.id]);
+  assert.ok(impact > release, 'a resolução chega antes do impacto visual');
+});
+
 test('1.16: viajando pelo guia o herói ignora monstros (sem alvo automático, sem perseguir, passa por eles) e o bloqueio de nível avisa', () => {
   const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; clearMonsters(w, mi); const p = player(w, 'Viajante', { level: 30 });
   const [x, y] = openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); w.run(300);
