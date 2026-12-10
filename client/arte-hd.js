@@ -1,0 +1,227 @@
+// RUNAVAR — gráficos detalhados (carregado depois de sprites.js)
+// ------------------------------------------------------------------------------------------------
+// Mesmo estilo de pixel art, com mais detalhe: chão com relevo e variações (pedrinhas, flores, rachaduras,
+// veios), transições arredondadas entre terrenos, espuma na beira da água, sombras de paredes, objetos e
+// criaturas, paredes com tijolos e pedras em relevo, objetos com luz de contorno e ícones de itens em 64 px.
+// Tudo gerado aqui mesmo, sem imagens de fora. Em Opções → Tela dá para voltar ao visual clássico.
+(function () {
+const RV = globalThis.RV, SP = RV.SP; if (!SP || !SP._u) return;
+const { shade, C, pack, unpack, toHex } = SP._u;
+let pref = 'hd'; try { pref = localStorage.getItem('rv_gfx') || 'hd'; } catch (e) {}
+SP.HD = pref !== 'classico';
+SP.setGfx = (hd) => { try { localStorage.setItem('rv_gfx', hd ? 'hd' : 'classico'); } catch (e) {} location.reload(); };
+if (!SP.HD) return;
+
+const mk = (w, h) => SP.mkCanvas(w, h);
+const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
+const mix = (a, b, t) => { const [r1, g1, b1, a1] = unpack(a), [r2, g2, b2, a2] = unpack(b); return pack(clamp(r1 + (r2 - r1) * t), clamp(g1 + (g2 - g1) * t), clamp(b1 + (b2 - b1) * t), clamp(a1 + (a2 - a1) * t)); };
+const mul = (c, f) => { const [r, g, b, a] = unpack(c); return pack(clamp(r * f), clamp(g * f), clamp(b * f), a); };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
+// ruído suave que se repete a cada "per" pixels (para o chão encaixar sem emenda)
+function noise(seed, per) {
+  const r = RV.rng(seed); const g = new Float32Array(per * per); for (let i = 0; i < g.length; i++) g[i] = r();
+  const at = (x, y) => g[(((y % per) + per) % per) * per + (((x % per) + per) % per)]; const sm = (t) => t * t * (3 - 2 * t);
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi); const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+}
+const toCanvas = (d, w, h, q) => { const c = mk(w, h); const ctx = c.getContext('2d'); const id = ctx.createImageData(w, h); new Uint32Array(id.data.buffer).set(d); ctx.putImageData(id, 0, 0); c._q = q; return c; };
+
+// ---------------------------------------------------------------- CHÃO
+const gCache = {};
+function groundHD(gi, v, fr) {
+  const q = SP.Q, key = gi + ':' + v + ':' + fr + ':' + q; if (gCache[key]) return gCache[key];
+  const gd = RV.GROUNDS[gi]; const [c0, c1, c2, c3] = gd.c.map((h) => C(h)); const N = 32 * q; const d = new Uint32Array(N * N);
+  const r = RV.rng(gi * 7919 + v * 131 + 7); const n1 = noise(gi * 13 + 1, 4), n2 = noise(gi * 13 + 2, 8), n3 = noise(gi * 13 + 3, 16);
+  const ox = (v & 3) * 32, oy = (v >> 2) * 32; // cada variação é um pedaço diferente do mesmo ruído contínuo
+  const fbm = (x, y) => n1((x + ox) / 8, (y + oy) / 8) * 0.5 + n2((x + ox) / 4, (y + oy) / 4) * 0.3 + n3((x + ox) / 2, (y + oy) / 2) * 0.2;
+  const put = (x, y, c) => { x = Math.round(x * q); y = Math.round(y * q); for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < N && Y < N) d[Y * N + X] = c; } };
+  const get = (x, y) => d[Math.min(N - 1, Math.max(0, Math.round(y * q))) * N + Math.min(N - 1, Math.max(0, Math.round(x * q)))];
+  const pat = gd.pat, k = gd.k;
+  // base: tons do terreno misturados por ruído, com pontilhado ordenado (sem faixas)
+  const base = (x, y) => { const t = fbm(x, y) + BAYER[((y * q) & 3) * 4 + ((x * q) & 3)] * 0.18; return t < 0.38 ? c1 : t > 0.66 ? c2 : t > 0.6 ? mix(c0, c2, 0.5) : c0; };
+  if (pat === 'water' || pat === 'lava') {
+    const t = (fr / 8) * Math.PI * 2;
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q + (v & 1) * 32, y = Y / q + (v >> 1 & 1) * 32;
+      const w = Math.sin((x * Math.PI) / 16 + t) * 0.9 + Math.sin((y * Math.PI) / 10.67 + x * 0.1 + t * 0.7) + Math.sin(((x + y) * Math.PI) / 32 + t * 1.3) * 0.8 + (n2(x / 4, y / 4) - 0.5) * 1.2;
+      let c = w > 1.5 ? c2 : w > 0.4 ? mix(c0, c2, 0.35) : w > -0.6 ? c0 : w > -1.6 ? c1 : c3;
+      if (pat === 'water') { if (w > 2.25) c = C('#d8ecff'); else if (w > 1.95) c = mix(c2, C('#d8ecff'), 0.5); }
+      else { if (w > 2.1) c = C('#ffe680'); else if (w > 1.7) c = c3; else if (w < -1.4) c = mix(c1, C('#3a0a00'), 0.5); }
+      d[Y * N + X] = c; }
+  } else if (pat === 'cobble') {
+    // pedras irregulares (Voronoi que se repete a cada 32 px) com rejunte e relevo
+    const pts = []; for (let i = 0; i < 13; i++) pts.push([r() * 32, r() * 32, r()]);
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; let b1 = 1e9, b2 = 1e9, bp = null;
+      for (const p of pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const dx = x - (p[0] + a * 32), dy = y - (p[1] + b * 32), dd = dx * dx + dy * dy; if (dd < b1) { b2 = b1; b1 = dd; bp = [p, dx, dy]; } else if (dd < b2) b2 = dd; }
+      const edge = Math.sqrt(b2) - Math.sqrt(b1); const [p, dx, dy] = bp; const tone = p[2] < 0.33 ? c0 : p[2] < 0.66 ? c1 : c2;
+      let c = edge < 1.1 ? c3 : tone; if (edge >= 1.1 && edge < 2.2) c = (dx + dy) < 0 ? mul(tone, 1.18) : mul(tone, 0.8); if (edge >= 1.1 && (n3(x / 1.5, y / 1.5) > 0.82)) c = mul(c, 0.9); d[Y * N + X] = c; }
+  } else if (pat === 'planks') {
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const row = Math.floor(y / 8), ly = y - row * 8; const shift = (row * 13 + v * 5) % 32; const seam = ((x + shift) % 32) < 1;
+      const toneB = [c0, mul(c0, 0.93), mul(c0, 1.06), c0][row % 4]; const gr = Math.sin(x * 0.55 + row * 3 + n2(x / 3, y / 2) * 6);
+      let c = gr > 0.75 ? c1 : gr < -0.85 ? c2 : toneB; if (ly >= 7) c = c3; else if (ly < 1) c = mul(toneB, 1.15); if (seam) c = c3; d[Y * N + X] = c; }
+    for (let row = 0; row < 4; row++) { const shift = (row * 13 + v * 5) % 32; for (const nx of [(32 - shift + 2) % 32, (32 - shift + 29) % 32]) { put(nx, row * 8 + 3, C('#3a3a40')); put(nx, row * 8 + 2, C('#8a8a90')); } }
+    if (r() < 0.6) { const kx = 4 + r() * 24, ky = Math.floor(r() * 4) * 8 + 4; for (let a = 0; a < 6.3; a += 0.5) put(kx + Math.cos(a) * 1.6, ky + Math.sin(a), c3); }
+  } else if (pat === 'tiles') {
+    const marble = k === 'marble', glow = k === 'crystal' || k === 'void';
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const lx = x % 16, ly = y % 16; const slab = (Math.floor(x / 16) + Math.floor(y / 16) * 2 + v) % 4;
+      const tone = [c0, mul(c0, 0.95), mul(c0, 1.04), mul(c0, 0.98)][slab]; let c = tone; const t = fbm(x, y);
+      if (t < 0.36) c = mix(tone, c1, 0.6); else if (t > 0.68) c = mix(tone, c2, 0.5);
+      if (marble) { const vein = Math.abs(Math.sin((x * 0.35 + y * 0.18) + n2(x / 3, y / 3) * 4)); if (vein < 0.06) c = mul(c3, 0.95); }
+      if (lx < 1 || ly < 1) c = mul(c2, 1.05); else if (lx >= 15 || ly >= 15) c = c3; else if (lx < 2 || ly < 2) c = mix(c, c2, 0.4); else if (lx >= 14 || ly >= 14) c = mix(c, c3, 0.45);
+      if (glow && n3(x / 2, y / 2) > 0.86) c = C(gd.c[3]); d[Y * N + X] = c; }
+    if (r() < 0.35) { let x = 3 + r() * 26, y = 3 + r() * 26; for (let i = 0; i < 7; i++) { put(x, y, c3); x += r() < 0.5 ? 1 : 0; y += 1; if (r() < 0.3) x -= 1; } }
+  } else if (pat === 'ice') {
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const t = fbm(x, y); const s = Math.abs(((x + ox) - (y + oy) * 0.6) % 13); let c = t < 0.4 ? c1 : t > 0.65 ? c2 : c0; if (s < 0.7) c = mix(c, C('#ffffff'), 0.55); d[Y * N + X] = c; }
+    for (let i = 0; i < 2; i++) { let x = r() * 30, y = r() * 30; for (let j = 0; j < 9; j++) { put(x, y, mul(c3, 0.9)); x += r() * 2 - 0.5; y += r() * 1.6 - 0.3; } }
+  } else if (pat === 'swamp') {
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; d[Y * N + X] = base(x, y); }
+    for (let i = 0; i < 2; i++) { const cx = 5 + r() * 22, cy = 5 + r() * 22, rx = 3 + r() * 3, ry = 1.6 + r() * 1.4; for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const nx = (X / q - cx) / rx, ny = (Y / q - cy) / ry, qq = nx * nx + ny * ny; if (qq < 1) d[Y * N + X] = qq > 0.7 && ny < 0 ? C('#4a6a4a') : ny < -0.2 && nx < 0 ? C('#3a5040') : C('#22301c'); } }
+    for (let i = 0; i < 3; i++) { const x = r() * 30, y = 6 + r() * 24; for (let j = 0; j < 5; j++) put(x + j * 0.2, y - j, j > 3 ? C('#8a6a3a') : C('#5a7a30')); }
+  } else {
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; d[Y * N + X] = base(x, y); }
+    const grassy = k === 'grass' || k === 'jungle' || k === 'moon';
+    if (grassy) {
+      for (let i = 0; i < 46; i++) { const x = r() * 32, y = 2 + r() * 30, h = 2 + Math.floor(r() * 3), lean = (r() - 0.5) * 0.8; for (let j = 0; j < h; j++) put(x + lean * j, y - j, j === h - 1 ? mul(c2, 1.12) : j === 0 ? c1 : c2); }
+      if (k === 'grass' && v >= 5) { const fl = ['#f0e040', '#ffffff', '#e04060', '#80a0ff', '#e080f0'][v % 5]; for (let i = 0; i < 3 + (v & 1) * 2; i++) { const x = 3 + r() * 26, y = 3 + r() * 26; put(x, y + 1, C('#2a6a20')); put(x - 1, y, C(fl)); put(x + 1, y, C(fl)); put(x, y - 1, C(fl)); put(x, y + 1, C(fl)); put(x, y, C('#f0c020')); } }
+      if (k === 'grass' && v === 3) for (let i = 0; i < 4; i++) { const x = 4 + r() * 24, y = 4 + r() * 24; put(x, y, C('#8a8680')); put(x + 1, y, C('#a8a49c')); put(x, y + 1, C('#5a5650')); }
+      if (k === 'moon') for (let i = 0; i < 3; i++) put(r() * 32, r() * 32, C(gd.c[3]));
+    } else if (k === 'sand') {
+      for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const w = Math.sin((y + ox * 0.3) * 0.9 + n2(x / 4, y / 4) * 5 + x * 0.15); if (w > 0.93) d[Y * N + X] = mix(d[Y * N + X], c2, 0.6); else if (w < -0.95) d[Y * N + X] = mix(d[Y * N + X], c3, 0.5); }
+      if (v === 6) { const x = 6 + r() * 20, y = 6 + r() * 20; put(x, y, C('#f4e8d8')); put(x + 1, y, C('#e8c8b0')); put(x, y + 1, C('#c8a088')); }
+    } else if (k === 'snow') {
+      for (let i = 0; i < 10; i++) put(r() * 32, r() * 32, C('#ffffff'));
+      for (let i = 0; i < 3; i++) { const x = r() * 28, y = r() * 28; put(x, y, mix(c3, c0, 0.4)); put(x + 1, y, mix(c3, c0, 0.4)); put(x + 2, y + 1, mix(c3, c0, 0.6)); }
+    } else {
+      // terra, caverna, cinza, lama: pedrinhas com relevo e rachaduras
+      for (let i = 0; i < 6; i++) { const x = 2 + r() * 28, y = 2 + r() * 28, s = r() < 0.3 ? 2 : 1; for (let a = -s; a <= s; a++) for (let b = -s; b <= s; b++) if (a * a + b * b <= s * s + 0.5) put(x + a, y + b, a + b < 0 ? mul(c2, 1.1) : a + b > 0 ? mul(c3, 0.9) : mix(c0, c2, 0.5)); put(x + s + 1, y + s, mul(c3, 0.75)); }
+      if (v % 3 === 0) { let x = 4 + r() * 24, y = 4 + r() * 24; for (let j = 0; j < 8; j++) { put(x, y, mul(c3, 0.8)); x += r() < 0.6 ? 1 : 0; y += r() < 0.7 ? 1 : -1; } }
+    }
+  }
+  return (gCache[key] = toCanvas(d, N, N, q));
+}
+const _ground = SP.ground;
+SP.ground = (gi, x, y, t) => { const gd = RV.GROUNDS[gi]; if (!gd) return _ground(gi, x, y, t);
+  if (gd.anim) return groundHD(gi, (x & 1) + (y & 1) * 2, Math.floor(t / 180) % 8);
+  return groundHD(gi, (((x * 73856093) ^ (y * 19349663)) >>> 0) % 8, 0); };
+
+// ---------------------------------------------------------------- TRANSIÇÕES ARREDONDADAS
+// a borda do terreno vizinho entra no tile em curva suave, com uma linha de sombra e uma de luz
+const bCache = {};
+function edgeMask(side, seedN) { const r = RV.rng(seedN); const ph = r() * 6, ph2 = r() * 6; return (i) => 4.2 + Math.sin(i * 0.33 + ph) * 1.6 + Math.sin(i * 0.9 + ph2) * 0.7; }
+function maskedFrom(gi, test) {
+  const q = SP.Q, N = 32 * q; const tex = groundHD(gi, 0, 0); const ctx = tex.getContext('2d'); const src = new Uint32Array(ctx.getImageData(0, 0, N, N).data.buffer);
+  const d = new Uint32Array(N * N);
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const m = test(X / q + 0.5 / q, Y / q + 0.5 / q); if (m > 0) d[Y * N + X] = m > 1.2 ? src[Y * N + X] : m > 0.6 ? mul(src[Y * N + X], 0.82) : pack(0, 0, 0, 60); }
+  return toCanvas(d, N, N, q);
+}
+SP.border = (gi, side) => { const key = gi + ':' + side + ':' + SP.Q; if (bCache[key]) return bCache[key];
+  const dep = edgeMask(side, gi * 31 + side.charCodeAt(0));
+  return (bCache[key] = maskedFrom(gi, (x, y) => { const [i, dd] = side === 'n' ? [x, y] : side === 's' ? [x, 32 - y] : side === 'w' ? [y, x] : [y, 32 - x]; return dep(i) - dd + 0.5; })); };
+// cantos: só o vizinho na diagonal (curva pequena) ou os dois lados iguais (canto de dentro arredondado)
+SP.corner = (gi, c, inner) => { const key = gi + ':' + c + ':' + (inner ? 1 : 0) + ':' + SP.Q; if (bCache[key]) return bCache[key];
+  const cx = c[1] === 'w' ? 0 : 32, cy = c[0] === 'n' ? 0 : 32; const R0 = inner ? 9.5 : 5.2;
+  return (bCache[key] = maskedFrom(gi, (x, y) => { const ax = Math.abs(x - cx), ay = Math.abs(y - cy); if (!inner) return R0 - Math.hypot(ax, ay) + 0.5; if (ax >= R0 || ay >= R0) return 0; return Math.hypot(ax - R0, ay - R0) - R0 + 0.5; })); };
+// espuma na beira da água (animada)
+const fCache = {};
+SP.foam = (side, fr) => { const q = SP.Q, key = side + ':' + fr + ':' + q; if (fCache[key]) return fCache[key]; const N = 32 * q; const d = new Uint32Array(N * N); const t = (fr / 8) * Math.PI * 2;
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const [i, dd] = side === 'n' ? [x, y] : side === 's' ? [x, 32 - y] : side === 'w' ? [y, x] : [y, 32 - x];
+    const edge = 5.2 + Math.sin(i * 0.5 + t) * 1.2; const w = dd - edge; if (w > -0.6 && w < 1.6 && Math.sin(i * 1.3 - t * 2) > -0.2) d[Y * N + X] = pack(235, 245, 255, w < 0.6 ? 210 : 110); else if (w >= 1.6 && w < 3 && Math.sin(i * 0.8 + t) > 0.6) d[Y * N + X] = pack(220, 235, 255, 70); }
+  return (fCache[key] = toCanvas(d, N, N, q)); };
+// sombra no chão ao pé de uma parede (norte) ou ao lado dela (oeste)
+SP.wallShade = (side) => { const q = SP.Q, key = 'ws:' + side + ':' + q; if (fCache[key]) return fCache[key]; const N = 32 * q; const d = new Uint32Array(N * N);
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const dd = (side === 'n' ? Y : X) / q; const a = dd < 10 ? (1 - dd / 10) * 95 : 0; if (a > 0) d[Y * N + X] = pack(10, 8, 18, a | 0); }
+  return (fCache[key] = toCanvas(d, N, N, q)); };
+// sombra oval sob criaturas e objetos
+SP.shadow = (w) => { const key = 'sh:' + w; if (fCache[key]) return fCache[key]; const W = Math.round(w), H = Math.max(4, Math.round(w * 0.38)); const c = mk(W, H); const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); g.addColorStop(0, 'rgba(0,0,0,0.38)'); g.addColorStop(0.7, 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.setTransform(1, 0, 0, H / W, 0, 0); ctx.fillStyle = g; ctx.fillRect(0, 0, W, W); return (fCache[key] = c); };
+
+// ---------------------------------------------------------------- LUZ DE CONTORNO (objetos e itens)
+// destaca as bordas viradas para a luz (noroeste) e escurece as do lado oposto: dá volume sem mudar o desenho
+function rim(c, strength = 1) {
+  const w = c.width, h = c.height; const ctx = c.getContext('2d'); const id = ctx.getImageData(0, 0, w, h); const d = new Uint32Array(id.data.buffer); const o = new Uint32Array(d);
+  const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x] >>> 24); const s = Math.max(1, Math.round((c._q || 1)));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = d[y * w + x]; if ((v >>> 24) < 200) continue;
+    const lit = A(x - s, y) < 100 || A(x, y - s) < 100, dark = A(x + s, y) < 100 || A(x, y + s) < 100;
+    if (lit && !dark) o[y * w + x] = mix(v, pack(255, 250, 230, 255), 0.22 * strength); else if (dark && !lit) o[y * w + x] = mul(v, 1 - 0.2 * strength); }
+  const n = mk(w, h); const nctx = n.getContext('2d'); const nid = nctx.createImageData(w, h); new Uint32Array(nid.data.buffer).set(o); nctx.putImageData(nid, 0, 0); n._q = c._q; return n;
+}
+
+// ---------------------------------------------------------------- PAREDES EM RELEVO
+const wCache = {};
+function wallHD(k, od) {
+  const q = SP.Q; const W = 40 * q; const d = new Uint32Array(W * W); const [base, dark, light] = od.c.map((h) => C(h)); const r = RV.rng(RV.hashStr(k) + 5);
+  const n2 = noise(RV.hashStr(k) + 1, 8), n3 = noise(RV.hashStr(k) + 2, 16);
+  const rocky = k === 'w_cave' || k === 'w_obsidian', leafy = k === 'w_hedge' || k === 'w_jungle', icy = k === 'w_ice' || k === 'w_crystal', wood = k === 'w_wood';
+  const pts = []; for (let i = 0; i < 9; i++) pts.push([r() * 32, r() * 32, r()]);
+  const topCol = (x, y) => {
+    if (wood) { const ring = Math.sin(Math.hypot(x - 16, y - 16) * 1.1 + n2(x / 3, y / 3) * 3); const plank = (y % 8) < 1; return plank ? mul(dark, 0.85) : ring > 0.7 ? mul(light, 0.9) : mix(light, base, 0.3 + n3(x / 2, y / 2) * 0.3); }
+    if (leafy) { const t = n2(x / 2.2, y / 2.2) + n3(x, y) * 0.5; return t > 1.0 ? mul(light, 1.15) : t > 0.75 ? light : t > 0.55 ? base : mul(base, 0.75); }
+    if (icy) { const g = Math.abs(((x - y * 0.7) % 11)); return g < 0.8 ? pack(255, 255, 255, 255) : mix(light, base, n2(x / 4, y / 4) * 0.6); }
+    if (rocky) { let b1 = 1e9, b2 = 1e9, bp = null; for (const p of pts) { const dd = (x - p[0]) ** 2 + (y - p[1]) ** 2; if (dd < b1) { b2 = b1; b1 = dd; bp = p; } else if (dd < b2) b2 = dd; } const e = Math.sqrt(b2) - Math.sqrt(b1); const tone = bp[2] < 0.4 ? base : bp[2] < 0.75 ? light : mix(base, dark, 0.4); return e < 0.9 ? mul(dark, 0.7) : e < 2 ? mul(tone, 1.15) : tone; }
+    // tijolos com rejunte e relevo
+    const row = Math.floor(y / 6), off = row % 2 ? 7 : 0, lx = (x + off) % 14, ly = y % 6; const tone = [light, mix(light, base, 0.35), mix(light, base, 0.15)][(Math.floor((x + off) / 14) + row) % 3];
+    if (ly < 0.9 || lx < 0.9) return mul(base, 0.7); if (ly < 1.9 || lx < 1.9) return mul(tone, 1.12); if (ly > 5 || lx > 13) return mul(tone, 0.86); return n3(x, y) > 0.8 ? mul(tone, 0.92) : tone;
+  };
+  for (let Y = 0; Y < W; Y++) for (let X = 0; X < W; X++) { const x = X / q, y = Y / q; let c = 0;
+    if (x < 32 && y < 32) c = topCol(x, y);
+    else if (x >= 32 && y >= 8 && x - 32 <= y - 8) { const t = n2(x / 3, y / 3); c = mix(dark, mul(dark, 0.7), (x - 32) / 8 * 0.5 + (t - 0.5) * 0.3); if (!leafy && !icy && !rocky && ((y - 8) % 6) < 0.9) c = mul(c, 0.75); }
+    else if (y >= 32 && x >= 8 && y - 32 <= x - 8) { const t = n2(x / 3, y / 3); c = mix(base, mul(base, 0.72), (y - 32) / 8 * 0.6 + (t - 0.5) * 0.25); if (!leafy && !icy && !rocky && (((x + (Math.floor((y - 32) / 4) % 2) * 6) % 12) < 0.9 || ((y - 32) % 4) < 0.9)) c = mul(c, 0.78); }
+    if (c) { if (k === 'w_ruin' && n3(x * 1.5, y * 1.5) > 0.83) c = 0; if (c && (k === 'w_stone' || k === 'w_ruin' || rocky) && y > 26 && n2(x / 2, y) > 0.7) c = mix(c, C('#3a6a2a'), 0.55); d[Y * W + X] = c; } }
+  // contorno escuro
+  const o = new Uint32Array(d); for (let Y = 0; Y < W; Y++) for (let X = 0; X < W; X++) { if (d[Y * W + X] >>> 24) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = X + dx, yy = Y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= W) continue; const c = d[yy * W + xx]; if ((c >>> 24) > 120) { o[Y * W + X] = mul(c, 0.32); break; } } }
+  return toCanvas(o, W, W, q);
+}
+const _obj = SP.obj;
+SP.obj = (k) => { const key = k + '|' + SP.Q; if (wCache[key]) return wCache[key]; const od = RV.OBJECTS[RV.O[k]];
+  if (od && od.w) return (wCache[key] = wallHD(k, od));
+  const c = _obj(k); const flat = ['web', 'door', 'stairs_down', 'ladder', 'hole', 'pathway'].includes(k); return (wCache[key] = flat ? c : rim(c, od && od.big ? 0.9 : 1)); };
+
+// ---------------------------------------------------------------- ÍCONES DE ITENS (64 px)
+const iCache = {};
+const _item = SP.item;
+function itemHD(k) {
+  const it = RV.ITEMS[k]; if (!it || !it.spr) return _item(k); const s = it.spr; const c = s.c, c2 = s.c2 || '#5a3a1a';
+  const b = new SP.Buf(32, 32, 2); SP._u.seed(RV.hashStr(k)); const sc = s.s || 1; b.tf(sc, 16 - 16 * sc, 16 - 16 * sc);
+  const L = (hex, f) => toHex(shade(hex, f)); const wood = '#6a4424', woodL = '#8a5c34', steelHi = '#f4f8ff';
+  const blade = (x0, y0, x1, y1, col, w) => { b.line(x0, y0, x1, y1, L(col, 0.75), w + 1); b.line(x0, y0, x1, y1, col, w); const nx = (y1 - y0), ny = -(x1 - x0), ln = Math.hypot(nx, ny) || 1; b.line(x0 + nx / ln * 0.7, y0 + ny / ln * 0.7, x1 + nx / ln * 0.7, y1 + ny / ln * 0.7, L(col, 1.45), 0.6); b.line(x0 - nx / ln * 0.2, y0 - ny / ln * 0.2, x1 - nx / ln * 0.2, y1 - ny / ln * 0.2, L(col, 0.85), 0.5); };
+  const handle = (x0, y0, x1, y1, w) => { b.line(x0, y0, x1, y1, wood, w); for (let t = 0.15; t < 1; t += 0.25) b.px(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, woodL); };
+  const gemAt = (x, y, rr, col) => { b.ell(x, y, rr, rr, col); b.px(x - rr * 0.4, y - rr * 0.4, '#ffffff'); };
+  switch (s.k) {
+    case 'sword': blade(10, 22, 24, 6, c, 2.4); b.tri(24, 6, 26, 4, 25, 7.5, L(c, 1.3)); b.line(7, 18.5, 13.5, 25, c2, 2.2); b.line(7.5, 18.5, 13, 24, L(c2, 1.4), 0.6); handle(5.5, 27, 9.5, 23, 2); b.ell(5, 27.5, 1.6, 1.6, c2); break;
+    case 'axe': handle(7, 27, 21, 9, 2.2); b.ell(22, 11, 6, 6.6, c); b.ell(24, 10.5, 2.6, 5, L(c, 1.35)); b.line(26.5, 5.5, 27.5, 15, L(c, 1.6), 0.6); b.ell(19.5, 12.5, 2, 2, L(c, 0.7)); break;
+    case 'club': handle(7, 27, 18, 14, 2.6); b.ell(21, 10.5, 6, 6, c); b.ell(19.5, 9, 2.6, 2.4, L(c, 1.35)); for (let i = 0; i < 7; i++) { const a = i * 0.9, x = 21 + Math.cos(a) * 5.4, y = 10.5 + Math.sin(a) * 5.4; b.tri(x - 0.8, y, x + 0.8, y, x + Math.cos(a) * 2, y + Math.sin(a) * 2, '#d8d8e0'); } break;
+    case 'bow': for (let t = -11; t <= 11; t += 0.5) { const x = 9 + Math.cos(t / 7.5) * 8 - 4, y = 16 + t; b.px(x, y, L(c, 0.8)); b.px(x - 0.5, y, c); } b.px(9.5, 5.5, L(c, 1.4)); b.px(9.5, 26.5, L(c, 1.4)); b.line(8.4, 5, 8.4, 27, '#e8e0d0', 0.5); b.rect(10, 14.5, 3, 3, c2); break;
+    case 'xbow': b.line(8, 24, 22, 10, c, 3); b.line(8, 24, 22, 10, L(c, 1.3), 0.8); b.line(11, 7, 25, 21, '#8a8a92', 2); b.line(11, 7, 25, 21, '#c8c8d0', 0.6); b.line(11, 7, 18, 14, '#e8e0d0', 0.5); b.line(25, 21, 18, 14, '#e8e0d0', 0.5); b.tri(22, 8, 26, 6, 24, 11, '#c0c0c8'); break;
+    case 'spear': handle(5, 27, 21, 11, 1.6); b.tri(20, 8, 27, 5, 24.5, 12.5, c); b.line(21.5, 10, 26, 6, L(c, 1.5), 0.6); b.line(19, 12, 21, 14, c2, 1.5); break;
+    case 'arrow': for (let i = 0; i < 3; i++) { const o = i * 4; b.line(6 + o, 24, 20 + o, 10, '#b08a5a', 1); b.tri(19 + o, 8, 23.5 + o, 6.5, 22 + o, 11, '#d8d8e0'); b.px(22 + o, 8, '#ffffff'); b.tri(5 + o, 23, 8 + o, 23, 6 + o, 26, c); b.tri(5 + o, 23, 6 + o, 26, 3.5 + o, 25.5, L(c, 0.75)); } break;
+    case 'wand': b.line(9, 24, 21, 10, c, 2.6); b.line(9.5, 23, 20.5, 10, L(c, 1.35), 0.6); b.line(9, 24, 11, 21.7, '#d0b040', 2.8); b.ell(22, 9, 3.4, 3.4, c2); b.ell(21.2, 8.2, 1.3, 1.3, L(c2, 1.6)); b.px(24.5, 6.5, '#ffffff'); b.px(19, 6, L(c2, 1.5)); break;
+    case 'rod': b.line(8, 25, 21, 10, c, 2.2); b.line(8.5, 24, 20.5, 10, L(c, 1.35), 0.6); for (let t = 0; t < 4; t++) b.px(10 + t * 3, 22 - t * 3.4, '#d0b040'); b.tri(19, 5.5, 26, 8, 21, 14, c2); b.tri(19, 5.5, 22, 9, 21, 14, L(c2, 1.4)); b.px(21.5, 8, '#ffffff'); break;
+    case 'shield': b.ell(16, 15.5, 10.5, 11.5, L(c, 0.7)); b.ell(16, 15, 9.6, 10.6, c); b.ell(16, 15, 6.2, 7.2, c2); b.ell(14.5, 12.5, 2.4, 2.6, L(c2, 1.3)); b.ell(16, 15, 2.6, 2.6, '#e0c040'); b.px(15, 14, '#fff6c0'); for (let a = 0; a < 6.3; a += 0.785) b.px(16 + Math.cos(a) * 8.4, 15 + Math.sin(a) * 9.4, '#d8d8e0'); break;
+    case 'helmet': b.ell(16, 15.5, 10, 9.5, c); b.rect(6, 16.5, 20, 6.5, c); b.ell(13, 11.5, 4, 3, L(c, 1.35)); b.rect(14, 18, 4, 7, L(c2, 0.8)); b.rect(8, 18, 5, 2, '#1a1a20'); b.rect(19, 18, 5, 2, '#1a1a20'); b.line(6.5, 15.5, 25.5, 15.5, c2, 1.2); for (let x = 8; x <= 24; x += 4) b.px(x, 15.5, '#e8e8f0'); break;
+    case 'hat': b.ell(16, 23.5, 13.5, 4.2, L(c, 0.8)); b.ell(16, 23, 13, 3.6, c); b.tri(16, 2, 8.5, 22, 23.5, 22, c); b.tri(16, 2, 12, 21, 15, 21, L(c, 1.3)); b.line(10, 20, 22, 20, c2, 2.2); b.px(16, 3, c2); b.px(18, 20, '#ffe080'); break;
+    case 'crown': b.rect(7, 13, 18, 10, c); for (let i = 0; i < 4; i++) b.tri(7 + i * 6, 13, 11 + i * 6, 13, 9 + i * 6, 5.5, c); b.line(7, 14, 25, 14, L(c, 1.4), 0.8); b.line(7, 22, 25, 22, L(c, 0.7), 0.8); gemAt(16, 18, 2.4, c2); gemAt(10, 18, 1.6, c2); gemAt(22, 18, 1.6, c2); break;
+    case 'armor': b.rect(8, 7, 16, 19, c); b.rect(4, 8, 6, 9, c); b.rect(22, 8, 6, 9, c); b.ell(6.5, 9.5, 2.8, 2.4, L(c, 1.3)); b.ell(25.5, 9.5, 2.8, 2.4, L(c, 1.1)); b.rect(10, 9, 5, 8, L(c, 1.2)); b.line(16, 8, 16, 25, L(c2, 0.9), 1); b.rect(12, 5.5, 8, 3, c2); b.line(9, 19, 23, 19, L(c, 0.75), 1); b.line(9, 22.5, 23, 22.5, L(c, 0.75), 1); for (const y of [11, 15, 19]) b.px(16, y, '#e0c040'); break;
+    case 'robe': b.tri(16, 5, 5, 28, 27, 28, c); b.rect(4, 8, 6, 8, c); b.rect(22, 8, 6, 8, c); b.tri(16, 6, 9, 27, 14, 27, L(c, 1.25)); b.line(16, 6, 16, 27, c2, 1.2); b.line(6, 27.5, 26, 27.5, c2, 1); b.line(4, 15.5, 10, 15.5, c2, 1); b.line(22, 15.5, 28, 15.5, c2, 1); break;
+    case 'legs': b.rect(9, 5, 14, 6, c); b.rect(9, 10, 6, 17, c); b.rect(17, 10, 6, 17, c); b.rect(10, 11, 2, 14, L(c, 1.25)); b.rect(18, 11, 2, 14, L(c, 1.25)); b.line(9, 7, 22.5, 7, c2, 1.2); b.px(16, 7, '#e0c040'); b.line(9, 18, 15, 18, L(c, 0.75)); b.line(17, 18, 23, 18, L(c, 0.75)); break;
+    case 'boots': b.rect(7, 8, 6, 14, c); b.rect(7, 20, 10, 6, c); b.rect(18, 8, 6, 14, c); b.rect(18, 20, 10, 6, c); b.rect(8, 9, 2, 11, L(c, 1.25)); b.rect(19, 9, 2, 11, L(c, 1.25)); b.line(7, 25.5, 17, 25.5, L(c, 0.6), 1); b.line(18, 25.5, 28, 25.5, L(c, 0.6), 1); b.line(7, 10, 12.5, 10, c2, 1.2); b.line(18, 10, 23.5, 10, c2, 1.2); break;
+    case 'ring': for (let a = 0; a < 6.3; a += 0.05) { const x = 16 + Math.cos(a) * 6, y = 19 + Math.sin(a) * 5; b.px(x, y, a > 3.4 && a < 5.9 ? L(c, 1.4) : a < 1.6 ? L(c, 0.7) : c); b.px(16 + Math.cos(a) * 6.6, 19 + Math.sin(a) * 5.5, L(c, 0.85)); } b.tri(16, 9, 12.5, 13, 19.5, 13, c); gemAt(16, 11.5, 3, c2); break;
+    case 'amulet': b.line(9, 5, 16, 17, L(c, 0.9), 0.8); b.line(23, 5, 16, 17, L(c, 0.9), 0.8); for (let t = 0; t < 1; t += 0.14) { b.px(9 + 7 * t, 5 + 12 * t, L(c, 1.4)); b.px(23 - 7 * t, 5 + 12 * t, L(c, 1.4)); } b.ell(16, 21, 5.4, 5.9, c); b.ell(16, 21, 3.3, 3.7, c2); b.ell(15, 19.8, 1.2, 1.3, L(c2, 1.7)); break;
+    case 'backpack': b.ell(16, 18, 10, 11, c); b.ell(13, 14, 5, 5, L(c, 1.2)); b.rect(9, 12, 14, 6, c2); b.line(12, 6, 12, 10, c2, 2); b.line(20, 6, 20, 10, c2, 2); b.rect(14, 15, 4, 3, '#d0b040'); b.line(9, 24, 23, 24, L(c, 0.7)); break;
+    case 'potion': b.ell(16, 20, 8.5, 8.5, '#a8c8d8'); b.ell(16, 21, 7.4, 6.6, c); b.ell(16, 18.2, 6.6, 1.6, L(c, 1.35)); b.rect(13, 6, 6, 8, '#c8e0e8'); b.rect(14, 7, 1.5, 6, '#ffffff'); b.rect(12, 3.5, 8, 3.5, '#8a6a3a'); b.line(12, 4, 20, 4, '#b08a5a', 0.6); b.ell(12.5, 17, 1.8, 3, '#ffffff', { flat: 1 }); b.px(18, 23, L(c, 1.6)); b.px(15, 25, L(c, 1.5)); break;
+    case 'food': b.ell(16, 19, 11, 7, c); b.ell(13, 16.5, 6, 3, L(c, 1.2)); b.line(9, 17, 13, 15, L(c, 0.6)); b.line(15, 16, 19, 14, L(c, 0.6)); b.line(20, 18, 24, 16, L(c, 0.6)); for (let i = 0; i < 6; i++) b.px(9 + i * 2.6, 21 + (i % 2), L(c, 1.4)); break;
+    case 'meat': b.ell(17, 16, 9, 7, c); b.ell(17, 16, 5.4, 4.2, '#e07a6a'); b.ell(16, 14.8, 2.4, 1.6, '#f0a090'); b.line(6, 25, 10, 21, '#efe8d8', 3); b.ell(5.5, 25.5, 1.8, 1.8, '#efe8d8'); break;
+    case 'hide': b.ell(16, 17, 11, 9, c); b.tri(5, 10, 9, 14, 4, 16, c); b.tri(27, 10, 23, 14, 28, 16, c); b.ell(13, 14, 5, 3.6, L(c, 1.18)); for (let i = 0; i < 40; i++) b.px(7 + SP._u.rnd() * 18, 10 + SP._u.rnd() * 14, L(c, SP._u.rnd() < 0.5 ? 0.82 : 1.15)); break;
+    case 'tooth': b.tri(10, 8, 22, 8, 16, 27, c); b.ell(16, 9, 6, 3, c); b.tri(11, 8, 15, 8, 15.5, 23, L(c, 1.2)); break;
+    case 'gem': b.tri(16, 5, 6.5, 15, 25.5, 15, L(c, 1.25)); b.tri(6.5, 15, 25.5, 15, 16, 27.5, c); b.tri(16, 5, 6.5, 15, 16, 15, L(c, 1.5)); b.tri(6.5, 15, 16, 15, 16, 27.5, L(c, 0.85)); b.line(6.5, 15, 25.5, 15, L(c, 1.7), 0.6); b.px(11.5, 11, '#ffffff'); b.px(12.5, 10, '#ffffff'); b.px(20, 19, L(c, 1.6)); break;
+    case 'scroll': b.rect(8, 8, 16, 17, c); b.ell(8, 16.5, 2.6, 8.6, L(c, 0.8)); b.ell(24, 16.5, 2.6, 8.6, L(c, 1.1)); for (let y = 11; y < 23; y += 2.4) b.line(11, y, 11 + 4 + ((y * 7) % 6), y, '#7a5a3a', 0.6); b.ell(16, 24.5, 3, 2.6, c2); b.px(15, 23.8, L(c2, 1.6)); break;
+    case 'bone': b.line(8, 22, 24, 10, c, 3); b.line(8.5, 21, 23.5, 9, L(c, 1.25), 0.7); b.ell(7, 23, 2.6, 2.6, c); b.ell(25, 9, 2.6, 2.6, c); b.ell(9.5, 24.5, 2.2, 2.2, c); b.ell(23, 7, 2.2, 2.2, c); break;
+    case 'orb': b.ell(16, 16, 9.5, 9.5, L(c, 0.75)); b.ell(16, 16, 8.6, 8.6, c); b.ell(18, 18, 4.5, 4.5, L(c, 1.25)); b.ell(13, 12.5, 3, 2.4, '#ffffff'); b.px(20.5, 21, '#ffffff'); break;
+    case 'fragment': b.tri(16, 3, 6, 18, 20, 28, c); b.tri(16, 3, 26, 14, 20, 28, L(c, 1.3)); b.tri(16, 3, 13, 14, 20, 28, L(c, 1.55)); b.line(16, 4, 19, 26, '#ffffff', 1, 0.5); b.px(14, 10, '#ffffff'); b.px(22, 13, L(c, 1.8)); break;
+    default: return rim(_item(k));
+  }
+  b.tf(1, 0, 0); b.outline(0.28); const cv = rim(b.canvas(), 1); cv._q = 2; return cv;
+}
+SP.item = (k) => { if (iCache[k]) return iCache[k]; const A = RV.ART; if (A && A.itens && A.itens[k]) return _item(k); return (iCache[k] = itemHD(k)); };
+// desenha um ícone ocupando a tela (canvas) inteira, em qualquer resolução
+SP.drawIcon = (ctx, k) => { const img = SP.item(k); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height); };
+const _set = SP.setQuality; SP.setQuality = (q) => { const ch = _set(q); if (ch) { for (const o of [gCache, bCache, fCache, wCache]) for (const k in o) delete o[k]; } return ch; };
+})();

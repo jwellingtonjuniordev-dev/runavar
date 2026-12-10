@@ -11,6 +11,8 @@ function shade(hex, f) { let [r, g, b] = hexRgb(hex); if (f >= 1) { const t = f 
 const C = (hex, a = 255) => { const [r, g, b] = hexRgb(hex); return pack(r, g, b, a); };
 const toHex = (c) => { const [r, g, b] = unpack(c); return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''); };
 SP.shadeHex = (hex, f) => toHex(shade(hex, f));
+// utilidades para client/arte-hd.js
+SP._u = { shade, C, pack, unpack, toHex, hexRgb, seed: (s) => seed(s), rnd: () => R() };
 
 let R = Math.random; const seed = (s) => { R = RV.rng(s); };
 
