@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.30**
+
+- **Heróis ilustrados de novo:** no modo Detalhado, o herói voltou a ser a ilustração em camadas da 1.24, no lugar do desenho por código. Ele continua mostrando o elmo, a roupa, a calça, as botas, a arma e o escudo equipados.
+- **Mesma escala de NPCs e monstros:** heróis, NPCs e monstros comuns agora ocupam o mesmo tamanho. Antes, o herói era maior e mais pálido que os NPCs.
+- A pele (clara, morena ou escura), o cabelo (preto, castanho, ruivo, loiro ou branco) e a barba escolhidos na criação aparecem no herói ilustrado.
+- Passo com balanço, golpe com recuo e avanço, puxada do arco e brilho na mão ao lançar magia, na cor da vocação.
+
 **Novidades da 1.29**
 
 - **Chão sem "tabuleiro":** as variações de cada chão foram igualadas em cor e brilho. O sorteio de qual variação vai em cada casa não forma mais padrões repetidos, e as flores e pedrinhas deixaram de cair em grade.

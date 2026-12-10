@@ -32,7 +32,10 @@ def main():
         add(f)
     b = esc['boneco']
     for f in b['base'].values():
-        add(f)
+        for g in (f if isinstance(f, list) else [f]):
+            add(g)
+    for h in b.get('barba', []):
+        add('player/beard/' + h)
     for n in b['nu'].values():
         add('player/body/' + n['body']); add('player/legs/' + n['legs']); add('player/boots/' + n['feet'])
     for lst in b['cabelo'].values():

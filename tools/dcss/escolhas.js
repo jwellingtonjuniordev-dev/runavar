@@ -116,10 +116,13 @@ const MOUNT_FIX = { montaria_lobo: A + 'wolf', montaria_javali: A + 'hog', monta
 // ------------------------------------------------------------------ HERÓIS (peças do boneco)
 const P = 'player/';
 const DOLL = {
-  base: { m: P + 'base/human_m', f: P + 'base/human_f' },
+  // pele clara, morena e escura (na ordem das opções da criação de personagem)
+  base: { m: ['human_m', 'human2_m', 'human3_m'].map((f) => P + 'base/' + f), f: ['human_f', 'human2_f', 'human3_f'].map((f) => P + 'base/' + f) },
   // roupa de quem não vestiu nada naquela parte, por vocação
   nu: { guardiao: { body: 'leather_short', legs: 'pants_brown', feet: 'short_brown' }, batedor: { body: 'leather_green', legs: 'pants_darkgreen', feet: 'middle_brown' }, arcanista: { body: 'robe_purple', legs: 'pants_black', feet: 'short_purple' }, ritualista: { body: 'robe_blue', legs: 'pants_blue', feet: 'short_blue' } },
-  hair: { m: ['short_black', 'short_brown', 'short_red', 'short_yellow', 'short_white'], f: ['fem_black', 'long_red', 'fem_red', 'fem_yellow', 'fem_white'] },
+  // cabelo e barba: preto, castanho, ruivo, loiro e branco (na ordem das opções da criação)
+  hair: { m: ['short_black', 'short_brown', 'short_red', 'short_yellow', 'short_white'], f: ['fem_black', 'hightails_brown', 'fem_red', 'fem_yellow', 'fem_white'] },
+  beard: ['short_black', 'short_brown', 'short_red', 'short_blonde', 'short_white'],
   item: {},
 };
 const DI = DOLL.item; const set = (keys, slot, f) => keys.forEach((k, i) => { DI[k] = slot + '/' + (Array.isArray(f) ? f[i] : f); });
@@ -147,7 +150,7 @@ set(['botas_couro', 'botas_vento', 'botas_rastreador'], 'boots', ['middle_brown'
 set(['t1_botas', 't2_botas', 't3_botas', 't4_botas', 't5_botas', 't6_botas', 't7_botas', 't8_botas'], 'boots', ['middle_brown2', 'middle_gray', 'short_red', 'mesh_black', 'long_white', 'middle_gold', 'blue_gold', 'seven_league_boots']);
 
 // ------------------------------------------------------------------ saída
-const out = { licenca: 'Desenhos: Dungeon Crawl Stone Soup tiles (rltiles), domínio público (CC0).', itens: {}, criaturas: {}, npcs: NPC_FIX, montarias: MOUNT_FIX, boneco: { base: DOLL.base, nu: DOLL.nu, cabelo: DOLL.hair, item: DI }, semDesenho: [] };
+const out = { licenca: 'Desenhos: Dungeon Crawl Stone Soup tiles (rltiles), domínio público (CC0).', itens: {}, criaturas: {}, npcs: NPC_FIX, montarias: MOUNT_FIX, boneco: { base: DOLL.base, nu: DOLL.nu, cabelo: DOLL.hair, barba: DOLL.beard, item: DI }, semDesenho: [] };
 for (const [k, it] of Object.entries(RV.ITEMS)) { const f = itemFile(k, it); if (f) out.itens[k] = f; else out.semDesenho.push('item:' + k); }
 for (const [k, m] of Object.entries(RV.MONSTERS)) { const f = monFile(k, m); if (f) out.criaturas[k] = f; else out.semDesenho.push('m:' + k); }
 // Texturas de cenário e quadros de magia da mesma coleção.
