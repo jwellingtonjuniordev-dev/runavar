@@ -363,10 +363,12 @@ const PZ_TINT = 'rgba(60,200,60,0.08)';
 const FACADES = new Set(['w_stone', 'w_brick', 'w_wood', 'w_sand']);
 const NOSHADOW = new Set(['door', 'stairs_down', 'stairs_up', 'ladder', 'hole', 'web', 'portal', 'sealed_portal', 'pathway', 'torch', 'sign', 'banner']);
 const DIAG = [['nw', -1, -1], ['ne', 1, -1], ['sw', -1, 1], ['se', 1, 1]], ORTO = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
+// prioridade de cada chão nas transições; no modo Detalhado, terrenos naturais de mesma prioridade também se misturam
+const GP = (g) => { const d = RV.GROUNDS[g]; return d.p + (SP.HD && d.pat !== 'tiles' && d.pat !== 'planks' && d.pat !== 'cobble' ? g / 1000 : 0); };
 function hdGroundExtras(m, x, y, g, p, px, py, tms) {
-  for (const [cn, dx, dy] of DIAG) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 === g || RV.GROUNDS[g2].p <= p) continue;
+  for (const [cn, dx, dy] of DIAG) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 === g || GP(g2) <= p) continue;
     const a = m.inb(x + dx, y) ? m.g(x + dx, y) : -1, b = m.inb(x, y + dy) ? m.g(x, y + dy) : -1;
-    if (a !== g2 && b !== g2 && (a < 0 || RV.GROUNDS[a].p <= RV.GROUNDS[g2].p) && (b < 0 || RV.GROUNDS[b].p <= RV.GROUNDS[g2].p)) SP.draw(nctx, SP.corner(g2, cn, false, x + dx, y + dy), px, py);
+    if (a !== g2 && b !== g2 && (a < 0 || GP(a) <= GP(g2)) && (b < 0 || GP(b) <= GP(g2))) SP.draw(nctx, SP.corner(g2, cn, false, x + dx, y + dy), px, py);
     else if (a === g2 && b === g2) SP.draw(nctx, SP.corner(g2, cn, true, x + dx, y + dy), px, py); }
   if (RV.GROUNDS[g].pat === 'water') { const fr = Math.floor(tms / 200) % 8; for (const [sd, dx, dy] of ORTO) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (RV.GROUNDS[g2].pat !== 'water' && !RV.GROUNDS[g2].block) SP.draw(nctx, SP.foam(sd, fr), px, py); } }
   const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; if (!od.w && (od.b || od.k === 'rock') && !NOSHADOW.has(od.k)) { const sw = od.big ? 34 : 22; nctx.drawImage(SP.shadow(sw), px + 16 - sw / 2 + (od.big ? 3 : 1), py + 24); } }
@@ -393,10 +395,11 @@ function render(now) {
   const x0 = Math.floor(cx) - HX - 1, y0 = Math.floor(cy) - HY - 1, x1 = x0 + VW + 3, y1 = y0 + VH + 3; const tms = Date.now();
   const outG = RV.G[m.def.base] || 1, outO = m._outO || (m._outO = (() => { if (m.def.wall && m.def.kind !== 'town') return m.def.wall; const big = (m.def.deco || []).find((d) => RV.OBJECTS[RV.O[d]].big); return big || 'boulder'; })());
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x * T - ox, py = y * T - oy; if (!m.inb(x, y)) { SP.draw(nctx, SP.ground(outG, x, y, tms), px, py); continue; } const g = m.g(x, y); SP.draw(nctx, SP.ground(g, x, y, tms), px, py);
-    const p = RV.GROUNDS[g].p; const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
-    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && RV.GROUNDS[g2].p > p) SP.draw(nctx, SP.border(g2, sd, x + dx, y + dy), px, py); }
+    const p = GP(g); const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
+    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p) SP.draw(nctx, SP.border(g2, sd, x + dx, y + dy), px, py); }
     if (SP.HD) hdGroundExtras(m, x, y, g, p, px, py, tms);
     if (m.isPZ(x, y) && m.def.pvp !== 'safe') { nctx.fillStyle = PZ_TINT; nctx.fillRect(px, py, T, T); } }
+  if (SP.HD && SP.macro) SP.macro(nctx, ox, oy, nat.width / SP.Q, nat.height / SP.Q);
   // criaturas por tile
   const byTile = new Map(); const add = (k, e) => { const a = byTile.get(k); a ? a.push(e) : byTile.set(k, [e]); };
   for (const e of S.ents.values()) if (e.id !== S.myId) add(e.x + ',' + e.y, e);

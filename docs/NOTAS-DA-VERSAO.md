@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.29**
+
+- **Chão sem "tabuleiro":** as variações de cada chão foram igualadas em cor e brilho. O sorteio de qual variação vai em cada casa não forma mais padrões repetidos, e as flores e pedrinhas deixaram de cair em grade.
+- **Manchas largas de luz e sombra** presas ao mundo, e não ao quadrado: o chão parece um terreno contínuo, com partes mais gastas, úmidas ou ensolaradas.
+- **Transições orgânicas:** grama, terra, areia, água e água funda avançam umas sobre as outras em curvas irregulares mais fundas. Terrenos naturais de mesma prioridade, como areia e chão de caverna, agora também se misturam, em vez de formar degraus.
+- **Objetos naturais variados:** árvores, pedras, arbustos, flores, cogumelos, cactos e cristais aparecem espelhados em metade das casas.
+- **Estrada clara:** o calçamento das estradas, que era quase preto, ficou claro e com o relevo das pedras.
+- Veja a [comparação visual](comparacao-1.29/index.html), nas mesmas coordenadas.
+
 **Novidades da 1.28**
 
 - Quem entra numa sala depois de começar um golpe preparado já recebe as casas ameaçadas. No Detalhado, quando dois golpes se sobrepõem, a barra mostra o impacto mais próximo e um sinal de mais indica a outra ameaça.

@@ -75,9 +75,6 @@ function groundHD(gi, v, fr) {
         ctx.fillRect(x, y, 4 + i % 2, 1);
         ctx.fillRect(x + 2, y + 1, 5, 1);
       }
-    } else {
-      ctx.fillStyle = v % 2 ? '#f5cb7910' : '#18334012';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     biomeDetail(gd.k, canvas, q, v);
     canvas._q = q;
@@ -154,10 +151,13 @@ function groundHD(gi, v, fr) {
   return (gCache[key] = canvas);
 }
 const _ground = SP.ground;
+// sorteio estável por casa, sem ciclos visíveis (mistura completa dos bits, como no MurmurHash3)
 function groundVariant(x, y) {
-  const hash = Math.imul(x, 73856093) ^ Math.imul(y, 19349663);
-  return (hash ^ hash >>> 11 ^ hash >>> 21) & 7;
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1);
+  h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35);
+  return ((h ^ h >>> 16) >>> 0) & 7;
 }
+SP.hash2 = (x, y) => { let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return (h ^ h >>> 16) >>> 0; };
 SP.ground = (gi, x, y, t) => {
   const gd = RV.GROUNDS[gi];
   if (!gd) return _ground(gi, x, y, t);
@@ -165,12 +165,37 @@ SP.ground = (gi, x, y, t) => {
   return groundHD(gi, variant, gd.anim ? Math.floor(t / 180) % 8 : 0);
 };
 
+// ---------------------------------------------------------------- VARIAÇÃO CONTÍNUA DO CHÃO
+// Manchas de luz e sombra largas, presas ao mundo (e não ao tile): quebram a repetição dos quadrados
+// e fazem o chão parecer um terreno só, com partes mais úmidas, secas, gastas ou ensolaradas.
+let macroTex = null;
+function macroNoise() {
+  const S = 256, d = new Uint8ClampedArray(S * S * 4);
+  const grid = (n, seed) => { const r = RV.rng(seed); const g = []; for (let i = 0; i < n * n; i++) g.push(r()); return (x, y) => {
+    const fx = x / S * n, fy = y / S * n, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const at = (i, j) => g[((j % n + n) % n) * n + ((i % n + n) % n)]; const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * sx, b = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * sx; return a + (b - a) * sy; }; };
+  const lo = grid(4, 911), mid = grid(9, 377), hi = grid(23, 51);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const v = lo(x, y) * 0.55 + mid(x, y) * 0.3 + hi(x, y) * 0.15; const g = 128 + (v - 0.5) * 150; const i = (y * S + x) * 4;
+    d[i] = g; d[i + 1] = g; d[i + 2] = g * 0.96; d[i + 3] = 255; }
+  const c = mk(S, S); c.getContext('2d').putImageData(new ImageData(d, S, S), 0, 0); return c;
+}
+SP.macro = (ctx, ox, oy, w, h) => {
+  if (!macroTex) { try { macroTex = macroNoise(); } catch (e) { SP.macro = null; return; } }
+  const S = 256 * 1.5; ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.6; ctx.imageSmoothingEnabled = true;
+  const sx = -(((ox % S) + S) % S), sy = -(((oy % S) + S) % S);
+  for (let y = sy; y < h; y += S) for (let x = sx; x < w; x += S) ctx.drawImage(macroTex, x, y, S, S);
+  ctx.restore();
+};
+
 // ---------------------------------------------------------------- TRANSIÇÕES ARREDONDADAS
 // a borda do terreno vizinho entra no tile em curva suave, com uma linha de sombra e uma de luz
 const bCache = {};
 function edgeMask(seed) {
   const r = RV.rng(seed), phase = r() * Math.PI * 2;
-  return (i) => 4.2 + Math.sin(i * Math.PI / 32) * (Math.sin(i * 0.31 + phase) * 2.25 + Math.sin(i * 0.84 + phase) * 0.65);
+  // borda mais funda e irregular: o terreno vizinho avança até ~11 px, em ondas de tamanhos diferentes
+  return (i) => 5.5 + Math.sin(i * Math.PI / 32) * (Math.sin(i * 0.21 + phase) * 4.2 + Math.sin(i * 0.57 + phase * 1.7) * 1.6 + Math.sin(i * 1.3 + phase) * 0.6);
 }
 function maskedFrom(gi, variant, test) {
   const q = SP.Q, N = 32 * q; const tex = groundHD(gi, variant, 0); const ctx = tex.getContext('2d'); const src = new Uint32Array(ctx.getImageData(0, 0, N, N).data.buffer);
