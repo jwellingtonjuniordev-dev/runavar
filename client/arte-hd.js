@@ -27,6 +27,36 @@ const toCanvas = (d, w, h, q) => { const c = mk(w, h); const ctx = c.getContext(
 
 // ---------------------------------------------------------------- CHÃO
 const gCache = {};
+function biomeDetail(kind, canvas, q, variant) {
+  if (!['sand', 'ice', 'snow', 'swamp'].includes(kind)) return;
+  const b = new SP.Buf(32, 32, q);
+  const rand = RV.rng(RV.hashStr(kind) + variant * 5197);
+  for (let i = 0; i < (kind === 'snow' ? 3 : 6); i++) {
+    const x = 4 + Math.floor(rand() * 23), y = 5 + Math.floor(rand() * 22);
+    if (kind === 'sand') {
+      const wind = 4 + Math.floor(rand() * 7);
+      b.line(x - 3, y + 1, Math.min(31, x + wind), y, '#a97d48', 1, 0.41);
+      b.line(x - 2, y + 2, Math.min(31, x + wind), y + 1, '#f8d994', 1, 0.54);
+      if (variant % 3 === 0) b.px(x + 1, y + 4, '#a28664');
+    } else if (kind === 'ice') {
+      b.line(x - 2, y - 4, x + 1, y, '#5389a9', 1, 0.66);
+      b.line(x + 1, y, x + 5, y + 3, '#487e9d', 1, 0.58);
+      b.line(x + 1, y + 1, x - 1, y + 5, '#d8f6ff', 1, 0.85);
+    } else if (kind === 'snow') {
+      b.ell(x, y, 4 + i, 1.7, '#c5dbe6', { flat: 1 });
+      b.line(x - 3, y - 1, x + 3, y - 2, '#fffdf8', 1, 0.75);
+    } else {
+      b.ell(x, y, 3.2, 1.7, '#273e33', { flat: 1 });
+      b.line(x - 2, y - 1, x + 1, y - 1, '#648570', 1, 0.8);
+      if (variant % 3 === 0) {
+        b.line(x, y, x - 1, y - 5, '#738c4b');
+        b.line(x + 1, y, x + 3, y - 6, '#819b51');
+        b.px(x + 3, y - 6, '#d0b183');
+      }
+    }
+  }
+  canvas.getContext('2d').drawImage(b.canvas(), 0, 0);
+}
 function groundHD(gi, v, fr) {
   const q = SP.Q, key = gi + ':' + v + ':' + fr + ':' + q; if (gCache[key]) return gCache[key];
   const gd = RV.GROUNDS[gi];
@@ -49,6 +79,7 @@ function groundHD(gi, v, fr) {
       ctx.fillStyle = v % 2 ? '#f5cb7910' : '#18334012';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
+    biomeDetail(gd.k, canvas, q, v);
     canvas._q = q;
     return (gCache[key] = canvas);
   }
@@ -118,7 +149,9 @@ function groundHD(gi, v, fr) {
       if (v % 3 === 0) { let x = 4 + r() * 24, y = 4 + r() * 24; for (let j = 0; j < 8; j++) { put(x, y, mul(c3, 0.8)); x += r() < 0.6 ? 1 : 0; y += r() < 0.7 ? 1 : -1; } }
     }
   }
-  return (gCache[key] = toCanvas(d, N, N, q));
+  const canvas = toCanvas(d, N, N, q);
+  biomeDetail(k, canvas, q, v);
+  return (gCache[key] = canvas);
 }
 const _ground = SP.ground;
 function groundVariant(x, y) {

@@ -175,10 +175,32 @@ function onSnap(msg) {
 function onEvents(ev, now) {
   for (const e of ev || []) {
     if (e[0] === 'fx') { S.fx.push({ x: e[1], y: e[2], t: e[3], s: now }); const sn = { heal: 'heal', holy: 'spell', fire: 'fire', firearea: 'fire', ice: 'ice', energy: 'spell', teleport: 'spell', mana: 'heal' }[e[3]]; if (sn) SFX.play(sn); }
-    else if (e[0] === 'ch') { const en = S.ents.get(e[1]); if (en) en.chargeUntil = now + e[2]; }
-    else if (e[0] === 'dd') (S.dying = S.dying || []).push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
+    else if (e[0] === 'ch' || e[0] === 'cr') {
+      const en = S.ents.get(e[1]);
+      if (en) {
+        if (e[0] === 'ch') {
+          if (!(en.chargeUntil > now)) en.chargeStart = now;
+          en.chargeUntil = now + e[2];
+          en.releaseAt = null;
+        } else {
+          en.chargeUntil = 0;
+          en.releaseAt = now;
+        }
+      }
+      if (e[0] === 'cr' && S.warns) S.warns = S.warns.filter((warning) => warning.owner !== e[1]);
+    }
+    else if (e[0] === 'dd') {
+      (S.dying = S.dying || []).push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
+      if (S.warns && e[5] != null) S.warns = S.warns.filter((warning) => warning.owner !== e[5]);
+    }
     else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; } }
-    else if (e[0] === 'wn') { (S.warns = S.warns || []).push({ x: e[1], y: e[2], s: now, d: e[3] }); if (Math.abs(e[1] - S.me.x) <= 1 && Math.abs(e[2] - S.me.y) <= 1) SFX.play('warn'); }
+    else if (e[0] === 'wn') {
+      const warns = S.warns || (S.warns = []);
+      const existing = e[4] == null ? null : warns.find(w => w.owner === e[4] && w.x === e[1] && w.y === e[2]);
+      if (existing) { existing.s = now; existing.d = e[3]; }
+      else warns.push({ x: e[1], y: e[2], s: now, d: e[3], owner: e[4], element: e[5] });
+      if (Math.abs(e[1] - S.me.x) <= 1 && Math.abs(e[2] - S.me.y) <= 1) SFX.play('warn');
+    }
     else if (e[0] === 'sw') { const en = S.ents.get(e[1]); { const wk = e[4] && RV.ITEMS[e[4]] ? RV.ITEMS[e[4]].wk : 'melee'; SFX.play(wk === 'dist' ? 'bow' : wk === 'wand' ? 'wand' : 'swing'); } if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
     else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
     else if (e[0] === 'tx') { if (/^\d+$/.test(String(e[3])) && e[4] !== '#ffffff') SFX.play(e[1] === S.me.x && e[2] === S.me.y ? 'hurt' : 'hit'); }
@@ -375,8 +397,14 @@ function render(now) {
           const dx = (e.swTx ?? e.x) - e.x, dy = (e.swTy ?? e.y) - e.y;
           if (dx || dy) facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
         }
-      } else if (SP.dcssReady && e.kind === 1 && e.chargeUntil > now) {
-        pose = 11;
+      } else if (SP.dcssReady && e.kind === 1) {
+        const boss = SP.bossSequence(e.look);
+        if (e.chargeUntil > now) {
+          const duration = e.chargeUntil - e.chargeStart;
+          pose = boss && now - e.chargeStart >= duration * 0.53 ? 12 : 11;
+        } else if (boss && e.releaseAt != null && now - e.releaseAt < 560) {
+          pose = now - e.releaseAt < 195 ? 13 : 14;
+        }
       }
       const img = SP.creature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, facing, pose); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
       if (SP.HD) { const sw = sz > 32 ? 40 : 22; nctx.drawImage(SP.shadow(sw), Math.round(rx * T - ox) + 16 - sw / 2, Math.round(ry * T - oy) + 21); }
@@ -392,7 +420,7 @@ function render(now) {
   // morte: a criatura afunda e some
   if (S.dying && S.dying.length) { S.dying = S.dying.filter((d) => now - d.s < 450); for (const d of S.dying) { const k = (now - d.s) / 450; const img = SP.creature(d.look, d.dir & 3, 0); const [cdx, cdy] = SP.creatureOffset(img); nctx.save(); nctx.globalAlpha = 1 - k; nctx.drawImage(img, 0, 0, img.width, img.height * (1 - k * 0.6), d.x * T - ox + cdx + (img._q ? 0 : 0), d.y * T - oy + cdy + img.height / (img._q || 1) * k * 0.6, img.width / (img._q || 1), img.height / (img._q || 1) * (1 - k * 0.6)); nctx.restore(); } }
   // casas marcadas por um ataque que o monstro está preparando: saia de cima antes de acabar o tempo
-  if (S.warns && S.warns.length) { S.warns = S.warns.filter((w) => now - w.s < w.d); for (const w of S.warns) { const k = (now - w.s) / w.d; const px = w.x * T - ox, py = w.y * T - oy; nctx.save(); nctx.globalAlpha = 0.18 + 0.32 * k + 0.12 * Math.sin(now / 60); nctx.fillStyle = '#ff2a10'; nctx.fillRect(px + 1, py + 1, T - 2, T - 2); nctx.globalAlpha = 0.9; nctx.strokeStyle = '#ffd040'; nctx.lineWidth = 1; nctx.strokeRect(px + 1.5 + (1 - k) * 6, py + 1.5 + (1 - k) * 6, T - 3 - (1 - k) * 12, T - 3 - (1 - k) * 12); nctx.restore(); } }
+  if (!SP.HD && S.warns && S.warns.length) { S.warns = S.warns.filter((w) => now - w.s < w.d); for (const w of S.warns) { const k = (now - w.s) / w.d; const px = w.x * T - ox, py = w.y * T - oy; nctx.save(); nctx.globalAlpha = 0.18 + 0.32 * k + 0.12 * Math.sin(now / 60); nctx.fillStyle = '#ff2a10'; nctx.fillRect(px + 1, py + 1, T - 2, T - 2); nctx.globalAlpha = 0.9; nctx.strokeStyle = '#ffd040'; nctx.lineWidth = 1; nctx.strokeRect(px + 1.5 + (1 - k) * 6, py + 1.5 + (1 - k) * 6, T - 3 - (1 - k) * 12, T - 3 - (1 - k) * 12); nctx.restore(); } }
   // efeitos
   S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85); for (const f of S.fx) { const fr = Math.min(SP.fxFrames - 1, Math.floor((now - f.s) / 85)); nctx.drawImage(SP.fx(f.t, fr), f.x * T - ox, f.y * T - oy); }
   S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
@@ -409,6 +437,27 @@ function render(now) {
     for (const f of S.fx) hole(f.x * T - ox + 16, f.y * T - oy + 16, 1.6 * T);
     nctx.drawImage(light, 0, 0);
     nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of m.lights) if (Math.abs(lx - cx) < 12 && Math.abs(ly - cy) < 9) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
+  }
+  if (SP.HD && S.warns?.length) {
+    S.warns = S.warns.filter((warning) => now - warning.s < warning.d);
+    for (const w of S.warns) {
+      const x = w.x * T - ox, y = w.y * T - oy;
+      const progress = Math.max(0, Math.min(1, (now - w.s) / w.d));
+      nctx.save();
+      nctx.fillStyle = ({ fire: '#c84a1a', ice: '#237fba', death: '#8b5ed3' })[w.element] || '#cf432c';
+      nctx.globalAlpha = 0.26 + 0.29 * progress;
+      nctx.fillRect(x + 1, y + 1, T - 2, T - 2);
+      nctx.globalAlpha = 0.95;
+      nctx.strokeStyle = '#211829';
+      nctx.lineWidth = 3;
+      nctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
+      nctx.strokeStyle = '#fff0cc';
+      nctx.lineWidth = 1;
+      nctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
+      nctx.fillStyle = '#fff0cc';
+      nctx.fillRect(x + 4, y + T - 6, Math.floor((T - 8) * progress), 2);
+      nctx.restore();
+    }
   }
   // compõe na tela
   nctx.setTransform(1, 0, 0, 1, 0, 0); vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.imageSmoothingEnabled = false; vctx.drawImage(nat, 0, 0, view.width, view.height);

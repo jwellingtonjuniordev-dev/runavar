@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.27**
+
+- Guardião Oco, Akhet e Hjalmor têm poses próprias de preparação, carga, impacto e recuperação. O primeiro ergue pedras, Akhet rompe selos e Hjalmor ergue e derruba o martelo.
+- As casas ameaçadas têm contorno de alto contraste e uma linha de progresso no modo Detalhado. O aviso acompanha o impacto quando o ataque é adiado por atordoamento.
+- Guardião com passada mais curta e firme, Batedor com passada mais solta e manto mais leve, Arcanista e Ritualista com gestos de conjuração diferentes.
+- Mais detalhes na areia, na neve, no gelo e no pântano. A [comparação visual](comparacao-1.27/index.html) inclui os quadros dos três chefes e os três biomas nas mesmas coordenadas.
+
 **Novidades da 1.26**
 
 - Herói em pixel art original de 48 × 52, com frente, costas e perfis. Caminhada, ataque corpo a corpo, arco e magia têm quadros de preparação e execução. A aparência e o equipamento salvo aparecem no jogo e nos retratos.
