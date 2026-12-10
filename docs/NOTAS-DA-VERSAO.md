@@ -13,6 +13,14 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.26**
+
+- Herói em pixel art original de 48 × 52, com frente, costas e perfis. Caminhada, ataque corpo a corpo, arco e magia têm quadros de preparação e execução. A aparência e o equipamento salvo aparecem no jogo e nos retratos.
+- Pinheiros e palmeiras com silhuetas próprias, margens menos repetitivas, reflexos diferentes em água rasa e funda e fachadas de cidade com frisos e janelas.
+- Passadas diferentes para quadrúpedes e aranhas. Criaturas voadoras e fantasmas balançam de outra forma, e a postura de carga ajuda a ver quando o monstro vai atacar.
+- Controles de toque e botões do painel com mais contraste no modo Detalhado.
+- Veja a [comparação visual](comparacao-1.26/index.html) com a 1.25 e o modo Clássico. A página inclui as poses do herói, uma cripta com iluminação dinâmica e o celular.
+
 **Novidades da 1.25**
 
 - Grama, terra, areia, caminhos, cavernas e água com texturas ilustradas. As ondas e a espuma se movem.
