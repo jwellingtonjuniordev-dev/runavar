@@ -11,6 +11,8 @@ function shade(hex, f) { let [r, g, b] = hexRgb(hex); if (f >= 1) { const t = f 
 const C = (hex, a = 255) => { const [r, g, b] = hexRgb(hex); return pack(r, g, b, a); };
 const toHex = (c) => { const [r, g, b] = unpack(c); return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''); };
 SP.shadeHex = (hex, f) => toHex(shade(hex, f));
+// utilidades para client/arte-hd.js
+SP._u = { shade, C, pack, unpack, toHex, hexRgb, seed: (s) => seed(s), rnd: () => R() };
 
 let R = Math.random; const seed = (s) => { R = RV.rng(s); };
 
@@ -237,6 +239,7 @@ SP.flame = (f) => { if (flameCache[f]) return flameCache[f]; seed(500 + f); cons
 const ART = { img: {}, ok: false, ver: 0, cut: {} };
 SP.art = ART;
 function artClearCaches() { for (const c of [creatureCache, itemCache, fxCache, tsCache, recolorCache]) for (const k in c) delete c[k]; }
+SP.clearCaches = () => { artClearCaches(); for (const k in corpseCache) delete corpseCache[k]; };
 SP.loadArt = (done) => {
   const A = RV.ART; if (!A || !A.files || typeof Image === 'undefined' || !globalThis.document) { done && done(false); return; }
   const list = Object.keys(A.files); let left = list.length;
@@ -620,6 +623,8 @@ SP.creatureSize = (look) => { const sh = artSheet(look); if (sh) return sh.q; co
 SP.creatureOffset = (img) => { const q = img._q || 1, w = img.width / q, h = img.height / q; return w !== h ? [8 - w / 2, 24 - h] : [-8 - (w - 32), -8 - (h - 32)]; };
 // qualidade gráfica (1 a 3): personagens, monstros, NPCs, árvores e objetos são redesenhados com mais pixels; o chão ganha textura fina
 SP.Q = 1;
+// desenha um ícone ocupando a tela (canvas) inteira, em qualquer resolução
+SP.drawIcon = (ctx, k) => { const img = SP.item(k); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height); };
 SP.setQuality = (q) => { q = Math.max(1, Math.min(3, q | 0)); if (q === SP.Q) return false; SP.Q = q; for (const c of [creatureCache, objCache, hiGroundCache]) for (const k in c) delete c[k]; return true; };
 // desenha um sprite no tamanho lógico (32 px por quadrado), qualquer que seja a resolução em que foi gerado
 SP.draw = (ctx, img, x, y) => { const q = img._q || 1; if (q === 1) ctx.drawImage(img, x, y); else ctx.drawImage(img, x, y, img.width / q, img.height / q); };

@@ -17,4 +17,12 @@ function artScript(root) {
   if (/<\/script/i.test(js)) throw new Error('arte contém </script>');
   return js;
 }
-module.exports = { artScript };
+// ilustrações do Dungeon Crawl Stone Soup (CC0) usadas no modo "Gráficos Detalhados": um atlas só (assets/dcss/)
+function dcssScript(root) {
+  const dir = path.join(root, 'assets', 'dcss'); const fa = path.join(dir, 'atlas.json'), fe = path.join(dir, 'escolhas.json'), fp = path.join(dir, 'atlas.png');
+  if (!fs.existsSync(fa) || !fs.existsSync(fe) || !fs.existsSync(fp)) return 'globalThis.RV = globalThis.RV || {}; RV.DCSS = null;\n';
+  const a = JSON.parse(fs.readFileSync(fa, 'utf8')), e = JSON.parse(fs.readFileSync(fe, 'utf8'));
+  const D = { cols: a.cols, files: a.files, itens: e.itens, criaturas: e.criaturas, npcs: e.npcs, montarias: e.montarias, boneco: e.boneco, img: 'data:image/png;base64,' + fs.readFileSync(fp).toString('base64') };
+  return `/* ilustrações: Dungeon Crawl Stone Soup tiles, domínio público (CC0) */\nglobalThis.RV = globalThis.RV || {}; RV.DCSS = ${JSON.stringify(D)};\n`;
+}
+module.exports = { artScript, dcssScript };

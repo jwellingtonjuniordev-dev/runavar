@@ -1,0 +1,18 @@
+Ilustrações do modo "Gráficos Detalhados" do Runavar
+=====================================================
+
+Os desenhos de itens, monstros, NPCs, montarias e as peças dos heróis (assets/dcss/atlas.png)
+vêm do pacote de ilustrações do Dungeon Crawl Stone Soup ("rltiles"):
+
+  https://github.com/crawl/crawl/tree/master/crawl-ref/source/rltiles
+  https://opengameart.org/content/dungeon-crawl-32x32-tiles
+
+Os autores liberaram esses desenhos em domínio público (CC0 1.0). Não é obrigatório dar crédito,
+mas agradecemos aos artistas e à equipe do Dungeon Crawl Stone Soup.
+
+Como refazer o atlas:
+  1. baixe a pasta rltiles do repositório acima;
+  2. node tools/dcss/escolhas.js       (escolhe um desenho para cada item/monstro; gera escolhas.json)
+  3. python3 tools/dcss/atlas.py <pasta rltiles>   (monta atlas.png e atlas.json)
+  4. node build.js
+Para trocar um desenho, edite tools/dcss/escolhas.js (ou escolhas.json) e rode os passos 3 e 4.
