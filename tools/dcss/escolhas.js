@@ -17,7 +17,6 @@ const ITEM_FIX = {
   maca: W + 'mace1', maca_estrela: W + 'morningstar2', martelo_jarl: W + 'hammer2',
   arco: RG + 'shortbow1', arco_longo: RG + 'longbow1', arco_composto: RG + 'orcbow1', arco_lunar: RG + 'longbow3', besta: RG + 'arbalest1',
   lanca: W + 'spear1', vara_pesca: W + 'quarterstaff',
-  flecha: RG + 'arrow1', flecha_perfurante: RG + 'steel_arrow1', flecha_flamejante: RG + 'arrow2', flecha_runica: RG + 'silver_arrow1',
   varinha_brasa: 'item/wand/gem_copper', varinha_fagulha: 'item/wand/gem_brass', varinha_raio: 'item/wand/gem_silver', varinha_rubra: 'item/wand/gem_gold',
   cetro_gelo: 'item/staff/staff01', cetro_orvalho: 'item/staff/staff02', cetro_raiz: 'item/staff/staff03', cetro_glacial: 'item/staff/staff05',
   escudo_madeira: SH + 'buckler1', escudo_ferro: SH + 'kite_shield1', escudo_torre: SH + 'tower_shield1', escudo_glacial: SH + 'kite_shield3',
@@ -74,7 +73,7 @@ const MON_FIX = {
   cobra_venenosa: A + 'black_mamba', guerreiro_ixtal: H + 'spriggans/spriggan_defender', serpentiforme: DH + 'naga/naga_warrior', cao_infernal: A + 'hell_hound', cinzento: U + 'ghoul', elemental_fogo: N + 'fire_elemental',
   salamandra: DH + 'salamander', dragao_jovem: D + 'swamp_drake', golem_cristal: N + 'crystal_guardian', aranha_cristal: A + 'orb_spider', fada_sombria: 'mon/holy/cherub', lobo_lunar: A + 'inugami', ent_anciao: F + 'alderking0',
   cavaleiro_caido: H + 'humans/death_knight', dragao: D + 'fire_dragon', arauto: 'mon/holy/angel',
-  boss_oco: N + 'war_gargoyle', boss_grakk: H + 'orcs/orc_warlord', boss_morvena: AM + 'colossal_amoeba', boss_akhet: UN + 'khufu', boss_hjalmor: H + 'giants/frost_giant', boss_ixquema: A + 'anaconda',
+  boss_oco: N + 'war_gargoyle', boss_grakk: H + 'orcs/orc_warlord', boss_morvena: AM + 'colossal_amoeba', boss_akhet: U + 'royal_mummy', boss_hjalmor: H + 'giants/frost_giant', boss_ixquema: A + 'anaconda',
   boss_vorrak: N + 'molten_gargoyle', boss_selenyth: U + 'silent_spectre', boss_velthar: U + 'ancient_lich', boss_vigia: N + 'crystal_guardian', boss_nhalzur: D + 'shadow_dragon',
   boneco_neve_0: A + 'ice_beast', boneco_neve_1: A + 'ice_beast', boneco_neve_2: A + 'ice_beast', ladrao_presentes_0: H + 'kobold', ladrao_presentes_1: H + 'hobgoblin', ladrao_presentes_2: H + 'goblin_rider',
 };
@@ -92,7 +91,7 @@ const BASE_POOL = {
   Scorpion: [A + 'scorpion', A + 'emperor_scorpion'], Stinger: [A + 'scorpion'], Barb: [A + 'assassin_centipede'], Venomclaw: [A + 'emperor_scorpion'],
   Bat: [A + 'bat', A + 'vampire_bat', A + 'fire_bat'], Harpy: [DH + 'harpy'], Moth: [A + 'ghost_moth', A + 'sun_moth', A + 'moth_of_wrath'], Raven: [A + 'raven'], Fairy: ['mon/holy/cherub'],
   Golem: [N + 'iron_golem', N + 'flesh_golem', N + 'electric_golem'], Colossus: [H + 'giants/stone_giant', H + 'giants/iron_giant'], Elemental: [N + 'earth_elemental'], Sentinel: [N + 'peacekeeper', N + 'crystal_guardian'], Gargoyle: [N + 'war_gargoyle', N + 'molten_gargoyle'],
-  Slime: [AM + 'slime_creature', AM + 'slime_creature2'], Jelly: [AM + 'jelly', AM + 'azure_jelly'], Ooze: [AM + 'acid_blob', AM + 'void_ooze', AM + 'endoplasm'], Toad: [A + 'cane_toad', A + 'goliath_frog'], Amoeba: [AM + 'colossal_amoeba'],
+  Slime: [AM + 'jelly', AM + 'morphogenic_ooze'], Jelly: [AM + 'jelly', AM + 'azure_jelly'], Ooze: [AM + 'acid_blob', AM + 'void_ooze', AM + 'endoplasm'], Toad: [A + 'cane_toad', A + 'goliath_frog'], Amoeba: [AM + 'colossal_amoeba'],
   Crab: [A + 'ghost_crab', A + 'fire_crab'], Shellcrab: [A + 'snapping_turtle'], Lobster: [A + 'fire_crab'], 'Stone Armadillo': [A + 'crystal_echidna', A + 'alligator_snapping_turtle'],
   Ent: [F + 'treant'], Rootling: [F + 'vine_stalker', F + 'thorn_hunter'], Thornbush: [F + 'briar_patch', F + 'bush3'], 'Living Oak': [F + 'treant', F + 'alderking1'], Fungus: [F + 'wandering_mushroom', F + 'fungal_shambler', F + 'deathcap'],
   Drake: [D + 'swamp_drake', D + 'rime_drake', D + 'wind_drake', D + 'death_drake'], Wyvern: [D + 'wyvern', D + 'lindwurm'], Dragon: [D + 'fire_dragon', D + 'iron_dragon', D + 'golden_dragon'], 'Winged Serpent': [D + 'mongrel_wurm', D + 'lindwurm'],
@@ -124,7 +123,7 @@ const DOLL = {
   item: {},
 };
 const DI = DOLL.item; const set = (keys, slot, f) => keys.forEach((k, i) => { DI[k] = slot + '/' + (Array.isArray(f) ? f[i] : f); });
-set(['faca', 'espada_curta', 'espada_longa', 'espada_cinza', 'lamina_eclipse'], 'hand1', ['dagger', 'short_sword', 'long_sword_slant', 'falchion', 'demonblade']);
+set(['faca', 'espada_curta', 'espada_longa', 'espada_cinza', 'lamina_eclipse'], 'hand1', ['dagger', 'short_sword', 'long_sword_slant', 'falchion', 'blessed_blade']);
 set(['t1_espada', 't2_espada', 't3_espada', 't4_espada', 't5_espada', 't6_espada', 't7_espada', 't8_espada'], 'hand1', ['long_sword_slant2', 'scimitar', 'falchion2', 'rapier2', 'great_sword', 'double_sword', 'triple_sword3', 'blessed_blade']);
 set(['machado_mao', 'machado_guerra', 'machado_runico', 'picareta'], 'hand1', ['hand_axe', 'war_axe', 'broad_axe3', 'pick_axe']);
 set(['maca', 'maca_estrela', 'martelo_jarl'], 'hand1', ['mace', 'morningstar2', 'hammer2']);
@@ -151,6 +150,49 @@ set(['t1_botas', 't2_botas', 't3_botas', 't4_botas', 't5_botas', 't6_botas', 't7
 const out = { licenca: 'Desenhos: Dungeon Crawl Stone Soup tiles (rltiles), domínio público (CC0).', itens: {}, criaturas: {}, npcs: NPC_FIX, montarias: MOUNT_FIX, boneco: { base: DOLL.base, nu: DOLL.nu, cabelo: DOLL.hair, item: DI }, semDesenho: [] };
 for (const [k, it] of Object.entries(RV.ITEMS)) { const f = itemFile(k, it); if (f) out.itens[k] = f; else out.semDesenho.push('item:' + k); }
 for (const [k, m] of Object.entries(RV.MONSTERS)) { const f = monFile(k, m); if (f) out.criaturas[k] = f; else out.semDesenho.push('m:' + k); }
+// Texturas de cenário e quadros de magia da mesma coleção.
+const tiles = (dir, ...names) => names.map((name) => 'dngn/' + dir + '/' + name);
+out.objetos = {
+  tree: tiles('trees', 'tree1', 'tree2', 'tree3', 'tree4', 'tree5'),
+  pine: tiles('trees', 'tree9', 'tree10'), palm: tiles('trees', 'mangrove1', 'mangrove2'),
+  deadtree: tiles('trees', 'tree_dead1', 'tree_dead2', 'tree_dead3'),
+  rock: ['item/misc/misc_stone'], boulder: ['item/misc/misc_tremorstones'],
+  flowers: tiles('decor', 'flower_patch_0', 'flower_patch_1', 'flower_patch_2'),
+  statue: tiles('statues', 'statue_sword', 'statue_axe'), column: tiles('statues', 'depths_column'),
+  fountain: tiles('decor', 'blue_fountain', 'blue_fountain2'),
+  altar: tiles('altars', 'ashenzari'), door: tiles('doors', 'open_door'),
+  web: tiles('traps', 'cobweb_none_0', 'cobweb_none_1', 'cobweb_none_2'),
+};
+out.chao = {
+  grass: tiles('floor/grass', 'grass0', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5', 'grass_flowers0', 'grass_flowers2'),
+  dirt: tiles('floor', 'dirt0', 'dirt1', 'dirt2'),
+  sand: tiles('floor', 'sand1', 'sand2', 'sand3', 'sand4'),
+  road: tiles('floor', 'pebble_brown0', 'pebble_brown1', 'pebble_brown2', 'pebble_brown3'),
+  cave: tiles('floor', 'grey_dirt0', 'grey_dirt1', 'grey_dirt2', 'grey_dirt3'),
+  jungle: tiles('floor/grass', 'grass-dark0', 'grass-dark1', 'grass-dark2', 'grass-dark3'),
+  water: tiles('water', 'shallow_water', 'shallow_water2'),
+  deepwater: tiles('water', 'deep_water', 'deep_water2'),
+};
+out.paredes = {
+  w_stone: 'dngn/wall/stone_gray0', w_brick: 'dngn/wall/brick_brown0',
+  w_cave: 'dngn/wall/stone2_brown0', w_ice: 'dngn/wall/ice_wall0',
+  w_ruin: 'dngn/wall/brick_brown-vines0', w_obsidian: 'dngn/wall/stone_dark0',
+};
+out.efeitos = {
+  fire: ['flame0', 'flame1', 'flame2'],
+  ice: ['cloud_cold0', 'cloud_cold1', 'cloud_cold2'],
+  energy: ['electric_arc0', 'electric_arc1', 'electric_arc2', 'electric_arc3', 'electric_arc4'],
+  poison: ['cloud_poison0', 'cloud_poison1', 'cloud_poison2'],
+  death: ['drain0', 'drain1', 'drain2'],
+  teleport: ['disjunct0', 'disjunct1', 'disjunct2', 'disjunct3'],
+};
+for (const frames of Object.values(out.efeitos)) {
+  for (let i = 0; i < frames.length; i++) frames[i] = 'effect/' + frames[i];
+}
+for (const k of Object.keys(DI)) {
+  if (DI[k].startsWith('legs/') && !out.itens[k]) out.itens[k] = 'player/' + DI[k];
+}
+out.semDesenho = out.semDesenho.filter((k) => !out.itens[k.slice(5)] || !k.startsWith('item:'));
 const dst = path.join(__dirname, '..', '..', 'assets', 'dcss'); fs.mkdirSync(dst, { recursive: true });
 fs.writeFileSync(path.join(dst, 'escolhas.json'), JSON.stringify(out, null, 1));
 console.log('itens', Object.keys(out.itens).length, 'criaturas', Object.keys(out.criaturas).length, 'sem desenho:', out.semDesenho.length, out.semDesenho.slice(0, 40).join(' '));

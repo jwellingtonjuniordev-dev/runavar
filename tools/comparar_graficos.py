@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Captura dois servidores locais com testCommands e cria a página de comparação."""
+import argparse
+import asyncio
+import html
+import os
+from pathlib import Path
+import secrets
+from urllib.parse import urlsplit
+
+from PIL import Image
+from playwright.async_api import async_playwright
+
+SCENES = [
+    ('vila', 'Vila de Brasa', 'vila_brasa', 27, 25),
+    ('bosque', 'Bosque Sussurrante', 'bosque_sussurrante', 8, 23),
+    ('porto', 'Porto Salgado', 'porto_salgado', 41, 14),
+    ('cripta', 'Cripta da Chama Velha', 'cripta_brasa', 8, 9),
+]
+MODES = [
+    ('antes', '1.24 · Detalhado'),
+    ('depois', '1.25 · Detalhado'),
+    ('classico', '1.25 · Clássico'),
+]
+GRID = """
+() => {
+  const { SP, ITEMS, MONSTERS, VOCATIONS } = RV;
+  const canvas = document.createElement('canvas');
+  canvas.id = 'comparacao';
+  canvas.width = 672; canvas.height = 544;
+  Object.assign(canvas.style, { position: 'fixed', inset: '0', zIndex: '999999', width: '672px', height: '544px' });
+  document.body.append(canvas);
+  const x = canvas.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.fillStyle = '#181716'; x.fillRect(0, 0, canvas.width, canvas.height);
+  const player = RV.newCharacter('', 'guardiao', { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a' });
+  const equipped = (p) => SP.HD ? RV.lookOf(p.voc, p.outfit) + '|' +
+    ['head','body','legs','feet','rhand','lhand'].map(slot => p.eq[slot]?.k || '').join('.') : RV.lookOf(p.voc, p.outfit);
+  const rows = [
+    ['Vocações e equipamento inicial', Object.keys(VOCATIONS).map(v => {
+      const p = RV.newCharacter('', v, player.outfit);
+      return [VOCATIONS[v].name, SP.creature(equipped(p), 2, 0)];
+    })],
+    ['Quadros com o mesmo herói', [0,1,3,5,6].map((frame, i) => [
+      ['Parado', 'Passo A', 'Passo B', 'Preparação', 'Golpe'][i], SP.creature(equipped(player), 1, frame)])],
+    ['Criaturas', ['rato', 'lobo', 'aranha', 'golem_pedra', 'ab1_7'].map(k => [
+      MONSTERS[k].name, SP.creature('m:' + k, 2, 0)])],
+    ['Itens', ['calca_couro','t8_grevas','barra_mithril','peixe_dourado','biscoito_gengibre'].map(k => [
+      ITEMS[k].name, SP.item(k)])],
+    ['Efeitos de magia', ['fire','ice','energy','poison','death','teleport'].map((k,i) => [
+      ['Fogo','Gelo','Energia','Veneno','Morte','Teleporte'][i], SP.fx(k,2)])],
+  ];
+  rows.forEach(([heading, entries], row) => {
+    const top = 14 + row * 107, step = 640 / entries.length;
+    x.fillStyle = '#ead9bc'; x.font = 'bold 15px sans-serif'; x.fillText(heading, 16, top + 12);
+    entries.forEach(([label, sprite], i) => {
+      const mid = 16 + (i + 0.5) * step;
+      x.fillStyle = '#28231f'; x.fillRect(18 + i * step, top + 18, step - 4, 81);
+      const scale = Math.min(1.7 / (sprite._q || 1), 55 / sprite.height);
+      const w = Math.round(sprite.width * scale), h = Math.round(sprite.height * scale);
+      x.drawImage(sprite, Math.round(mid - w / 2), top + 76 - h, w, h);
+      x.fillStyle = '#ede1ce'; x.font = '11px sans-serif'; x.textAlign = 'center';
+      x.fillText(label, mid, top + 93, step - 8); x.textAlign = 'start';
+    });
+  });
+}
+"""
+
+
+async def screenshot(locator, path):
+    raw = path.with_suffix('.png')
+    await locator.screenshot(path=raw, timeout=15000)
+    with Image.open(raw) as image:
+        image.save(path, lossless=True, method=5)
+    raw.unlink()
+
+
+async def capture(browser, base, mode, output, mobile=False):
+    context = await browser.new_context(
+        viewport={'width': 390, 'height': 844} if mobile else {'width': 1200, 'height': 750},
+        is_mobile=mobile, has_touch=mobile, locale='pt-BR',
+    )
+    errors = []
+    page = await context.new_page()
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    await page.add_init_script(f"""
+      localStorage.setItem('rv_gfx', '{'classico' if mode == 'classico' else 'hd'}');
+      localStorage.setItem('rv_guiaVisto', '1');
+    """)
+    password = secrets.token_urlsafe(16)
+    account = 'Comparar ' + ''.join(secrets.choice('abcdefghijklm') for _ in range(6))
+    character = 'Marcado ' + account.split()[-1]
+    buttons = page.locator('#loginFoot')
+    await page.goto(base.rstrip('/') + '/jogar')
+    await buttons.get_by_text('Criar conta', exact=True).click()
+    await page.fill('#lName', account)
+    await page.fill('#lPass', password)
+    await page.fill('#lPass2', password)
+    await buttons.get_by_text('Criar conta', exact=True).click()
+    await page.fill('#lChar', character)
+    if mode == 'depois':
+        await page.wait_for_function('RV.SP.dcssReady')
+    if mobile:
+        for field, value in [('skin', '2'), ('hair', '2'), ('beard', '2')]:
+            await page.locator(f'[data-appearance={field}]').select_option(value)
+        await page.locator('#previewFace').tap()
+        assert await page.locator('#previewFace').get_attribute('aria-pressed') == 'true'
+        await screenshot(page.locator('#loginBody'), output / 'criacao-celular.webp')
+    await buttons.get_by_text('Criar e entrar', exact=True).click()
+    await page.wait_for_selector('#game.on')
+    await page.wait_for_function('RV._S.st && RV._S.ents.get(RV._S.myId)')
+    await page.evaluate('RV._S.opts.light = 0')
+    if mobile:
+        assert await page.evaluate("document.body.classList.contains('mobile')")
+        look = await page.evaluate('RV._S.ents.get(RV._S.myId).look')
+        assert look.endswith(',2,2,2'), look
+        await page.reload()
+        await page.locator(f'.charRow[data-n="{character}"]').wait_for()
+        assert await page.evaluate("""() => {
+          const c = RV._S.acct.list[0];
+          return c.eq.includes('espada_curta') && c.outfit.skin === 2;
+        }""")
+        await page.wait_for_function("document.querySelector('.charRow canvas').width === 40")
+        await page.locator(f'.charRow[data-n="{character}"]').tap()
+        await page.wait_for_selector('#game.on')
+        await page.wait_for_function('RV._S.st && RV._S.ents.get(RV._S.myId)')
+        await screenshot(page.locator('#game'), output / 'jogo-celular.webp')
+    else:
+        await page.evaluate('''() => {
+          const S = RV._S;
+          S.opts.names = 0; S.opts.bars = 0; S.opts.tracker = 0; S.season = '';
+        }''')
+        # A crônica de boas-vindas abre depois da primeira entrada no jogo.
+        await page.locator('#modalBg.on').wait_for()
+        await page.keyboard.press('Escape')
+        for slug, _, map_id, x, y in SCENES:
+            print(f'{mode}: {map_id} {x} {y}', flush=True)
+            await page.keyboard.press('Enter')
+            await page.fill('#chatInput', f'/ir {map_id} {x} {y}')
+            await page.keyboard.press('Enter')
+            await page.wait_for_function(
+                '([id,x,y]) => { const s = RV._S; return RV.MAPS[s.mapIdx].id === id && s.me.x === x && s.me.y === y; }',
+                arg=[map_id, x, y],
+            )
+            await page.wait_for_timeout(250)
+            await screenshot(page.locator('#view'), output / f'{slug}-{mode}.webp')
+        await page.evaluate(GRID)
+        await screenshot(page.locator('#comparacao'), output / f'grade-{mode}.webp')
+    await context.close()
+    if errors:
+        raise RuntimeError(f'{mode}: {errors}')
+    print(f'{mode}{" (celular)" if mobile else ""}: capturas concluídas', flush=True)
+
+
+def page(output):
+    content = []
+    for slug, label, *_ in [*SCENES, ('grade', 'Heróis, criaturas, itens e efeitos')]:
+        figures = ''.join(
+            f'<figure><img src="{slug}-{mode}.webp" alt="{html.escape(label)} · {version}" loading="lazy">'
+            f'<figcaption>{version}</figcaption></figure>'
+            for mode, version in MODES
+        )
+        content.append(f'<section><h2>{html.escape(label)}</h2><div class="grid">{figures}</div></section>')
+    (output / 'index.html').write_text('''<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runavar 1.25 · Antes e depois</title>
+<style>
+  :root{color-scheme:dark;font:16px/1.5 system-ui;background:#191613;color:#f0e5d4}
+  main{max-width:1500px;margin:auto;padding:20px}h1,h2{font-family:Georgia,serif;color:#f4d69f}
+  h1{margin-bottom:0}section{margin:2rem 0}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  figure{margin:0;border:1px solid #6d5542;background:#26201b}figcaption{padding:7px 10px}
+  img{width:100%;display:block;image-rendering:pixelated}.mobile{max-width:700px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  @media(max-width:850px){.grid{grid-template-columns:1fr}.mobile{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<main><h1>Runavar 1.25 · Antes e depois</h1>
+<p>As cenas usam as mesmas coordenadas e a iluminação dinâmica foi desligada para comparar as texturas. A grade mostra os mesmos personagens, itens e efeitos em cada versão.</p>
+''' + '\n'.join(content) + '''
+<section><h2>Teste no celular</h2><div class="grid mobile">
+<figure><img src="criacao-celular.webp" alt="Escolhas de pele, cabelo e barba"><figcaption>Criação</figcaption></figure>
+<figure><img src="jogo-celular.webp" alt="Jogo com os controles de toque"><figcaption>Jogo</figcaption></figure>
+</div></section></main></html>
+''', encoding='utf-8')
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('antes')
+    parser.add_argument('depois')
+    parser.add_argument('saida', type=Path)
+    args = parser.parse_args()
+    for url in (args.antes, args.depois):
+        if urlsplit(url).hostname not in {'localhost', '127.0.0.1', '::1'}:
+            parser.error('use servidores locais com dados de teste')
+    args.saida.mkdir(parents=True, exist_ok=True)
+    async with async_playwright() as playwright:
+        chrome = os.environ.get('CHROME_PATH')
+        browser = await playwright.chromium.launch(executable_path=chrome)
+        for mode, base in [('antes', args.antes), ('depois', args.depois), ('classico', args.depois)]:
+            await capture(browser, base, mode, args.saida)
+        await capture(browser, args.depois, 'depois', args.saida, mobile=True)
+    page(args.saida)
+
+
+if __name__ == '__main__':
+    asyncio.run(main())

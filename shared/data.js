@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.24.0';
+RV.VERSION = '1.25.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -544,7 +544,24 @@ RV.LINKS = [
 
 // ---------------------------------------------------------------- NARRATIVA (exibida no jogo)
 // aparência de um jogador: p:<vocação>:<cabeça>,<tronco>,<pernas>,<pés>[,f]
-RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join(',') + (o.sex === 'f' ? ',f' : '');
+RV.APPEARANCE = { skin: ['Clara', 'Média', 'Escura'], hair: ['Automático', 'Preto', 'Castanho', 'Ruivo', 'Loiro', 'Branco'], beard: ['Sem barba', 'Rala', 'Curta', 'Cheia'] };
+RV.appearanceOf = (outfit) => {
+  const appearance = {};
+  for (const [part, choices] of Object.entries(RV.APPEARANCE)) {
+    const value = outfit[part];
+    appearance[part] = Number.isInteger(value) && value >= 0 && value < choices.length ? value : 0;
+  }
+  return appearance;
+};
+RV.lookOf = (voc, o) => {
+  const parts = [o.head, o.body, o.legs, o.feet, o.sex === 'f' ? 'f' : 'm'];
+  const { skin, hair, beard } = RV.appearanceOf(o);
+  if (skin || hair || beard) parts.push(skin, hair, beard);
+  else if (o.sex !== 'f') parts.pop();
+  return 'p:' + voc + ':' + parts.join(',');
+};
+RV.equipmentLook = (eq) => ['head', 'body', 'legs', 'feet', 'rhand', 'lhand']
+  .map((slot) => eq?.[slot]?.k || '').join('.');
 
 // ---------------------------------------------------------------- GUIA DO NOVO JOGADOR (jogo e site)
 RV.GUIDE = [

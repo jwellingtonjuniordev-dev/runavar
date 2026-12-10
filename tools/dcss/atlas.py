@@ -24,6 +24,12 @@ def main():
     for g in ('itens', 'criaturas', 'npcs', 'montarias'):
         for f in esc[g].values():
             add(f)
+    for g in ('objetos', 'chao', 'efeitos'):
+        for frames in esc[g].values():
+            for f in frames:
+                add(f)
+    for f in esc['paredes'].values():
+        add(f)
     b = esc['boneco']
     for f in b['base'].values():
         add(f)
@@ -42,7 +48,7 @@ def main():
         if im.size != (32, 32):
             im.thumbnail((32, 32), Image.NEAREST)
         x, y = (i % cols) * 32, (i // cols) * 32
-        atlas.paste(im, (x + (32 - im.width) // 2, y + 32 - im.height), im)
+        atlas.paste(im, (x + (32 - im.width) // 2, y + 32 - im.height))
     atlas.save(os.path.join(DST, 'atlas.png'))
     json.dump({'cols': cols, 'files': files}, open(os.path.join(DST, 'atlas.json'), 'w', encoding='utf8'))
     print(len(files), 'desenhos;', atlas.size, os.path.getsize(os.path.join(DST, 'atlas.png')) // 1024, 'KB')

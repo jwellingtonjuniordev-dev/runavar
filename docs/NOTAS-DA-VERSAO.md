@@ -13,6 +13,16 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.25**
+
+- Grama, terra, areia, caminhos, cavernas e água com texturas ilustradas. As ondas e a espuma se movem.
+- Árvores e plantas têm variações. Paredes de alvenaria, estátuas, fontes, altares, portas e teias receberam novos desenhos.
+- Heróis maiores com movimento independente das botas e da arma. A criação permite escolher pele, cabelo e barba, e mostra o equipamento inicial. A lista usa o equipamento salvo.
+- Criaturas do Abismo ganharam tonalidades por elemento e o passo dos monstros ganhou variação de silhueta.
+- Novos efeitos de fogo, gelo, energia, veneno, morte e teleporte. Novos desenhos de grevas, barras, peixes e biscoito.
+- Molduras e ícones em parte dos botões do painel no modo Detalhado.
+- Veja as três versões lado a lado na [comparação visual](comparacao-1.25/index.html). Créditos e instruções para refazer o atlas em [CREDITOS.txt](../assets/dcss/CREDITOS.txt).
+
 **Novidades da 1.24**
 
 - **Ilustrações novas no modo Gráficos Detalhados:** todos os 540 monstros, os NPCs, as montarias e 182 itens ganharam desenhos feitos à mão (pacote do Dungeon Crawl Stone Soup, domínio público — créditos em assets/dcss/CREDITOS.txt).

@@ -29,7 +29,26 @@ const toCanvas = (d, w, h, q) => { const c = mk(w, h); const ctx = c.getContext(
 const gCache = {};
 function groundHD(gi, v, fr) {
   const q = SP.Q, key = gi + ':' + v + ':' + fr + ':' + q; if (gCache[key]) return gCache[key];
-  const gd = RV.GROUNDS[gi]; const [c0, c1, c2, c3] = gd.c.map((h) => C(h)); const N = 32 * q; const d = new Uint32Array(N * N);
+  const gd = RV.GROUNDS[gi];
+  const art = SP.groundArt && SP.groundArt(gd.k, v, fr);
+  if (art) {
+    const canvas = mk(32 * q, 32 * q), ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(art, 0, 0, canvas.width, canvas.height);
+    if (gd.pat === 'water') {
+      ctx.scale(q, q);
+      const phase = fr * Math.PI / 4;
+      for (let i = 0; i < 3; i++) {
+        const x = 2 + i * 10, y = 5 + ((i * 11 + v * 3) % 22);
+        ctx.fillStyle = `rgba(133,211,235,${0.13 + 0.1 * Math.sin(phase + i + v)})`;
+        ctx.fillRect(x, y, 5 + (i % 2), 1);
+        ctx.fillRect(x + 2, y + 1, 5, 1);
+      }
+    }
+    canvas._q = q;
+    return (gCache[key] = canvas);
+  }
+  const [c0, c1, c2, c3] = gd.c.map((h) => C(h)); const N = 32 * q; const d = new Uint32Array(N * N);
   const r = RV.rng(gi * 7919 + v * 131 + 7); const n1 = noise(gi * 13 + 1, 4), n2 = noise(gi * 13 + 2, 8), n3 = noise(gi * 13 + 3, 16);
   const ox = (v & 3) * 32, oy = (v >> 2) * 32; // cada variação é um pedaço diferente do mesmo ruído contínuo
   const fbm = (x, y) => n1((x + ox) / 8, (y + oy) / 8) * 0.5 + n2((x + ox) / 4, (y + oy) / 4) * 0.3 + n3((x + ox) / 2, (y + oy) / 2) * 0.2;
@@ -168,8 +187,25 @@ function wallHD(k, od) {
     if (c) { if (k === 'w_ruin' && n3(x * 1.5, y * 1.5) > 0.83) c = 0; if (c && (k === 'w_stone' || k === 'w_ruin' || rocky) && y > 26 && n2(x / 2, y) > 0.7) c = mix(c, C('#3a6a2a'), 0.55); d[Y * W + X] = c; } }
   // contorno escuro
   const o = new Uint32Array(d); for (let Y = 0; Y < W; Y++) for (let X = 0; X < W; X++) { if (d[Y * W + X] >>> 24) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = X + dx, yy = Y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= W) continue; const c = d[yy * W + xx]; if ((c >>> 24) > 120) { o[Y * W + X] = mul(c, 0.32); break; } } }
-  return toCanvas(o, W, W, q);
+  const canvas = toCanvas(o, W, W, q);
+  const texture = SP.wallArt && SP.wallArt(k);
+  if (texture) {
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalAlpha = k === 'w_ruin' ? 0.58 : 0.8;
+    if (k === 'w_ruin') ctx.filter = 'saturate(0.35)';
+    ctx.drawImage(texture, 0, 0, 32 * q, 32 * q);
+  }
+  return canvas;
 }
+const clearCaches = SP.clearCaches;
+SP.clearCaches = () => {
+  clearCaches();
+  for (const cache of [gCache, bCache, wCache]) {
+    for (const key of Object.keys(cache)) delete cache[key];
+  }
+};
 const _obj = SP.obj;
 SP.obj = (k) => { const key = k + '|' + SP.Q; if (wCache[key]) return wCache[key]; const od = RV.OBJECTS[RV.O[k]];
   if (od && od.w) return (wCache[key] = wallHD(k, od));
@@ -207,13 +243,46 @@ function itemHD(k) {
     case 'amulet': b.line(9, 5, 16, 17, L(c, 0.9), 0.8); b.line(23, 5, 16, 17, L(c, 0.9), 0.8); for (let t = 0; t < 1; t += 0.14) { b.px(9 + 7 * t, 5 + 12 * t, L(c, 1.4)); b.px(23 - 7 * t, 5 + 12 * t, L(c, 1.4)); } b.ell(16, 21, 5.4, 5.9, c); b.ell(16, 21, 3.3, 3.7, c2); b.ell(15, 19.8, 1.2, 1.3, L(c2, 1.7)); break;
     case 'backpack': b.ell(16, 18, 10, 11, c); b.ell(13, 14, 5, 5, L(c, 1.2)); b.rect(9, 12, 14, 6, c2); b.line(12, 6, 12, 10, c2, 2); b.line(20, 6, 20, 10, c2, 2); b.rect(14, 15, 4, 3, '#d0b040'); b.line(9, 24, 23, 24, L(c, 0.7)); break;
     case 'potion': b.ell(16, 20, 8.5, 8.5, '#a8c8d8'); b.ell(16, 21, 7.4, 6.6, c); b.ell(16, 18.2, 6.6, 1.6, L(c, 1.35)); b.rect(13, 6, 6, 8, '#c8e0e8'); b.rect(14, 7, 1.5, 6, '#ffffff'); b.rect(12, 3.5, 8, 3.5, '#8a6a3a'); b.line(12, 4, 20, 4, '#b08a5a', 0.6); b.ell(12.5, 17, 1.8, 3, '#ffffff', { flat: 1 }); b.px(18, 23, L(c, 1.6)); b.px(15, 25, L(c, 1.5)); break;
-    case 'food': b.ell(16, 19, 11, 7, c); b.ell(13, 16.5, 6, 3, L(c, 1.2)); b.line(9, 17, 13, 15, L(c, 0.6)); b.line(15, 16, 19, 14, L(c, 0.6)); b.line(20, 18, 24, 16, L(c, 0.6)); for (let i = 0; i < 6; i++) b.px(9 + i * 2.6, 21 + (i % 2), L(c, 1.4)); break;
+    case 'food':
+      if (/^(peixe|enguia)/.test(k)) {
+        const eel = k.startsWith('enguia'), h = eel ? 3 : 6;
+        b.tri(8, 17, 3, 10, 4, 23, L(c, 0.8));
+        b.ell(16, 16, 10, h, c);
+        b.ell(17, 18, 8, h / 2, L(c, 0.8));
+        b.tri(13, 12, 16, 7, 20, 13, L(c, 0.8));
+        b.tri(17, 15, 11, 19, 17, 20, L(c, 0.68));
+        b.px(22, 14.5, '#141923');
+        b.px(22.5, 14, '#fff3cd');
+        for (const x of [11, 14, 17]) b.line(x, 14, x + 1, 16, L(c, 1.4), 0.7);
+        break;
+      }
+      if (k === 'biscoito_gengibre') {
+        b.ell(16, 8, 4, 4, c);
+        b.line(9, 15, 23, 15, c, 5);
+        b.line(16, 11, 16, 21, c, 8);
+        b.line(14, 19, 11, 26, c, 4.5);
+        b.line(18, 19, 21, 26, c, 4.5);
+        for (const x of [14.5, 17.5]) b.px(x, 7.5, '#fff0d4');
+        for (const y of [13, 16, 19]) b.ell(16, y, 0.8, 0.8, '#b63e32');
+        break;
+      }
+      b.ell(16, 19, 11, 7, c); b.ell(13, 16.5, 6, 3, L(c, 1.2)); b.line(9, 17, 13, 15, L(c, 0.6)); b.line(15, 16, 19, 14, L(c, 0.6)); b.line(20, 18, 24, 16, L(c, 0.6)); for (let i = 0; i < 6; i++) b.px(9 + i * 2.6, 21 + (i % 2), L(c, 1.4)); break;
     case 'meat': b.ell(17, 16, 9, 7, c); b.ell(17, 16, 5.4, 4.2, '#e07a6a'); b.ell(16, 14.8, 2.4, 1.6, '#f0a090'); b.line(6, 25, 10, 21, '#efe8d8', 3); b.ell(5.5, 25.5, 1.8, 1.8, '#efe8d8'); break;
     case 'hide': b.ell(16, 17, 11, 9, c); b.tri(5, 10, 9, 14, 4, 16, c); b.tri(27, 10, 23, 14, 28, 16, c); b.ell(13, 14, 5, 3.6, L(c, 1.18)); for (let i = 0; i < 40; i++) b.px(7 + SP._u.rnd() * 18, 10 + SP._u.rnd() * 14, L(c, SP._u.rnd() < 0.5 ? 0.82 : 1.15)); break;
     case 'tooth': b.tri(10, 8, 22, 8, 16, 27, c); b.ell(16, 9, 6, 3, c); b.tri(11, 8, 15, 8, 15.5, 23, L(c, 1.2)); break;
     case 'gem':
       if (k === 'presente_inverno') { b.rect(7, 13, 18, 14, c); b.rect(6, 10, 20, 4, L(c, 1.15)); b.rect(14.5, 10, 3, 17, c2); b.rect(6, 11, 20, 1.5, L(c, 1.35)); b.ell(13, 8, 3.4, 2.4, c2); b.ell(19, 8, 3.4, 2.4, c2); b.ell(16, 9.2, 1.6, 1.6, L(c2, 0.8)); break; }
       if (k === 'sino_prata') { b.ell(16, 16, 7, 8, c); b.rect(9, 16, 14, 7, c); b.ell(16, 23.5, 9, 2.4, L(c, 0.85)); b.ell(13, 13, 2.2, 3.4, '#ffffff'); b.ell(16, 26, 1.8, 1.8, '#c0a040'); b.ell(16, 7.5, 2, 1.6, L(c, 0.8)); break; }
+      if (k.startsWith('barra_')) {
+        b.tri(5, 21, 9, 12, 24, 10, L(c, 1.35));
+        b.tri(5, 21, 24, 10, 28, 17, L(c, 1.12));
+        b.tri(5, 21, 28, 17, 24, 23, L(c, 0.88));
+        b.tri(5, 21, 24, 23, 8, 25, L(c, 0.62));
+        b.line(9, 12, 24, 10, L(c, 1.65), 0.7);
+        b.line(5, 21, 28, 17, L(c, 1.38), 0.7);
+        b.line(14, 16, 20, 15, L(c, 0.9), 1.2);
+        break;
+      }
       if (/^minerio|^perola/.test(k)) { b.ell(16, 19, 9, 7.5, L(c, 0.8)); b.ell(15, 18, 8, 6.5, c); b.ell(12.5, 15.5, 3.2, 2.4, L(c, 1.35)); for (let i = 0; i < 5; i++) b.px(10 + SP._u.rnd() * 12, 16 + SP._u.rnd() * 6, c2); b.px(19, 20, L(c, 0.6)); break; }
       b.tri(16, 5, 6.5, 15, 25.5, 15, L(c, 1.25)); b.tri(6.5, 15, 25.5, 15, 16, 27.5, c); b.tri(16, 5, 6.5, 15, 16, 15, L(c, 1.5)); b.tri(6.5, 15, 16, 15, 16, 27.5, L(c, 0.85)); b.line(6.5, 15, 25.5, 15, L(c, 1.7), 0.6); b.px(11.5, 11, '#ffffff'); b.px(12.5, 10, '#ffffff'); b.px(20, 19, L(c, 1.6)); break;
     case 'scroll': b.rect(8, 8, 16, 17, c); b.ell(8, 16.5, 2.6, 8.6, L(c, 0.8)); b.ell(24, 16.5, 2.6, 8.6, L(c, 1.1)); for (let y = 11; y < 23; y += 2.4) b.line(11, y, 11 + 4 + ((y * 7) % 6), y, '#7a5a3a', 0.6); b.ell(16, 24.5, 3, 2.6, c2); b.px(15, 23.8, L(c2, 1.6)); break;

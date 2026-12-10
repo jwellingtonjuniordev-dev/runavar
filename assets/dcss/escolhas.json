@@ -13,8 +13,6 @@
   "besta": "item/weapon/ranged/arbalest1",
   "arco_lunar": "item/weapon/ranged/longbow3",
   "lanca": "item/weapon/spear1",
-  "flecha": "item/weapon/ranged/arrow1",
-  "flecha_flamejante": "item/weapon/ranged/arrow2",
   "varinha_brasa": "item/wand/gem_copper",
   "varinha_raio": "item/wand/gem_silver",
   "cetro_gelo": "item/staff/staff01",
@@ -43,7 +41,6 @@
   "elmo_guerreiro": "item/armour/headgear/helmet2",
   "arco_longo": "item/weapon/ranged/longbow1",
   "arco_composto": "item/weapon/ranged/orcbow1",
-  "flecha_perfurante": "item/weapon/ranged/steel_arrow1",
   "capuz_cacador": "item/armour/headgear/hat_archer",
   "gibao_rastreador": "item/armour/leather_armour2",
   "botas_rastreador": "item/armour/boots2",
@@ -167,7 +164,6 @@
   "t8_manto": "item/armour/golden_dragon_armour_art",
   "pocao_vida_suprema": "item/potion/pink",
   "pocao_mana_suprema": "item/potion/cyan",
-  "flecha_runica": "item/weapon/ranged/silver_arrow1",
   "fragmento_abissal": "item/gem/depths_found_broken",
   "amuleto_vigilia": "item/amulet/sapphire",
   "manto_pacto": "item/armour/robe_art1",
@@ -182,7 +178,17 @@
   "montaria_abissal": "item/misc/misc_horn",
   "presente_inverno": "item/misc/misc_box_of_beasts",
   "sino_prata": "item/misc/misc_tambourine",
-  "montaria_rena": "item/misc/misc_horn"
+  "montaria_rena": "item/misc/misc_horn",
+  "calca_couro": "player/legs/pants_short_brown",
+  "calca_malha": "player/legs/leg_armour01",
+  "t1_grevas": "player/legs/leg_armour00",
+  "t2_grevas": "player/legs/leg_armour02",
+  "t3_grevas": "player/legs/leg_armour03",
+  "t4_grevas": "player/legs/leg_armour04",
+  "t5_grevas": "player/legs/leg_armour05",
+  "t6_grevas": "player/legs/metal_gray",
+  "t7_grevas": "player/legs/metal_green",
+  "t8_grevas": "player/legs/leg_armour01"
  },
  "criaturas": {
   "rato": "mon/animals/rat",
@@ -252,7 +258,7 @@
   "arauto": "mon/holy/angel",
   "boss_grakk": "mon/humanoids/orcs/orc_warlord",
   "boss_morvena": "mon/amorphous/colossal_amoeba",
-  "boss_akhet": "mon/unique/khufu",
+  "boss_akhet": "mon/undead/royal_mummy",
   "boss_hjalmor": "mon/humanoids/giants/frost_giant",
   "boss_ixquema": "mon/animals/anaconda",
   "boss_vorrak": "mon/nonliving/molten_gargoyle",
@@ -467,7 +473,7 @@
   "ab19_3": "mon/humanoids/orcs/orc_warlord",
   "ab19_4": "mon/animals/wolf_spider",
   "ab19_5": "mon/humanoids/humans/death_knight",
-  "ab19_6": "mon/amorphous/slime_creature2",
+  "ab19_6": "mon/amorphous/morphogenic_ooze",
   "ab19_7": "mon/humanoids/humans/ragged_hierophant",
   "ab19_8": "mon/humanoids/humans/human3",
   "ab19_9": "mon/undead/ghoul",
@@ -540,10 +546,10 @@
   "ab25_9": "mon/undead/shadow_wraith",
   "ab25_10": "mon/undead/bone_dragon",
   "ab25_chefe": "mon/humanoids/humans/vault_guard",
-  "ab26_0": "mon/amorphous/slime_creature2",
+  "ab26_0": "mon/amorphous/morphogenic_ooze",
   "ab26_1": "mon/humanoids/humans/imperial_myrmidon",
   "ab26_2": "mon/holy/cherub",
-  "ab26_3": "mon/amorphous/slime_creature",
+  "ab26_3": "mon/amorphous/jelly",
   "ab26_4": "mon/fungi_plants/thorn_hunter",
   "ab26_5": "mon/humanoids/humans/ragged_hierophant",
   "ab26_6": "mon/animals/tarantella",
@@ -552,7 +558,7 @@
   "ab26_9": "mon/dragons/wyvern",
   "ab26_10": "mon/undead/wight",
   "ab27_0": "mon/humanoids/spriggans/spriggan",
-  "ab27_1": "mon/amorphous/slime_creature2",
+  "ab27_1": "mon/amorphous/morphogenic_ooze",
   "ab27_2": "mon/undead/bone_dragon",
   "ab27_3": "mon/undead/wraith",
   "ab27_4": "mon/animals/crystal_echidna",
@@ -795,7 +801,7 @@
    "espada_curta": "hand1/short_sword",
    "espada_longa": "hand1/long_sword_slant",
    "espada_cinza": "hand1/falchion",
-   "lamina_eclipse": "hand1/demonblade",
+   "lamina_eclipse": "hand1/blessed_blade",
    "t1_espada": "hand1/long_sword_slant2",
    "t2_espada": "hand1/scimitar",
    "t3_espada": "hand1/falchion2",
@@ -935,17 +941,11 @@
   }
  },
  "semDesenho": [
-  "item:calca_couro",
-  "item:calca_malha",
+  "item:flecha",
+  "item:flecha_flamejante",
+  "item:flecha_perfurante",
   "item:minerio",
-  "item:t1_grevas",
-  "item:t2_grevas",
-  "item:t3_grevas",
-  "item:t4_grevas",
-  "item:t5_grevas",
-  "item:t6_grevas",
-  "item:t7_grevas",
-  "item:t8_grevas",
+  "item:flecha_runica",
   "item:minerio_cobre",
   "item:minerio_ferro",
   "item:minerio_prata",
@@ -961,5 +961,152 @@
   "item:enguia_brilhante",
   "item:peixe_assado",
   "item:biscoito_gengibre"
- ]
+ ],
+ "objetos": {
+  "tree": [
+   "dngn/trees/tree1",
+   "dngn/trees/tree2",
+   "dngn/trees/tree3",
+   "dngn/trees/tree4",
+   "dngn/trees/tree5"
+  ],
+  "pine": [
+   "dngn/trees/tree9",
+   "dngn/trees/tree10"
+  ],
+  "palm": [
+   "dngn/trees/mangrove1",
+   "dngn/trees/mangrove2"
+  ],
+  "deadtree": [
+   "dngn/trees/tree_dead1",
+   "dngn/trees/tree_dead2",
+   "dngn/trees/tree_dead3"
+  ],
+  "rock": [
+   "item/misc/misc_stone"
+  ],
+  "boulder": [
+   "item/misc/misc_tremorstones"
+  ],
+  "flowers": [
+   "dngn/decor/flower_patch_0",
+   "dngn/decor/flower_patch_1",
+   "dngn/decor/flower_patch_2"
+  ],
+  "statue": [
+   "dngn/statues/statue_sword",
+   "dngn/statues/statue_axe"
+  ],
+  "column": [
+   "dngn/statues/depths_column"
+  ],
+  "fountain": [
+   "dngn/decor/blue_fountain",
+   "dngn/decor/blue_fountain2"
+  ],
+  "altar": [
+   "dngn/altars/ashenzari"
+  ],
+  "door": [
+   "dngn/doors/open_door"
+  ],
+  "web": [
+   "dngn/traps/cobweb_none_0",
+   "dngn/traps/cobweb_none_1",
+   "dngn/traps/cobweb_none_2"
+  ]
+ },
+ "chao": {
+  "grass": [
+   "dngn/floor/grass/grass0",
+   "dngn/floor/grass/grass1",
+   "dngn/floor/grass/grass2",
+   "dngn/floor/grass/grass3",
+   "dngn/floor/grass/grass4",
+   "dngn/floor/grass/grass5",
+   "dngn/floor/grass/grass_flowers0",
+   "dngn/floor/grass/grass_flowers2"
+  ],
+  "dirt": [
+   "dngn/floor/dirt0",
+   "dngn/floor/dirt1",
+   "dngn/floor/dirt2"
+  ],
+  "sand": [
+   "dngn/floor/sand1",
+   "dngn/floor/sand2",
+   "dngn/floor/sand3",
+   "dngn/floor/sand4"
+  ],
+  "road": [
+   "dngn/floor/pebble_brown0",
+   "dngn/floor/pebble_brown1",
+   "dngn/floor/pebble_brown2",
+   "dngn/floor/pebble_brown3"
+  ],
+  "cave": [
+   "dngn/floor/grey_dirt0",
+   "dngn/floor/grey_dirt1",
+   "dngn/floor/grey_dirt2",
+   "dngn/floor/grey_dirt3"
+  ],
+  "jungle": [
+   "dngn/floor/grass/grass-dark0",
+   "dngn/floor/grass/grass-dark1",
+   "dngn/floor/grass/grass-dark2",
+   "dngn/floor/grass/grass-dark3"
+  ],
+  "water": [
+   "dngn/water/shallow_water",
+   "dngn/water/shallow_water2"
+  ],
+  "deepwater": [
+   "dngn/water/deep_water",
+   "dngn/water/deep_water2"
+  ]
+ },
+ "paredes": {
+  "w_stone": "dngn/wall/stone_gray0",
+  "w_brick": "dngn/wall/brick_brown0",
+  "w_cave": "dngn/wall/stone2_brown0",
+  "w_ice": "dngn/wall/ice_wall0",
+  "w_ruin": "dngn/wall/brick_brown-vines0",
+  "w_obsidian": "dngn/wall/stone_dark0"
+ },
+ "efeitos": {
+  "fire": [
+   "effect/flame0",
+   "effect/flame1",
+   "effect/flame2"
+  ],
+  "ice": [
+   "effect/cloud_cold0",
+   "effect/cloud_cold1",
+   "effect/cloud_cold2"
+  ],
+  "energy": [
+   "effect/electric_arc0",
+   "effect/electric_arc1",
+   "effect/electric_arc2",
+   "effect/electric_arc3",
+   "effect/electric_arc4"
+  ],
+  "poison": [
+   "effect/cloud_poison0",
+   "effect/cloud_poison1",
+   "effect/cloud_poison2"
+  ],
+  "death": [
+   "effect/drain0",
+   "effect/drain1",
+   "effect/drain2"
+  ],
+  "teleport": [
+   "effect/disjunct0",
+   "effect/disjunct1",
+   "effect/disjunct2",
+   "effect/disjunct3"
+  ]
+ }
 }
