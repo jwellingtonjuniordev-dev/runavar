@@ -34,7 +34,7 @@ Conexão em `ws(s)://servidor/ws`. Cada mensagem é um objeto JSON com o campo `
 | `loginErr` | `msg` |
 | `welcome` | `id`, `map`, `x`, `y`, `name`, `voc` |
 | `map` | `map`, `x`, `y` (troca de mapa ou renascimento) |
-| `s` | Mudanças a cada 100 ms: `a` (entidades novas ou alteradas), `r` (ids que saíram de vista), `g` (chão visível, só se mudou), `m` (seu estado, só se mudou), `ev` (eventos). Ao trocar de mapa ou renascer, o servidor reenvia tudo. |
+| `s` | Mudanças a cada 100 ms: `a` (entidades novas ou alteradas), `r` (ids que saíram de vista), `g` (chão visível, só se mudou), `m` (seu estado, só se mudou), `ev` (eventos), `aw` (ataques preparados na área visível, só se mudou). Ao trocar de mapa ou renascer, o servidor reenvia tudo. |
 | `inv` | `eq`, `bp`, `gold` |
 | `msg` | `ch` (`log`, `local`, `npc`, `world`, `trade`, `pm`), `from`, `text`, `x?`, `y?`, `lvl?`, `sys?`, `peer?` |
 | `cont` | `title`, `kind` (`tile`/`depot`), `items[[k,n]]`, `gold` — ou `close: 1` |
@@ -54,6 +54,10 @@ A aparência de jogadores nas entidades é `p:<vocação>:<cabeça>,<tronco>,<pe
 - `g`: `[x, y, sprite, grande, tem saque]` (corpos e itens visíveis).
 - `m`: posição, sequência processada `s`, vida, mana, nível, experiência, nível mágico, habilidades, velocidade, alvo, marca, bloqueio de PvP, condições, ouro, missão, pontos e atributos, modo de PvP do mapa.
 
+- `aw`: `[horaDoServidorMs, ataques]`. Cada ataque é `[idDoMonstro, inícioMs, impactoMs, elemento, [[x, y], ...]]`. Ao receber o campo, substitua as marcações de ataques de monstros pelas áreas atuais. Uma lista vazia encerra essas marcações. Os horários usam o mesmo relógio do servidor, e o campo chega mesmo quando o jogador entra na área depois da preparação.
+
 ### Eventos (`s.ev`)
 
 `['fx', x, y, tipo]` efeito visual · `['pr', x0, y0, x1, y1, tipo]` projétil · `['tx', x, y, texto, cor]` número flutuante.
+
+`['su', idDoMonstro]` indica uma invocação executada. As explosões que ficam no chão após uma morte continuam como eventos `wn` sem id de monstro.

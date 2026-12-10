@@ -117,7 +117,7 @@ class World {
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
   }
-  resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentM = null; }
+  resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentM = null; p.sentWarnings = null; }
   reattach(p, send) { p.send = send; p.logoutAt = 0; p.traveling = false; this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
@@ -853,9 +853,9 @@ class World {
   monsterSpell(e, t, s) {
     const m = this.maps[e.map];
     if (s.k === 'heal') { if (e.hp > e.maxHp * 0.7) return false; this.heal(e, rnd(s.d[0], s.d[1])); return true; }
-    if (s.k === 'summon') { const count = [...this.ents.values()].filter((x) => x.summoner === e.id).length; if (count >= 3) return false; const [x, y] = this.findFree(e.map, e.x + rnd(-1, 1), e.y + rnd(-1, 1)); const sm = this.spawnMonster(e.map, { m: s.m, x, y, summon: 1 }); sm.summoner = e.id; sm.summoned = 1; this.fx(e.map, x, y, 'teleport'); this.say(e, 'Venham, crias!'); return true; }
+    if (s.k === 'summon') { const count = [...this.ents.values()].filter((x) => x.summoner === e.id).length; if (count >= 3) return false; const [x, y] = this.findFree(e.map, e.x + rnd(-1, 1), e.y + rnd(-1, 1)); const sm = this.spawnMonster(e.map, { m: s.m, x, y, summon: 1 }); sm.summoner = e.id; sm.summoned = 1; this.fx(e.map, x, y, 'teleport'); this.event(e.map, e.x, e.y, ['su', e.id]); this.say(e, 'Venham, crias!'); return true; }
     const prep = (tiles, ms) => {
-      e.charge = { at: this.now + ms, tiles, s };
+      e.charge = { start: this.now, at: this.now + ms, tiles, s };
       this.warnCharge(e);
       this.text(e.map, e.x, e.y, '!', '#ff4040');
       if (s.cast && !(e.shoutAt > this.now - 6000)) {
@@ -1118,8 +1118,13 @@ class World {
   }
   flush(p) {
     if (!p.send) { p.outbox.length = 0; return; }
-    const m = this.maps[p.map]; const ents = [];
+    const m = this.maps[p.map], ents = [], warnings = [];
     for (const e of this.entsOn(p.map)) {
+      if (!e.dead && e.charge && e.charge.at > this.now) {
+        const tiles = e.charge.tiles.filter(([x, y]) =>
+          Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 8 && m.inb(x, y));
+        if (tiles.length) warnings.push([e.id, e.charge.start, e.charge.at, e.charge.s.el, tiles]);
+      }
       if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
       let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
@@ -1138,8 +1143,13 @@ class World {
     if (a.length) msg.a = a; if (r.length) msg.r = r;
     const gs = JSON.stringify(g); if (gs !== p.sentG) { p.sentG = gs; msg.g = g; }
     const ms = JSON.stringify(me); if (ms !== p.sentM) { p.sentM = ms; msg.m = me; }
+    const warningKey = JSON.stringify(warnings);
+    if (warningKey !== p.sentWarnings) {
+      p.sentWarnings = warningKey;
+      msg.aw = [this.now, warnings];
+    }
     if (p.outbox.length) msg.ev = p.outbox.splice(0);
-    if (msg.a || msg.r || msg.g || msg.m || msg.ev) this.sendTo(p, msg);
+    if (msg.a || msg.r || msg.g || msg.m || msg.ev || msg.aw) this.sendTo(p, msg);
     if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, gold: p.gold, cap: RV.bpCap(), of: (p.overflow || []).length, autoBau: !!(p.opts && p.opts.autoBau) }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
   }
 }

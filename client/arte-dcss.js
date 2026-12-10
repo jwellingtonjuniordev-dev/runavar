@@ -129,7 +129,9 @@ const silhouette = '#211c26';
 function boneco(look, eq, dir, frame) {
   const [, voc, appearance] = look.split(':');
   const [hairTint, coatTint, pantsTint, bootTint, sex, skinIndex, hairIndex, beard] = appearance.split(',');
-  const [helm, armor, legs, boots, weapon, shield] = (eq || '').split('.').map((key) => RV.ITEMS[key]?.spr);
+  const equipment = (eq || '').split('.').map((key) => RV.ITEMS[key]);
+  const [helm, armor, legs, boots, weapon, shield] = equipment.map(item => item?.spr);
+  const shieldKey = (eq || '').split('.')[5] || '';
   const [armorTint, emblem] = vocationColors[voc] || vocationColors.guardiao;
   const skin = skinColors[Number(skinIndex)] || skinColors[0];
   const hair = hairColors[Number(hairIndex) - 1] || hairTint || hairColors[1];
@@ -240,9 +242,18 @@ function boneco(look, eq, dir, frame) {
   }
 
   const paintShield = (x, y) => {
-    b.ell(x, y, side ? 4 : 6, 7, shield.c2 || metal[1]);
-    b.ell(x, y, side ? 3 : 5, 6, shield.c);
-    plate(x - 1, y - 2, 3, 3, shield.c2 || metal[1]);
+    const rim = shield.c2 || metal[1], w = side ? 4 : 6;
+    if (shieldKey === 'escudo_torre' || equipment[5]?.tier >= 5) {
+      b.rect(x - w, y - 8, 2 * w, 12, rim);
+      b.tri(x - w, y + 3, x + w, y + 3, x, y + 9, rim);
+      b.rect(x - w + 1, y - 7, 2 * w - 2, 10, shield.c);
+      b.tri(x - w + 1, y + 2, x + w - 1, y + 2, x, y + 7, shield.c);
+      b.line(x, y - 5, x, y + 4, shade(rim, 1.3));
+    } else {
+      b.ell(x, y, w, 7, rim);
+      b.ell(x, y, w - 1, 6, shield.c);
+      plate(x - 1, y - 2, 3, 3, rim);
+    }
   };
   if (shield && side) paintShield(farHand[0], farHand[1] + 1);
   arm(cx + (side ? -3 : 7), shoulder, ...frontHand);
@@ -282,13 +293,14 @@ function boneco(look, eq, dir, frame) {
   if (magic) {
     const [x, y] = frontHand;
     const glow = release ? 4 : 2;
+    const focus = equipment[4]?.tier >= 4 ? weapon?.c2 || emblem : emblem;
     if (voc === 'ritualista') {
-      b.line(x - glow, y - 4, x, y - 8, emblem, 2);
-      b.line(x, y - 8, x + glow, y - 4, emblem, 2);
+      b.line(x - glow, y - 4, x, y - 8, focus, 2);
+      b.line(x, y - 8, x + glow, y - 4, focus, 2);
       b.line(farHand[0] - 2, farHand[1] - 4, farHand[0] + 2, farHand[1] - 4, '#b8ecde', 2);
       b.px(x, y - 5, '#fff3ce');
     } else {
-      b.ell(x + 2, y - 4, glow, glow, emblem, { flat: 1 });
+      b.ell(x + 2, y - 4, glow, glow, focus, { flat: 1 });
       b.px(x + 2, y - 4, '#fff3ce');
       b.px(x - 2, y - 8, emblem);
     }
@@ -326,6 +338,8 @@ const bossPalettes = {
   'm:boss_oco': ['#9d756e', '#f3a55e', '#ffe4a0'],
   'm:boss_akhet': ['#8e77b7', '#c4a4ec', '#f0d7ff'],
   'm:boss_hjalmor': ['#5488ad', '#8fdbf5', '#e3faff'],
+  'm:boss_ixquema': ['#486b3f', '#a8d75c', '#eff2a7'],
+  'm:boss_morvena': ['#3b5752', '#66cbb6', '#d2f6d5'],
 };
 SP.bossSequence = (look) => !!bossPalettes[look];
 
@@ -366,6 +380,34 @@ function bossPose(ctx, src, look, frame, size) {
     if (impact) {
       b.line(7, 49, 17, 54, glow, 2);
       b.line(45, 54, 57, 48, glow, 2);
+    }
+  } else if (look === 'm:boss_ixquema') {
+    // A serpente se ergue, chicoteia o chão e recolhe a cauda.
+    const tip = raised ? [48, 10] : impact ? [59, 49] : recover ? [42, 56] : [45, 37];
+    const bend = raised ? [39, 21] : [43, 46];
+    b.line(30, 52, ...bend, stone, 6);
+    b.line(...bend, ...tip, glow, 4);
+    b.tri(tip[0] - 4, tip[1] + 4, tip[0], tip[1] - 3, tip[0] + 4, tip[1] + 1, glow);
+    if (impact) {
+      for (let i = 0; i < 5; i++) {
+        const x = 25 + i * 7, y = 55 + i % 2 * 4;
+        b.ell(x, y, 2.5, 1.5, glow);
+        b.px(x, y - 2, shine);
+      }
+    }
+  } else if (look === 'm:boss_morvena') {
+    // Bolhas se erguem e rompem quando a invocadora chama suas crias.
+    const points = raised ? [[17, 13], [32, 7], [47, 13]]
+      : impact ? [[8, 46], [54, 46], [32, 58]] : [[15, 47], [48, 50], [29, 55]];
+    for (const [x, y] of points) {
+      const radius = raised ? 5 : recover ? 2 : 4;
+      b.ell(x, y, radius + 1, radius, stone);
+      b.ell(x - 1, y - 1, radius - 1, radius - 1, glow);
+      b.px(x - 2, y - 2, shine);
+      if (impact) {
+        b.line(x - 6, y + 4, x - 9, y + 1, glow);
+        b.line(x + 5, y + 3, x + 8, y - 1, glow);
+      }
     }
   } else {
     // O Jarl levanta o martelo, atinge a frente e recolhe a arma.

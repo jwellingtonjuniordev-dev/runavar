@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.28**
+
+- Quem entra numa sala depois de começar um golpe preparado já recebe as casas ameaçadas. No Detalhado, quando dois golpes se sobrepõem, a barra mostra o impacto mais próximo e um sinal de mais indica a outra ameaça.
+- Ixquema ganhou uma sequência de ataque com movimento de cauda. Morvena ganhou uma sequência de invocação com bolhas de lodo.
+- Escudos de torre e escudos avançados têm silhueta mais alta. Armas mágicas avançadas usam a própria cor de destaque na conjuração.
+- Veja a [comparação visual](comparacao-1.28/index.html), com a perspectiva do segundo jogador entrando numa cripta escura no meio de dois ataques.
+
 **Novidades da 1.27**
 
 - Guardião Oco, Akhet e Hjalmor têm poses próprias de preparação, carga, impacto e recuperação. O primeiro ergue pedras, Akhet rompe selos e Hjalmor ergue e derruba o martelo.

@@ -80,15 +80,15 @@ BOSSES = """
   const { SP, MONSTERS } = RV;
   const canvas = document.createElement('canvas');
   canvas.id = 'chefes';
-  canvas.width = 672; canvas.height = 314;
+  canvas.width = 672; canvas.height = 514;
   Object.assign(canvas.style, { position: 'fixed', inset: '0', zIndex: '999999' });
   document.body.append(canvas);
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#181716'; ctx.fillRect(0, 0, 672, 314);
+  ctx.fillStyle = '#181716'; ctx.fillRect(0, 0, 672, 514);
   ctx.font = '12px system-ui'; ctx.textAlign = 'center';
   const columns = [['Parado', 0], ['Preparação', 11], ['Carga', 12], ['Impacto', 13], ['Recuperação', 14]];
-  ['boss_oco', 'boss_akhet', 'boss_hjalmor'].forEach((key, row) => {
+  ['boss_oco', 'boss_akhet', 'boss_hjalmor', 'boss_ixquema', 'boss_morvena'].forEach((key, row) => {
     const y = 12 + row * 100, look = 'm:' + key;
     ctx.fillStyle = '#ead9bc'; ctx.fillText(MONSTERS[key].name, 64, y + 44, 120);
     const images = new Set();
@@ -259,12 +259,15 @@ def page(output, versions):
     ]
     title = f'Runavar {versions["depois"]} · Antes e depois'
     content = []
-    for slug, label, *_ in [
+    sections = [
         ('chefes', 'Preparação, ataque e recuperação dos chefes'),
         ('direcoes', 'Movimento nas quatro direções'), *SCENES,
         ('cripta-luz', 'Cripta com iluminação dinâmica'), ('grade', 'Heróis, criaturas, itens e efeitos'),
-    ]:
-        shown = modes[:2] if slug == 'cripta-luz' else modes
+    ]
+    if all((output / f'combate-grupo-{mode}.webp').is_file() for mode in ('antes', 'depois')):
+        sections.insert(0, ('combate-grupo', 'Avisos sobrepostos na cripta'))
+    for slug, label, *_ in sections:
+        shown = modes[:2] if slug in ('cripta-luz', 'combate-grupo') else modes
         figures = ''.join(
             f'<figure><a href="{slug}-{mode}.webp"><img src="{slug}-{mode}.webp" '
             f'alt="{html.escape(label)} · {version}" loading="lazy"></a>'
@@ -272,7 +275,11 @@ def page(output, versions):
             for mode, version in shown
         )
         layout = 'grid pair' if len(shown) == 2 else 'grid'
-        content.append(f'<section><h2>{html.escape(label)}</h2><div class="{layout}">{figures}</div></section>')
+        detail = ''
+        if slug == 'combate-grupo':
+            detail = ('<p>Vista do segundo jogador no celular, ao entrar na cripta depois que os dois golpes começaram. '
+                      'A barra indica o primeiro impacto. O sinal de mais marca outra ameaça na mesma casa.</p>')
+        content.append(f'<section><h2>{html.escape(label)}</h2>{detail}<div class="{layout}">{figures}</div></section>')
     (output / 'index.html').write_text('''<!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
