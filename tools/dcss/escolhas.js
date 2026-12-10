@@ -164,7 +164,7 @@ out.objetos = {
   web: tiles('traps', 'cobweb_none_0', 'cobweb_none_1', 'cobweb_none_2'),
 };
 out.chao = {
-  grass: tiles('floor/grass', 'grass0', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5', 'grass_flowers0', 'grass_flowers2'),
+  grass: tiles('floor/grass', 'grass0', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5', 'grass_flowers0'),
   dirt: tiles('floor', 'dirt0', 'dirt1', 'dirt2'),
   sand: tiles('floor', 'sand1', 'sand2', 'sand3', 'sand4'),
   road: tiles('floor', 'pebble_brown0', 'pebble_brown1', 'pebble_brown2', 'pebble_brown3'),
