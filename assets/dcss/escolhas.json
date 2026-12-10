@@ -755,8 +755,16 @@
  },
  "boneco": {
   "base": {
-   "m": "player/base/human_m",
-   "f": "player/base/human_f"
+   "m": [
+    "player/base/human_m",
+    "player/base/human2_m",
+    "player/base/human3_m"
+   ],
+   "f": [
+    "player/base/human_f",
+    "player/base/human2_f",
+    "player/base/human3_f"
+   ]
   },
   "nu": {
    "guardiao": {
@@ -790,12 +798,19 @@
    ],
    "f": [
     "fem_black",
-    "long_red",
+    "hightails_brown",
     "fem_red",
     "fem_yellow",
     "fem_white"
    ]
   },
+  "barba": [
+   "short_black",
+   "short_brown",
+   "short_red",
+   "short_blonde",
+   "short_white"
+  ],
   "item": {
    "faca": "hand1/dagger",
    "espada_curta": "hand1/short_sword",

@@ -139,191 +139,50 @@ const heroMotion = {
 const metal = ['#221e24', '#edbf78'];
 const silhouette = '#211c26';
 
-// Desenho do Runavar em 48 × 52, com uma âncora fixa sob os pés.
+// Herói ilustrado em camadas (peças do Dungeon Crawl Stone Soup, CC0), na mesma escala dos NPCs e monstros.
+// Pele, cabelo e barba seguem a criação do personagem; roupa, elmo, arma e escudo seguem o equipamento.
+const dollCache = new Map();
+function dollLayers(look, eq) {
+  const ck = look + '|' + eq; if (dollCache.has(ck)) return dollCache.get(ck);
+  const [, voc, appearance = ''] = look.split(':');
+  const [hairTint, , , , sexMark, skinIndex, hairIndex, beard] = appearance.split(',');
+  const sex = sexMark === 'f' ? 'f' : 'm'; const B = D.boneco;
+  const bases = [].concat(B.base[sex]); const base = bases[Math.min(bases.length - 1, Math.max(0, Number(skinIndex) || 0))];
+  const hairs = B.cabelo[sex]; const hi = Number(hairIndex) > 0 ? Number(hairIndex) - 1 : RV.hashStr(hairTint || voc) % hairs.length;
+  const [eHead, eBody, eLegs, eFeet, eR, eL] = (eq || '').split('.'); const nu = B.nu[voc] || B.nu.guardiao; const BI = B.item;
+  const L = [base, 'player/boots/' + nu.feet, 'player/legs/' + nu.legs, 'player/body/' + nu.body];
+  if (BI[eFeet]) L[1] = 'player/' + BI[eFeet]; if (BI[eLegs]) L[2] = 'player/' + BI[eLegs]; if (BI[eBody]) L[3] = 'player/' + BI[eBody];
+  if (BI[eR]) L.push('player/' + BI[eR]); if (BI[eL]) L.push('player/' + BI[eL]);
+  L.push('player/hair/' + hairs[hi % hairs.length]);
+  if (sex === 'm' && beard && beard !== '0' && B.barba) L.push('player/beard/' + B.barba[hi % B.barba.length]);
+  if (BI[eHead]) L.push('player/' + BI[eHead]);
+  const c = mk(32, 32), x = c.getContext('2d'); for (const f of L) { const t = cut(f); if (t) x.drawImage(t, 0, 0); }
+  if (dollCache.size > 300) dollCache.delete(dollCache.keys().next().value);
+  dollCache.set(ck, c); return c;
+}
 function boneco(look, eq, dir, frame) {
-  const [, voc, appearance] = look.split(':');
-  const [hairTint, coatTint, pantsTint, bootTint, sex, skinIndex, hairIndex, beard] = appearance.split(',');
-  const equipment = (eq || '').split('.').map((key) => RV.ITEMS[key]);
-  const [helm, armor, legs, boots, weapon, shield] = equipment.map(item => item?.spr);
-  const shieldKey = (eq || '').split('.')[5] || '';
-  const [armorTint, emblem] = vocationColors[voc] || vocationColors.guardiao;
-  const skin = skinColors[Number(skinIndex)] || skinColors[0];
-  const hair = hairColors[Number(hairIndex) - 1] || hairTint || hairColors[1];
-  const coat = armor?.c || coatTint || armorTint, trim = armor?.c2 || emblem;
-  const pants = legs?.c || pantsTint || '#524454', shoes = boots?.c || bootTint || '#614634';
-  const hood = helm?.c || coat;
-  const robe = armor ? armor.k === 'robe' : voc === 'arcanista' || voc === 'ritualista';
-  const back = dir === 0, side = dir === 1 || dir === 3;
-  const motion = heroMotion[voc] || heroMotion.guardiao;
-  const gait = [0, -3, -1, 3, 1][frame] || 0;
-  const step = Math.round(gait * motion.stride);
-  const release = frame === 6 || frame === 8 || frame === 10;
-  const sword = frame === 5 || frame === 6;
-  const bow = frame === 7 || frame === 8;
-  const magic = frame === 9 || frame === 10;
-  const lift = Math.abs(gait) === 3 ? motion.lift : 0;
-  const lean = release && side ? 2 : 0;
-  const b = new SP.Buf(48, 52);
-  SP._u.seed(RV.hashStr(look));
-  const rect = (x, y, w, h, color) => b.rect(x, y, w, h, color, { flat: 1 });
-  const shade = SP.shadeHex;
-  const plate = (x, y, w, h, color) => {
-    b.rect(x, y, w, h, color);
-    b.line(x, y + h - 1, x + w - 1, y + h - 1, shade(color, 0.62));
-    b.px(x + 1, y + 1, shade(color, 1.32));
-  };
-  const leg = (x, stride, far) => {
-    const toe = side ? Math.sign(stride) * 2 + 2 : 0;
-    const foot = 45 + (side ? -Math.max(0, stride) : stride);
-    const color = far ? shade(pants, 0.75) : pants;
-    b.line(x, 32, x + toe, foot - 5, silhouette, 8);
-    b.line(x, 32, x + toe, foot - 5, color, 6);
-    plate(x + toe - 3, foot - 5, side ? 8 : 7, 6, far ? shade(shoes, 0.77) : shoes);
-    if (legs) rect(x + toe - 2, foot - 9, 4, 2, legs.c2 || shade(color, 1.3));
-  };
-
-  leg(side ? 21 : 20, step, true);
-  leg(side ? 26 : 28, -step, false);
-
-  const cx = 24 + lean + (side && voc === 'batedor' && gait ? 1 : 0);
-  const shoulder = 21 - lift;
-  const arm = (x, y, hx, hy, far = false) => {
-    const color = far ? shade(coat, 0.74) : coat;
-    b.line(x, y, hx, hy, silhouette, 7);
-    b.line(x, y, hx, hy, color, 5);
-    plate(x - 3, y - 2, 6, 5, color);
-    plate(hx - 2, hy - 2, 4, 4, far ? shade(skin, 0.78) : skin);
-  };
-  const farHand = [side ? cx + 7 : cx - 10, shoulder + 10 - step];
-  const frontHand = [side ? cx + 4 : cx + 10, shoulder + 10 + step];
-  if (sword) {
-    frontHand[0] += release ? (side ? 9 : 4) : -4;
-    frontHand[1] += release ? (side || back ? -3 : 1) : -12;
-  } else if (bow) {
-    frontHand[0] += side ? 8 : 3;
-    frontHand[1] -= side || back ? 8 : 3;
-    farHand[0] = frontHand[0] - (release ? 2 : 7);
-    farHand[1] = frontHand[1] + 1;
-  } else if (magic) {
-    frontHand[0] += release ? 7 : 3;
-    frontHand[1] -= (release ? 6 : 12) + motion.casting;
-    farHand[0] -= voc === 'ritualista' ? 3 : 0;
-    farHand[1] -= voc === 'ritualista' ? 13 : 7;
+  const doll = dollLayers(look, eq); const voc = look.split(':')[1];
+  // quadro 40 × 36 com o boneco no meio: sobra espaço para o avanço do golpe e o brilho da magia
+  const W = 40, H = 36, c = mk(W, H), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  const side = dir === 1 || dir === 3;
+  const walk = frame >= 1 && frame <= 4, bob = frame === 1 || frame === 3 ? -1 : 0, lean = frame === 1 ? -1 : frame === 3 ? 1 : 0;
+  let dx = walk ? lean : 0, dy = walk ? bob : 0, rot = 0;
+  if (frame === 5) { dx = side ? -2 : 0; dy = dir === 2 ? -1 : dir === 0 ? 1 : 0; }  // golpe: prepara (recua o corpo)
+  if (frame === 6) { dx = side ? 3 : 0; dy = dir === 2 ? 2 : dir === 0 ? -2 : 0; }   // golpe: avança
+  if (frame === 7) dx = -1;                                          // arco: puxa a corda
+  if (frame === 8) dx = 1;                                           // arco: solta
+  if (frame === 9) dy = -1;                                          // magia: concentra
+  if (frame === 10) dy = -2;                                         // magia: lança
+  x.save(); if (dir === 3) { x.translate(W, 0); x.scale(-1, 1); }
+  x.translate(4 + 16 + dx, 4 + 30 + dy); x.rotate(rot); x.drawImage(doll, -16, -30);
+  x.restore();
+  if (frame === 9 || frame === 10) {
+    const col = (vocationColors[voc] || vocationColors.guardiao)[1], hx = dir === 3 ? W - 11 : 11, hy = 19 + dy, r = frame === 10 ? 4 : 2.5;
+    const g = x.createRadialGradient(hx, hy, 0, hx, hy, r + 3); g.addColorStop(0, '#fff6d8'); g.addColorStop(0.35, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(hx, hy, r + 3, 0, Math.PI * 2); x.fill();
   }
-  arm(cx + (side ? 3 : -7), shoulder, ...farHand, true);
-
-  const width = side ? 11 : sex === 'f' ? 14 : 16;
-  const left = cx - (width >> 1);
-  if (robe || (back && motion.mantle)) {
-    const hem = shoulder + 11 + (robe ? Math.max(9, motion.mantle) : motion.mantle);
-    b.tri(left, shoulder, left - 3, hem, cx + 3 + step, hem + 1, shade(coat, 0.82));
-    b.tri(cx + 4, shoulder, cx + 10, hem - 1, left - 3, hem, coat);
-    b.line(left - 2, hem - 1, cx + 9, hem - 1, trim);
-  }
-  plate(left, shoulder - 2, width, 15, coat);
-  rect(left, shoulder + 10, width, 2, shade(shoes, 0.72));
-  if (back) {
-    b.line(left + 3, shoulder - 1, left + 3, shoulder + 9, trim, 2);
-    b.line(left + width - 3, shoulder - 1, left + width - 3, shoulder + 9, shade(coat, 0.64), 2);
-    b.tri(cx - 4, shoulder + 3, cx + 4, shoulder + 3, cx, shoulder + 9, emblem);
-    b.px(cx, shoulder + 5, shade(emblem, 1.5));
-  } else {
-    b.line(left + 1, shoulder + 1, left + width - 2, shoulder + 1, shade(coat, 1.23));
-    b.line(left + 2, shoulder + 3, cx, shoulder + 7, trim);
-    b.line(cx, shoulder + 6, left + width - 2, shoulder + 3, emblem, 2);
-    rect(cx - 2, shoulder + 10, 4, 2, metal[1]);
-  }
-
-  const headX = cx + (side ? 2 : 0), headY = shoulder - 8;
-  b.ell(headX, headY, side ? 5 : 6, 7, skin);
-  if (helm) {
-    b.ell(headX, headY - 2, side ? 6 : 7, 6, hood);
-    const brim = helm.k === 'hat' || helm.k === 'crown' ? 8 : 6;
-    if (helm.k === 'hat') b.tri(headX - 5, headY - 4, headX - 2, headY - 13, headX + 5, headY - 4, hood);
-    if (back) plate(headX - 5, headY - 1, 10, 7, hood);
-    b.line(headX - brim, headY - 2, headX + brim, headY - 2, helm.c2 || shade(hood, 0.67), 2);
-  } else {
-    b.ell(headX - (side ? 1 : 0), headY - 3, side ? 5 : 6, 5, hair);
-    if (back || sex === 'f') plate(headX - 5, headY - 1, back ? 10 : 3, back ? 8 : 6, hair);
-  }
-  if (!back) {
-    const eye = headX + (side ? 3 : -3);
-    b.px(eye, headY, silhouette);
-    if (!side) b.px(headX + 2, headY, silhouette);
-    if (side) b.px(headX + 5, headY + 1, skin);
-    const beardLength = Number(beard) || 0;
-    if (beardLength) plate(headX - (side ? 0 : 3), headY + 3, side ? 4 : 7, beardLength, hair);
-  }
-
-  const paintShield = (x, y) => {
-    const rim = shield.c2 || metal[1], w = side ? 4 : 6;
-    if (shieldKey === 'escudo_torre' || equipment[5]?.tier >= 5) {
-      b.rect(x - w, y - 8, 2 * w, 12, rim);
-      b.tri(x - w, y + 3, x + w, y + 3, x, y + 9, rim);
-      b.rect(x - w + 1, y - 7, 2 * w - 2, 10, shield.c);
-      b.tri(x - w + 1, y + 2, x + w - 1, y + 2, x, y + 7, shield.c);
-      b.line(x, y - 5, x, y + 4, shade(rim, 1.3));
-    } else {
-      b.ell(x, y, w, 7, rim);
-      b.ell(x, y, w - 1, 6, shield.c);
-      plate(x - 1, y - 2, 3, 3, rim);
-    }
-  };
-  if (shield && side) paintShield(farHand[0], farHand[1] + 1);
-  arm(cx + (side ? -3 : 7), shoulder, ...frontHand);
-  if (shield && !side) paintShield(farHand[0], farHand[1] + 1);
-  if (weapon) {
-    const [x, y] = frontHand;
-    const dx = side ? 1 : back ? -1 : 1;
-    const kind = weapon.k;
-    if ((kind === 'bow' || kind === 'xbow') && bow && !side) {
-      const sign = back ? -1 : 1;
-      const draw = release ? 0 : -5 * sign;
-      b.line(x - 9, y, x, y + 3 * sign, weapon.c, 2);
-      b.line(x, y + 3 * sign, x + 7, y, weapon.c, 2);
-      b.line(x - 9, y, x, y + draw, '#e1d7bc');
-      b.line(x, y + draw, x + 7, y, '#e1d7bc');
-      b.line(x, y + draw, x, y + sign * (release ? 11 : 7), '#e5c785');
-    } else if (kind === 'bow' || kind === 'xbow') {
-      b.line(x, y - 8, x + 5 * dx, y, weapon.c, 2);
-      b.line(x + 5 * dx, y, x, y + 8, weapon.c, 2);
-      const pull = bow && !release ? -5 : 0;
-      b.line(x, y - 8, x + pull * dx, y, '#e1d7bc');
-      b.line(x + pull * dx, y, x, y + 8, '#e1d7bc');
-      if (bow) b.line(x + pull * dx, y, Math.min(46, x + 9 * dx), y, '#e5c785');
-    } else {
-      const staff = kind === 'wand' || kind === 'rod';
-      const reach = staff || kind === 'spear' ? 13 : 10;
-      const tipX = Math.max(3, Math.min(44, x + (release ? reach : 4) * dx));
-      const tipY = y + (release && !side && !back ? 10 : -(release && side ? 2 : reach));
-      const shaft = staff || kind === 'axe' || kind === 'club' || kind === 'spear';
-      b.line(x - dx, y + 3, tipX, tipY, metal[0], 5);
-      b.line(x, y + 2, tipX, tipY, shaft ? (weapon.c2 || shoes) : weapon.c, 3);
-      if (staff || kind === 'axe' || kind === 'club') b.ell(tipX, tipY, kind === 'axe' ? 4 : 3, 3, staff ? (weapon.c2 || trim) : weapon.c);
-      else b.line(x + dx, y - 2, tipX, tipY, shade(weapon.c, 1.35));
-      b.line(x - 2, y - 1, x + 2, y - 1, shaft ? shoes : (weapon.c2 || metal[1]), 2);
-    }
-  }
-  if (magic) {
-    const [x, y] = frontHand;
-    const glow = release ? 4 : 2;
-    const focus = equipment[4]?.tier >= 4 ? weapon?.c2 || emblem : emblem;
-    if (voc === 'ritualista') {
-      b.line(x - glow, y - 4, x, y - 8, focus, 2);
-      b.line(x, y - 8, x + glow, y - 4, focus, 2);
-      b.line(farHand[0] - 2, farHand[1] - 4, farHand[0] + 2, farHand[1] - 4, '#b8ecde', 2);
-      b.px(x, y - 5, '#fff3ce');
-    } else {
-      b.ell(x + 2, y - 4, glow, glow, focus, { flat: 1 });
-      b.px(x + 2, y - 4, '#fff3ce');
-      b.px(x - 2, y - 8, emblem);
-    }
-  }
-  if (dir === 3) b.flipX();
-  const canvas = b.outline(0.35).canvas();
-  canvas._q = 1;
-  canvas._off = [-8, -23];
-  return canvas;
+  c._q = 1; c._off = [-4, -7];
+  return c;
 }
 const elementColors = {
   fire: [223, 88, 42], ice: [111, 204, 245], energy: [179, 132, 243],
