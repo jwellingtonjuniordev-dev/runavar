@@ -1092,7 +1092,7 @@ class World {
       if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
       let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
-      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `${e.mount || ''}|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || ''}|${['head', 'body', 'legs', 'feet', 'rhand', 'lhand'].map((s) => (e.eq && e.eq[s] && e.eq[s].k) || '').join('.')}` : '']);
+      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `${e.mount || ''}|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || ''}|${RV.equipmentLook(e.eq)}` : '']);
     }
     const g = []; const gm = this.ground[p.map];
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }

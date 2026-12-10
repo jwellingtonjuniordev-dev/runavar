@@ -33,7 +33,7 @@ class LocalNet {
     if (create) setTimeout(showLore, 400);
   }
   // offline: a "conta" é este navegador; a lista mostra os personagens salvos aqui
-  localChars() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('rv_save_')) { const c = JSON.parse(localStorage.getItem(k)); if (c && c.name) out.push({ name: c.name, voc: c.voc, level: c.level, map: c.map, outfit: c.outfit }); } } } catch (e) {} return out.sort((a, b) => b.level - a.level); }
+  localChars() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('rv_save_')) { const c = JSON.parse(localStorage.getItem(k)); if (c && c.name) out.push({ name: c.name, voc: c.voc, level: c.level, map: c.map, outfit: c.outfit, eq: RV.equipmentLook(c.eq) }); } } } catch (e) {} return out.sort((a, b) => b.level - a.level); }
   send(o) { if (o.t === 'login' && o.acc != null) { this.acc = o.acc; return onMsg({ t: 'chars', acc: o.acc, max: 20, list: this.localChars() }); }
     if (o.t === 'play') return this.login(o.name, '', null);
     if (o.t === 'newchar') return this.login(o.name, '', { voc: o.voc, outfit: o.outfit });
@@ -352,21 +352,23 @@ function render(now) {
   const meEnt = S.ents.get(S.myId); if (meEnt) add(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
   const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
   const labels = [], swings = [];
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO), px + dx, py + dy); } continue; }
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (RV.OBJECTS[RV.O[outO]].w || (x + y * 3) % 2 === 0 || RV.OBJECTS[RV.O[outO]].big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
-    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k), px + dx, py + dy); if (see) nctx.restore();
+    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; const [dx, dy] = SP.objOffset(od.k); const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms), px + dx, py + dy); if (see) nctx.restore();
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const sz = SP.creatureSize(e.look); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
-      const img = SP.creature(e.eq ? e.look + '|' + e.eq : e.look, e.dir & 3, frame); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
+      const swT = e.swing ? now - e.swing : 1e9;
+      const pose = SP.dcssReady && e.kind === 0 && swT < 320 ? (swT < 100 ? 5 : 6) : frame;
+      const img = SP.creature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, e.dir & 3, pose); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
       if (SP.HD) { const sw = sz > 32 ? 40 : 22; nctx.drawImage(SP.shadow(sw), Math.round(rx * T - ox) + 16 - sw / 2, Math.round(ry * T - oy) + 21); }
       if (e.mt && RV.MOUNTS[e.mt]) { const mi = SP.creature('mt:' + e.mt, e.dir & 3, frame); const [mdx, mdy] = SP.creatureOffset(mi); SP.draw(nctx, mi, Math.round(rx * T - ox) + mdx, Math.round(ry * T - oy) + mdy + 4); spy -= 9; }
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
       if (e.chargeUntil > now) { const k = 1 - (e.chargeUntil - now) / 900; nctx.save(); nctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(now / 70)); nctx.fillStyle = '#ff3010'; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 26, 12 + k * 8, 5 + k * 3, 0, 0, 7); nctx.fill(); nctx.restore(); }
       if (e.castAt && now - e.castAt < 380) { const k = (now - e.castAt) / 380; nctx.save(); nctx.globalAlpha = 1 - k; nctx.strokeStyle = { fire: '#ff8030', ice: '#90e0ff', energy: '#c080ff', earth: '#60e060', death: '#a050a0', holy: '#ffe070', heal: '#80ff90' }[e.castEl] || '#ffe070'; nctx.lineWidth = 2; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 24, 6 + k * 18, 3 + k * 8, 0, 0, 7); nctx.stroke(); nctx.restore(); }
       const shake = e.chargeUntil > now ? Math.round(Math.sin(now / 25) * 1.5) : 0;
-      const swT = e.swing ? now - e.swing : 1e9; if (swT < 320) { const sdx = Math.sign((e.swTx ?? e.x) - e.x), sdy = Math.sign((e.swTy ?? e.y) - e.y), lg = Math.sin(swT / 320 * Math.PI) * 4; SP.draw(nctx, img, spx + sdx * lg, spy + sdy * lg); swings.push([e, swT / 320, Math.round(rx * T - ox), Math.round(ry * T - oy)]); } else SP.draw(nctx, img, spx + shake, spy);
+      if (swT < 320) { const sdx = Math.sign((e.swTx ?? e.x) - e.x), sdy = Math.sign((e.swTy ?? e.y) - e.y), lg = Math.sin(swT / 320 * Math.PI) * 4; SP.draw(nctx, img, spx + sdx * lg, spy + sdy * lg); swings.push([e, swT / 320, Math.round(rx * T - ox), Math.round(ry * T - oy)]); } else SP.draw(nctx, img, spx + shake, spy);
       labels.push({ e, sx: Math.round(rx * T - ox) + 8, sy: spy - 3 });
     } }
   for (const sw of swings) drawSwing(...sw);
@@ -979,17 +981,38 @@ const PALETTE = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414
 function loginScreen() {
   // fundo: a própria Vila de Brasa renderizada (redesenhado quando a arte termina de carregar)
   SP.setMap('vila_brasa'); const loginBg = () => {try { const m = RV.generateMap(0), bg = $('loginBg'); bg.width = 30 * T; bg.height = 18 * T; const ctx = bg.getContext('2d'); const ox = (m.temple[0] - 12) * T, oy = (m.temple[1] - 6) * T;
-    for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
+    for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; SP.draw(ctx, SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); SP.draw(ctx, SP.obj(k, tx, ty), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
   $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
-  const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' }, part = 'body';
+  const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' }, part = 'body', previewFace = false;
   const ss = { get(k) { try { return JSON.parse(sessionStorage.getItem('rv_' + k)); } catch (e) { return null; } }, set(k, v) { try { if (v == null) sessionStorage.removeItem('rv_' + k); else sessionStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };
   // lista de personagens da conta (vem do servidor depois de entrar na conta)
   S.onChars = (m) => { S.acct = { acc: m.acc, max: m.max, list: m.list }; if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); store.set('lastAcc', m.acc); mode = m.list.length ? 'chars' : 'create'; draw(); };
   S.onAcct = (m) => { if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); if (m.email != null) { S.acctEmail = m.email; S.mailOn = m.mailOn; } if (m.vapid) S.vapid = m.vapid; };
   S.onLoginErr = (m) => { if (m.expired) { ss.set('sess', null); mode = 'login'; draw(); } };
   if (online && !S.worlds) fetch('/api/mundos').then((r) => r.json()).then((w) => { S.worlds = w; if (w.mundos.length > 1 && mode === 'login' && !$('lWorld')) { const n = $('lName') && $('lName').value, pw = $('lPass') && $('lPass').value; draw(); if ($('lName')) { $('lName').value = n || ''; $('lPass').value = pw || ''; } } }).catch(() => {});
-  const charCard = (c) => { const im = SP.creature(RV.lookOf(c.voc, c.outfit || {}), 2, 0); return `<div class="charRow inset" data-n="${esc(c.name)}" tabindex="0"><canvas width="${im.width}" height="${im.height}" data-voc="${esc(c.voc)}"></canvas><div><b>${esc(c.name)}</b>${c.online ? ' <span class="dim">(ainda no jogo)</span>' : ''}<br><span class="dim">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)} · nível ${c.level} · ${esc((RV.MAPS[c.map] || {}).name || '')}</span></div></div>`; };
+  const portrait = (c, dir = 2, frame = 0) => {
+    const look = RV.lookOf(c.voc, c.outfit || {});
+    return SP.creature(SP.HD && c.eq ? look + '|' + c.eq : look, dir, frame);
+  };
+  const paintPortrait = (canvas, img) => {
+    canvas.width = img.width;
+    canvas.height = img.height;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+  };
+  const redrawCharacters = () => {
+    for (const row of document.querySelectorAll('#loginBody .charRow')) {
+      const c = S.acct.list.find((entry) => entry.name === row.dataset.n);
+      if (c) paintPortrait(row.querySelector('canvas'), portrait(c));
+    }
+  };
+  S.redrawCharacters = redrawCharacters;
+  const startingPortrait = (voc, dir, frame) => {
+    const starter = RV.newCharacter('', voc, outfit);
+    if (previewFace) delete starter.eq.head;
+    return portrait({ voc, outfit, eq: RV.equipmentLook(starter.eq) }, dir, frame);
+  };
+  const charCard = (c) => { const im = portrait(c); return `<div class="charRow inset" data-n="${esc(c.name)}" tabindex="0"><canvas width="${im.width}" height="${im.height}" data-voc="${esc(c.voc)}"></canvas><div><b>${esc(c.name)}</b>${c.online ? ' <span class="dim">(ainda no jogo)</span>' : ''}<br><span class="dim">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)} · nível ${c.level} · ${esc((RV.MAPS[c.map] || {}).name || '')}</span></div></div>`; };
   const draw = () => {
     const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastAcc', store.get('lastName', '')), keepP = $('lPass') ? $('lPass').value : '';
     $('loginTitle').textContent = { login: 'Entrar na Conta', newacc: 'Criar Conta', chars: 'Escolha o Personagem', create: 'Criar Personagem' }[mode];
@@ -1008,17 +1031,23 @@ function loginScreen() {
       h += `<label>Nome do personagem <input id="lChar" maxlength="18" value="${esc($('lChar') ? $('lChar').value : '')}"></label>`;
       h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
       <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
-      <div style="margin-top:4px"><b>Visual</b></div><div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:80px;height:96px;object-fit:contain;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${(RV.ART ? ['body'] : ['head', 'body', 'legs', 'feet']).map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${(RV.ART ? { body: 'Cor da roupa' } : { head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
+      <div style="margin-top:4px"><b>Visual</b> ${SP.HD ? `<button id="previewFace" type="button" aria-pressed="${previewFace}">Ver rosto</button>` : ''}</div>${SP.HD ? `<div class="appearanceChoices">${Object.entries(RV.APPEARANCE).map(([key, choices]) => `<label>${{ skin: 'Pele', hair: 'Cabelo', beard: 'Barba' }[key]} <select data-appearance="${key}">${choices.map((choice, index) => `<option value="${index}" ${(outfit[key] || 0) === index ? 'selected' : ''}>${choice}</option>`).join('')}</select></label>`).join('')}</div>` : ''}<div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:80px;height:96px;object-fit:contain;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${(RV.ART ? ['body'] : ['head', 'body', 'legs', 'feet']).map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${(RV.ART ? { body: 'Cor da roupa' } : { head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal">${PALETTE.map((c) => `<div data-c="${c}" style="background:${c}" class="${outfit[part] === c ? 'sel' : ''}"></div>`).join('')}</div></div></div>`; }
     b.innerHTML = h; f.innerHTML = ''; if ($('lWorld')) $('lWorld').onchange = () => { location.href = $('lWorld').value + '/jogar'; }; if ($('lLang')) $('lLang').onchange = () => RV.setLang($('lLang').value);
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
     if (mode === 'login') { btn('Criar conta', () => { mode = 'newacc'; draw(); }); btn('Entrar', () => go()); }
     else if (mode === 'newacc') { btn('Voltar', () => { mode = 'login'; draw(); }); btn('Criar conta', () => go(true)); }
     else if (mode === 'chars') { btn('Sair da conta', logoutAcc); if (S.acct.list.length < S.acct.max) btn('Novo personagem', () => { mode = 'create'; draw(); }); }
     else { btn(S.acct && S.acct.list.length ? 'Voltar' : 'Sair da conta', () => { if (S.acct && S.acct.list.length) { mode = 'chars'; draw(); } else logoutAcc(); }); btn('Criar e entrar', createChar); }
-    b.querySelectorAll('.charRow').forEach((el) => { const cv = el.querySelector('canvas'); const c = S.acct.list.find((x) => x.name === el.dataset.n); if (cv && c) cv.getContext('2d').drawImage(SP.creature(RV.lookOf(c.voc, c.outfit || {}), 2, 0), 0, 0); el.onclick = () => play(el.dataset.n); el.onkeydown = (ev) => { if (ev.key === 'Enter') play(el.dataset.n); }; });
+    redrawCharacters();
+    b.querySelectorAll('.charRow').forEach((el) => { el.onclick = () => play(el.dataset.n); el.onkeydown = (ev) => { if (ev.key === 'Enter') play(el.dataset.n); }; });
     b.querySelectorAll('.voc').forEach((el) => { { const cv = el.querySelector('canvas'), im = SP.creature(RV.lookOf(el.dataset.v, outfit), 2, 0); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); } el.onclick = () => { voc = el.dataset.v; draw(); }; });
     b.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { part = el.dataset.p; draw(); })); b.querySelectorAll('[data-sx]').forEach((el) => (el.onclick = () => { outfit.sex = el.dataset.sx; draw(); })); b.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { outfit[part] = el.dataset.c; draw(); }));
-    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const im = SP.creature(RV.lookOf(voc, outfit), d, 0); pv.width = im.width; pv.height = im.height; const c = pv.getContext('2d'); c.clearRect(0, 0, pv.width, pv.height); c.drawImage(im, 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
+    if ($('previewFace')) $('previewFace').onclick = () => { previewFace = !previewFace; draw(); };
+    b.querySelectorAll('[data-appearance]').forEach((select) => {
+      select.onchange = () => { outfit[select.dataset.appearance] = Number(select.value); draw(); };
+    });
+    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const look = RV.lookOf(voc, outfit);
+      const im = SP.HD ? startingPortrait(voc, d, d % 2 ? d : 0) : SP.creature(look, d, 0); pv.width = im.width; pv.height = im.height; const c = pv.getContext('2d'); c.clearRect(0, 0, pv.width, pv.height); c.drawImage(im, 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
     b.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; if (mode === 'create') createChar(); else go(mode === 'newacc'); }));
   };
   const err = (t) => { $('loginErr').textContent = t; };
@@ -1042,7 +1071,7 @@ function loginScreen() {
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
-RV._S = S; RV._ui = { redrawIcons: () => { try { if (S.st) { renderInv(); renderSide(); } } catch (e) {} }, openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true), report: (n) => reportPlayer(n), options: () => showOptions(), win: (id) => { S.wins[id] = 1; S.topWin = id; soloWin(id); renderSide(); } }; // ganchos para testes automáticos
+RV._S = S; RV._ui = { redrawIcons: () => { try { if (S.st) { renderInv(); renderSide(); } else { S._loginBg?.(); S.redrawCharacters?.(); } } catch (e) {} }, openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true), report: (n) => reportPlayer(n), options: () => showOptions(), win: (id) => { S.wins[id] = 1; S.topWin = id; soloWin(id); renderSide(); } }; // ganchos para testes automáticos
 // ---------------------------------------------------------------- celular: controles de toque
 const IS_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820 || /[?&]mobile=1/.test(location.search);
 if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) document.body.classList.add('chatOff'); }
@@ -1056,5 +1085,16 @@ if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) do
   $('mChat').onclick = () => { if (S.chatOn) { chatMode(false); document.body.classList.add('chatOff'); setTimeout(resize, 50); } else chatMode(true); };
   $('viewWrap').addEventListener('pointerdown', () => { if (IS_MOBILE) $('right').classList.remove('open'); });
 })();
+document.body.classList.toggle('detailedGfx', SP.HD);
+if (SP.HD) {
+  const toolbarIcons = {
+    skills: 'xp', battle: 'swords', quest: 'xp', spells: 'light', party: 'dove',
+    bestBtn: 'skull1', achBtn: 'blessed', frBtn: 'dove', mailBtn: 'xp',
+  };
+  for (const button of document.querySelectorAll('#btnRow button')) {
+    const icon = toolbarIcons[button.dataset.w || button.id];
+    if (icon) button.style.setProperty('--toolbar-icon', `url("${SP.icon(icon).toDataURL()}")`);
+  }
+}
 loginScreen(); SP.loadArt(() => { S._ptKey = null; if (S.myId) { renderSide(); SP.setMap(RV.MAPS[S.mapIdx].id); } else if (S._loginBg) S._loginBg(); });
 })();

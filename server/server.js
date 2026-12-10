@@ -36,7 +36,7 @@ function start(opts = {}) {
   const accLocks = new Map(); // evita duas criações simultâneas na mesma conta
   const withAcc = (acc, fn) => { const k = acc.toLowerCase(); const prev = accLocks.get(k) || Promise.resolve(); const run = prev.then(fn, fn); const tail = run.catch(() => {}); accLocks.set(k, tail); tail.then(() => { if (accLocks.get(k) === tail) accLocks.delete(k); }); return run; };
   const loadChar = async (name) => { const on = world.findOnline(name); return on ? world.serialize(on) : await store.load(name); };
-  const charInfo = async (a) => { const out = []; for (const n of a.chars) { const c = await loadChar(n); if (c) out.push({ name: c.name, voc: c.voc, level: c.level, map: c.map, outfit: c.outfit, online: !!(world.findOnline(c.name) || {}).send }); } return out; };
+  const charInfo = async (a) => { const out = []; for (const n of a.chars) { const c = await loadChar(n); if (c) out.push({ name: c.name, voc: c.voc, level: c.level, map: c.map, outfit: c.outfit, eq: RV.equipmentLook(c.eq), online: !!(world.findOnline(c.name) || {}).send }); } return out; };
   // conta antiga: um personagem criado antes das contas vira uma conta com o mesmo nome e a mesma senha
   async function migrate(save, accName) {
     const acc = accName || save.name; if (await store.loadAccount(acc)) return null;
@@ -68,7 +68,7 @@ function start(opts = {}) {
       const fresh = (await store.loadAccount(a.acc)) || a; if (fresh.chars.length >= MAX_CHARS()) return { error: `Esta conta já tem ${MAX_CHARS()} personagens (o máximo).` };
       if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
       const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
-      const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm' });
+      const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm', ...RV.appearanceOf(o) });
       save.acc = fresh.acc; save.salt = fresh.salt; save.pass = fresh.pass; await store.writeNow(save);
       fresh.chars.push(save.name); await store.writeAccount(fresh); a.chars = fresh.chars; log('novo personagem', name, save.voc, 'conta', fresh.acc);
       return { save };
