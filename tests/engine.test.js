@@ -1053,3 +1053,18 @@ test('evoluções das quatro vocações consomem materiais e suspendem a caça',
     assert.equal(p.attrs[def.attr], attr + 5, 'a mesma promoção não pode ser repetida');
   }
 });
+
+test('paleta comum aplica tinta por peça e mantém tintas salvas da 1.38', () => {
+  const outfit = RV.newCharacter('', 'arcanista').outfit;
+  assert.equal(RV.OUTFIT_PALETTE.length, 8);
+  assert.equal(RV.outfitDyes({ ...outfit, custom: true }), 15);
+  RV.setOutfitDye(outfit, 'body', '#8040c0');
+  assert.equal(RV.outfitDyes(outfit), 2);
+  assert.match(RV.lookOf('arcanista', outfit), /,custom,2$/);
+  RV.setOutfitDye(outfit, 'feet', '#141414');
+  RV.setOutfitDye(outfit, 'body', '');
+  assert.equal(RV.outfitDyes(outfit), 8);
+  RV.setOutfitDye(outfit, 'feet', '');
+  assert.equal(RV.outfitDyes(outfit), 0);
+  assert.doesNotMatch(RV.lookOf('arcanista', outfit), /,custom/);
+});

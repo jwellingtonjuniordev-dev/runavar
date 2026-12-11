@@ -430,55 +430,90 @@ function gearGrip(key, tile, shield) {
   referenceGear.set(key, grip);
   return grip;
 }
-const referenceColors = new Map();
+const wornTextures = new Map(), dressedPoses = new Map();
 const hexColor = (value) => /^#[0-9a-f]{6}$/i.test(value || '') ? value.slice(1).match(/../g).map((hex) => parseInt(hex, 16)) : null;
-function referencePose(source, appearance, dir) {
-  const values = appearance.split(',');
-  const pose = mk(120, 108);
-  const ctx = pose.getContext('2d');
-  ctx.drawImage(source, 0, (dir & 3) * 108, 120, 108, 0, 0, 120, 108);
-  const skin = [null, [175,116,75], [105,69,55]][Number(values[5])];
-  const colors = values[8] === 'custom' ? values.slice(0, 4).map(hexColor) : [];
-  if (!skin && !colors.length) return pose;
-  const image = ctx.getImageData(0, 0, 120, 108), data = image.data;
-  for (let y = 16; y < 102; y++) for (let x = 26; x < 94; x++) {
-    const i = (120 * y + x) * 4;
-    if (!data[i + 3]) continue;
-    const r = data[i], g = data[i + 1], b = data[i + 2];
-    const warm = r - b > 24 && g - b > 10;
-    const face = dir !== 0 && y > 24 && y < 47 && warm && r > 115 && r - g < 95;
-    const swatch = face ? skin : colors[y < 45 ? 0 : y < 77 ? 1 : y < 94 ? 2 : 3];
-    if (!swatch) continue;
-    const light = (r * .30 + g * .59 + b * .11) / (face ? 162 : 120);
-    for (let k = 0; k < 3; k++) data[i + k] = data[i + k] * .18 + swatch[k] * light * .82;
+const outfitBoxes = [
+  [42, 15, 79, 48], [34, 46, 87, 77], [38, 77, 82, 95], [37, 94, 83, 102],
+];
+const skinTones = [null, [175, 116, 75], [105, 69, 55]];
+
+function wornTexture(key) {
+  if (wornTextures.has(key)) return wornTextures.get(key);
+  const item = RV.ITEMS[key], path = D.boneco.item[key];
+  const tile = path && cut('player/' + path);
+  if (!item || !tile) return null;
+  const pixels = tile.getContext('2d').getImageData(0, 0, 32, 32).data;
+  let left = 32, top = 32, right = -1, bottom = -1;
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    if (!pixels[(y * 32 + x) * 4 + 3]) continue;
+    left = Math.min(left, x); top = Math.min(top, y);
+    right = Math.max(right, x); bottom = Math.max(bottom, y);
   }
-  ctx.putImageData(image, 0, 0);
-  return pose;
+  if (right < left) return null;
+  const texture = { pixels, left, top, width: right - left + 1, height: bottom - top + 1, color: hexColor(item.spr?.c) };
+  wornTextures.set(key, texture);
+  return texture;
 }
-function apparelTile(file, color) {
-  const tile = cut(file);
-  const swatch = hexColor(color);
-  if (!tile || !swatch) return tile;
-  const key = file + color;
-  if (referenceColors.has(key)) return referenceColors.get(key);
-  const c = mk(32, 32), ctx = c.getContext('2d');
-  ctx.drawImage(tile, 0, 0);
-  const im = ctx.getImageData(0, 0, 32, 32), a = im.data;
-  for (let i = 0; i < a.length; i += 4) {
-    if (!a[i + 3]) continue;
-    const light = (a[i] * .30 + a[i + 1] * .59 + a[i + 2] * .11) / 120;
-    for (let j = 0; j < 3; j++) a[i + j] = a[i + j] * .36 + swatch[j] * light * .64;
+
+function referencePose(source, costume, appearance, dir, clothes) {
+  const key = [costume, dir, appearance, ...clothes].join('|');
+  if (dressedPoses.has(key)) return dressedPoses.get(key);
+  const pose = mk(120, 108), ctx = pose.getContext('2d');
+  ctx.drawImage(source, 0, (dir & 3) * 108, 120, 108, 0, 0, 120, 108);
+  const values = appearance.split(',');
+  const skin = skinTones[Number(values[5])];
+  // Marcados salvos antes da seleção por peça usavam as quatro tintas de uma vez.
+  const dyes = values[8] === 'custom' ? (values[9] == null ? 15 : Number(values[9]) & 15) : 0;
+  const colors = values.slice(0, 4).map((value, part) => dyes & (1 << part) ? hexColor(value) : null);
+  const textures = clothes.map(wornTexture);
+  const cloak = dir === 0 && costume !== 'batedor_m';
+
+  if (skin || dyes || textures.some(Boolean)) {
+    const image = ctx.getImageData(0, 0, 120, 108), data = image.data;
+    for (let y = 15; y < 102; y++) for (let x = 25; x < 95; x++) {
+      const i = (120 * y + x) * 4;
+      if (!data[i + 3]) continue;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const warmth = r - b > 24 && g - b > 10 && r > 115 && r - g < 95;
+      const face = dir !== 0 && y > 24 && y < 47 && warmth && x > 46 && x < 78;
+      const hands = dir !== 0 && y >= 63 && y < 79 && warmth && (x < 43 || x > 76);
+      const region = y < 47 ? 0 : y < 77 || (cloak && y < 94) ? 1 : y < 94 ? 2 : 3;
+      const cloth = face || hands ? null : textures[region];
+      const dye = face || hands ? skin : colors[region];
+      if (!cloth && !dye) continue;
+      const shade = r * .30 + g * .59 + b * .11;
+      let atlasColor;
+      if (cloth) {
+        const [left, top, right, bottom] = outfitBoxes[region];
+        const u = Math.max(0, Math.min(.999, (x - left) / (right - left)));
+        const lower = region === 1 && cloak ? 94 : bottom;
+        const v = Math.max(0, Math.min(.999, (y - top) / (lower - top)));
+        const tx = cloth.left + Math.floor((dir === 0 || dir === 3 ? .999 - u : u) * cloth.width);
+        const ty = cloth.top + Math.floor(v * cloth.height);
+        const j = (ty * 32 + tx) * 4;
+        if (cloth.pixels[j + 3] > 128) atlasColor = cloth.pixels.subarray(j, j + 3);
+      }
+      const light = shade / (face || hands ? 162 : 120);
+      for (let k = 0; k < 3; k++) {
+        const original = data[i + k];
+        const material = atlasColor ? original * .33 + atlasColor[k] * (.45 + shade / 510) * .67
+          : cloth?.color ? original * .48 + cloth.color[k] * light * .52 : original;
+        data[i + k] = dye ? material * .28 + dye[k] * light * .72 : material;
+      }
+    }
+    // A transparência da referência permanece intacta. Só arma e escudo podem sair do corpo.
+    ctx.putImageData(image, 0, 0);
   }
-  ctx.putImageData(im, 0, 0);
-  if (referenceColors.size >= 256) referenceColors.delete(referenceColors.keys().next().value);
-  referenceColors.set(key, c);
-  return c;
+  if (dressedPoses.size >= 256) dressedPoses.delete(dressedPoses.keys().next().value);
+  dressedPoses.set(key, pose);
+  return pose;
 }
 
 function referenceHero(look, eq, dir, frame) {
   const [, voc, appearance] = look.split(':');
   const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
-  const source = referenceHeroes[voc + '_' + sex];
+  const costume = voc + '_' + sex;
+  const source = referenceHeroes[costume];
   if (!source) return null;
   const [head, armor, legs, feet, hand, offhand] = eq.split('.');
   const layers = dollLayers(look, eq, dir === 0);
@@ -517,7 +552,7 @@ function referenceHero(look, eq, dir, frame) {
     wield(hand, layers.weapon);
     wield(offhand, layers.shield, true);
   }
-  const pose = referencePose(source, appearance, dir);
+  const pose = referencePose(source, costume, appearance, dir, [head, armor, legs, feet]);
   if (stride) {
     const seam = 83;
     ctx.drawImage(pose, 0, 0, 120, seam, dx, dy, 40, seam / 3);
@@ -526,20 +561,6 @@ function referenceHero(look, eq, dir, frame) {
         dx + leg / 3 + (side ? offset : 0), dy + seam / 3 + offset, 20, (108 - seam) / 3);
     }
   } else ctx.drawImage(pose, dx, dy, 40, 36);
-  // Peças equipadas usam a grelha do atlas; o desenho enviado aparece sob elas.
-  const shades = appearance.split(',');
-  ctx.save();
-  ctx.translate(dx + (dir === 0 || dir === 3 ? 36 : 4), dy + 3);
-  if (dir === 0 || dir === 3) ctx.scale(-1, 1);
-  if (side) { ctx.translate(4, 0); ctx.scale(.75, 1); }
-  for (const [key, file, part] of [[feet, layers.boots, 3], [legs, layers.pants, 2], [armor, layers.coat, 1], [head, layers.helm, 0]]) {
-    if (!key || !D.boneco.item[key]) continue;
-    const tile = apparelTile(file, shades[8] === 'custom' ? shades[part] : null);
-    if (!tile) continue;
-    if (part === 0 || part === 1) ctx.drawImage(tile, 0, 0);
-    else drawDollLegs(ctx, tile, dir, stride, 0, 0);
-  }
-  ctx.restore();
   if (dir !== 0) {
     wield(offhand, layers.shield, true);
     wield(hand, layers.weapon);

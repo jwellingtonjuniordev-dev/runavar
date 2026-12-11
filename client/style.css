@@ -77,7 +77,10 @@ input,select{font:11px Verdana,Tahoma,sans-serif;background:#111;color:#e0e0e0;b
 #loginBox label input,#loginBox label select{width:220px}
 .vocs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .voc{padding:4px;text-align:center;cursor:pointer;font-size:10px}.voc.sel{outline:2px solid #e0c040}.voc canvas{width:48px;height:48px;image-rendering:pixelated;display:block;margin:0 auto}
-.pal{display:grid;grid-template-columns:repeat(12,14px);gap:1px}.pal div{width:14px;height:14px;cursor:pointer;border:1px solid #000}.pal div.sel{outline:2px solid #fff}
+.pal{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pal button{min-height:20px;border:1px solid #736555}
+.pal button[data-c]:not([data-c=""]){width:20px;padding:0}
+.pal button[aria-pressed=true]{outline:2px solid #fff;outline-offset:1px}
 .parts{display:flex;gap:3px;margin-bottom:3px}
 #loginErr{color:#ff6060;min-height:14px}
 .dim{color:#8a8a8a}

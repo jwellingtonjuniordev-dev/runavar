@@ -68,7 +68,7 @@ function start(opts = {}) {
       const fresh = (await store.loadAccount(a.acc)) || a; if (fresh.chars.length >= MAX_CHARS()) return { error: `Esta conta já tem ${MAX_CHARS()} personagens (o máximo).` };
       if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
       const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
-      const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm', custom: o.custom === true, ...RV.appearanceOf(o) });
+      const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm', custom: o.custom === true, dyes: RV.outfitDyes(o), ...RV.appearanceOf(o) });
       save.acc = fresh.acc; save.salt = fresh.salt; save.pass = fresh.pass; await store.writeNow(save);
       fresh.chars.push(save.name); await store.writeAccount(fresh); a.chars = fresh.chars; log('novo personagem', name, save.voc, 'conta', fresh.acc);
       return { save };

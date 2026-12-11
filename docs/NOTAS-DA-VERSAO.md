@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.39**
+
+- As vestimentas do modo Detalhado são aplicadas dentro do contorno da pose original. Cada peça da grelha fornece a textura da sua região, e arma e escudo continuam em camadas próprias.
+- Site e jogo usam a mesma paleta de oito tintas. Cada região pode voltar à cor original sem alterar as outras. As cores já salvas continuam válidas.
+
 **Novidades da 1.38**
 
 - Os oito modelos da referência mostram elmo, traje, calças e botas conforme o equipamento. A criação aceita uma cor por região e tons de pele. O site mostra os mesmos modelos.
