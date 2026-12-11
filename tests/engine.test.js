@@ -368,6 +368,65 @@ test('pontos automáticos seguem a vocação; caça automática procura, ataca e
   h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });
 
+test('auto-caça à distância contorna paredes antes de disparar contra um grupo', () => {
+  const cases = [['batedor', 'arco'], ['arcanista', 'varinha_brasa'], ['ritualista', 'cetro_gelo']];
+  for (const [voc, weapon] of cases) {
+    const w = world();
+    const p = player(w, voc, { voc, level: 50 });
+    const mi = RV.MAP_INDEX.bosque_sussurrante;
+    clearMonsters(w, mi);
+    const m = w.maps[mi], x = 20, y = 20;
+    for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
+      m.setG(x + dx, y + dy, RV.G.grass);
+      m.setO(x + dx, y + dy, dx === 1 && Math.abs(dy) <= 3 ? RV.O.w_stone : 0);
+      m.flags[m.i(x + dx, y + dy)] = 0;
+    }
+    w.changeMap(p, mi, x, y);
+    p.eq.rhand = { k: weapon };
+    if (voc === 'batedor') p.eq.ammo = { k: 'flecha', n: 100 };
+    const enemies = [-1, 0, 1].map((dy) => w.spawnMonster(mi, { m: 'rato', x: x + 2, y: y + dy }));
+    for (const enemy of enemies) enemy.stunUntil = w.now + 30000;
+    assert.ok(enemies.every((enemy) => !w.los(mi, p, enemy)));
+    w.handle(p, { t: 'autohunt', v: true });
+    let fired = false;
+    const project = w.proj.bind(w);
+    w.proj = (map, from, to, type) => {
+      if (from === p) {
+        assert.ok(w.los(map, from, to), voc + ' lançou sem visão');
+        fired = true;
+      }
+      project(map, from, to, type);
+    };
+    for (let i = 0; i < 80 && !fired; i++) w.step();
+    assert.ok(fired, voc + ' ficou sem disparar');
+    assert.notDeepEqual([p.x, p.y], [x, y]);
+  }
+});
+
+test('auto-caça à distância troca um alvo sem rota por outro atacável', () => {
+  const w = world();
+  const p = player(w, 'Arcano', { voc: 'arcanista', level: 50 });
+  const mi = RV.MAP_INDEX.bosque_sussurrante;
+  clearMonsters(w, mi);
+  const m = w.maps[mi];
+  for (let y = 16; y <= 24; y++) for (let x = 14; x <= 25; x++) {
+    m.setG(x, y, RV.G.grass);
+    m.setO(x, y, Math.max(Math.abs(x - 23), Math.abs(y - 20)) === 1 ? RV.O.w_stone : 0);
+    m.flags[m.i(x, y)] = 0;
+  }
+  w.changeMap(p, mi, 20, 20);
+  p.eq.rhand = { k: 'varinha_brasa' };
+  const hidden = w.spawnMonster(mi, { m: 'rato', x: 23, y: 20 });
+  const visible = w.spawnMonster(mi, { m: 'lobo', x: 16, y: 20 });
+  hidden.stunUntil = visible.stunUntil = w.now + 30000;
+  visible.hp = visible.maxHp = 9999;
+  w.handle(p, { t: 'autohunt', v: true });
+  w.run(1000);
+  assert.ok(p.huntSkip[hidden.id] > w.now);
+  assert.equal(p.target, visible.id);
+  assert.ok(visible.hp < visible.maxHp);
+});
+
 test('mapas: nível mínimo para entrar e caçar; cidades abertas', () => {
   const w = world(); const p = player(w, 'Novato'); const mi = RV.MAP_INDEX.vila_brasa; const ex = w.maps[mi].exits.find((e) => RV.MAPS[e.to].id === 'bosque_sussurrante');
   assert.equal(RV.mapLevel(RV.MAP_INDEX.vila_brasa), 0); assert.equal(RV.mapLevel(RV.MAP_INDEX.bosque_sussurrante), 3);

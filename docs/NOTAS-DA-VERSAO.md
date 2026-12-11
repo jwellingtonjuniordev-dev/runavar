@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.36**
+
+- Batedores, Arcanistas e Ritualistas em auto-caça procuram uma posição ao alcance e com linha de visão para disparar. Se a busca não encontrar uma rota, a caça deixa aquele alvo de lado temporariamente e procura outro.
+- A auto-caça conta apenas inimigos visíveis ao decidir se vale lançar magia de área e checa a linha de visão antes de tentar uma magia individual.
+
 **Novidades da 1.35**
 
 - Ao atravessar para outro mapa, o cliente encerra as animações de morte da área anterior. O servidor também descarta os efeitos da origem que ainda estavam na fila de envio do jogador que atravessou.

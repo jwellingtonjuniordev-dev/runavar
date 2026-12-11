@@ -793,21 +793,25 @@ class World {
     this.msg(p, 'log', `Você vê ${RV.GROUND_NAMES[RV.GROUNDS[m.g(x, y)].k] || 'o chão'}.${m.isPZ(x, y) ? ' (Zona de proteção)' : ''}`);
   }
   // ------------------------------------------------------------ IA dos monstros
-  pathStep(e, tx, ty, adjacentOk) {
+  pathStep(e, tx, ty, adjacentOk, firingRange = 0) {
     const m = this.maps[e.map], hero = e.kind === 'player'; const sx = e.x, sy = e.y; if (sx === tx && sy === ty) return -1;
     const R = 12, x0 = Math.max(0, Math.min(sx, tx) - R), y0 = Math.max(0, Math.min(sy, ty) - R), x1 = Math.min(m.w - 1, Math.max(sx, tx) + R), y1 = Math.min(m.h - 1, Math.max(sy, ty) + R);
-    const W = x1 - x0 + 1, H = y1 - y0 + 1; if (W * H > 2500) return this.greedyStep(e, tx, ty);
+    const W = x1 - x0 + 1, H = y1 - y0 + 1; if (W * H > 2500) return firingRange ? -1 : this.greedyStep(e, tx, ty);
     const came = new Int16Array(W * H).fill(-1), dist = new Float32Array(W * H).fill(1e9); const idx = (x, y) => (y - y0) * W + (x - x0);
+    const remaining = (x, y) => Math.max(Math.abs(x - tx), Math.abs(y - ty));
+    const aim = { x: tx, y: ty };
     const open = [[0, sx, sy]]; dist[idx(sx, sy)] = 0; let found = null, n = 0;
     while (open.length && n++ < 600) {
       let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [, cx, cy] = open.splice(bi, 1)[0];
-      if (adjacentOk ? Math.max(Math.abs(cx - tx), Math.abs(cy - ty)) <= 1 : cx === tx && cy === ty) { found = [cx, cy]; break; }
+      const dLeft = remaining(cx, cy);
+      if (firingRange ? dLeft <= firingRange && this.los(e.map, { x: cx, y: cy }, aim) : dLeft <= (adjacentOk ? 1 : 0)) { found = [cx, cy]; break; }
       for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
-        const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny, hero) || (!goal && this.at(e.map, nx, ny)) || m.exitAt(nx, ny)) continue; if (goal && !adjacentOk && this.at(e.map, nx, ny)) continue;
+        const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny, hero) || (!goal && this.at(e.map, nx, ny)) || m.exitAt(nx, ny)) continue; if (goal && (!adjacentOk || firingRange) && this.at(e.map, nx, ny)) continue;
+        if (firingRange && m.isPZ(nx, ny)) continue;
         if (d >= 4 && (!m.walkable(cx + DX[d], cy, hero) || !m.walkable(cx, cy + DY[d], hero))) continue;
-        const nd = dist[idx(cx, cy)] + (d >= 4 ? 1.5 : 1); if (nd < dist[idx(nx, ny)]) { dist[idx(nx, ny)] = nd; came[idx(nx, ny)] = d; open.push([nd + Math.max(Math.abs(nx - tx), Math.abs(ny - ty)), nx, ny]); } }
+        const nd = dist[idx(cx, cy)] + (d >= 4 ? 1.5 : 1); if (nd < dist[idx(nx, ny)]) { dist[idx(nx, ny)] = nd; came[idx(nx, ny)] = d; open.push([nd + Math.max(0, remaining(nx, ny) - firingRange), nx, ny]); } }
     }
-    if (!found) return this.greedyStep(e, tx, ty);
+    if (!found) return firingRange ? -1 : this.greedyStep(e, tx, ty);
     let [cx, cy] = found, lastD = -1; while (!(cx === sx && cy === sy)) { const d = came[idx(cx, cy)]; if (d < 0) return -1; lastD = d; cx -= DX[d]; cy -= DY[d]; }
     return lastD;
   }
@@ -947,18 +951,26 @@ class World {
     if (now >= (p.nextRegen || 0)) { p.nextRegen = now + 2000; const v = RV.VOCATIONS[p.voc]; const fed = p.food > now ? 2 : 1; const inPZ = this.maps[p.map].isPZ(p.x, p.y) ? 2 : 1;
       if (p.hp < p.maxHp) { p.hp = Math.min(p.maxHp, p.hp + (v.regenHp + p.hpR) * fed * inPZ); p.dirty.stats = 1; }
       if (p.mp < p.maxMp) { p.mp = Math.min(p.maxMp, p.mp + (v.regenMp + p.mpR) * fed * inPZ * 2); p.dirty.stats = 1; } }
-    const t = p.target && this.ents.get(p.target);
+    let t = p.target && this.ents.get(p.target);
     if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
-    else if (!p.target) this.autoTarget(p);
+    else if (!p.target && !p.autoHunt) this.autoTarget(p);
     if (p.traveling && now - (p.travelAt || 0) > 6000) p.traveling = false; // viagem sem passos há 6 s: considera encerrada
     if (p.autoHunt && !p.traveling) this.autoHuntTick(p);
+    t = p.target && this.ents.get(p.target);
     if (p.trade && now >= (p.nextTradeCheck || 0)) { p.nextTradeCheck = now + 500; const tr = this.tradeOf(p); const o = tr && this.tradeOther(tr, p); if (!o || o.map !== p.map || cheb(o, p) > RV.CONFIG.nearRange + 2) this.tradeClose(p, 'se afastou e cancelou'); }
     if (p.pendingParty && now >= (p.nextPartyCheck || 0)) { p.nextPartyCheck = now + 1000; const pt = this.parties.get(p.pendingParty); if (!pt || !(pt.invites.get(p.id) > now)) { p.pendingParty = 0; if (pt) { pt.invites.delete(p.id); if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt); } } }
     else if (t) {
       if (this.canHealAlly(p, t)) return;
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
       const auto = (p.autoT === t.id || p.autoHunt) && !(p.manualUntil > now);
-      if ((p.chase || auto) && !p.traveling && cheb(p, t) > this.reachOf(p) && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
+      const reach = this.reachOf(p);
+      const firingRange = p.autoHunt && t.kind === 'mon' && reach > 1 ? reach : 0;
+      const blocked = firingRange && !this.los(p.map, p, t);
+      if ((p.chase || auto) && !p.traveling && (blocked || cheb(p, t) > reach) && now >= p.nextMove && !(p.cond.paralyze > now)) {
+        const d = this.pathStep(p, t.x, t.y, true, firingRange);
+        if (d >= 0) this.moveEnt(p, d);
+        else if (firingRange) { this.skipHuntTarget(p, t); return; }
+      }
       if (now >= p.nextAttack) { if (this.playerAttack(p, t)) { p.nextAttack = now + RV.CONFIG.attackMs; this.event(p.map, p.x, p.y, ['sw', p.id, t.x, t.y, p.eq.rhand ? p.eq.rhand.k : '']); } else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     }
   }
@@ -1005,6 +1017,11 @@ class World {
     while (p.points > 0) { const k = b[(p.autoIdx = ((p.autoIdx | 0) + 1) % b.length)]; p.attrs[k]++; p.points--; n++; }
     if (n) { this.recalc(p); p.dirty.stats = 1; }
   }
+  skipHuntTarget(p, target) {
+    (p.huntSkip ||= {})[target.id] = this.now + 20000;
+    p.target = 0; p.autoT = 0; p.huntT = 0;
+    this.sendTo(p, { t: 'target', id: 0 });
+  }
   autoHuntTick(p) {
     const now = this.now; if (!p.autoHunt || now < (p.nextHunt || 0)) return; p.nextHunt = now + 300;
     const m = this.maps[p.map]; if (!this.isFarmZone(p.map)) { p.autoHunt = false; p.dirty.stats = 1; this.msg(p, 'log', 'Caça automática desligada: você saiu da zona de caça.'); return; }
@@ -1016,16 +1033,16 @@ class World {
     // alvo: o monstro vivo mais próximo que ainda não foi descartado por ser inalcançável
     p.huntSkip = p.huntSkip || {}; for (const k in p.huntSkip) if (p.huntSkip[k] < now) delete p.huntSkip[k];
     let t = p.target && this.ents.get(p.target);
-    if (t && (t.dead || t.kind !== 'mon' || t.map !== p.map || p.huntSkip[t.id])) { t = null; p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
+    if (t && (t.dead || t.kind !== 'mon' || t.map !== p.map || m.isPZ(t.x, t.y) || p.huntSkip[t.id])) { t = null; p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
     if (!t) { let best = null, bd = 11; for (const e of this.entsOn(p.map)) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || m.isPZ(e.x, e.y) || p.huntSkip[e.id] || (p.faction && RV.MONSTERS[e.key].faction === p.faction)) continue; const d = cheb(p, e); if (d < bd) { bd = d; best = e; } }
       if (best) { p.target = best.id; p.autoT = best.id; this.sendTo(p, { t: 'target', id: best.id }); t = best; } }
     // sem progresso por 5 s (não chega perto nem acerta): ignora esse monstro por 20 s e procura outro
     if (t) { if (p.huntT !== t.id) { p.huntT = t.id; p.huntT0 = now; p.huntD0 = cheb(p, t); p.huntHp0 = t.hp; }
-      else if (now - p.huntT0 > 5000) { const d = cheb(p, t); if (d >= p.huntD0 && t.hp >= p.huntHp0 && d > this.reachOf(p)) { p.huntSkip[t.id] = now + 20000; p.target = 0; p.autoT = 0; p.huntT = 0; this.sendTo(p, { t: 'target', id: 0 }); return; } p.huntT0 = now; p.huntD0 = d; p.huntHp0 = t.hp; } }
+      else if (now - p.huntT0 > 5000) { const d = cheb(p, t); if (d >= p.huntD0 && t.hp >= p.huntHp0 && d > this.reachOf(p)) { this.skipHuntTarget(p, t); return; } p.huntT0 = now; p.huntD0 = d; p.huntHp0 = t.hp; } }
     else p.huntT = 0;
-    const near = [...this.ents.values()].filter((e) => e.kind === 'mon' && !e.dead && e.map === p.map && cheb(p, e) <= 2).length;
+    const near = this.entsOn(p.map).filter((e) => e.kind === 'mon' && !e.dead && cheb(p, e) <= 2 && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)).length;
     if (near >= 3 && p.mp > p.maxMp * 0.25) { const area = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && ['aoe', 'wave', 'ball'].includes(s.kind)).sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w)); if (area) { this.castSpell(p, area); return; } }
-    if (t && p.mp > p.maxMp * 0.5) { const atk = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && s.kind === 'strike').sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w) && cheb(p, t) <= (RV.SPELLS[w].range || 1)); if (atk) { this.castSpell(p, atk); return; } }
+    if (t && p.mp > p.maxMp * 0.5 && this.los(p.map, p, t)) { const atk = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && s.kind === 'strike').sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w) && cheb(p, t) <= (RV.SPELLS[w].range || 1)); if (atk) { this.castSpell(p, atk); return; } }
     // sem monstros por perto: segue para um spot com monstros vivos (o spot escolhido fica fixo até chegar;
     // spots já visitados e vazios ficam de lado por 40 s, para não ir e voltar entre dois spots)
     if (!t && now >= p.nextMove && m.spots && m.spots.length && !(p.manualUntil > now)) {
