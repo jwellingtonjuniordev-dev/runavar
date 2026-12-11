@@ -547,13 +547,10 @@ function render(now) {
         }
       }
       const px = Math.round(rx * T - ox), py = Math.round(ry * T - oy);
-      const mounted = e.mt && RV.MOUNTS[e.mt];
-      const sprite = SP.worldCreature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, facing, pose, mounted, e.chargeElement);
-      const mount = mounted && SP.worldCreature('mt:' + e.mt, e.dir & 3, frame);
-      const shadow = (mount || sprite).shadow;
+      const sprite = SP.worldCreature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, facing, pose, false, e.chargeElement);
+      const shadow = sprite.shadow;
       if (SP.HD) nctx.drawImage(SP.shadow(shadow), px + 16 - shadow / 2, py + 21);
       if (e.id === S.target) { nctx.strokeStyle = healTarget(e.id) ? '#74edad' : '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1); }
-      if (mount) nctx.drawImage(mount.img, px + mount.dx, py + mount.dy, mount.w, mount.h);
       if (e.chargeUntil > now) { const k = Math.max(0, Math.min(1, (now - e.chargeStart) / Math.max(1, e.chargeUntil - e.chargeStart))); nctx.save(); nctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(now / 70)); nctx.fillStyle = '#ff3010'; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 26, 12 + k * 8, 5 + k * 3, 0, 0, 7); nctx.fill(); nctx.restore(); }
       if (e.castAt && now - e.castAt < 380) { const k = (now - e.castAt) / 380; nctx.save(); nctx.globalAlpha = 1 - k; nctx.strokeStyle = { fire: '#ff8030', ice: '#90e0ff', energy: '#c080ff', earth: '#60e060', death: '#a050a0', holy: '#ffe070', heal: '#80ff90' }[e.castEl] || '#ffe070'; nctx.lineWidth = 2; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 24, 6 + k * 18, 3 + k * 8, 0, 0, 7); nctx.stroke(); nctx.restore(); }
       const shake = e.chargeUntil > now ? Math.round(Math.sin(now / 25) * 1.5) : 0;
@@ -565,7 +562,7 @@ function render(now) {
         swings.push([e, swT / 320, px, py]);
       }
       nctx.drawImage(sprite.img, px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h);
-      labels.push({ e, sx: px + 16, sy: py + (mount ? Math.min(mount.top, sprite.top) : sprite.top) - 3 });
+      labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });
     } }
   for (const sw of swings) drawSwing(...sw);
   // A morte encolhe a silhueta a partir do mesmo ponto em que ela estava apoiada.

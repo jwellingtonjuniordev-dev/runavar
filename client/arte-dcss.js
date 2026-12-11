@@ -411,6 +411,84 @@ function bossPose(ctx, src, look, frame, size, element) {
   ctx.drawImage(b.canvas(), 0, 0, size, size);
 }
 
+const referenceGear = new Map();
+function gearGrip(key, tile, shield) {
+  if (referenceGear.has(key)) return referenceGear.get(key);
+  const item = RV.ITEMS[key];
+  const kind = item?.spr.k;
+  const pixels = tile.getContext('2d').getImageData(0, 0, 32, 32).data;
+  const rows = Array.from({ length: 32 }, (_, y) =>
+    Array.from({ length: 32 }, (_, x) => x).filter((x) => pixels[(y * 32 + x) * 4 + 3] > 128));
+  const top = rows.findIndex((row) => row.length);
+  const bottom = rows.findLastIndex((row) => row.length);
+  const blade = !shield && item?.wk !== 'wand' && kind !== 'bow' && kind !== 'xbow';
+  const y = Math.round(top + (bottom - top) * (blade ? 0.8 : 0.55));
+  let sample = y;
+  while (sample > top && !rows[sample].length) sample--;
+  const row = rows[sample];
+  const grip = { x: row[Math.floor(row.length / 2)] ?? 16, y, tip: top - y };
+  referenceGear.set(key, grip);
+  return grip;
+}
+function referenceHero(look, eq, dir, frame) {
+  const [, voc, appearance] = look.split(':');
+  const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
+  const source = referenceHeroes[voc + '_' + sex];
+  if (!source) return null;
+  const [, , , , hand, offhand] = eq.split('.');
+  const layers = dollLayers(look, eq, dir === 0);
+  const c = mk(120, 108), ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(3, 3);
+
+  const stride = [0, -1, 0, 1, 0][frame] || 0;
+  const casting = frame === 9 || frame === 10;
+  const windup = [5, 7, 9].includes(frame);
+  const release = [6, 8, 10].includes(frame);
+  const side = dir === 1 || dir === 3;
+  const flip = dir === 0 || dir === 1;
+  const dx = side && (windup || release) ? (dir === 1 ? 1 : -1) : 0;
+  const dy = stride ? -1 : 0;
+  const wield = (key, file, shield = false) => {
+    const tile = cut(file);
+    if (!tile) return;
+    const grip = gearGrip(key, tile, shield);
+    const right = shield ? !flip : flip;
+    const x = dx + (right ? 26 : 14) + (!shield && release ? (right ? 2 : -2) : 0);
+    const y = dy + 22 + (!shield && casting ? -3 : !shield && windup ? -2 : 0);
+    const angle = !shield && !casting ? (release ? 0.52 : windup ? -0.4 : 0) : 0;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(right ? -1 : 1, 1);
+    ctx.rotate(angle);
+    ctx.drawImage(tile, -grip.x, -grip.y);
+    ctx.restore();
+    if (casting && !shield && release) {
+      ctx.fillStyle = layers.weaponColor || vocationColors[voc][1];
+      ctx.fillRect(x - 1, y + grip.tip - 1, 3, 2);
+    }
+  };
+  if (dir === 0) {
+    wield(hand, layers.weapon);
+    wield(offhand, layers.shield, true);
+  }
+  const top = (dir & 3) * 108;
+  if (stride) {
+    const seam = 83;
+    ctx.drawImage(source, 0, top, 120, seam, dx, dy, 40, seam / 3);
+    for (const [leg, offset] of [[0, stride], [60, -stride]]) {
+      ctx.drawImage(source, leg, top + seam, 60, 108 - seam,
+        dx + leg / 3 + (side ? offset : 0), dy + seam / 3 + offset, 20, (108 - seam) / 3);
+    }
+  } else ctx.drawImage(source, 0, top, 120, 108, dx, dy, 40, 36);
+  if (dir !== 0) {
+    wield(offhand, layers.shield, true);
+    wield(hand, layers.weapon);
+  }
+  c._q = 3; c._off = [-4, -7];
+  return c;
+}
+
 function fonte(look) {
   const k = look.slice(look.indexOf(':') + 1);
   if (look.startsWith('m:')) return D.criaturas[k]; if (look.startsWith('n:')) return D.npcs[k]; if (look.startsWith('mt:')) return D.montarias[k]; return null;
@@ -423,7 +501,7 @@ SP.creature = (look, dir, frame, q, element) => {
   if (lk.startsWith('p:')) {
     if (heroCache.has(key)) return heroCache.get(key);
     if (heroCache.size >= 640) heroCache.delete(heroCache.keys().next().value);
-    const sprite = boneco(lk, eq, dir, frame);
+    const sprite = referenceHero(lk, eq, dir, frame) || boneco(lk, eq, dir, frame);
     heroCache.set(key, sprite);
     return sprite;
   }
@@ -472,6 +550,13 @@ SP.creature = (look, dir, frame, q, element) => {
 SP.creatureSize = (look) => { const bar = look.indexOf('|'); return _size(bar < 0 ? look : look.slice(0, bar)); };
 SP.creatureOffset = (img) => img._off || _off(img);
 
+const referenceHeroes = {};
+const referenceReady = Object.entries(D.heroes || {}).map(([key, url]) => new Promise((resolve) => {
+  const img = new Image();
+  img.onload = () => { if (img.naturalWidth === 120 && img.naturalHeight === 432) referenceHeroes[key] = img; resolve(); };
+  img.onerror = resolve;
+  img.src = url;
+}));
 const im = new Image();
 // objetos naturais (árvores, pedras, arbustos, flores, cogumelos...) aparecem espelhados em metade das casas
 const MIRROR = new Set(['tree', 'pine', 'palm', 'deadtree', 'bush', 'boulder', 'rock', 'cactus', 'crystal', 'stalagmite', 'icicle', 'lavarock', 'mushroom', 'flowers', 'tuft', 'reed', 'bones', 'coral', 'moonflower', 'skullpile']);
@@ -482,7 +567,8 @@ SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
   let m = mirCache.get(img); if (m) return m;
   m = mk(img.width, img.height); const c = m.getContext('2d'); c.translate(img.width, 0); c.scale(-1, 1); c.drawImage(img, 0, 0); m._q = img._q; mirCache.set(img, m); return m;
 };
-im.onload = () => {
+im.onload = async () => {
+  await Promise.all(referenceReady);
   const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); atlas = c;
   SP.clearCaches();
   SP.dcssReady = true;
