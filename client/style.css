@@ -108,17 +108,18 @@ body.mobile #npcBox{bottom:auto;top:40px}
 body.mobile #mHud{display:block;position:absolute;left:6px;top:6px;width:42%;max-width:220px;z-index:4;pointer-events:none}
 .mbar{position:relative;height:12px;background:#000;border:1px solid #555;margin-bottom:2px}.mbar div{height:100%}.mbar span{position:absolute;inset:0;text-align:center;font:bold 9px Verdana;color:#fff;text-shadow:1px 1px 0 #000;line-height:11px}
 #mHp{background:#c02020}#mMp{background:#3060e0}
-body.mobile #dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px;position:absolute;left:8px;bottom:8px;z-index:4;opacity:.82;touch-action:none}
-body.mobile #dpad button{font-size:16px;padding:0;border-radius:8px;background:rgba(40,40,40,.85)}
+body.mobile #dpad{display:grid;place-items:center;position:absolute;width:108px;height:108px;left:12px;bottom:12px;z-index:4;border-radius:50%;border:1px solid #ffffff66;background:#171e2850;touch-action:none;user-select:none}
+#stickThumb{width:44px;height:44px;border-radius:50%;background:#c9d8e166;border:1px solid #ffffff80;pointer-events:none}
+.map-overview{display:block;width:auto;height:auto;max-width:min(86vw,440px);max-height:46dvh;margin:0 auto 6px;border:1px solid #555;object-fit:contain}
 body.mobile #mAct{display:grid;grid-template-columns:repeat(2,64px);gap:4px;position:absolute;right:8px;bottom:8px;z-index:4;opacity:.9}
 body.mobile #mAct button{height:40px;font-size:11px;border-radius:8px;background:rgba(40,40,40,.85);touch-action:manipulation}
 body.mobile #mAct #mAtk{background:rgba(140,30,30,.9)}body.mobile #mAct button.on{background:rgba(40,120,40,.95);color:#fff}
 body.mobile #view{touch-action:none}
 body.mobile #loginBox{width:min(96vw,520px)!important;max-height:86vh;overflow:auto}
 body.mobile #logo{font-size:34px}
-body.mobile .modal{max-width:96vw}
+body.mobile .modal{width:min(96vw,560px);min-width:0;max-height:86dvh}
 body.mobile button{touch-action:manipulation}
-@media (orientation:landscape){body.mobile #console{height:90px}body.mobile #dpad{grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px)}}
+@media (orientation:landscape){body.mobile #console{height:90px}body.mobile #dpad{width:90px;height:90px}}
 .mOnly{display:none}body.mobile .mOnly{display:block;width:100%;padding:8px;font-size:12px}
 @media (orientation:portrait){body.mobile #viewWrap{align-items:flex-start}body.mobile #statusMsg{bottom:auto;top:52%}}
 canvas{image-rendering:pixelated}#battleBody canvas,.voc canvas,#npcBox .hd canvas{object-fit:contain}
@@ -130,7 +131,7 @@ canvas{image-rendering:pixelated}#battleBody canvas,.voc canvas,#npcBox .hd canv
 #floatWins .win[data-id=friends],#floatWins .win[data-id=mail]{width:290px}body.mobile #floatWins .win[data-id=friends],body.mobile #floatWins .win[data-id=mail]{width:min(92vw,330px)}
 #floatWins .win .tb{cursor:move;touch-action:none;padding:4px 6px}
 #floatWins .win.top{z-index:2}
-body.mobile #floatWins .win{width:min(92vw,330px);max-height:64vh}
+body.mobile #floatWins .win{width:min(92vw,330px);max-height:64dvh}
 body.mobile #floatWins .win .tb button{padding:4px 10px;font-size:13px}
 body.mobile #floatWins .slot{width:44px;height:44px}
 #view{cursor:default}
