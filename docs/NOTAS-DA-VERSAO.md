@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.37**
+
+- O modo Detalhado usa oito modelos da referência enviada, um masculino e um feminino para cada vocação. As folhas têm fundo transparente e quatro direções, com os perfis em falta derivados das poses mais próximas.
+- Armas e escudos são desenhados pelo equipamento real do personagem. Cabelo e traje são parte destes modelos de referência. Os itens equipados continuam a funcionar, e o modo Clássico continua a usar a arte própria.
+- As montarias deixam de ser desenhadas no mapa nesta versão. Coleção, seleção e bónus de velocidade continuam no jogo.
+
 **Novidades da 1.36**
 
 - Batedores, Arcanistas e Ritualistas em auto-caça procuram uma posição ao alcance e com linha de visão para disparar. Se a busca não encontrar uma rota, a caça deixa aquele alvo de lado temporariamente e procura outro.

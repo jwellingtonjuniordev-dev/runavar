@@ -22,7 +22,12 @@ function dcssScript(root) {
   const dir = path.join(root, 'assets', 'dcss'); const fa = path.join(dir, 'atlas.json'), fe = path.join(dir, 'escolhas.json'), fp = path.join(dir, 'atlas.png');
   if (!fs.existsSync(fa) || !fs.existsSync(fe) || !fs.existsSync(fp)) return 'globalThis.RV = globalThis.RV || {}; RV.DCSS = null;\n';
   const a = JSON.parse(fs.readFileSync(fa, 'utf8')), e = JSON.parse(fs.readFileSync(fe, 'utf8'));
-  const D = { cols: a.cols, files: a.files, itens: e.itens, criaturas: e.criaturas, npcs: e.npcs, montarias: e.montarias, boneco: e.boneco, objetos: e.objetos, chao: e.chao, paredes: e.paredes, efeitos: e.efeitos, img: 'data:image/png;base64,' + fs.readFileSync(fp).toString('base64') };
+  const heroes = {};
+  const referenceDir = path.join(root, 'assets', 'herois-referencia');
+  if (fs.existsSync(referenceDir)) for (const name of fs.readdirSync(referenceDir).sort()) {
+    if (name.endsWith('.png')) heroes[name.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(path.join(referenceDir, name)).toString('base64');
+  }
+  const D = { cols: a.cols, files: a.files, heroes, itens: e.itens, criaturas: e.criaturas, npcs: e.npcs, montarias: e.montarias, boneco: e.boneco, objetos: e.objetos, chao: e.chao, paredes: e.paredes, efeitos: e.efeitos, img: 'data:image/png;base64,' + fs.readFileSync(fp).toString('base64') };
   return `/* ilustrações: Dungeon Crawl Stone Soup tiles, domínio público (CC0) */\nglobalThis.RV = globalThis.RV || {}; RV.DCSS = ${JSON.stringify(D)};\n`;
 }
 module.exports = { artScript, dcssScript };
