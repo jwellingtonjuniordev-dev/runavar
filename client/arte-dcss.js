@@ -138,43 +138,108 @@ const vocationColors = {
   arcanista: ['#665297', '#975fd0'],
   ritualista: ['#456d98', '#5cabbd'],
 };
-const skinColors = ['#e1aa7d', '#b77b51', '#79513b'];
-const hairColors = ['#2b2428', '#613c2c', '#9c4a31', '#d2ab56', '#c5c5ce'];
-const heroMotion = {
-  guardiao: { stride: 0.8, lift: 1, casting: 0, mantle: 6 },
-  batedor: { stride: 1.48, lift: 2, casting: 1, mantle: 0 },
-  arcanista: { stride: 0.8, lift: 1, casting: -2, mantle: 9 },
-  ritualista: { stride: 1, lift: 0, casting: 4, mantle: 12 },
-};
-const metal = ['#221e24', '#edbf78'];
-const silhouette = '#211c26';
-
-// Herói ilustrado em camadas (peças do Dungeon Crawl Stone Soup, CC0), na mesma escala dos NPCs e monstros.
-// Pele, cabelo e barba seguem a criação do personagem; roupa, elmo, arma e escudo seguem o equipamento.
-const dollCache = new Map();
-function dollLayers(look, eq, back = false) {
-  const ck = look + '|' + eq + (back ? '|b' : ''); if (dollCache.has(ck)) return dollCache.get(ck);
+// Cada peça ilustrada compartilha o quadro 32 × 32 do atlas. A pose é aplicada antes da composição.
+// O tile e o tamanho de exibição continuam iguais aos dos retratos da 1.32.
+function dollLayers(look, eq, back) {
   const [, voc, appearance = ''] = look.split(':');
   const [hairTint, , , , sexMark, skinIndex, hairIndex, beard] = appearance.split(',');
-  const sex = sexMark === 'f' ? 'f' : 'm'; const B = D.boneco;
-  const bases = [].concat(B.base[sex]); const base = bases[Math.min(bases.length - 1, Math.max(0, Number(skinIndex) || 0))];
-  const hairs = B.cabelo[sex]; const hi = Number(hairIndex) > 0 ? Number(hairIndex) - 1 : RV.hashStr(hairTint || voc) % hairs.length;
-  const [eHead, eBody, eLegs, eFeet, eR, eL] = (eq || '').split('.'); const nu = B.nu[voc] || B.nu.guardiao; const BI = B.item;
-  const L = [base, 'player/boots/' + nu.feet, 'player/legs/' + nu.legs, 'player/body/' + nu.body];
-  if (BI[eFeet]) L[1] = 'player/' + BI[eFeet]; if (BI[eLegs]) L[2] = 'player/' + BI[eLegs]; if (BI[eBody]) L[3] = 'player/' + BI[eBody];
-  if (BI[eR]) L.push('player/' + BI[eR]); if (BI[eL]) L.push('player/' + BI[eL]);
-  const hairF = 'player/hair/' + hairs[hi % hairs.length]; L.push(hairF);
-  if (!back && sex === 'm' && beard && beard !== '0' && B.barba) L.push('player/beard/' + B.barba[hi % B.barba.length]);
-  const c = mk(32, 32), x = c.getContext('2d'); for (const f of L) { const t = cut(f); if (t) x.drawImage(t, 0, 0); }
-  if (back) {
-    // de costas: o cabelo desce sobre o rosto e o corpo fica um pouco mais na sombra
-    const h = cut(hairF); if (h) { x.drawImage(h, 0, 2); x.drawImage(h, 0, 4); }
-    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(18,12,28,0.2)'; x.fillRect(0, 0, 32, 32); x.globalCompositeOperation = 'source-over';
-  }
-  if (BI[eHead]) { const t = cut('player/' + BI[eHead]); if (t) x.drawImage(t, 0, 0); }
-  if (dollCache.size > 300) dollCache.delete(dollCache.keys().next().value);
-  dollCache.set(ck, c); return c;
+  const sex = sexMark === 'f' ? 'f' : 'm', DOLL = D.boneco;
+  const bases = [].concat(DOLL.base[sex]);
+  const body = bases[Number(skinIndex)] || bases[0];
+  const hairs = DOLL.cabelo[sex];
+  const hi = Number(hairIndex) > 0 ? Number(hairIndex) - 1 : RV.hashStr(hairTint || voc) % hairs.length;
+  const nu = DOLL.nu[voc] || DOLL.nu.guardiao, items = DOLL.item;
+  const [head, armor, legs, feet, weapon, shield] = eq.split('.');
+  const item = (key, fallback) => items[key] ? 'player/' + items[key] : fallback;
+  return {
+    body, boots: item(feet, 'player/boots/' + nu.feet), pants: item(legs, 'player/legs/' + nu.legs),
+    coat: item(armor, 'player/body/' + nu.body), helm: item(head),
+    weapon: item(weapon), shield: item(shield), hair: 'player/hair/' + hairs[hi % hairs.length],
+    beard: !back && sex === 'm' && Number(beard) && DOLL.barba ? 'player/beard/' + DOLL.barba[hi % DOLL.barba.length] : null,
+    beardStyle: Number(beard) || 0,
+    weaponColor: RV.ITEMS[weapon]?.spr?.c2,
+  };
 }
+
+function drawDollLegs(ctx, img, dir, stride, x, y) {
+  if (!stride) {
+    ctx.drawImage(img, x, y);
+    return;
+  }
+  ctx.drawImage(img, 0, 0, 32, 22, x, y, 32, 22);
+  for (const [index, offset] of [[0, stride], [16, -stride]]) {
+    const side = dir === 1 || dir === 3;
+    ctx.drawImage(img, index, 22, 16, 10, x + index + (side ? offset : 0),
+      y + 22 + (side ? 0 : Math.min(0, offset)), 16, 10);
+  }
+}
+
+function boneco(look, eq, dir, frame) {
+  const [, voc] = look.split(':');
+  const back = dir === 0, side = dir === 1 || dir === 3;
+  const layers = dollLayers(look, eq, back);
+  const c = mk(40, 36), ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const stride = [0, -1, 0, 1, 0][frame] || 0;
+  const leap = voc === 'batedor' ? 2 : 1;
+  const swing = frame === 5 || frame === 6, bow = frame === 7 || frame === 8;
+  const cast = frame === 9 || frame === 10;
+  const release = frame === 6 || frame === 8 || frame === 10;
+  const dx = side && (swing || bow) ? (release ? 1 : -1) : 0;
+  const dy = stride ? -leap : cast ? -1 : 0;
+  const gripX = swing || bow ? (release ? (side ? 4 : 2) : -2) : cast && release ? 3 : stride;
+  const gripY = cast ? (voc === 'ritualista' ? -3 : -5) : swing && !release ? -3 : swing && !side ? (back ? -4 : 2) : 0;
+  ctx.save();
+  ctx.translate(back || dir === 3 ? 36 : 4, 4);
+  if (back || dir === 3) ctx.scale(-1, 1);
+  if (side) {
+    ctx.translate(3, 0);
+    ctx.scale(26 / 32, 1);
+  }
+  const put = (key, x = dx, y = dy) => {
+    const tile = cut(layers[key]);
+    if (tile) ctx.drawImage(tile, x, y);
+  };
+  if (back) {
+    put('shield', dx - stride, dy);
+    put('weapon', dx + gripX, dy + gripY);
+  }
+  for (const name of ['body', 'boots', 'pants']) {
+    const tile = cut(layers[name]);
+    if (tile) drawDollLegs(ctx, tile, dir, stride * leap, dx, dy);
+  }
+  put('coat');
+  if (side) put('shield', dx - stride, dy);
+  put('hair');
+  if (back) {
+    put('hair', dx, dy + 3);
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(18,12,28,0.2)';
+    ctx.fillRect(-6, -4, 44, 36);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (layers.beardStyle >= 3) put('beard', dx, dy + 2);
+  if (layers.beardStyle === 1) ctx.globalAlpha = 0.62;
+  put('beard');
+  ctx.globalAlpha = 1;
+  put('helm');
+  if (!side && !back) put('shield', dx - stride, dy);
+  if (!back) put('weapon', dx + gripX, dy + gripY);
+  ctx.restore();
+  if (cast) {
+    const color = /^#[0-9a-f]{6}$/i.test(layers.weaponColor || '') ? layers.weaponColor
+      : (vocationColors[voc] || vocationColors.guardiao)[1];
+    const x = dir === 3 || back ? (release ? 8 : 10) : (release ? 32 : 30), y = 18 + gripY;
+    ctx.fillStyle = color;
+    ctx.fillRect(x - 2, y - 1, 5, 3);
+    ctx.fillRect(x, y - (release ? 4 : 2), 1, release ? 9 : 5);
+    ctx.fillStyle = '#fff6d8';
+    ctx.fillRect(x, y, 1, 1);
+  }
+  c._q = 1; c._off = [-4, -7];
+  return c;
+}
+
 // ---------------------------------------------------------------- VISTAS E PASSOS
 // Os desenhos originais olham para a frente. Daqui saem as quatro vistas:
 //  - sul: o desenho original;
@@ -214,29 +279,6 @@ function passo(x, img, dir, frame, biped, size, ox = 0, oy = 0) {
     x.drawImage(img, 16, seam, 16, lh, ox + 16 * s, oy + (seam - 1) * s + up(false), 16 * s, (lh + 1) * s);
   }
 }
-function boneco(look, eq, dir, frame) {
-  const front = dollLayers(look, eq), voc = look.split(':')[1];
-  const img = dir === 0 ? vista(front, 0, false, true, dollLayers(look, eq, true)) : vista(front, dir, false, true);
-  // quadro 40 × 36 com o boneco no meio: sobra espaço para o avanço do golpe e o brilho da magia
-  const W = 40, H = 36, c = mk(W, H), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  const side = dir === 1 || dir === 3, fwd = dir === 3 ? -1 : 1;
-  let dx = 0, dy = 0;
-  if (frame === 5) { dx = side ? -2 * fwd : 0; dy = dir === 2 ? -1 : dir === 0 ? 1 : 0; }   // golpe: prepara (recua o corpo)
-  if (frame === 6) { dx = side ? 3 * fwd : 0; dy = dir === 2 ? 2 : dir === 0 ? -2 : 0; }    // golpe: avança
-  if (frame === 7) dx = side ? -fwd : 0;                                                     // arco: puxa a corda
-  if (frame === 8) dx = side ? fwd : 0;                                                      // arco: solta
-  if (frame === 9) dy = -1;                                                                  // magia: concentra
-  if (frame === 10) dy = -2;                                                                 // magia: lança
-  passo(x, img, dir, frame >= 1 && frame <= 4 ? frame : 0, true, 32, 4 + dx, 4 + dy);
-  if ((frame === 9 || frame === 10) && dir !== 0) {
-    const col = (vocationColors[voc] || vocationColors.guardiao)[1];
-    const hx = side ? (dir === 3 ? 9 : W - 9) : 12, hy = 19 + dy, r = frame === 10 ? 4 : 2.5;
-    const g = x.createRadialGradient(hx, hy, 0, hx, hy, r + 3); g.addColorStop(0, '#fff6d8'); g.addColorStop(0.35, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(hx, hy, r + 3, 0, Math.PI * 2); x.fill();
-  }
-  c._q = 1; c._off = [-4, -7];
-  return c;
-}
 const elementColors = {
   fire: [223, 88, 42], ice: [111, 204, 245], energy: [179, 132, 243],
   earth: [111, 171, 83], death: [194, 104, 170], holy: [243, 220, 137],
@@ -265,11 +307,12 @@ const bossPalettes = {
   'm:boss_akhet': ['#8e77b7', '#c4a4ec', '#f0d7ff'],
   'm:boss_hjalmor': ['#5488ad', '#8fdbf5', '#e3faff'],
   'm:boss_ixquema': ['#486b3f', '#a8d75c', '#eff2a7'],
+  'm:boss_nhalzur': ['#70474e', '#f28142', '#fff0af'],
   'm:boss_morvena': ['#3b5752', '#66cbb6', '#d2f6d5'],
 };
 SP.bossSequence = (look) => !!bossPalettes[look];
 
-function bossPose(ctx, src, look, frame, size) {
+function bossPose(ctx, src, look, frame, size, element) {
   const scale = size / 64;
   const [stone, glow, shine] = bossPalettes[look];
   const raised = frame === 12, impact = frame === 13, recover = frame === 14;
@@ -335,6 +378,23 @@ function bossPose(ctx, src, look, frame, size) {
         b.line(x + 5, y + 3, x + 8, y - 1, glow);
       }
     }
+  } else if (look === 'm:boss_nhalzur') {
+    const death = element === 'death';
+    const color = death ? '#b293ef' : glow, core = death ? '#f0d7ff' : shine;
+    const origin = raised ? [45, 16] : impact ? [53, 38] : recover ? [48, 34] : [44, 25];
+    const radius = raised ? 8 : impact ? 6 : recover ? 2 : 4;
+    b.ell(...origin, radius, radius, color);
+    b.ell(origin[0] + 1, origin[1] - 1, radius / 2, radius / 2, core);
+    for (const [x, y] of [[11,48], [22,55], [47,54], [58,47]]) {
+      if (death) {
+        const r = impact ? 5 : 3;
+        b.line(x - r, y, x + r, y, color, 1);
+        b.line(x, y - r, x, y + r, core, 1);
+      } else {
+        const h = impact ? 12 : raised ? 7 : 4;
+        b.tri(x - 3, y, x + 1, y - h, x + 4, y, color);
+      }
+    }
   } else {
     // O Jarl levanta o martelo, atinge a frente e recolhe a arma.
     const [hx, hy] = raised ? [46, 10] : impact ? [53, 51] : recover ? [43, 46] : [44, 24];
@@ -355,10 +415,11 @@ function fonte(look) {
   const k = look.slice(look.indexOf(':') + 1);
   if (look.startsWith('m:')) return D.criaturas[k]; if (look.startsWith('n:')) return D.npcs[k]; if (look.startsWith('mt:')) return D.montarias[k]; return null;
 }
-SP.creature = (look, dir, frame, q) => {
+SP.creature = (look, dir, frame, q, element) => {
   const bar = look.indexOf('|'); const lk = bar < 0 ? look : look.slice(0, bar); const eq = bar < 0 ? '' : look.slice(bar + 1);
   if (!atlas) return _creature(lk, dir, frame, q);
-  const key = look + '|' + dir + '|' + frame + '|' + (q ?? SP.Q); if (cCache[key]) return cCache[key];
+  const bossElement = lk === 'm:boss_nhalzur' && frame >= 11 && element === 'death' ? 'death' : '';
+  const key = look + '|' + dir + '|' + frame + '|' + (q ?? SP.Q) + bossElement; if (cCache[key]) return cCache[key];
   if (lk.startsWith('p:')) {
     if (heroCache.has(key)) return heroCache.get(key);
     if (heroCache.size >= 640) heroCache.delete(heroCache.keys().next().value);
@@ -392,7 +453,7 @@ SP.creature = (look, dir, frame, q) => {
   }
   if (flip) { x.translate(width, 0); x.scale(-1, 1); }
   if (frame >= 11 && SP.bossSequence(lk)) {
-    bossPose(x, src, lk, frame, width);
+    bossPose(x, src, lk, frame, width, bossElement);
   } else if (frame === 11) {
     // Comprime o corpo ao iniciar uma carga, mantendo os pés junto ao chão.
     x.drawImage(src, -scale, 4 * scale, width + 2 * scale, height - 4 * scale);

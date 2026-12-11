@@ -349,7 +349,15 @@ class World {
     const m = this.maps[t.map];
     if (t.kind === 'mon') {
       const md = RV.MONSTERS[t.key]; t.dead = true; this.event(t.map, t.x, t.y, ['dd', t.x, t.y, 'm:' + t.key, t.dir | 0, t.id]);
-      if (md.deathBlast) { const tiles = []; const r = md.deathBlast.r || 1; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tiles.push([t.x + dx, t.y + dy]); (this.blasts = this.blasts || []).push({ map: t.map, at: this.now + 900, tiles, s: { d: md.deathBlast.d, el: md.el && md.el !== 'phys' ? md.el : 'fire' }, name: md.name }); for (const [x, y] of tiles) if (m.inb(x, y)) this.event(t.map, x, y, ['wn', x, y, 900]); this.text(t.map, t.x, t.y, 'vai explodir!', '#ff4040'); }
+      if (md.deathBlast) {
+        const tiles = [], radius = md.deathBlast.r || 1;
+        for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) tiles.push([t.x + dx, t.y + dy]);
+        const blast = { id: -t.id, map: t.map, start: this.now, at: this.now + 900, tiles,
+          s: { d: md.deathBlast.d, el: md.el && md.el !== 'phys' ? md.el : 'fire' }, name: md.name };
+        (this.blasts ||= []).push(blast);
+        for (const [x, y] of tiles) if (m.inb(x, y)) this.event(t.map, x, y, ['wn', x, y, 900, blast.id, blast.s.el]);
+        this.text(t.map, t.x, t.y, 'vai explodir!', '#ff4040');
+      }
       if (md.split && !t.splitChild) for (let i = 0; i < md.split; i++) { const [x, y] = this.findFree(t.map, t.x + (i ? 1 : -1), t.y); const c = this.spawnMonster(t.map, { m: t.key, x, y, summon: 1 }); c.summoned = 1; c.splitChild = 1; c.maxHp = c.hp = Math.max(1, Math.floor(md.hp * 0.4)); this.fx(t.map, x, y, 'poison'); }
       const items = []; let gold = 0;
       md.loot.forEach(([k, ch, max]) => { if (Math.random() < ch * (RV.CONFIG.lootRate)) { if (k === '$') gold += rnd(1, max); else { const o = { k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }; if (RV.canRarity(k)) { const r = RV.rollRarity(md.boss ? 4 : 1); if (r) o.r = r; } items.push(o); } } });
@@ -1119,12 +1127,15 @@ class World {
   flush(p) {
     if (!p.send) { p.outbox.length = 0; return; }
     const m = this.maps[p.map], ents = [], warnings = [];
+    const warn = (id, attack) => {
+      if (attack.at <= this.now) return;
+      const tiles = attack.tiles.filter(([x, y]) =>
+        Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 8 && m.inb(x, y));
+      if (tiles.length) warnings.push([id, attack.start, attack.at, attack.s.el, tiles]);
+    };
+    for (const blast of this.blasts || []) if (blast.map === p.map) warn(blast.id, blast);
     for (const e of this.entsOn(p.map)) {
-      if (!e.dead && e.charge && e.charge.at > this.now) {
-        const tiles = e.charge.tiles.filter(([x, y]) =>
-          Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 8 && m.inb(x, y));
-        if (tiles.length) warnings.push([e.id, e.charge.start, e.charge.at, e.charge.s.el, tiles]);
-      }
+      if (!e.dead && e.charge) warn(e.id, e.charge);
       if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
       let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
