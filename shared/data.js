@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.38.0';
+RV.VERSION = '1.39.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -552,6 +552,20 @@ RV.LINKS = [
 
 // ---------------------------------------------------------------- NARRATIVA (exibida no jogo)
 // aparência de um jogador: p:<vocação>:<cabeça>,<tronco>,<pernas>,<pés>[,f]
+// A mesma seleção de tintas é usada na criação no site e no jogo.
+RV.OUTFIT_PALETTE = [
+  ['#d8d8d8', 'Prata'], ['#141414', 'Preto'], ['#7a4a1a', 'Castanho'],
+  ['#a01818', 'Vermelho'], ['#e0a020', 'Dourado'], ['#2a6a2a', 'Verde'],
+  ['#2a5a9a', 'Azul'], ['#8040c0', 'Violeta'],
+];
+RV.OUTFIT_PARTS = ['head', 'body', 'legs', 'feet'];
+RV.outfitDyes = (o) => Number.isInteger(o.dyes) ? o.dyes & 15 : o.custom ? 15 : 0;
+RV.setOutfitDye = (o, part, color) => {
+  const bit = 1 << RV.OUTFIT_PARTS.indexOf(part);
+  o.dyes = color ? RV.outfitDyes(o) | bit : RV.outfitDyes(o) & ~bit;
+  o.custom = o.dyes !== 0;
+  if (color) o[part] = color;
+};
 RV.APPEARANCE = { skin: ['Clara', 'Média', 'Escura'], hair: ['Automático', 'Preto', 'Castanho', 'Ruivo', 'Loiro', 'Branco'], beard: ['Sem barba', 'Rala', 'Curta', 'Cheia'] };
 RV.appearanceOf = (outfit) => {
   const appearance = {};
@@ -564,8 +578,9 @@ RV.appearanceOf = (outfit) => {
 RV.lookOf = (voc, o) => {
   const parts = [o.head, o.body, o.legs, o.feet, o.sex === 'f' ? 'f' : 'm'];
   const { skin, hair, beard } = RV.appearanceOf(o);
-  if (skin || hair || beard || o.custom) parts.push(skin, hair, beard);
-  if (o.custom) parts.push('custom');
+  const dyes = RV.outfitDyes(o);
+  if (skin || hair || beard || dyes) parts.push(skin, hair, beard);
+  if (dyes) parts.push('custom', dyes);
   else if (!(skin || hair || beard) && o.sex !== 'f') parts.pop();
   return 'p:' + voc + ':' + parts.join(',');
 };

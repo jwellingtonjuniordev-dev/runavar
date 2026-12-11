@@ -91,8 +91,9 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 .parts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .parts button{font:600 14px Lora,serif;min-height:36px;padding:0 12px;border:2px solid var(--edge);background:#f7efdb;border-radius:4px;cursor:pointer}
 .parts button[aria-pressed=true]{background:var(--edge);color:#fff}
-.pal{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;max-width:360px}
-.pal button{aspect-ratio:1;border:1px solid #000;border-radius:2px;cursor:pointer;padding:0}
+.pal{display:flex;flex-wrap:wrap;gap:5px;max-width:360px;align-items:center}
+.pal button{min-height:22px;border:1px solid #000;border-radius:2px;cursor:pointer;padding:0 6px}
+.pal button:empty{width:22px;padding:0}
 .pal button[aria-pressed=true]{outline:3px solid var(--ember);outline-offset:1px}
 .preview{background:#2a3a1f;border:3px solid var(--edge);border-radius:6px;display:grid;place-items:center;aspect-ratio:1;max-width:340px;margin:0 auto}
 .preview canvas{width:70%;height:70%}
@@ -214,7 +215,6 @@ footer a{color:var(--ember2)}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RV = window.RV, SP = RV && RV.SP;
-const PAL = ['#ffffff', '#d8d8d8', '#a0a0a0', '#6a6a6a', '#3a3a3a', '#141414', '#f0d0a0', '#e0a060', '#b07040', '#7a4a1a', '#5a3010', '#3a1a08', '#ff8080', '#e03030', '#a01818', '#6a0a0a', '#ffd040', '#e0a020', '#a07010', '#80e080', '#40a040', '#2a6a2a', '#1a4a1a', '#80d0ff', '#4a90e0', '#2a5a9a', '#1a3060', '#c080ff', '#8040c0', '#4a2080', '#ff80d0', '#c04090', '#40e0d0', '#208a80', '#e0e080', '#7a7a30'];
 const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' } };
 if (typeof RV !== 'undefined' && !RV.lookOf) RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join(',') + (o.sex === 'f' ? ',f' : ''); // core.js antigo em cache
 const look = (v) => RV.lookOf(v, st.outfit);
@@ -240,11 +240,17 @@ function vocUI() {
   $('vocDesc').textContent = RV.VOCATIONS[st.voc].desc;
   const sx = $('sexes'); sx.innerHTML = ''; for (const [k, n] of [['m', 'Masculino'], ['f', 'Feminino']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', st.outfit.sex === k); b.onclick = () => { st.outfit.sex = k; vocUI(); }; sx.appendChild(b); }
   const parts = $('parts'); parts.innerHTML = ''; for (const [k, n] of [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
-  const pal = $('pal'); pal.innerHTML = ''; for (const c of PAL) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'cor ' + c); b.setAttribute('aria-pressed', st.outfit[st.part] === c); b.onclick = () => { st.outfit[st.part] = c; st.outfit.custom = true; vocUI(); }; pal.appendChild(b); }
-  const color = document.createElement('input'); color.type = 'color'; color.value = st.outfit[st.part];
-  color.setAttribute('aria-label', 'Escolher qualquer cor');
-  color.addEventListener('change', () => { st.outfit[st.part] = color.value; st.outfit.custom = true; vocUI(); });
-  pal.appendChild(color);
+  const pal = $('pal'); pal.replaceChildren();
+  const dyed = !!(RV.outfitDyes(st.outfit) & (1 << RV.OUTFIT_PARTS.indexOf(st.part)));
+  for (const [c, label] of [['', 'Original'], ...RV.OUTFIT_PALETTE]) {
+    const b = document.createElement('button'); b.type = 'button';
+    if (c) b.style.background = c;
+    else b.textContent = label;
+    b.title = label; b.setAttribute('aria-label', label);
+    b.setAttribute('aria-pressed', c ? dyed && st.outfit[st.part] === c : !dyed);
+    b.onclick = () => { RV.setOutfitDye(st.outfit, st.part, c); vocUI(); };
+    pal.appendChild(b);
+  }
 }
 let rot = 2; setInterval(() => { if (SP) { draw($('prev'), SP.creature(look(st.voc), rot, 0)); rot = (rot + 1) % 4; } }, 700);
 
