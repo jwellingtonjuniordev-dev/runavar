@@ -21,7 +21,7 @@ SCENES = [
     ('cripta', 'Cripta da Chama Velha', 'cripta_brasa', 8, 9),
 ]
 DIRECTIONS = """
-() => {
+(checkFrames) => {
   const { SP, VOCATIONS } = RV;
   const canvas = document.createElement('canvas');
   canvas.id = 'direcoes';
@@ -60,7 +60,7 @@ DIRECTIONS = """
       ctx.fillStyle = '#ede1ce'; ctx.fillText(label, x + 32, y + 82, 62);
     });
   });
-  if (SP.directionalHeroes) {
+  if (checkFrames && SP.directionalHeroes) {
     const bytes = (voc, dir, frame) => SP.creature(looks[voc], dir, frame).toDataURL();
     if (new Set(directions.map(dir => bytes('guardiao', dir, 0))).size !== 4) {
       throw new Error('Direções do herói indistinguíveis');
@@ -80,22 +80,25 @@ BOSSES = """
   const { SP, MONSTERS } = RV;
   const canvas = document.createElement('canvas');
   canvas.id = 'chefes';
-  canvas.width = 672; canvas.height = 514;
+  canvas.width = 672; canvas.height = 714;
   Object.assign(canvas.style, { position: 'fixed', inset: '0', zIndex: '999999' });
   document.body.append(canvas);
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#181716'; ctx.fillRect(0, 0, 672, 514);
+  ctx.fillStyle = '#181716'; ctx.fillRect(0, 0, 672, 714);
   ctx.font = '12px system-ui'; ctx.textAlign = 'center';
   const columns = [['Parado', 0], ['Preparação', 11], ['Carga', 12], ['Impacto', 13], ['Recuperação', 14]];
-  ['boss_oco', 'boss_akhet', 'boss_hjalmor', 'boss_ixquema', 'boss_morvena'].forEach((key, row) => {
+  const rows = ['boss_oco', 'boss_akhet', 'boss_hjalmor', 'boss_ixquema', 'boss_morvena'].map(key => [key, '']);
+  rows.push(['boss_nhalzur', 'fire'], ['boss_nhalzur', 'death']);
+  rows.forEach(([key, element], row) => {
     const y = 12 + row * 100, look = 'm:' + key;
-    ctx.fillStyle = '#ead9bc'; ctx.fillText(MONSTERS[key].name, 64, y + 44, 120);
+    const label = element ? "Nhal’Zur · " + (element === 'fire' ? 'Fogo' : 'Morte') : MONSTERS[key].name;
+    ctx.fillStyle = '#ead9bc'; ctx.fillText(label, 64, y + 44, 120);
     const images = new Set();
     columns.forEach(([label, frame], i) => {
       const x = 132 + i * 106;
       const pose = SP.bossSequence?.(look) ? frame : SP.HD && (frame === 11 || frame === 12) ? 11 : 0;
-      const sprite = SP.creature(look, 1, pose);
+      const sprite = SP.creature(look, 1, pose, undefined, element);
       images.add(sprite.toDataURL());
       ctx.fillStyle = '#28231f'; ctx.fillRect(x, y, 101, 88);
       ctx.drawImage(sprite, x + 18, y + 3, 64, 64);
@@ -104,6 +107,52 @@ BOSSES = """
     if (SP.bossSequence?.(look) && images.size !== columns.length) {
       throw new Error('Quadros repetidos no chefe ' + key);
     }
+  });
+}
+"""
+EQUIPMENT = """
+() => {
+  const { SP, VOCATIONS } = RV;
+  const canvas = SP.mkCanvas(672, 428);
+  canvas.id = 'equipamento';
+  Object.assign(canvas.style, { position:'fixed', inset:'0', zIndex:'999999' });
+  document.body.append(canvas);
+  const x = canvas.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.fillStyle = '#181716'; x.fillRect(0,0,672,428);
+  x.font = '12px system-ui'; x.textAlign = 'center';
+  const arms = { guardiao:'t8_espada', batedor:'t8_arco', arcanista:'t8_varinha', ritualista:'t8_cetro' };
+  const phases = { guardiao:6, batedor:8, arcanista:10, ritualista:10 };
+  Object.keys(VOCATIONS).forEach((voc, row) => {
+    const appearance = { head:'#7a4a1a', body:'#2a5a9a', legs:'#4a3a2a', feet:'#3a2a1a',
+      sex:row%2?'f':'m', skin:row%3, hair:row+1 };
+    const hero = RV.newCharacter('',voc,appearance);
+    const look = RV.lookOf(voc,appearance);
+    const advanced = { ...hero.eq, body:{k:row<2?'t8_couraca':'t8_manto'}, rhand:{k:arms[voc]},
+      lhand:row===0 ? {k:'escudo_torre'} : null };
+    const equipment = eq => look + (SP.HD ? '|' + RV.equipmentLook(eq) : '');
+    const active = equipment(advanced);
+    const y = 12 + row * 103;
+    const entries = [
+      ['Inicial', equipment(hero.eq), 2, 0],
+      ['Avançado', active, 2, 0],
+      ['Andando de costas', active, 0, 3],
+      ['Em ação', active, 1, phases[voc]],
+      ['Na montaria', active, 1, 0],
+    ];
+    x.fillStyle = '#e8d7bb'; x.fillText(VOCATIONS[voc].name, 62, y+43);
+    entries.forEach(([label,lk,dir,frame],col) => {
+      const px=128+106*col;
+      x.fillStyle='#28231f'; x.fillRect(px,y,102,88);
+      const sprite=SP.creature(lk,dir,frame);
+      if (col===4) {
+        const mount=SP.creature('mt:montaria_lobo',dir,0);
+        x.drawImage(mount,px+25,y+27,52,48);
+      }
+      const h=46, w=Math.round(h*sprite.width/sprite.height);
+      x.drawImage(sprite,px+Math.round((102-w)/2),y+(col===4?5:12),w,h);
+      x.fillStyle='#e8d7bb'; x.fillText(label,px+51,y+81);
+    });
   });
 }
 """
@@ -208,7 +257,11 @@ async def capture(browser, base, mode, output, mobile=False):
           const c = RV._S.acct.list[0];
           return c.eq.includes('espada_curta') && c.outfit.skin === 2;
         }""")
-        await page.wait_for_function("document.querySelector('.charRow canvas').width === (RV.SP.directionalHeroes ? 48 : 40)")
+        await page.wait_for_function("""() => {
+          const c = RV._S.acct.list[0], image = document.querySelector('.charRow canvas');
+          const look = RV.lookOf(c.voc, c.outfit) + '|' + c.eq;
+          return RV.SP.dcssReady && image.width === RV.SP.creature(look, 2, 0).width;
+        }""")
         await page.locator(f'.charRow[data-n="{character}"]').tap()
         await page.wait_for_selector('#game.on')
         await page.wait_for_function('RV._S.st && RV._S.ents.get(RV._S.myId)')
@@ -221,11 +274,19 @@ async def capture(browser, base, mode, output, mobile=False):
         # A crônica de boas-vindas abre depois da primeira entrada no jogo.
         await page.locator('#modalBg.on').wait_for()
         await page.keyboard.press('Escape')
+        async def say(command):
+            if await page.locator('#modalBg.on').count():
+                await page.keyboard.press('Escape')
+            if await page.locator('#chatInput').get_attribute('readonly') is not None:
+                await page.keyboard.press('Enter')
+            await page.fill('#chatInput', command)
+            await page.keyboard.press('Enter')
+
+        await say('/nivel 200')
+        await page.wait_for_function('RV._S.st?.lv === 200')
         for slug, _, map_id, x, y in SCENES:
             print(f'{mode}: {map_id} {x} {y}', flush=True)
-            await page.keyboard.press('Enter')
-            await page.fill('#chatInput', f'/ir {map_id} {x} {y}')
-            await page.keyboard.press('Enter')
+            await say(f'/ir {map_id} {x} {y}')
             await page.wait_for_function(
                 '([id,x,y]) => { const s = RV._S; return RV.MAPS[s.mapIdx].id === id && s.me.x === x && s.me.y === y; }',
                 arg=[map_id, x, y],
@@ -239,11 +300,14 @@ async def capture(browser, base, mode, output, mobile=False):
         await page.evaluate(GRID)
         await screenshot(page.locator('#comparacao'), output / f'grade-{mode}.webp')
         await page.locator('#comparacao').evaluate('(canvas) => canvas.remove()')
-        await page.evaluate(DIRECTIONS)
+        await page.evaluate(DIRECTIONS, mode == 'depois')
         await screenshot(page.locator('#direcoes'), output / f'direcoes-{mode}.webp')
         await page.locator('#direcoes').evaluate('(canvas) => canvas.remove()')
         await page.evaluate(BOSSES)
         await screenshot(page.locator('#chefes'), output / f'chefes-{mode}.webp')
+        await page.locator('#chefes').evaluate('(canvas) => canvas.remove()')
+        await page.evaluate(EQUIPMENT)
+        await screenshot(page.locator('#equipamento'), output / f'equipamento-{mode}.webp')
     await context.close()
     if errors:
         raise RuntimeError(f'{mode}: {errors}')
@@ -261,6 +325,7 @@ def page(output, versions):
     content = []
     sections = [
         ('chefes', 'Preparação, ataque e recuperação dos chefes'),
+        ('equipamento', 'Equipamento, animação e montaria'),
         ('direcoes', 'Movimento nas quatro direções'), *SCENES,
         ('cripta-luz', 'Cripta com iluminação dinâmica'), ('grade', 'Heróis, criaturas, itens e efeitos'),
     ]

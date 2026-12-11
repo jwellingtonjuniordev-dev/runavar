@@ -183,6 +183,7 @@ function syncWarnings([serverNow, attacks], now) {
     const s = now + start - serverNow, d = Math.max(1, deadline - start);
     const entity = S.ents.get(owner);
     if (entity) {
+      entity.chargeElement = element;
       entity.chargeStart = s;
       entity.chargeUntil = s + d;
       entity.releaseAt = null;
@@ -365,6 +366,39 @@ const NOSHADOW = new Set(['door', 'stairs_down', 'stairs_up', 'ladder', 'hole', 
 const DIAG = [['nw', -1, -1], ['ne', 1, -1], ['sw', -1, 1], ['se', 1, 1]], ORTO = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
 // prioridade de cada chão nas transições; no modo Detalhado, terrenos naturais de mesma prioridade também se misturam
 const GP = (g) => { const d = RV.GROUNDS[g]; return d.p + (SP.HD && d.pat !== 'tiles' && d.pat !== 'planks' && d.pat !== 'cobble' ? g / 1000 : 0); };
+const SHORE_ANGLE = { n: 0, e: Math.PI / 2, s: Math.PI, w: -Math.PI / 2 };
+function shoreDetail(m, x, y, tile, px, py) {
+  const water = tile.pat === 'water', dock = tile.k === 'wood';
+  if (!water && !dock && tile.k !== 'sand') return;
+  for (const [side, dx, dy] of ORTO) {
+    if (!m.inb(x + dx, y + dy)) continue;
+    const adjacent = RV.GROUNDS[m.g(x + dx, y + dy)];
+    if (water ? adjacent.k !== 'wood' : adjacent.pat !== 'water') continue;
+    nctx.save();
+    nctx.translate(px + 16, py + 16);
+    nctx.rotate(SHORE_ANGLE[side]);
+    nctx.translate(-16, -16);
+    if (dock) {
+      nctx.fillStyle = '#4d3023';
+      nctx.fillRect(0, 0, 32, 4);
+      nctx.fillStyle = '#a77a48';
+      nctx.fillRect(0, 1, 32, 1);
+      const post = (SP.hash2(x, y) & 1) ? 5 : 20;
+      nctx.fillStyle = '#32252a';
+      nctx.fillRect(post, 0, 6, 8);
+      nctx.fillStyle = '#ae8254';
+      nctx.fillRect(post + 1, 1, 4, 3);
+      nctx.fillStyle = '#e0bd88';
+      nctx.fillRect(post + 1, 1, 2, 1);
+    } else {
+      nctx.fillStyle = water ? '#071d2c75' : '#79593453';
+      nctx.fillRect(0, 0, 32, 3);
+      nctx.fillStyle = water ? '#071d2c36' : '#79593429';
+      nctx.fillRect(0, 3, 32, 2);
+    }
+    nctx.restore();
+  }
+}
 function hdGroundExtras(m, x, y, g, p, px, py, tms) {
   if (SP.desgaste && !m.isPZ(x, y)) { const w = SP.desgaste(g, SP.hash2(x * 3 + 11, y * 5 + 7)); if (w) SP.draw(nctx, w, px, py); }
   for (const [cn, dx, dy] of DIAG) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 === g || GP(g2) <= p) continue;
@@ -372,6 +406,7 @@ function hdGroundExtras(m, x, y, g, p, px, py, tms) {
     if (a !== g2 && b !== g2 && (a < 0 || GP(a) <= GP(g2)) && (b < 0 || GP(b) <= GP(g2))) SP.draw(nctx, SP.corner(g2, cn, false, x + dx, y + dy), px, py);
     else if (a === g2 && b === g2) SP.draw(nctx, SP.corner(g2, cn, true, x + dx, y + dy), px, py); }
   if (RV.GROUNDS[g].pat === 'water') { const fr = Math.floor(tms / 200) % 8; for (const [sd, dx, dy] of ORTO) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (RV.GROUNDS[g2].pat !== 'water' && !RV.GROUNDS[g2].block) SP.draw(nctx, SP.foam(sd, fr), px, py); } }
+  shoreDetail(m, x, y, RV.GROUNDS[g], px, py);
   const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; if (!od.w && (od.b || od.k === 'rock') && !NOSHADOW.has(od.k)) { const sw = od.big ? 34 : 22; nctx.drawImage(SP.shadow(sw), px + 16 - sw / 2 + (od.big ? 3 : 1), py + 24); } }
   const wn = m.inb(x, y - 1) && m.o(x, y - 1), ww = m.inb(x - 1, y) && m.o(x - 1, y);
   if (wn && RV.OBJECTS[wn].w) SP.draw(nctx, SP.wallShade('n'), px, py); if (ww && RV.OBJECTS[ww].w) SP.draw(nctx, SP.wallShade('w'), px, py);
@@ -441,7 +476,7 @@ function render(now) {
           pose = now - e.releaseAt < 195 ? 13 : 14;
         }
       }
-      const img = SP.creature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, facing, pose); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
+      const img = SP.creature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, facing, pose, undefined, e.chargeElement); const [cdx, cdy] = SP.creatureOffset(img); const spx = Math.round(rx * T - ox) + cdx; let spy = Math.round(ry * T - oy) + cdy;
       if (SP.HD) { const sw = sz > 32 ? 40 : 22; nctx.drawImage(SP.shadow(sw), Math.round(rx * T - ox) + 16 - sw / 2, Math.round(ry * T - oy) + 21); }
       if (e.mt && RV.MOUNTS[e.mt]) { const mi = SP.creature('mt:' + e.mt, e.dir & 3, frame); const [mdx, mdy] = SP.creatureOffset(mi); SP.draw(nctx, mi, Math.round(rx * T - ox) + mdx, Math.round(ry * T - oy) + mdy + 4); spy -= 9; }
       if (e.id === S.target) { nctx.strokeStyle = '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(Math.round(rx * T - ox) - 7.5, Math.round(ry * T - oy) - 7.5, 31, 31); }
@@ -458,7 +493,16 @@ function render(now) {
   if (!SP.HD && S.warns && S.warns.length) { S.warns = S.warns.filter((w) => now - w.s < w.d); for (const w of S.warns) { const k = (now - w.s) / w.d; const px = w.x * T - ox, py = w.y * T - oy; nctx.save(); nctx.globalAlpha = 0.18 + 0.32 * k + 0.12 * Math.sin(now / 60); nctx.fillStyle = '#ff2a10'; nctx.fillRect(px + 1, py + 1, T - 2, T - 2); nctx.globalAlpha = 0.9; nctx.strokeStyle = '#ffd040'; nctx.lineWidth = 1; nctx.strokeRect(px + 1.5 + (1 - k) * 6, py + 1.5 + (1 - k) * 6, T - 3 - (1 - k) * 12, T - 3 - (1 - k) * 12); nctx.restore(); } }
   // efeitos
   S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85); for (const f of S.fx) { const fr = Math.min(SP.fxFrames - 1, Math.floor((now - f.s) / 85)); nctx.drawImage(SP.fx(f.t, fr), f.x * T - ox, f.y * T - oy); }
-  S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
+  S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); if (SP.HD) {
+      const col = ({ fire: '#f99b50', ice: '#9ae4ff', energy: '#dbb1ff', death: '#c49ef0', poison: '#aadb78' })[p.t];
+      if (col) {
+        nctx.fillStyle = '#161725';
+        nctx.fillRect(-15, -1.5, 15, 3);
+        nctx.fillStyle = col;
+        nctx.fillRect(-14, -0.5, 14, 1);
+      }
+    }
+    nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
   // temporada: Inverno das Luzes (neve na superfície e uma árvore enfeitada perto do templo de cada cidade)
   if (S.season === 'natal' && RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena') winterScene(m, ox, oy, tms);
   // luz

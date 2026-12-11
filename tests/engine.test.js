@@ -553,6 +553,30 @@ test('1.28: dois ataques ativos chegam ao segundo jogador ao entrar na área', (
   assert.deepEqual(b.inbox.findLast((event) => event.aw).aw[1], []);
 });
 
+test('1.33: explosão de monstro morto aparece para quem chega depois', () => {
+  const w = world(), mapId = 'cripta_brasa_2', mi = RV.MAP_INDEX[mapId];
+  clearMonsters(w, mi);
+  const a = player(w, 'Sentinela', { level: 50 }), b = player(w, 'Reforco', { level: 50 });
+  const [x, y] = openSpot(w, mapId);
+  w.changeMap(a, mi, x, y);
+  const monster = w.spawnMonster(mi, { m: 'ab4_1', x: x + 1, y });
+  assert.ok(RV.MONSTERS[monster.key].deathBlast);
+  w.die(monster, a);
+  const deadline = w.blasts[0].at;
+  w.now += 350;
+  w.changeMap(b, mi, ...w.findFree(mi, x + 1, y));
+  b.inbox.length = 0;
+  w.flush(b);
+  const [time, warning] = b.inbox.find(event => event.aw).aw;
+  assert.equal(warning[0][0], -monster.id);
+  assert.equal(warning[0][2], deadline);
+  assert.equal(deadline - time, 550);
+  assert.ok(warning[0][4].some(([tx, ty]) => tx === b.x && ty === b.y));
+  assert.ok(!b.inbox.some(event => event.ev?.some(([kind]) => kind === 'wn')));
+  w.tick(deadline);
+  assert.deepEqual(b.inbox.findLast(event => event.aw).aw[1], []);
+});
+
 test('1.16: viajando pelo guia o herói ignora monstros (sem alvo automático, sem perseguir, passa por eles) e o bloqueio de nível avisa', () => {
   const w = world(); const mi = RV.MAP_INDEX.bosque_sussurrante; clearMonsters(w, mi); const p = player(w, 'Viajante', { level: 30 });
   const [x, y] = openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); w.run(300);

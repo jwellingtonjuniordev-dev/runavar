@@ -54,10 +54,10 @@ A aparência de jogadores nas entidades é `p:<vocação>:<cabeça>,<tronco>,<pe
 - `g`: `[x, y, sprite, grande, tem saque]` (corpos e itens visíveis).
 - `m`: posição, sequência processada `s`, vida, mana, nível, experiência, nível mágico, habilidades, velocidade, alvo, marca, bloqueio de PvP, condições, ouro, missão, pontos e atributos, modo de PvP do mapa.
 
-- `aw`: `[horaDoServidorMs, ataques]`. Cada ataque é `[idDoMonstro, inícioMs, impactoMs, elemento, [[x, y], ...]]`. Ao receber o campo, substitua as marcações de ataques de monstros pelas áreas atuais. Uma lista vazia encerra essas marcações. Os horários usam o mesmo relógio do servidor, e o campo chega mesmo quando o jogador entra na área depois da preparação.
+- `aw`: `[horaDoServidorMs, ataques]`. Cada ataque é `[idDaAmeaça, inícioMs, impactoMs, elemento, [[x, y], ...]]`. IDs negativos representam explosões após a morte de uma criatura. Ao receber o campo, substitua as marcações de ataques de monstros pelas áreas atuais. Uma lista vazia encerra essas marcações. Os horários usam o mesmo relógio do servidor, e o campo chega mesmo quando o jogador entra na área depois da preparação.
 
 ### Eventos (`s.ev`)
 
 `['fx', x, y, tipo]` efeito visual · `['pr', x0, y0, x1, y1, tipo]` projétil · `['tx', x, y, texto, cor]` número flutuante.
 
-`['su', idDoMonstro]` indica uma invocação executada. As explosões que ficam no chão após uma morte continuam como eventos `wn` sem id de monstro.
+`['su', idDoMonstro]` indica uma invocação executada. As explosões que ficam no chão após uma morte usam o ID negativo da criatura no evento `wn` e na lista `aw`.

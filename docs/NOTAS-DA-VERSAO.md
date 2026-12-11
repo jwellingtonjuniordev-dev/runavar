@@ -13,6 +13,14 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.33**
+
+- Guardião, Batedor, Arcanista e Ritualista usam as peças ilustradas da 1.32 com animação por camada. Pernas e botas acompanham a passada, a arma muda de posição durante o golpe, disparo ou conjuração, e a ordem de arma e escudo acompanha a direção. O tamanho em jogo e as escolhas salvas de aparência foram preservados.
+- Nhal’Zur mostra chamas na onda de fogo e marcas violetas na preparação e no impacto do ataque de morte. Alguns projéteis mágicos ganharam um rastro curto no Detalhado.
+- Explosões de monstros mortos também chegam como aviso para quem se aproxima depois do início.
+- Pontes, cais e margens ganharam frisos, estacas e sombras de contato no Detalhado.
+- Veja a [comparação visual](comparacao-1.33/index.html), com equipamento inicial e avançado, montaria e as poses de Nhal’Zur.
+
 **Novidades da 1.32**
 
 - **Terra mais lisa:** o chão de terra, de caverna e de lama deixou de "chiar" com pontinhos.
