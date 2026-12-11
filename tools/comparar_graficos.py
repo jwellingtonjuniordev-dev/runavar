@@ -110,6 +110,49 @@ BOSSES = """
   });
 }
 """
+SCALE = """
+() => {
+  const { SP, VOCATIONS } = RV;
+  const canvas = SP.mkCanvas(672, 322);
+  canvas.id = 'escala';
+  Object.assign(canvas.style, { position:'fixed', inset:'0', zIndex:'999999' });
+  document.body.append(canvas);
+  const c = canvas.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#181716'; c.fillRect(0, 0, 672, 322);
+  c.textAlign = 'center'; c.font = '12px system-ui';
+  const player = (voc) => {
+    const p = RV.newCharacter('', voc);
+    return RV.lookOf(voc, p.outfit) + (SP.HD ? '|' + RV.equipmentLook(p.eq) : '');
+  };
+  const rider = player('ritualista');
+  const actors = [
+    ...Object.keys(VOCATIONS).map(voc => [VOCATIONS[voc].name, player(voc)]),
+    ['Ritualista montada', rider, 'mt:montaria_lobo'], ['Mirela', 'n:mirela'],
+    ['Teodric', 'n:teodric'], ['Bandido', 'm:bandido'], ['Rato', 'm:rato'],
+    ['Aranha', 'm:aranha'], ['Dragão', 'm:dragao'], ['Nhal’Zur', 'm:boss_nhalzur'],
+  ];
+  const draw = (look, x, y, mounted = false) => {
+    if (SP.worldCreature) {
+      const { img, dx, dy, w, h } = SP.worldCreature(look, 2, 0, mounted);
+      c.drawImage(img, x + dx * 2, y + dy * 2, w * 2, h * 2);
+    } else {
+      const img = SP.creature(look, 2, 0);
+      const [dx, dy] = SP.creatureOffset(img);
+      const scale = 2 / (img._q || 1);
+      c.drawImage(img, x + dx * 2, y + (dy + (mounted ? -9 : 0)) * 2, img.width * scale, img.height * scale);
+    }
+  };
+  actors.forEach(([label, look, mount], i) => {
+    const x = 24 + i % 6 * 112, y = 60 + Math.floor(i / 6) * 157;
+    c.fillStyle = '#302822'; c.fillRect(x, y, 64, 64);
+    c.strokeStyle = '#776044'; c.strokeRect(x + 0.5, y + 0.5, 63, 63);
+    if (mount) draw(mount, x, y + (SP.worldCreature ? 0 : 4));
+    draw(look, x, y, !!mount);
+    c.fillStyle = '#ede1ce'; c.fillText(label, x + 32, y + 84, 106);
+  });
+}
+"""
 EQUIPMENT = """
 () => {
   const { SP, VOCATIONS } = RV;
@@ -297,6 +340,9 @@ async def capture(browser, base, mode, output, mobile=False):
             await page.evaluate('RV._S.opts.light = 1')
             await page.wait_for_timeout(250)
             await screenshot(page.locator('#view'), output / f'cripta-luz-{mode}.webp')
+        await page.evaluate(SCALE)
+        await screenshot(page.locator('#escala'), output / f'escala-{mode}.webp')
+        await page.locator('#escala').evaluate('(canvas) => canvas.remove()')
         await page.evaluate(GRID)
         await screenshot(page.locator('#comparacao'), output / f'grade-{mode}.webp')
         await page.locator('#comparacao').evaluate('(canvas) => canvas.remove()')
@@ -324,6 +370,7 @@ def page(output, versions):
     title = f'Runavar {versions["depois"]} · Antes e depois'
     content = []
     sections = [
+        ('escala', 'Escala dos personagens em tiles de 32 pixels'),
         ('chefes', 'Preparação, ataque e recuperação dos chefes'),
         ('equipamento', 'Equipamento, animação e montaria'),
         ('direcoes', 'Movimento nas quatro direções'), *SCENES,
@@ -345,6 +392,16 @@ def page(output, versions):
             detail = ('<p>Vista do segundo jogador no celular, ao entrar na cripta depois que os dois golpes começaram. '
                       'A barra indica o primeiro impacto. O sinal de mais marca outra ameaça na mesma casa.</p>')
         content.append(f'<section><h2>{html.escape(label)}</h2>{detail}<div class="{layout}">{figures}</div></section>')
+    if all((output / f'dupla-{slug}.webp').is_file() for slug in ('cura', 'impacto')):
+        figures = ''.join(
+            f'<figure><a href="dupla-{slug}.webp"><img src="dupla-{slug}.webp" '
+            f'alt="{label}" loading="lazy"></a><figcaption>{label}</figcaption></figure>'
+            for slug, label in [
+                ('cura', 'Ritualista com um aliado selecionado para cura'),
+                ('impacto', 'Arcanista e Ritualista em combate após desfazer o grupo'),
+            ]
+        )
+        content.insert(1, f'<section><h2>Combate com dois jogadores</h2><div class="grid pair">{figures}</div></section>')
     (output / 'index.html').write_text('''<!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>

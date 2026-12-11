@@ -398,12 +398,81 @@ test('1.14: cura só da Ritualista (individual e em grupo), mana menor para guar
   w.partyInvite(r, g); w.partyAccept(g, g.pendingParty); w.partyInvite(r, b); w.partyAccept(b, b.pendingParty);
   assert.ok(r.party && r.party === g.party && g.party === b.party, 'grupo formado');
   // cura individual no aliado selecionado
-  g.hp = 50; r.target = g.id; r.mp = r.maxMp; w.handle(r, { t: 'say', text: 'sana vel' }); assert.ok(g.hp > 50, 'curou o aliado selecionado');
+  g.hp = 50; r.mp = r.maxMp;
+  w.handle(r, { t: 'attack', id: g.id });
+  w.playerTick(r);
+  assert.equal(r.target, g.id, 'o alvo de cura permanece selecionado entre comandos');
+  const hp = g.hp;
+  for (const p of [r, g]) { p.inbox.length = 0; p.outbox.length = 0; }
+  w.handle(r, { t: 'say', text: 'sana vel' });
+  assert.ok(g.hp > hp, 'curou o aliado selecionado');
+  for (const p of [r, g]) {
+    w.flush(p);
+    const events = p.inbox.flatMap((m) => m.ev || []);
+    assert.deepEqual(events.filter(([type]) => type === 'cs'), [['cs', r.id, 'heal']]);
+    assert.deepEqual(events.filter(([type]) => type === 'fx'), [['fx', g.x, g.y, 'heal', 'recovery']]);
+  }
   // cura do grupo
   w.run(3500); g.hp = 50; b.hp = 50; r.mp = r.maxMp; w.handle(r, { t: 'say', text: 'sana grex' }); assert.ok(g.hp > 50 && b.hp > 50, 'curou o grupo');
   // guardião gasta metade da mana nas magias de área
   assert.equal(RV.spellMana('guardiao', RV.SPELLS['kor vor']), 30); assert.equal(RV.spellMana('guardiao', RV.SPELLS['kor ash']), 30); assert.equal(RV.spellMana('arcanista', RV.SPELLS['ignis vor']), 80);
   assert.ok(RV.VOCATIONS.guardiao.regenHp >= 2 * Math.max(RV.VOCATIONS.batedor.regenHp, RV.VOCATIONS.arcanista.regenHp, RV.VOCATIONS.ritualista.regenHp));
+});
+
+test('1.34: cura em círculo usa a área exibida e emite um efeito por casa', () => {
+  const w = world();
+  const ritualist = player(w, 'Ritualista', { voc: 'ritualista', level: 50 });
+  const inside = player(w, 'Perto');
+  const corner = player(w, 'Diagonal');
+  const mapId = 'campos_aurora';
+  const mi = RV.MAP_INDEX[mapId];
+  clearMonsters(w, mi);
+  const m = w.maps[mi];
+  let spot;
+  for (let y = 2; y < m.h - 4 && !spot; y++) for (let x = 2; x < m.w - 4; x++) {
+    if ([[0, 0], [1, 0], [3, 3]].every(([dx, dy]) => w.free(mi, x + dx, y + dy))) { spot = [x, y]; break; }
+  }
+  assert.ok(spot);
+  const [x, y] = spot;
+  w.changeMap(ritualist, mi, x, y);
+  w.changeMap(inside, mi, x + 1, y);
+  w.changeMap(corner, mi, x + 3, y + 3);
+  inside.hp = corner.hp = 10;
+  ritualist.outbox.length = 0;
+  w.handle(ritualist, { t: 'say', text: 'sana orbis' });
+  assert.ok(inside.hp > 10);
+  assert.equal(corner.hp, 10);
+  const onAlly = ritualist.outbox.filter(([type, fx, fy]) => type === 'fx' && fx === inside.x && fy === inside.y);
+  assert.deepEqual(onAlly, [['fx', inside.x, inside.y, 'heal', 'recovery']]);
+});
+
+test('1.34: impacto e controle chegam aos dois jogadores e o bloqueio expira', () => {
+  const w = world();
+  const mage = player(w, 'Arcanista', { voc: 'arcanista', level: 50 });
+  const victim = player(w, 'Ritualista', { voc: 'ritualista', level: 50 });
+  clearMonsters(w, RV.MAP_INDEX.vale_ventos);
+  pair(w, mage, victim, 'vale_ventos');
+  mage.secure = false;
+  w.handle(mage, { t: 'attack', id: victim.id });
+  for (const p of [mage, victim]) { p.inbox.length = 0; p.outbox.length = 0; }
+  const hp = victim.hp;
+  w.handle(mage, { t: 'say', text: 'fulgor nexus' });
+  assert.ok(victim.hp < hp && victim.cond.paralyze > w.now);
+  for (const p of [mage, victim]) {
+    w.flush(p);
+    const snapshots = p.inbox.filter((m) => m.t === 's');
+    const onTarget = snapshots.flatMap((m) => m.ev || []).filter(([type, x, y]) => type === 'fx' && x === victim.x && y === victim.y);
+    assert.deepEqual(onTarget, [['fx', victim.x, victim.y, 'energy', 'impact']]);
+    assert.equal(snapshots.flatMap((m) => m.a || []).find((row) => row[0] === victim.id)?.[12], RV.COMBAT_STATUS.rooted);
+    p.inbox.length = 0;
+  }
+  assert.equal(w.moveEnt(victim, 1), false);
+  w.now = victim.cond.paralyze;
+  for (const p of [mage, victim]) {
+    w.flush(p);
+    const rows = p.inbox.flatMap((m) => m.a || []);
+    assert.equal(rows.find((row) => row[0] === victim.id)?.[12], 0);
+  }
 });
 
 test('1.14: itens só da própria vocação, lojas com itens para todas e equipamento antigo guardado', () => {

@@ -143,7 +143,7 @@ class World {
   sendTo(p, o) { if (p.send) p.send(o); }
   msg(p, ch, text, from) { this.sendTo(p, { t: 'msg', ch, text, from: from || '' }); }
   broadcast(o) { for (const p of this.players.values()) this.sendTo(p, o); }
-  fx(mi, x, y, type) { this.event(mi, x, y, ['fx', x, y, type]); }
+  fx(mi, x, y, type, role) { this.event(mi, x, y, role ? ['fx', x, y, type, role] : ['fx', x, y, type]); }
   text(mi, x, y, txt, col) { this.event(mi, x, y, ['tx', x, y, String(txt), col]); }
   proj(mi, a, b, type) { this.event(mi, a.x, a.y, ['pr', a.x, a.y, b.x, b.y, type]); }
   event(mi, x, y, ev) { for (const p of this.players.values()) if (p.map === mi && Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 8) p.outbox.push(ev); }
@@ -264,10 +264,11 @@ class World {
     else if (this.skullOf(a) === 1) a.whiteUntil = Math.max(a.whiteUntil, this.now + RV.CONFIG.whiteSkullMs);
     a.aggr.set(t.id, this.now);
   }
+  canHealAlly(p, t) { return p.voc === 'ritualista' && this.sameParty(p, t) && !t.dead && t.map === p.map && cheb(p, t) <= 7; }
   setTarget(p, id) {
     if (!id) { p.target = 0; return; }
     const t = this.ents.get(id);
-    if (!t || !this.canAttack(p, t)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
+    if (!t || (!this.canHealAlly(p, t) && !this.canAttack(p, t))) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
     p.target = id;
   }
   los(mi, a, b) {
@@ -330,7 +331,7 @@ class World {
     }
     if (dmg <= 0) { this.fx(t.map, t.x, t.y, el === 'phys' ? 'block' : 'puff'); return 0; }
     if (t.kind === 'mon') t.revealUntil = this.now + 4000; if (src && src.kind === 'mon') src.revealUntil = this.now + 4000;
-    t.hp -= dmg; this.fx(t.map, t.x, t.y, el === 'phys' && t.kind === 'mon' && (RV.MONSTERS[t.key].spr.t === 'golem' || RV.MONSTERS[t.key].spr.t === 'skel' || RV.MONSTERS[t.key].ghost) ? 'hit' : ELFX[el] || 'blood');
+    t.hp -= dmg; this.fx(t.map, t.x, t.y, el === 'phys' && t.kind === 'mon' && (RV.MONSTERS[t.key].spr.t === 'golem' || RV.MONSTERS[t.key].spr.t === 'skel' || RV.MONSTERS[t.key].ghost) ? 'hit' : ELFX[el] || 'blood', 'impact');
     this.text(t.map, t.x, t.y, dmg, ELCOL[el] || '#e02020');
     if (src) { const k = src.kind === 'player' ? src.id : -1; const prev = t.dmgBy.get(k) || { d: 0, t: 0, p: src.kind === 'player' }; prev.d += dmg; prev.t = this.now; t.dmgBy.set(k, prev); }
     if (t.kind === 'player') { t.dirty.stats = 1; if (src) t.hitAt = this.now; if (src) this.msg(t, 'log', `Você perdeu ${dmg} de vida por um ataque de ${src.kind === 'player' ? src.name : 'um(a) ' + src.name}.`); }
@@ -338,7 +339,7 @@ class World {
     if (t.hp <= 0) this.die(t, src);
     return dmg;
   }
-  heal(t, n, src) { if (!t || t.dead) return; const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + Math.floor(n)); const d = t.hp - before; if (d > 0) { this.text(t.map, t.x, t.y, '+' + d, '#60ff60'); } this.fx(t.map, t.x, t.y, 'heal'); if (t.kind === 'player') t.dirty.stats = 1; }
+  heal(t, n) { if (!t || t.dead) return; const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + Math.floor(n)); const d = t.hp - before; if (d > 0) { this.text(t.map, t.x, t.y, '+' + d, '#60ff60'); } this.fx(t.map, t.x, t.y, 'heal', 'recovery'); if (t.kind === 'player') t.dirty.stats = 1; }
   gainExp(p, n, quiet) {
     n = Math.floor(n * RV.CONFIG.expRate); if (n <= 0) return; p.exp += n; if (!quiet) this.text(p.map, p.x, p.y, n, '#ffffff');
     while (p.exp >= RV.expForLevel(p.level + 1)) { p.level++; p.points = (p.points || 0) + RV.POINTS_PER_LEVEL; this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; this.msg(p, 'log', `Você ganhou ${RV.POINTS_PER_LEVEL} pontos de atributo. Distribua na janela Habilidades.`); this.msg(p, 'log', `Você avançou do nível ${p.level - 1} para o nível ${p.level}.`); this.fx(p.map, p.x, p.y, 'levelup');
@@ -461,14 +462,32 @@ class World {
     const offensive = ['strike', 'wave', 'aoe', 'ball'].includes(sp.kind);
     if (offensive && m.isPZ(p.x, p.y)) { this.msg(p, 'log', 'Magias ofensivas não funcionam em zona de proteção.'); return true; }
     const hitArea = (tiles, el, fxName) => {
-      tiles.forEach(([x, y]) => { if (!m.inb(x, y) || (m.walkable(x, y) === false && !this.at(p.map, x, y))) return; this.fx(p.map, x, y, fxName); const e = this.at(p.map, x, y);
-        if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || this.canAttack(p, e, true))) { this.damage(p, e, roll(), el); this.control(e, sp); } });
+      for (const [x, y] of tiles) {
+        if (!m.inb(x, y)) continue;
+        const e = this.at(p.map, x, y);
+        if (!m.walkable(x, y) && !e) continue;
+        if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || this.canAttack(p, e, true))) {
+          const hp = e.hp;
+          const damage = this.damage(p, e, roll(), el);
+          if (damage > 0 && damage < hp) this.control(e, sp);
+        } else {
+          this.fx(p.map, x, y, fxName, 'area');
+        }
+      }
     };
     switch (sp.kind) {
       case 'heal': { // cura o aliado do grupo selecionado (ao alcance) ou a si mesmo
-        const t = this.ents.get(p.target); const ally = t && this.sameParty(p, t) && t.map === p.map && cheb(p, t) <= 7 && !t.dead ? t : p; this.heal(ally, roll()); break; }
+        const t = this.ents.get(p.target); const ally = this.canHealAlly(p, t) ? t : p; this.heal(ally, roll()); break; }
       case 'healparty': { const pt = this.partyOf(p); const list = pt ? [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === p.map && cheb(x, p) <= sp.r) : [p]; if (!list.includes(p)) list.push(p); list.forEach((x) => this.heal(x, roll())); break; }
-      case 'healarea': for (const e of this.ents.values()) if (e.kind === 'player' && e.map === p.map && cheb(e, p) <= sp.r) this.heal(e, roll()); for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) this.fx(p.map, p.x + dx, p.y + dy, 'heal'); break;
+      case 'healarea':
+        for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) {
+          const x = p.x + dx, y = p.y + dy;
+          if (!m.inb(x, y) || dx * dx + dy * dy > sp.r * sp.r + 1) continue;
+          const ally = this.at(p.map, x, y);
+          if (ally?.kind === 'player' && !ally.dead) this.heal(ally, roll());
+          else if (m.walkable(x, y)) this.fx(p.map, x, y, 'heal', 'area');
+        }
+        break;
       case 'haste': p.hasteUntil = now + 22e3; this.recalc(p); this.fx(p.map, p.x, p.y, 'wind'); break;
       case 'light': p.lightUntil = now + 4 * 60e3; this.fx(p.map, p.x, p.y, 'holy'); break;
       case 'strike': {
@@ -494,7 +513,7 @@ class World {
       }
     }
     this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd; this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy')]);
-    if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
+    if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player' && this.canAttack(p, t, true)) p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     return true;
   }
   // inimigo que uma magia de área deste herói pode acertar
@@ -792,10 +811,11 @@ class World {
     for (const d of cands) if (this.free(e.map, e.x + DX[d], e.y + DY[d], e.kind === 'player') && !this.maps[e.map].exitAt(e.x + DX[d], e.y + DY[d])) return d; return -1;
   }
   moveEnt(e, d) {
+    if (e.kind === 'player' && e.cond.paralyze > this.now) return false;
     const m = this.maps[e.map], nx = e.x + DX[d], ny = e.y + DY[d];
     if (!this.free(e.map, nx, ny, e.kind === 'player') || m.exitAt(nx, ny)) return false;
     if (e.kind === 'mon' && m.isPZ(nx, ny)) return false;
-    const ms = Math.floor(this.stepMs(e, d) * (e.slowUntil > this.now ? 1.9 : 1)); this.place(e, e.map, nx, ny); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
+    const ms = Math.floor(this.stepMs(e, d) * (e.kind === 'mon' && e.slowUntil > this.now ? 1.9 : 1)); this.place(e, e.map, nx, ny); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
   }
   monsterThink(e) {
     const md = RV.MONSTERS[e.key], now = this.now;
@@ -929,6 +949,7 @@ class World {
     if (p.trade && now >= (p.nextTradeCheck || 0)) { p.nextTradeCheck = now + 500; const tr = this.tradeOf(p); const o = tr && this.tradeOther(tr, p); if (!o || o.map !== p.map || cheb(o, p) > RV.CONFIG.nearRange + 2) this.tradeClose(p, 'se afastou e cancelou'); }
     if (p.pendingParty && now >= (p.nextPartyCheck || 0)) { p.nextPartyCheck = now + 1000; const pt = this.parties.get(p.pendingParty); if (!pt || !(pt.invites.get(p.id) > now)) { p.pendingParty = 0; if (pt) { pt.invites.delete(p.id); if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt); } } }
     else if (t) {
+      if (this.canHealAlly(p, t)) return;
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
       const auto = (p.autoT === t.id || p.autoHunt) && !(p.manualUntil > now);
       if ((p.chase || auto) && !p.traveling && cheb(p, t) > this.reachOf(p) && now >= p.nextMove) { const d = this.pathStep(p, t.x, t.y, true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } }
@@ -1139,12 +1160,15 @@ class World {
       if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
       let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
-      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `${e.mount || ''}|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || ''}|${RV.equipmentLook(e.eq)}` : '']);
+      const cs = RV.COMBAT_STATUS;
+      const conditions = ((e.cond.paralyze > this.now || e.stunUntil > this.now) ? cs.rooted : 0) |
+        (e.slowUntil > this.now ? cs.slow : 0) | (e.cond.poison ? cs.poison : 0);
+      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `${e.mount || ''}|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || ''}|${RV.equipmentLook(e.eq)}` : '', conditions]);
     }
     const g = []; const gm = this.ground[p.map];
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
-      speed: p.speed, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', mount: p.mount || '', achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
+      speed: p.speed, rooted: p.cond.paralyze > this.now ? 1 : 0, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', mount: p.mount || '', achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
       xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
