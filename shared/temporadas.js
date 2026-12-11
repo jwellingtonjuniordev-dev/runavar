@@ -16,7 +16,7 @@ RV.temporada = (now = Date.now()) => { const f = RV.CONFIG && RV.CONFIG.forceSea
 // ---------------------------------------------------------------- Inverno das Luzes (Natal)
 const I = (k, o) => (RV.ITEMS[k] = o);
 I('presente_inverno', { name: 'Presente de Inverno', stack: 1, use: 'gift', sell: 0, desc: 'Abra para ganhar uma surpresa: moedas, poções, pergaminhos, Sinos de Prata ou, com sorte, um equipamento raro ou a Rena da Geada.', spr: { k: 'gem', c: '#c02030', c2: '#f0d040' } });
-I('sino_prata', { name: 'Sino de Prata', stack: 1, use: 'bell', sell: 30, desc: 'Junte 10 e use um para chamar a Rena da Geada (montaria).', spr: { k: 'gem', c: '#d0d8e0', c2: '#f0f0ff' } });
+I('sino_prata', { name: 'Sino de Prata', stack: 1, sell: 30, desc: 'Adorno de inverno que pode ser vendido.', spr: { k: 'gem', c: '#d0d8e0', c2: '#f0f0ff' } });
 I('biscoito_gengibre', { name: 'Biscoito de Gengibre', stack: 1, use: 'food', val: 900, sell: 5, spr: { k: 'food', c: '#b07030' } });
 RV.MOUNTS.montaria_rena = { name: 'Rena da Geada', speed: 40, look: { t: 'quad', c: '#7a5030', b: '#e8dcc8', e: 'horn' } };
 I('montaria_rena', { name: 'Rena da Geada', mount: 'montaria_rena', sell: 0, spr: { k: 'gem', c: '#7a5030', c2: '#e8dcc8' } });
@@ -41,19 +41,14 @@ if (RV.ACHIEVEMENTS) RV.ACHIEVEMENTS.push({ id: 'espirito_inverno', nome: 'Espí
 if (!W) return; // cliente sem o motor (site): só os dados acima
 const today = () => new Date().toISOString().slice(0, 10);
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-// presentes e sinos (chamado por useInv)
+// presentes (chamado por useInv)
 W.useSeasonItem = function (p, i, it) {
   const s = p.bp[i];
-  if (it.use === 'bell') {
-    if (this.count(p, 'sino_prata') < 10) { this.msg(p, 'log', `Você tem ${this.count(p, 'sino_prata')} de 10 Sinos de Prata. Junte 10 para chamar a Rena da Geada.`); return; }
-    if ((p.mounts || []).includes('montaria_rena')) { this.msg(p, 'log', 'A Rena da Geada já é sua. Os sinos podem ser vendidos.'); return; }
-    this.removeItem(p, 'sino_prata', 10); p.dirty.inv = 1; this.fx(p.map, p.x, p.y, 'ice'); this.learnMount(p, 'montaria_rena'); return;
-  }
+
   // presente
   s.n--; if (s.n <= 0) p.bp.splice(i, 1); p.dirty.inv = 1; (p.stats = p.stats || {}).gifts = (p.stats.gifts | 0) + 1;
   const x = Math.random(); let txt;
-  if (x < 0.02 && !(p.mounts || []).includes('montaria_rena')) { this.learnMount(p, 'montaria_rena'); txt = 'a Rena da Geada!'; }
-  else if (x < 0.07) { const pool = Object.keys(RV.ITEMS).filter((k) => RV.canRarity(k) && RV.canUse(p.voc, k) && (RV.ITEMS[k].lvl || 1) <= p.level && (RV.ITEMS[k].lvl || 1) >= p.level * 0.5);
+  if (x < 0.07) { const pool = Object.keys(RV.ITEMS).filter((k) => RV.canRarity(k) && RV.canUse(p.voc, k) && (RV.ITEMS[k].lvl || 1) <= p.level && (RV.ITEMS[k].lvl || 1) >= p.level * 0.5);
     if (pool.length) { const k = pool[Math.floor(Math.random() * pool.length)]; const r = Math.random() < 0.3 ? 3 : 2; this.addItem(p, k, 1, true, r); txt = RV.itemName({ k, r }); } }
   if (!txt) {
     if (x < 0.15) { this.addItem(p, 'sino_prata', 2, true); txt = '2 Sinos de Prata'; }

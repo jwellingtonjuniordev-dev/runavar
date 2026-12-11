@@ -1,6 +1,6 @@
 // RUNAVAR — sistemas sociais e de economia (1.18)
 // Ofícios (mineração, pesca, forja), mercado entre jogadores, guildas e guerras, placar da arena,
-// chefes de evento, conquistas com títulos e montarias. Os dados que não pertencem a um personagem
+// chefes de evento e conquistas com títulos. Os dados que não pertencem a um personagem
 // (ofertas do mercado, guildas, guerras, créditos de vendas) ficam em world.meta e o servidor os salva.
 (function () {
 const RV = globalThis.RV;
@@ -21,7 +21,7 @@ I('peixe_dourado', { name: 'Peixe Dourado', stack: 1, use: 'food', val: 600, sel
 I('enguia_brilhante', { name: 'Enguia Brilhante', stack: 1, use: 'mana', val: [80, 140], sell: 40, spr: { k: 'food', c: '#80e0ff' } });
 I('peixe_assado', { name: 'Peixe Assado', stack: 1, use: 'heal', val: [120, 180], sell: 0, spr: { k: 'food', c: '#c08040' } });
 I('perola', { name: 'Pérola', stack: 1, sell: 150, mat: 1, spr: { k: 'gem', c: '#f0f0ff', c2: '#c0c0e0' } });
-// montarias: um item que, usado, liga ou desliga a montaria (mais velocidade)
+// Itens legados para interpretar mochilas e depósitos de personagens antigos.
 RV.MOUNTS = {
   montaria_lobo: { name: 'Lobo de Montaria', speed: 25, look: { t: 'quad', c: '#6a6a72', b: '#a0a0a8', e: 'pointy' } },
   montaria_javali: { name: 'Javali de Guerra', speed: 30, look: { t: 'quad', c: '#5a3a2a', b: '#8a6a4a', e: 'tusk' } },
@@ -31,9 +31,8 @@ RV.MOUNTS = {
   montaria_abissal: { name: 'Corcel Abissal', speed: 55, look: { t: 'quad', c: '#1a1a2a', b: '#60ffc0', e: 'pointy', spots: 1 } },
 };
 for (const [k, m] of Object.entries(RV.MOUNTS)) I(k, { name: m.name, mount: k, sell: 0, spr: { k: 'gem', c: m.look.c, c2: m.look.b } });
-RV.ITEMS.montaria_lobo.buy = 20000; RV.ITEMS.montaria_javali.buy = 45000;
-// lojas: ferramentas e montarias na Vila de Brasa
-if (RV.NPCS.mirela && RV.NPCS.mirela.shop) RV.NPCS.mirela.shop.buy.push('picareta', 'vara_pesca', 'montaria_lobo', 'montaria_javali');
+// ferramentas de mineração e pesca na Vila de Brasa
+if (RV.NPCS.mirela && RV.NPCS.mirela.shop) RV.NPCS.mirela.shop.buy.push('picareta', 'vara_pesca');
 if (RV.NPCS.borin && RV.NPCS.borin.shop) RV.NPCS.borin.shop.buy.push('picareta');
 
 // ---------------------------------------------------------------- receitas da forja (bigorna)
@@ -59,7 +58,6 @@ RV.RECIPES = [
   { k: 't1_varinha', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 35 }, { k: 't1_cetro', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 35 },
   { k: 't1_couraca', n: 1, need: [['barra_mithril', 7]], gold: 6000, lvl: 40 }, { k: 't1_manto', n: 1, need: [['barra_mithril', 5], ['perola', 2]], gold: 6000, lvl: 40 },
   { k: 't2_espada', n: 1, need: [['barra_obsidiana', 6]], gold: 15000, lvl: 60 }, { k: 't2_couraca', n: 1, need: [['barra_obsidiana', 7]], gold: 18000, lvl: 65 },
-  { k: 'montaria_lagarto', n: 1, need: [['barra_prata', 10], ['perola', 5]], gold: 30000, lvl: 30 },
 ];
 
 // ---------------------------------------------------------------- conquistas e títulos
@@ -90,7 +88,6 @@ RV.ACHIEVEMENTS = [
   A('guilda', 'Irmandade', 'Irmão de Armas', 'Entre numa guilda.', (p) => !!p.guild),
   A('arena_10', 'Gladiador', 'Gladiador', 'Vença 10 lutas na arena.', (p) => (p.stats && p.stats.arenaWins) >= 10),
   A('evento', 'Caçador de Arautos', 'Caçador de Arautos', 'Ajude a derrotar um chefe de evento.', (p) => (p.stats && p.stats.events) >= 1),
-  A('montaria', 'Cavaleiro', 'Cavaleiro', 'Tenha uma montaria.', (p) => (p.mounts || []).length >= 1),
 ];
 const kills = (p) => Object.values(p.bestiary || {}).reduce((a, b) => a + b, 0);
 const species = (p) => Object.keys(p.bestiary || {}).length;
@@ -107,6 +104,7 @@ W.handleSys = function (p, m) {
   switch (m.t) {
     case 'craft': return this.doCraft(p, m.k);
     case 'report': return this.report(p, String(m.name || ''), String(m.why || ''), String(m.txt || ''));
+    case 'forgeOpen': return this.sendTo(p, { t: 'forge', upgrade: true });
     case 'upgrade': return this.doUpgrade(p, m.w === 'eq' ? 'eq' : 'bp', m.w === 'eq' ? String(m.s || '') : m.s | 0);
     case 'mount': return this.toggleMount(p, m.k);
     case 'title': p.title = (RV.ACHIEVEMENTS.find((a) => a.titulo === m.v && (p.ach || {})[a.id]) || {}).titulo || ''; p.dirty.stats = 1; return;
@@ -123,7 +121,7 @@ W.handleSys = function (p, m) {
     case 'gInfo': return this.sendGuild(p);
     case 'gWar': return this.guildWar(p, String(m.tag || ''));
     case 'gWarAccept': return this.guildWarAccept(p, m.id | 0);
-    case 'achList': return this.sendTo(p, { t: 'ach', got: p.ach || {}, title: p.title || '', mounts: p.mounts || [], mount: p.mount || '', craft: p.craft || {} });
+    case 'achList': return this.sendTo(p, { t: 'ach', got: p.ach || {}, title: p.title || '', craft: p.craft || {} });
   }
 };
 
@@ -194,14 +192,7 @@ W.report = function (p, name, why, txt) {
 };
 
 // ---------------------------------------------------------------- montarias
-W.toggleMount = function (p, k) {
-  if (!k || p.mount === k) { if (p.mount) { p.mount = ''; this.recalc(p); p.dirty.stats = 1; this.msg(p, 'log', 'Você desceu da montaria.'); } return; }
-  if (!(p.mounts || []).includes(k) || !RV.MOUNTS[k]) { this.msg(p, 'log', 'Você não tem essa montaria.'); return; }
-  if (p.hitAt > this.now - 4000) { this.msg(p, 'log', 'Não dá para montar em combate.'); return; }
-  p.mount = k; this.recalc(p); p.dirty.stats = 1; this.msg(p, 'log', `Você montou: ${RV.MOUNTS[k].name}.`);
-};
-W.learnMount = function (p, k) { p.mounts = p.mounts || []; if (!p.mounts.includes(k)) { p.mounts.push(k); this.msg(p, 'log', `Nova montaria: ${RV.MOUNTS[k].name}. Use no botão Conquistas → Montarias.`); } };
-
+W.toggleMount = function (p) { this.msg(p, 'log', 'Montarias estão desativadas.'); };
 // ---------------------------------------------------------------- mercado
 W.inTown = function (p) { return this.maps[p.map].def.kind === 'town'; };
 W.marketSell = function (p, i, n, price) {
@@ -269,7 +260,7 @@ W.eventTick = function () {
 };
 W.startEvent = function (mapId) {
   const M = metaInit(this); const ids = EVENT_MAPS.filter((k) => RV.MAP_INDEX[k] != null); const mi = RV.MAP_INDEX[mapId || ids[Math.floor(Math.random() * ids.length)]];
-  const L = 30 + Math.round(Math.random() * 40); const key = 'arauto_eras'; RV.MONSTERS[key] = RV.MONSTERS[key] || { name: 'Arauto das Eras', boss: 1, event: 1, hp: 9000, xp: 9000, atk: 70, arm: 18, speed: 190, look: 9, spr: { t: 'dragon', c: '#3a2a6a', w: '#1a0a3a', b: '#ffd040', big: 1 }, spells: [{ k: 'wave', ch: 0.15, d: [60, 110], el: 'energy', cast: 'O tempo se curva!' }, { k: 'blast', ch: 0.15, d: [50, 90], el: 'death', r: 2 }], loot: [['$', 1, 3000], ['pocao_vida_forte', 1, 5], ['montaria_draco', 0.08, 1], ['t1_espada', 0.05, 1], ['t1_varinha', 0.05, 1], ['t1_cetro', 0.05, 1], ['t1_arco', 0.05, 1]], desc: 'Chefe de evento · aparece a cada poucas horas num lugar diferente · prepara ondas e explosões.' };
+  const L = 30 + Math.round(Math.random() * 40); const key = 'arauto_eras'; RV.MONSTERS[key] = RV.MONSTERS[key] || { name: 'Arauto das Eras', boss: 1, event: 1, hp: 9000, xp: 9000, atk: 70, arm: 18, speed: 190, look: 9, spr: { t: 'dragon', c: '#3a2a6a', w: '#1a0a3a', b: '#ffd040', big: 1 }, spells: [{ k: 'wave', ch: 0.15, d: [60, 110], el: 'energy', cast: 'O tempo se curva!' }, { k: 'blast', ch: 0.15, d: [50, 90], el: 'death', r: 2 }], loot: [['$', 1, 3000], ['pocao_vida_forte', 1, 5], ['t1_espada', 0.05, 1], ['t1_varinha', 0.05, 1], ['t1_cetro', 0.05, 1], ['t1_arco', 0.05, 1]], desc: 'Chefe de evento · aparece a cada poucas horas num lugar diferente · prepara ondas e explosões.' };
   const m = this.maps[mi]; const sp = m.spots && m.spots.length ? m.spots[Math.floor(Math.random() * m.spots.length)] : [m.w >> 1, m.h >> 1]; const [x, y] = this.findFree(mi, sp[0], sp[1]);
   const e = this.spawnMonster(mi, { m: key, x, y, summon: 1 }); e.summoned = 1; e.eventBoss = 1; M.event.active = e.id; M.event.map = mi; touch(this);
   this.broadcast({ t: 'msg', ch: 'world', text: `O Arauto das Eras surgiu em ${RV.MAPS[mi].name}! Quem ajudar a derrubá-lo ganha recompensa.`, sys: 1 }); return e;
@@ -279,7 +270,7 @@ W.eventReward = function (t) { if (!t.eventBoss) return; for (const [id, v] of t
 // ---------------------------------------------------------------- conquistas
 W.checkAch = function (p) {
   p.ach = p.ach || {}; let got = 0;
-  for (const a of RV.ACHIEVEMENTS) if (!p.ach[a.id] && a.ok(p)) { p.ach[a.id] = Date.now(); got++; this.msg(p, 'log', `Conquista: ${a.nome}! Novo título disponível: "${a.titulo}".`); this.fx(p.map, p.x, p.y, 'holy'); if (a.id === 'cacador_1000') this.learnMount(p, 'montaria_urso'); if (a.id === 'abismo_25') this.learnMount(p, 'montaria_abissal'); }
+  for (const a of RV.ACHIEVEMENTS) if (!p.ach[a.id] && a.ok(p)) { p.ach[a.id] = Date.now(); got++; this.msg(p, 'log', `Conquista: ${a.nome}! Novo título disponível: "${a.titulo}".`); this.fx(p.map, p.x, p.y, 'holy'); }
   if (got) { p.dirty.stats = 1; if (!p.title) p.title = RV.ACHIEVEMENTS.find((a) => p.ach[a.id]).titulo; }
 };
 // placar da arena

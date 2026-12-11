@@ -36,6 +36,8 @@ with sync_playwright() as pw:
     p.keyboard.press('Escape')
     p.evaluate("RV._S.net.send({t:'say', ch:'local', text:'/nivel 200'})")
     p.wait_for_function('RV._S.st.lv===200')
+    p.locator('#mFoot').get_by_text('Agora não', exact=True).click()
+    p.wait_for_function("RV._S.st.promotion === 'later'")
     exit=p.evaluate("""() => {
       const {map:m}=RV._S;
       for(const ex of m.exits) {

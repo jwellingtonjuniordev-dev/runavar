@@ -772,6 +772,7 @@ test('1.16.1: caça automática não fica travada por uma viagem antiga', () => 
   w.handle(p, { t: 'travel', v: 1 }); w.handle(p, { t: 'autohunt', v: true }); assert.equal(p.traveling, false, 'ligar a caça encerra a viagem'); assert.ok(p.inbox.some((o) => o.t === 'travelOff'));
   w.handle(p, { t: 'travel', v: 1 }); w.run(7000); assert.equal(p.traveling, false, 'viagem sem passos expira');
   w.handle(p, { t: 'travel', v: 1 }); w.reattach(p, () => {}); assert.equal(p.traveling, false, 'reconectar limpa a viagem');
+  w.handle(p, { t: 'autohunt', v: true });
   const xp0 = p.exp; const x0 = p.x, y0 = p.y; w.run(30000); assert.ok(p.exp > xp0 || p.x !== x0 || p.y !== y0, 'caça automática andou ou ganhou experiência');
 });
 
@@ -858,14 +859,21 @@ test('1.18: guildas, chat e guerra sem marca', () => {
   w.handle(b, { t: 'gLeave' }); assert.ok(!b.guild); assert.ok(!Object.keys(w.meta.guilds[a.guild].members).includes('Recruta'));
 });
 
-test('1.18: chefe de evento, conquistas com títulos e montaria', () => {
+test('chefes e conquistas continuam disponíveis com montarias desativadas', () => {
   const w = world(); const p = player(w, 'Heroína', { level: 120 }); p.send = () => {}; p.inbox.length = 0;
   const boss = w.startEvent('campos_aurora'); assert.ok(boss && boss.eventBoss); w.changeMap(p, boss.map, ...w.findFree(boss.map, boss.x + 1, boss.y)); const g0 = p.gold;
   w.damage(p, boss, 1e7, 'phys', { pierce: 1 }); assert.equal(p.stats.events, 1); assert.ok(p.gold >= g0 + 1500);
   w.run(3500); assert.ok(p.ach.evento && p.ach.nivel_100, 'conquistas'); w.handle(p, { t: 'title', v: 'Centenário' }); assert.equal(p.title, 'Centenário');
   w.handle(p, { t: 'title', v: 'o Eterno' }); assert.equal(p.title, '', 'título não conquistado não vale');
-  p.hitAt = 0; const s0 = p.speed; p.bp.push({ k: 'montaria_lobo', n: 1 }); w.handle(p, { t: 'useInv', i: p.bp.length - 1 }); assert.equal(p.mount, 'montaria_lobo'); assert.ok(p.speed > s0, 'montaria dá velocidade');
-  w.handle(p, { t: 'mount', k: '' }); assert.equal(p.mount, ''); const saved = w.serialize(p); assert.deepEqual(saved.mounts, ['montaria_lobo']);
+  const speed = p.speed;
+  p.mounts = ['montaria_lobo'];
+  p.bp.push({ k: 'montaria_lobo', n: 1 });
+  w.handle(p, { t: 'useInv', i: p.bp.length - 1 });
+  w.handle(p, { t: 'mount', k: 'montaria_lobo' });
+  assert.equal(p.mount, '');
+  assert.equal(p.speed, speed);
+  assert.equal(w.count(p, 'montaria_lobo'), 1);
+  assert.deepEqual(w.serialize(p).mounts, ['montaria_lobo']);
 });
 
 test('1.19: O Pacto Cinzento — escolha com consequência e facções', () => {
@@ -933,7 +941,7 @@ test('1.20: filtro de palavrões, denúncia com histórico do chat e silêncio d
   assert.ok(w.serialize(b).mutedUntil > 0, 'silêncio é salvo');
 });
 
-test('1.22: Inverno das Luzes — presente diário, presentes, sinos, rena e Ladrão de Presentes', () => {
+test('1.22: Inverno das Luzes — presente diário, presentes, sinos e Ladrão de Presentes', () => {
   assert.equal(RV.temporada(Date.UTC(2026, 11, 24)).id, 'natal'); assert.equal(RV.temporada(Date.UTC(2027, 0, 3)).id, 'natal'); assert.equal(RV.temporada(Date.UTC(2027, 6, 1)), null);
   RV.CONFIG.forceSeason = 'natal';
   try {
@@ -944,7 +952,7 @@ test('1.22: Inverno das Luzes — presente diário, presentes, sinos, rena e Lad
     assert.equal(w.count(p, 'presente_inverno'), 0); assert.equal(p.stats.gifts, 31); assert.ok(p.gold > g0 || p.bp.length > 1, 'presentes dão coisas');
     w.checkAch(p); assert.ok(p.ach.espirito_inverno, 'conquista Espírito do Inverno');
     p.mounts = []; w.addItem(p, 'sino_prata', 10, true); const n0 = w.count(p, 'sino_prata'); w.useInv(p, p.bp.findIndex((s) => s.k === 'sino_prata'));
-    assert.ok(p.mounts.includes('montaria_rena')); assert.equal(w.count(p, 'sino_prata'), n0 - 10);
+    assert.deepEqual(p.mounts, []); assert.equal(w.count(p, 'sino_prata'), n0);
     const msgs = []; const orig = w.broadcast.bind(w); w.broadcast = (m) => { msgs.push(m.text); orig(m); };
     w.seasonTick(now + 120e3); const ladroes = [...w.ents.values()].filter((e) => /^ladrao_presentes_/.test(e.key) && !e.dead);
     assert.equal(ladroes.length, 3, 'três Ladrões, um por faixa de nível'); assert.ok(msgs.some((t) => /Ladrão de Presentes apareceu/.test(t)));
@@ -956,7 +964,15 @@ test('1.22: amigos (aviso ao entrar) e correio com itens e moedas para quem est�
   const w = world(); const a = player(w, 'Remetente', { level: 20 }), b = player(w, 'Destinataria', { level: 20 }); pair(w, a, b, 'vila_brasa');
   const logs = (p) => { const out = []; const o = w.msg.bind(w); w.msg = (pp, ch, t) => { if (pp === p) out.push(t); o(pp, ch, t); }; return out; };
   a.send = b.send = () => {}; w.socialTick();
-  w.handle(a, { t: 'fAdd', name: 'destinataria' }); assert.deepEqual(a.friends, ['Destinataria'], 'nome corrigido pelo jogador online');
+  w.handle(a, { t: 'fAdd', name: 'destinataria' });
+  assert.deepEqual(w.friendNames(a), [], 'aguarda resposta');
+  assert.deepEqual(w.meta.friendRequests.destinataria, ['Remetente']);
+  w.handle(b, { t: 'fAnswer', name: a.name, accept: false });
+  assert.deepEqual(w.friendNames(a), []);
+  w.handle(a, { t: 'fAdd', name: b.name });
+  w.handle(b, { t: 'fAnswer', name: a.name, accept: true });
+  assert.deepEqual(w.friendNames(a), ['Destinataria']);
+  assert.deepEqual(w.friendNames(b), ['Remetente']);
   assert.ok(w.meta.fans.destinataria.includes('Remetente'));
   const la = logs(a); w.removePlayer(b, true); w.socialTick(); assert.ok(la.some((t) => /Destinataria saiu/.test(t)), 'avisa quando o amigo sai');
   // correio para quem está offline (o servidor confere se o nome existe)
@@ -971,5 +987,69 @@ test('1.22: amigos (aviso ao entrar) e correio com itens e moedas para quem est�
   assert.ok(lb.some((t) => /1 carta nova/.test(t))); assert.ok(la.some((t) => /Destinataria entrou/.test(t)));
   const g0 = b2.gold, p0 = w.count(b2, 'pocao_vida'); w.handle(b2, { t: 'mailTake', id: c.id }); assert.equal(b2.gold, g0 + 300); assert.equal(w.count(b2, 'pocao_vida'), p0 + nPot);
   w.handle(b2, { t: 'mailDel', id: c.id }); assert.ok(!w.meta.mail.destinataria, 'carta apagada');
-  assert.deepEqual(w.serialize(a).friends, ['Destinataria'], 'amigos são salvos');
+  w.meta = JSON.parse(JSON.stringify(w.meta));
+  assert.deepEqual(w.friendNames(a), ['Destinataria'], 'amizades confirmadas persistem nos metadados do mundo');
+});
+test('Atlas: só regiões exploradas ganham teleporte e viagens de farm ligam a caça ao chegar', () => {
+  const w = world();
+  const p = player(w, 'Exploradora', { level: 50 });
+  const city = RV.MAP_INDEX.vila_brasa;
+  const farm = RV.MAP_INDEX.campos_aurora;
+  const map = w.maps[farm];
+  assert.equal(w.tpDest(p, farm), null);
+  w.handle(p, { t: 'tp', map: farm });
+  assert.equal(p.map, city);
+  w.handle(p, { t: 'travel', v: 1, map: farm, purpose: 'farm' });
+  assert.equal(p.autoHunt, false);
+  w.changeMap(p, farm, ...w.findFree(farm, ...map.temple));
+  w.handle(p, { t: 'travel', v: 0, arrived: true });
+  assert.equal(p.autoHunt, true);
+  assert.equal(w.tpDest(p, farm), null, 'primeira chegada não revela a região inteira');
+
+  const sectors = new Set(p.scouting[map.id]);
+  for (let y = 2; y < map.h && sectors.size < 3; y++) for (let x = 2; x < map.w && sectors.size < 3; x++) {
+    const key = Math.floor(x / 8) + ':' + Math.floor(y / 8);
+    if (sectors.has(key) || !w.free(farm, x, y, true)) continue;
+    sectors.add(key); w.place(p, farm, x, y); w.explore(p);
+  }
+  assert.equal(w.serialize(p).explored[map.id], true);
+  assert.equal(w.tpDest(p, farm), 'farm');
+  w.changeMap(p, city, ...w.findFree(city, ...w.maps[city].temple));
+  w.handle(p, { t: 'travel', v: 1, map: farm, purpose: 'quest' });
+  w.handle(p, { t: 'tp', map: farm });
+  assert.equal(p.map, farm);
+  w.handle(p, { t: 'travel', v: 0, arrived: true });
+  assert.equal(p.autoHunt, false, 'uma viagem de missão nunca ativa a caça');
+  w.handle(p, { t: 'autohunt', v: true });
+  assert.equal(p.autoHunt, false, 'caça manual pelo botão também fica bloqueada no destino da missão');
+});
+
+test('evoluções das quatro vocações consomem materiais e suspendem a caça', () => {
+  const w = world();
+  const city = RV.MAP_INDEX.vila_brasa, farm = RV.MAP_INDEX.campos_aurora;
+  for (const [voc, def] of Object.entries(RV.PROMOTIONS)) {
+    const p = player(w, RV.VOCATIONS[voc].name, { voc, level: 29 });
+    w.handle(p, { t: 'promotion', action: 'start' });
+    assert.equal(p.quests.promotion, undefined);
+    p.level = 30;
+    w.changeMap(p, farm, ...w.findFree(farm, ...w.maps[farm].temple));
+    w.handle(p, { t: 'autohunt', v: true });
+    assert.equal(p.autoHunt, true);
+    w.handle(p, { t: 'promotion', action: 'start' });
+    assert.equal(p.autoHunt, false);
+    w.handle(p, { t: 'autohunt', v: true });
+    assert.equal(p.autoHunt, false);
+    w.handle(p, { t: 'promotion', action: 'finish' });
+    assert.equal(p.quests.promotion, 'active');
+    for (const [key, count] of def.items) w.addItem(p, key, count, true);
+    w.changeMap(p, city, ...w.findFree(city, ...w.maps[city].temple));
+    assert.ok(w.maps[city].isPZ(p.x, p.y));
+    const attr = p.attrs[def.attr];
+    w.handle(p, { t: 'promotion', action: 'finish' });
+    assert.equal(p.quests.promotion, 'done');
+    assert.equal(p.attrs[def.attr], attr + 5);
+    for (const [key] of def.items) assert.equal(w.count(p, key), 0);
+    w.handle(p, { t: 'promotion', action: 'finish' });
+    assert.equal(p.attrs[def.attr], attr + 5, 'a mesma promoção não pode ser repetida');
+  }
 });

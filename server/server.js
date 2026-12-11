@@ -68,7 +68,7 @@ function start(opts = {}) {
       const fresh = (await store.loadAccount(a.acc)) || a; if (fresh.chars.length >= MAX_CHARS()) return { error: `Esta conta já tem ${MAX_CHARS()} personagens (o máximo).` };
       if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
       const o = outfit || {}; const hex = (c) => (HEX_RE.test(c) ? c : '#5a5a5a');
-      const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm', ...RV.appearanceOf(o) });
+      const save = RV.newCharacter(name, RV.own(RV.VOCATIONS, voc) ? voc : 'guardiao', { head: hex(o.head), body: hex(o.body), legs: hex(o.legs), feet: hex(o.feet), sex: o.sex === 'f' ? 'f' : 'm', custom: o.custom === true, ...RV.appearanceOf(o) });
       save.acc = fresh.acc; save.salt = fresh.salt; save.pass = fresh.pass; await store.writeNow(save);
       fresh.chars.push(save.name); await store.writeAccount(fresh); a.chars = fresh.chars; log('novo personagem', name, save.voc, 'conta', fresh.acc);
       return { save };
@@ -108,8 +108,8 @@ function start(opts = {}) {
   // o site aponta para /core.js?v=<impressão do conteúdo>: a cada atualização o navegador e o Cloudflare buscam o arquivo novo
   const coreTag = () => readCached('coreTag', () => crypto.createHash('sha1').update(coreJs()).digest('hex').slice(0, 10));
   const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').replace('<script src="/core.js"></script>', `<script src="/core.js?v=${coreTag()}"></script>`));
-  const { artScript } = require(path.join(ROOT, 'client', 'assets-build.js'));
-  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'client/lang-en.js', 'client/i18n.js', 'client/sprites.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT));
+  const { artScript, dcssScript } = require(path.join(ROOT, 'client', 'assets-build.js'));
+  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'client/lang-en.js', 'client/i18n.js', 'client/sprites.js', 'client/arte-hd.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT) + '\n' + dcssScript(ROOT) + '\n' + fs.readFileSync(path.join(ROOT, 'client/arte-dcss.js'), 'utf8'));
 
   // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
   let rankCache = { t: 0, list: [] };
