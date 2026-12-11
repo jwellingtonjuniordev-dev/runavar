@@ -54,7 +54,7 @@ test('troca de mapa descarta eventos da origem e entrega eventos do destino', ()
   w.fx(destination, x, y, 'heal');
   w.flush(traveler);
   const events = traveler.inbox.flatMap((message) => message.ev || []);
-  assert.deepEqual(events, [['fx', x, y, 'heal']]);
+  assert.deepEqual(events, [['fx', x, y, 'teleport'], ['fx', x, y, 'heal']]);
   assert.equal(neighbor.outbox.length, 2, 'jogadores que ficaram recebem os efeitos da origem');
 });
 
