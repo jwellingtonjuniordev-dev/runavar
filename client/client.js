@@ -10,7 +10,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // ------------------------------------------------------------------ estado
 const S = {
   net: null, online: false, myId: 0, name: '', voc: 'guardiao', mapIdx: -1, map: null, maps: {},
-  me: { x: 0, y: 0, dir: 2, fx: 0, fy: 0, ws: 0, wd: 0, frame: 0 }, seq: 0, walkEnd: 0,
+  me: { x: 0, y: 0, dir: 2, fx: 0, fy: 0, ws: 0, wd: 0, frame: 0 }, seq: 0, walkEnd: 0, pendingExit: 0,
   ents: new Map(), ground: [], st: null, inv: { eq: {}, bp: [], gold: 0 }, cont: null, shop: null, target: 0,
   fx: [], projs: [], texts: [], speech: [], keys: {}, path: null, onArrive: null,
   tab: 'default', tabs: {}, explored: {}, opts: store.get('opts', { names: 1, bars: 1, light: 1 }), hot: null, wins: {},
@@ -68,7 +68,7 @@ class LocalNet {
 // ------------------------------------------------------------------ mapa e minimapa
 function loadMap(idx) { if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
-  S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.path = null; S.warns = []; S.syncedWarnings = false;
+  S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.texts = []; S.speech = []; S.path = null; S.onArrive = null; S.pendingExit = 0; S.warns = []; S.syncedWarnings = false;
   buildMiniBase(); const m = S.map; { const z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
   showCenter(m.name, m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
 }
@@ -161,6 +161,7 @@ function onSnap(msg) {
   if (msg.aw) syncWarnings(msg.aw, now);
   if (!msg.m) { onEvents(ev, now); return; }
   const me = msg.m;
+  if (S.pendingExit && me.s >= S.pendingExit) S.pendingExit = 0;
   const old = S.st; S.st = me; S.target = me.tgt; if (me.depth && RV.abismoAte && me.depth >= RV.ABISMO.max) RV.abismoAte(me.depth);
   // reconciliação da posição prevista
   if (me.s >= S.seq && (me.x !== S.me.x || me.y !== S.me.y)) {
@@ -245,7 +246,7 @@ function onEvents(ev, now) {
 // ------------------------------------------------------------------ previsão de movimento
 function occupied(x, y) { for (const e of S.ents.values()) if (e.id !== S.myId && e.x === x && e.y === y) return !(S.travel && e.kind === 1 && !/^m:boss_/.test(e.look || '')) || S.map.isPZ(S.me.x, S.me.y); return false; } // viajando, o herói passa pelos monstros
 // Começa o próximo passo no ritmo do servidor, sem acumular antecipação.
-function canStep() { return performance.now() >= S.walkEnd && S.st && !S.st.rooted; }
+function canStep() { return !S.pendingExit && performance.now() >= S.walkEnd && S.st && !S.st.rooted; }
 function step(d) {
   if (!canStep()) return false; const m = S.map; const nx = S.me.x + DX[d], ny = S.me.y + DY[d];
   if (FACE[d] !== S.me.dir) { S.me.dir = FACE[d]; }
@@ -253,7 +254,10 @@ function step(d) {
   if (m.isPZ(nx, ny) && !m.isPZ(S.me.x, S.me.y) && S.st.pz) { status('Você está em combate: não pode entrar na zona de proteção.'); S.path = null; return false; }
   const ms = Math.floor(RV.stepTime(m.groundSpeed(nx, ny), S.st.speed, d >= 4) * (S.st.slow ? 1.6 : 1)); const now = performance.now();
   [S.me.fx, S.me.fy] = rpos(S.me, now); S.me.ws = now; S.me.wd = ms; S.me.frame = S.me.frame === 1 ? 2 : 1; S.me.x = nx; S.me.y = ny; S.walkEnd = now + ms;
-  S.seq++; S.net.send({ t: 'move', d, s: S.seq }); reveal(); return true;
+  S.seq++;
+  // Um portal depende de validação do servidor. Não prevê outro passo no mapa antigo.
+  if (m.exitAt(nx, ny)) S.pendingExit = S.seq;
+  S.net.send({ t: 'move', d, s: S.seq }); reveal(); return true;
 }
 function rpos(e, now) { if (e.ws && now < e.ws + e.wd) { const t = Math.max(0, (now - e.ws) / e.wd); return [e.fx + (e.x - e.fx) * t, e.fy + (e.y - e.fy) * t, true]; } return [e.x, e.y, false]; }
 function findPath(tx, ty, adj, ignoreEnts) {
