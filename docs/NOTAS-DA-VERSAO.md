@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.38**
+
+- Os oito modelos da referência mostram elmo, traje, calças e botas conforme o equipamento. A criação aceita uma cor por região e tons de pele. O site mostra os mesmos modelos.
+- Ao visitar três setores de 8 × 8 tiles de uma região, o Atlas revela o mapa inteiro e libera o teleporte se a região for de caça. A rota a pé continua disponível para destinos inéditos.
+- Chegar por uma viagem de farm ativa a caça automática. Viagens de missão e missões extras, tarefas e evoluções ativas bloqueiam a caça automática.
+- Cada vocação recebe uma proposta de evolução a partir do nível 30. A missão pede materiais entregues na zona protegida da Vila de Brasa. A evolução muda o nome da classe mostrado e concede cinco pontos num atributo da vocação.
+- Amigos entram na lista depois de aceitar um convite. As janelas abrem no menu e podem ser arrastadas ou fixadas novamente. A Forja abre pelo menu e os aprimoramentos continuam a ser feitos junto à bigorna.
+- Montarias estão desativadas, incluindo uso, compras, prémios e bónus de velocidade. Os itens antigos são preservados como dados legados.
+
 **Novidades da 1.37**
 
 - O modo Detalhado usa oito modelos da referência enviada, um masculino e um feminino para cada vocação. As folhas têm fundo transparente e quatro direções, com os perfis em falta derivados das poses mais próximas.

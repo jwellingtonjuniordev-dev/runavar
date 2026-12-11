@@ -9,7 +9,7 @@ const RV = globalThis.RV, SP = RV.SP; if (!SP || !SP._u) return;
 const { shade, C, pack, unpack, toHex } = SP._u;
 let pref = 'hd'; try { pref = localStorage.getItem('rv_gfx') || 'hd'; } catch (e) {}
 SP.setGfx = (hd) => { try { localStorage.setItem('rv_gfx', hd ? 'hd' : 'classico'); } catch (e) {} location.reload(); };
-SP.HD = pref !== 'classico';
+SP.HD = !!globalThis.RV_SITE_ART || pref !== 'classico';
 if (!SP.HD) return;
 
 const mk = (w, h) => SP.mkCanvas(w, h);

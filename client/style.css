@@ -181,3 +181,12 @@ body.mobile #tutBox{top:auto;bottom:150px;max-width:86%}
 .detailedGfx.mobile #mAct button:focus-visible{outline:2px solid #ffd587;outline-offset:1px}
 .detailedGfx.mobile #btnRow button{min-height:36px;font-size:11px}
 .detailedGfx.mobile #dpad button,.detailedGfx.mobile #mAct button{color:#fff2db;border-color:#967658}
+
+#sideWins .win { margin: 0; min-width: 0 }
+#sideWins .win .tb { cursor: grab; touch-action: none }
+#sideWins .win .body { overflow: auto }
+#sideWins .grid5 { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+#sideWins .grid5 .slot { max-width: 100% }
+#sideWins .charRow { flex-wrap: wrap }
+#sideWins .atlas-it { flex-wrap: wrap }
+#sideWins button[hidden] { display: none }

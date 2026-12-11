@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.37.0';
+RV.VERSION = '1.38.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -196,6 +196,13 @@ RV.ITEMS = {
     else if (['capuz_cacador', 'gibao_rastreador', 'botas_rastreador'].includes(k)) it.voc = B;
     else if (['chapeu_mago', 'manto_cinza', 'amuleto_lua'].includes(k)) it.voc = M2; else if (['chapeu_arcano', 'manto_arcano'].includes(k)) it.voc = ['arcanista']; else if (['tiara_aurora', 'tunica_ritual'].includes(k)) it.voc = ['ritualista']; } }
 RV.canUse = (voc, k) => { const it = RV.ITEMS[k]; return !it || !it.voc || it.voc.includes(voc); };
+RV.PROMOTIONS = {
+  guardiao: { title: 'Sentinela da Brasa', items: [['minerio', 12], ['pele_lobo', 6]], attr: 'vig' },
+  batedor: { title: 'Explorador da Cinza', items: [['seda_aranha', 12], ['pele_lobo', 6]], attr: 'des' },
+  arcanista: { title: 'Arquimago da Brasa', items: [['minerio', 10], ['seda_aranha', 8]], attr: 'foco' },
+  ritualista: { title: 'Guardião do Véu', items: [['seda_aranha', 10], ['perola', 2]], attr: 'esp' },
+};
+
 RV.FRAGMENTS = ['frag_ferro', 'frag_lodo', 'frag_sal', 'frag_gelo', 'frag_selva', 'frag_chama', 'frag_lua'];
 
 // ---------------------------------------------------------------- MAGIAS (palavras em "cinzálico")
@@ -557,8 +564,9 @@ RV.appearanceOf = (outfit) => {
 RV.lookOf = (voc, o) => {
   const parts = [o.head, o.body, o.legs, o.feet, o.sex === 'f' ? 'f' : 'm'];
   const { skin, hair, beard } = RV.appearanceOf(o);
-  if (skin || hair || beard) parts.push(skin, hair, beard);
-  else if (o.sex !== 'f') parts.pop();
+  if (skin || hair || beard || o.custom) parts.push(skin, hair, beard);
+  if (o.custom) parts.push('custom');
+  else if (!(skin || hair || beard) && o.sex !== 'f') parts.pop();
   return 'p:' + voc + ':' + parts.join(',');
 };
 RV.equipmentLook = (eq) => ['head', 'body', 'legs', 'feet', 'rhand', 'lhand']

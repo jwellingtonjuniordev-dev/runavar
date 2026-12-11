@@ -122,8 +122,8 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 <style>
 .lore p{font-size:18px}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:18px}
-.vcard{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:14px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start}
-.vcard canvas{width:64px;height:64px;background:#2a3a1f;border-radius:4px}
+.vcard{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:14px;display:grid;grid-template-columns:48px 48px minmax(0,1fr);gap:8px;align-items:start}
+.vcard canvas{width:48px;height:48px;background:#2a3a1f;border-radius:4px}
 .vcard h3{font-size:20px;margin:0 0 4px;color:#5a2a0a}.vcard p{margin:0;font-size:15px}
 .marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px}
 .mark{border-left:5px solid var(--edge);background:#f7efdb;padding:10px 14px;border-radius:0 6px 6px 0}.mark b{display:block;font-family:Cinzel,serif}
@@ -208,7 +208,7 @@ footer a{color:var(--ember2)}
 </main>
 <footer>Runavar é um jogo original: mundo, arte e história próprios. <span id="repo"></span></footer>
 
-<script src="/core.js"></script>
+<script>window.RV_SITE_ART = true;</script><script src="/core.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -229,7 +229,7 @@ function scene() {
     for (let y = 0; y < H + 1; y++) for (let x = 0; x < W + 1; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; ctx.drawImage(SP.ground(m.g(tx, ty), tx, ty, t), x * T, y * T); }
     for (let y = 0; y < H + 2; y++) for (let x = 0; x < W + 2; x++) { const tx = ox + x, ty = oy + y; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty);
       if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); ctx.drawImage(SP.obj(k), x * T + dx, y * T + dy); if (k === 'torch' || k === 'brazier') ctx.drawImage(SP.flame(Math.floor(t / 120 + x) % 6), x * T + 8, y * T + 3); }
-      for (const p of people) if (p[0] === x && p[1] === y && m.walkable(tx, ty)) { const im = SP.creature(p[2], p[3], Math.floor(t / 400 + x) % 3 === 0 ? 0 : 1 + (Math.floor(t / 400) % 2)); const [ox2, oy2] = SP.creatureOffset(im); ctx.drawImage(im, x * T + ox2, y * T + oy2); } }
+      for (const p of people) if (p[0] === x && p[1] === y && m.walkable(tx, ty)) { const im = SP.creature(p[2], p[3], Math.floor(t / 400 + x) % 3 === 0 ? 0 : 1 + (Math.floor(t / 400) % 2)); const [ox2, oy2] = SP.creatureOffset(im); SP.draw(ctx, im, x * T + ox2, y * T + oy2); } }
   };
   frame(0); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { let last = 0; const loop = (t) => { if (t - last > 120) { last = t; frame(Date.now()); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
@@ -239,14 +239,18 @@ function vocUI() {
   for (const v of Object.keys(RV.VOCATIONS)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'voc'; b.setAttribute('aria-pressed', v === st.voc); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(look(v), 2, 0)); b.append(c, RV.VOCATIONS[v].name); b.onclick = () => { st.voc = v; vocUI(); }; box.appendChild(b); }
   $('vocDesc').textContent = RV.VOCATIONS[st.voc].desc;
   const sx = $('sexes'); sx.innerHTML = ''; for (const [k, n] of [['m', 'Masculino'], ['f', 'Feminino']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', st.outfit.sex === k); b.onclick = () => { st.outfit.sex = k; vocUI(); }; sx.appendChild(b); }
-  const parts = $('parts'); parts.innerHTML = ''; if (RV.ART) st.part = 'body'; for (const [k, n] of (RV.ART ? [['body', 'Capa e detalhes da roupa']] : [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']])) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
-  const pal = $('pal'); pal.innerHTML = ''; for (const c of PAL) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'cor ' + c); b.setAttribute('aria-pressed', st.outfit[st.part] === c); b.onclick = () => { st.outfit[st.part] = c; vocUI(); }; pal.appendChild(b); }
+  const parts = $('parts'); parts.innerHTML = ''; for (const [k, n] of [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
+  const pal = $('pal'); pal.innerHTML = ''; for (const c of PAL) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'cor ' + c); b.setAttribute('aria-pressed', st.outfit[st.part] === c); b.onclick = () => { st.outfit[st.part] = c; st.outfit.custom = true; vocUI(); }; pal.appendChild(b); }
+  const color = document.createElement('input'); color.type = 'color'; color.value = st.outfit[st.part];
+  color.setAttribute('aria-label', 'Escolher qualquer cor');
+  color.addEventListener('change', () => { st.outfit[st.part] = color.value; st.outfit.custom = true; vocUI(); });
+  pal.appendChild(color);
 }
 let rot = 2; setInterval(() => { if (SP) { draw($('prev'), SP.creature(look(st.voc), rot, 0)); rot = (rot + 1) % 4; } }, 700);
 
 function lore() {
   $('intro').innerHTML = RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('');
-  $('vgrid').innerHTML = ''; for (const v of Object.keys(RV.VOCATIONS)) { const d = document.createElement('div'); d.className = 'vcard'; const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(`p:${v}:#6a4a2a,#5a5a8a,#3a3a3a,#2a2a2a`, 2, 0)); const t = document.createElement('div'); t.innerHTML = `<h3>${esc(RV.VOCATIONS[v].name)}</h3><p>${esc(RV.VOCATIONS[v].desc)}</p>`; d.append(c, t); $('vgrid').appendChild(d); }
+  $('vgrid').innerHTML = ''; for (const v of Object.keys(RV.VOCATIONS)) { const d = document.createElement('div'); d.className = 'vcard'; const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(`p:${v}:#6a4a2a,#5a5a8a,#3a3a3a,#2a2a2a`, 2, 0)); const t = document.createElement('div'); t.innerHTML = `<h3>${esc(RV.VOCATIONS[v].name)}</h3><p>${esc(RV.VOCATIONS[v].desc)}</p>`; const f = document.createElement('canvas'); f.className = 'px'; draw(f, SP.creature(RV.lookOf(v, { ...st.outfit, custom: false, sex: 'f' }), 2, 0)); d.append(c, f, t); $('vgrid').appendChild(d); }
 }
 function maps() {
   const box = $('maps'); const kind = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
@@ -296,6 +300,7 @@ async function loadStatus() {
   try { const w = await (await fetch('/api/mundos')).json(); if (w.mundos.length > 1) { const box = $('mundos'); box.hidden = false; box.innerHTML = '<span><b>Mundos:</b></span>' + w.mundos.map((m, i) => `<span><a href="${esc(m.url)}/jogar" style="color:inherit">${esc(m.name)}</a> <span id="mw${i}" class="dim">…</span></span>`).join('');
     w.mundos.forEach((m, i) => fetch(m.url + '/status').then((r) => r.json()).then((s) => { $('mw' + i).textContent = `(${s.online} online)`; }).catch(() => { $('mw' + i).textContent = '(fora do ar)'; })); } } catch (e) {}
 }
+document.addEventListener('runavar-art-ready', () => { vocUI(); lore(); });
 if (RV && SP) { SP.setMap('vila_brasa'); try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); if (SP.loadArt) SP.loadArt(() => vocUI()); }
 loadStatus(); loadRank(); setInterval(loadStatus, 30000);
 }

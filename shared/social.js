@@ -1,6 +1,6 @@
 // RUNAVAR — amigos e correio (carregado depois de temporadas.js)
 // ------------------------------------------------------------------------------------------------
-// Amigos: lista de até 100 nomes por personagem; avisa quando um amigo entra ou sai (e, pelo servidor,
+// Amigos: convites pendentes e amizades confirmadas; avisa quando um amigo entra ou sai (e, pelo servidor,
 // manda notificação para quem está fora do jogo). Correio: cartas com texto, até 5 itens e moedas,
 // entregues mesmo a quem está offline. Enviar só nas cidades; custa 10 moedas + 5 por item.
 // Os dados ficam em world.meta (salvos pelo servidor): fans (quem tem você como amigo) e mail (caixas).
@@ -10,13 +10,14 @@ const W = RV.World && RV.World.prototype; if (!W) return;
 const low = (s) => String(s || '').trim().toLowerCase();
 const NAME = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/;
 RV.MAIL_MAX = 50; RV.MAIL_ITEMS = 5; RV.FRIENDS_MAX = 100;
-const meta = (w) => { w.meta = w.meta || {}; const m = w.meta; m.fans = m.fans || {}; m.mail = m.mail || {}; m.mailId = m.mailId || 1; return m; };
+const meta = (w) => { w.meta = w.meta || {}; const m = w.meta; m.fans = m.fans || {}; m.friendRequests ||= {}; m.friendLinks ||= {}; m.mail = m.mail || {}; m.mailId = m.mailId || 1; return m; };
 const touch = (w) => { w.metaDirty = 1; };
 
 const prev = W.handleSys;
 W.handleSys = function (p, m) {
   switch (m.t) {
     case 'fAdd': return this.friendAdd(p, String(m.name || ''));
+    case 'fAnswer': return this.friendAnswer(p, String(m.name || ''), m.accept === true);
     case 'fDel': return this.friendDel(p, String(m.name || ''));
     case 'fList': return this.sendFriends(p);
     case 'mailList': return this.sendMail(p);
@@ -31,27 +32,83 @@ W.handleSys = function (p, m) {
 W.friendAdd = function (p, name) {
   name = name.trim().replace(/\s+/g, ' '); if (!NAME.test(name)) { this.msg(p, 'log', 'Nome inválido.'); return; }
   if (low(name) === low(p.name)) { this.msg(p, 'log', 'Você não pode adicionar a si mesmo.'); return; }
-  p.friends = p.friends || []; if (p.friends.some((n) => low(n) === low(name))) { this.msg(p, 'log', `${name} já está na sua lista.`); return; }
-  if (p.friends.length >= RV.FRIENDS_MAX) { this.msg(p, 'log', `Sua lista já tem ${RV.FRIENDS_MAX} amigos.`); return; }
-  const on = this.findOnline(name); const fix = on ? on.name : name;
-  const add = () => { p.friends.push(fix); const M = meta(this); const f = (M.fans[low(fix)] = M.fans[low(fix)] || []); if (!f.includes(p.name)) f.push(p.name); touch(this); this.msg(p, 'log', `${fix} entrou na sua lista de amigos.`); this.sendFriends(p); };
-  if (on || !this.nameExists) return add();
-  this.nameExists(fix).then((ok) => { if (!this.ents.has(p.id)) return; if (ok) add(); else this.msg(p, 'log', `Não existe personagem chamado ${fix}.`); });
+  const M = meta(this), sender = low(p.name);
+  if (this.friendNames(p).some((n) => low(n) === low(name))) { this.msg(p, 'log', `${name} já está na sua lista.`); return; }
+  if (this.friendNames(p).length >= RV.FRIENDS_MAX) { this.msg(p, 'log', 'Sua lista de amigos está cheia.'); return; }
+  const invite = (fix) => {
+    if (!this.ents.has(p.id)) return;
+    const recipient = low(fix);
+    const inbox = (M.friendRequests[recipient] ||= []);
+    if (inbox.some((n) => low(n) === sender)) { this.msg(p, 'log', 'Convite já enviado.'); return; }
+    if (inbox.length >= RV.FRIENDS_MAX) { this.msg(p, 'log', 'A lista de convites do destinatário está cheia.'); return; }
+    inbox.push(p.name); touch(this);
+    this.msg(p, 'log', `Convite para ${fix} enviado.`);
+    const online = this.findOnline(fix);
+    if (online) this.sendTo(online, { t: 'friendInvite', name: p.name });
+  };
+  const online = this.findOnline(name);
+  if (online) return invite(online.name);
+  if (this.nameExists) return this.nameExists(name).then((ok) => {
+    if (ok) invite(typeof ok === 'string' ? ok : name);
+    else this.msg(p, 'log', `Não existe personagem chamado ${name}.`);
+  });
+  this.msg(p, 'log', 'Esse personagem não está online.');
+};
+W.friendNames = function (p) {
+  const links = meta(this).friendLinks[low(p.name)] || [];
+  return [...new Map([...(p.friends || []), ...links].map((n) => [low(n), n])).values()];
+};
+W.friendAnswer = function (p, name, accepted) {
+  const M = meta(this), recipient = low(p.name), sender = low(name);
+  const inbox = M.friendRequests[recipient] || [];
+  const from = inbox.find((n) => low(n) === sender);
+  if (!from) return;
+  const online = this.findOnline(from);
+  if (accepted && (this.friendNames(p).length >= RV.FRIENDS_MAX ||
+      (online ? this.friendNames(online).length : (M.friendLinks[sender] || []).length) >= RV.FRIENDS_MAX)) {
+    this.msg(p, 'log', 'Uma das listas de amigos está cheia.');
+    return;
+  }
+  M.friendRequests[recipient] = inbox.filter((n) => low(n) !== sender);
+  if (accepted) {
+    for (const [owner, friend] of [[p.name, from], [from, p.name]]) {
+      const links = (M.friendLinks[low(owner)] ||= []);
+      if (!links.some((n) => low(n) === low(friend))) links.push(friend);
+      const fans = (M.fans[low(friend)] ||= []);
+      if (!fans.some((n) => low(n) === low(owner))) fans.push(owner);
+    }
+    const reverse = M.friendRequests[sender];
+    if (reverse) M.friendRequests[sender] = reverse.filter((n) => low(n) !== recipient);
+  }
+  touch(this);
+  this.sendFriends(p);
+  if (online) {
+    this.msg(online, 'log', `${p.name} ${accepted ? 'aceitou' : 'recusou'} seu convite de amizade.`);
+    this.sendFriends(online);
+  }
 };
 W.friendDel = function (p, name) {
-  p.friends = (p.friends || []).filter((n) => low(n) !== low(name)); const M = meta(this); const f = M.fans[low(name)]; if (f) { M.fans[low(name)] = f.filter((n) => low(n) !== low(p.name)); if (!M.fans[low(name)].length) delete M.fans[low(name)]; touch(this); }
+  const M = meta(this), target = low(name), me = low(p.name);
+  p.friends = (p.friends || []).filter((n) => low(n) !== target);
+  for (const [owner, friend] of [[me, target], [target, me]]) {
+    if (M.friendLinks[owner]) M.friendLinks[owner] = M.friendLinks[owner].filter((n) => low(n) !== friend);
+    if (M.fans[friend]) M.fans[friend] = M.fans[friend].filter((n) => low(n) !== owner);
+  }
+  touch(this);
   this.sendFriends(p);
+  const online = this.findOnline(name);
+  if (online) this.sendFriends(online);
 };
 W.sendFriends = function (p) {
-  const list = (p.friends || []).map((n) => { const o = this.findOnline(n); return o && o.send ? { name: o.name, on: 1, lv: o.level, voc: o.voc, map: RV.MAPS[o.map].name } : { name: n, on: 0 }; });
-  list.sort((a, b) => b.on - a.on || a.name.localeCompare(b.name)); this.sendTo(p, { t: 'friends', list });
+  const list = this.friendNames(p).map((n) => { const o = this.findOnline(n); return o && o.send ? { name: o.name, on: 1, lv: o.level, voc: o.voc, map: RV.MAPS[o.map].name } : { name: n, on: 0 }; });
+  list.sort((a, b) => b.on - a.on || a.name.localeCompare(b.name)); this.sendTo(p, { t: 'friends', list, invites: meta(this).friendRequests[low(p.name)] || [] });
 };
 // a cada poucos segundos: quem entrou e quem saiu (avisa quem tem a pessoa como amigo)
 W.socialTick = function () {
   const now = new Set(); for (const p of this.players.values()) if (p.send) now.add(p.name);
   const was = this._onlineNames || now; this._onlineNames = now; const M = meta(this);
   const tell = (name, on) => { for (const fan of M.fans[low(name)] || []) { const f = this.findOnline(fan); if (f && f.send) { this.msg(f, 'log', on ? `Seu amigo ${name} entrou no jogo.` : `Seu amigo ${name} saiu do jogo.`); this.sendFriends(f); } else if (on && this.onNotify) this.onNotify('friend', { name: fan, friend: name }); } };
-  for (const n of now) if (!was.has(n)) { tell(n, true); const p = this.findOnline(n); const box = M.mail[low(n)] || []; const unread = box.filter((c) => !c.read).length; if (p && unread) this.msg(p, 'log', `Você tem ${unread} ${unread === 1 ? 'carta nova' : 'cartas novas'} no Correio.`); }
+  for (const n of now) if (!was.has(n)) { tell(n, true); const p = this.findOnline(n); const box = M.mail[low(n)] || []; const unread = box.filter((c) => !c.read).length; if (p) for (const name of M.friendRequests[low(n)] || []) this.sendTo(p, { t: 'friendInvite', name }); if (p && unread) this.msg(p, 'log', `Você tem ${unread} ${unread === 1 ? 'carta nova' : 'cartas novas'} no Correio.`); }
   for (const n of was) if (!now.has(n)) tell(n, false);
 };
 
