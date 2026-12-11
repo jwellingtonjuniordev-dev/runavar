@@ -261,6 +261,30 @@ test('grupo: convite, aceitar, chat, proteção, XP dividida com bônus, saque e
   w.removePlayer(c, true); assert.equal(a.party, 0); assert.equal(w.parties.size, 0);
 });
 
+test('grupo: compartilha XP a 20 quadrados e informa o mapa de cada membro', () => {
+  const w = world(), a = player(w, 'Lider', { level: 20 }), b = player(w, 'Aliada', { level: 20 });
+  pair(w, a, b, 'bosque_sussurrante');
+  w.handle(a, { t: 'pinvite', id: b.id }); w.handle(b, { t: 'paccept', id: a.party });
+  const mi = a.map, [x, y] = [a.x, a.y];
+  const mapMember = () => w.partyView(a).m.find(([id]) => id === b.id);
+  const kill = () => {
+    const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi);
+    const xp = b.exp;
+    w.damage(a, mon, 99999, 'phys', { pierce: 1 });
+    return b.exp - xp;
+  };
+  // Posições controladas: o limite é entre membros e independe da posição do monstro.
+  w.changeMap(b, mi, x + 20, y);
+  assert.deepEqual(mapMember().slice(8), [mi, x + 20, y]);
+  assert.ok(kill() > 0);
+  w.changeMap(b, mi, x + 21, y);
+  assert.equal(kill(), 0);
+  const other = RV.MAP_INDEX.campos_aurora;
+  w.changeMap(b, other, x, y);
+  assert.deepEqual(mapMember().slice(8), [other, x, y]);
+  assert.equal(kill(), 0);
+});
+
 test('caça: XP dos monstros multiplicada e Pergaminho da Caça dá +50%', () => {
   const w = world(); const p = player(w, 'Farmador'); const mi = RV.MAP_INDEX.bosque_sussurrante;
   const kill = () => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };

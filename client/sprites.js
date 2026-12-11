@@ -627,6 +627,29 @@ const creatureHeights = {
   hum: 27, skel: 27, rat: 14, snake: 16, blob: 17, crab: 17,
   spider: 20, scorp: 20, quad: 23, ghost: 25, wing: 25, golem: 31, ent: 33,
 };
+const seatedSprites = new WeakMap();
+function seatedRider(img, dir, profile) {
+  let variants = seatedSprites.get(img);
+  if (!variants) { variants = []; seatedSprites.set(img, variants); }
+  if (variants[dir]) return variants[dir];
+  const q = img._q || 1, w = img.width, h = img.height;
+  const hip = Math.round((profile.top + (profile.bottom - profile.top) * 0.63) * q);
+  const leg = Math.min(h, Math.round(profile.bottom * q)) - hip;
+  const out = mkCanvas(w, h), ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 0, 0, w, hip, 0, 0, w, hip);
+  if (leg > 0) {
+    const half = Math.floor(w / 2), bend = Math.max(1, Math.round(leg * 0.55));
+    if (dir === 0 || dir === 2) {
+      ctx.drawImage(img, 0, hip, half, leg, -2 * q, hip, half, bend);
+      ctx.drawImage(img, half, hip, w - half, leg, half + 2 * q, hip, w - half, bend);
+    } else {
+      ctx.drawImage(img, 0, hip, w, leg, dir === 1 ? 2 * q : -2 * q, hip, w, bend);
+    }
+  }
+  out._q = q;
+  return (variants[dir] = out);
+}
 SP.worldCreature = (look, dir, frame, mounted = false, element) => {
   const img = SP.creature(look, dir, frame, undefined, element);
   const [base] = look.split('|');
@@ -655,9 +678,10 @@ SP.worldCreature = (look, dir, frame, mounted = false, element) => {
   const scale = profile.scale * (mounted ? 0.88 : 1);
   const q = img._q || 1;
   const w = Math.round(img.width / q * scale), h = Math.round(img.height / q * scale);
-  const foot = mounted ? 14 : 28;
-  const dy = foot - Math.round(profile.bottom * scale);
-  return { img, w, h, dx: 16 - Math.round(w / 2), dy, top: dy + Math.round(profile.top * scale), foot, shadow: profile.shadow };
+  const hip = profile.top + (profile.bottom - profile.top) * 0.63;
+  const foot = mounted ? 15 : 28;
+  const dy = foot - Math.round((mounted ? hip : profile.bottom) * scale);
+  return { img: mounted ? seatedRider(img, dir, profile) : img, w, h, dx: 16 - Math.round(w / 2), dy, top: dy + Math.round(profile.top * scale), foot, shadow: profile.shadow };
 };
 // qualidade gráfica (1 a 3): personagens, monstros, NPCs, árvores e objetos são redesenhados com mais pixels; o chão ganha textura fina
 SP.Q = 1;

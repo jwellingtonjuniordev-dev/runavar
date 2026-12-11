@@ -14,7 +14,7 @@ RV.CONFIG = {
   lootLockMs: 10e3, corpseMs: 3 * 60e3,
   expRate: 1, lootRate: 1,
   nearRange: 3, // distância para pedir grupo ou negociação (botão ao se aproximar)
-  partyMax: 8, partyInviteMs: 60e3, partyRange: 12, // grupo: membros, validade do convite, distância para dividir XP
+  partyMax: 8, partyInviteMs: 60e3, partyRange: 20, partyLootRange: 12, // grupo: membros, validade do convite, distância para dividir XP
   partyVocBonus: 0.1,        // +10% de XP por vocação diferente no grupo (além da primeira)
   attackMs: 2000,
   farmXp: 3,                 // multiplicador da experiência dos monstros (caça)
@@ -366,10 +366,10 @@ class World {
       let total = 0; t.dmgBy.forEach((v) => (total += v.d));
       let top = null, topD = -1;
       // quem participou: jogadores que causaram dano; membros de grupo próximos dividem a XP do grupo
-      const xpOf = new Map(), credited = new Set(); const pools = new Map();
+      const xpOf = new Map(), credited = new Set();
       t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || p.map !== t.map) return; const xp = md.xp * (v.d / Math.max(1, total)); if (v.d > topD) { topD = v.d; top = p; }
-        const pt = this.partyOf(p); if (pt) pools.set(pt, (pools.get(pt) || 0) + xp); else { xpOf.set(p, (xpOf.get(p) || 0) + xp); credited.add(p); } });
-      pools.forEach((xp, pt) => { const near = this.partyNear(pt, t); const vocs = new Set(near.map((x) => x.voc)).size;
+        const pt = this.partyOf(p), near = pt ? this.partyNear(pt, p) : [p];
+        const vocs = new Set(near.map((x) => x.voc)).size;
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
         near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
       const zone = RV.mapXpBonus(t.map); const night = RV.mapZ(t.map) === 0 && RV.isNight(Date.now()) ? (RV.CONFIG.nightXp ?? 1.15) : 1; xpOf.forEach((xp, p) => this.gainExp(p, xp * night * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
@@ -384,7 +384,7 @@ class World {
       if (md.final && top) { t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (p && p.kind === 'player') { p.quests.main = 3; this.msg(p, 'log', 'O Eclipse se desfaz. Você selou Nhal\'Zur. Runavar lembrará seu nome.'); } }); }
       if (top) {
         const txt = [...items.map((i) => `${i.n > 1 ? i.n + ' ' : ''}${RV.itemName(i)}`), gold ? gold + ' moedas' : ''].filter(Boolean).join(', ') || 'nada';
-        if (top.autoloot) { if (gold) { const pt = this.partyOf(top); const near = pt ? this.partyNear(pt, t) : [top]; if (!near.includes(top)) near.push(top);
+        if (top.autoloot) { if (gold) { const pt = this.partyOf(top); const near = pt ? this.partyNear(pt, t, RV.CONFIG.partyLootRange) : [top]; if (!near.includes(top)) near.push(top);
             const each = Math.floor(gold / near.length); near.forEach((x) => { const g = x === top ? gold - each * (near.length - 1) : each; if (g > 0) { x.gold += g; x.dirty.inv = 1; if (x !== top) this.msg(x, 'log', `Sua parte do ouro do grupo: ${g} moedas (${md.name}).`); } }); gold = 0; } for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (this.canAdd(top, it.k, it.n)) { this.addItem(top, it.k, it.n, false, it.r); items.splice(i, 1); } } top.dirty.inv = 1; if (items.length) { this.overflow(top, items.splice(0)); }
           this.msg(top, 'log', `Saque de ${md.name}: ${txt}${(top.overflow || []).length ? ' (mochila cheia: escolha se o resto vai para o baú)' : ' (coletado)'}.`); }
         else this.msg(top, 'log', `Saque de ${md.name}: ${txt}.`);
@@ -984,7 +984,7 @@ class World {
       if (p.level < pick.lvl) { this.npcSay(npc, p, `Volte no nível ${pick.lvl}.`); return; }
       if (pick.requires && !(st[pick.requires] && st[pick.requires].s === 2)) { this.npcSay(npc, p, `Antes, conclua: ${(RV.SIDEQUESTS.find((x) => x.id === pick.requires) || {}).name}.`); return; }
       if (st[pick.id]) { this.npcSay(npc, p, st[pick.id].s === 2 ? 'Você já fez essa missão.' : `Você já aceitou. Progresso: ${prog(pick)}.`); return; }
-      st[pick.id] = { s: 1, p: 0, step: 0 }; p.dirty.stats = 1; this.npcSay(npc, p, `${pick.desc} Recompensa: ${rew(pick)}.`); if (pick.type === 'steps') { this.msg(p, 'log', `${pick.name}: ${pick.steps[0].d}`); this.skipReach(p, pick, st[pick.id]); } return; }
+      st[pick.id] = { s: 1, p: 0, step: 0 }; p.dirty.stats = 1; this.npcSay(npc, p, `${pick.desc} Recompensa: ${rew(pick)}.`, [['Ir até lá', 'route-side:' + pick.id]]); if (pick.type === 'steps') { this.msg(p, 'log', `${pick.name}: ${pick.steps[0].d}`); this.skipReach(p, pick, st[pick.id]); } return; }
     const opts = []; const lines = list.map((q) => { const s = st[q.id];
       if (s && s.s === 2) return `${q.name}: feita${s.choice && q.choice ? ` (${q.choice[s.choice].label.toLowerCase()})` : ''}`;
       if (s && s.s === 1) { if (this.sideDone(p, q)) opts.push([`Entregar: ${q.name}`, 'entregar ' + q.id]); return `${q.name}: ${prog(q)}`; }
@@ -1085,7 +1085,7 @@ class World {
   // ------------------------------------------------------------ grupo (party)
   partyOf(p) { return p && p.party ? this.parties.get(p.party) || null : null; }
   sameParty(a, b) { return !!(a && b && a !== b && a.kind === 'player' && b.kind === 'player' && a.party && a.party === b.party); }
-  partyNear(pt, at) { const r = RV.CONFIG.partyRange; return [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === at.map && cheb(x, at) <= r); }
+  partyNear(pt, at, r = RV.CONFIG.partyRange) { return [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === at.map && cheb(x, at) <= r); }
   partySend(pt, o) { for (const id of pt.members) { const x = this.ents.get(id); if (x) this.sendTo(x, o); } }
   partyNote(pt, text) { this.partySend(pt, { t: 'msg', ch: 'party', text, sys: 1 }); for (const id of pt.members) { const x = this.ents.get(id); if (x) x.dirty.stats = 1; } }
   partyInvite(p, t) {
@@ -1133,7 +1133,7 @@ class World {
   }
   partyDisband(pt) { for (const id of pt.members) { const x = this.ents.get(id); if (x) { x.party = 0; x.dirty.stats = 1; } } for (const id of pt.invites.keys()) { const x = this.ents.get(id); if (x && x.pendingParty === pt.id) x.pendingParty = 0; } this.parties.delete(pt.id); }
   partyView(p) { const pt = this.partyOf(p); if (!pt) return null;
-    return { id: pt.id, l: pt.leader, m: [...pt.members].map((id) => this.ents.get(id)).filter(Boolean).map((x) => [x.id, x.name, x.level, x.voc, Math.round((100 * x.hp) / x.maxHp), Math.round((100 * x.mp) / Math.max(1, x.maxMp)), x.map === p.map ? 1 : 0, x.send ? 1 : 0]) }; }
+    return { id: pt.id, l: pt.leader, m: [...pt.members].map((id) => this.ents.get(id)).filter(Boolean).map((x) => [x.id, x.name, x.level, x.voc, Math.round((100 * x.hp) / x.maxHp), Math.round((100 * x.mp) / Math.max(1, x.maxMp)), x.map === p.map ? 1 : 0, x.send ? 1 : 0, x.map, x.x, x.y]) }; }
   // alcance do ataque básico (1 = corpo a corpo)
   reachOf(p) { const w = p.eq.rhand && RV.ITEMS[p.eq.rhand.k]; if (!w) return 1; if (w.wk === 'dist') return Math.min(4, w.range || 4); if (w.wk === 'wand') return Math.min(4, w.range || 4); return 1; }
   isFarmZone(mi) { const d = this.maps[mi].def; return d.kind !== 'town' && d.kind !== 'arena'; }
