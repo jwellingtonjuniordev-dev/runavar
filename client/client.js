@@ -12,7 +12,7 @@ const S = {
   net: null, online: false, myId: 0, name: '', voc: 'guardiao', mapIdx: -1, map: null, maps: {},
   me: { x: 0, y: 0, dir: 2, fx: 0, fy: 0, ws: 0, wd: 0, frame: 0 }, seq: 0, walkEnd: 0, pendingExit: 0,
   ents: new Map(), ground: [], st: null, inv: { eq: {}, bp: [], gold: 0 }, cont: null, shop: null, target: 0,
-  fx: [], projs: [], texts: [], speech: [], keys: {}, path: null, onArrive: null,
+  fx: [], projs: [], texts: [], speech: [], dying: [], keys: {}, path: null, onArrive: null,
   tab: 'default', tabs: {}, explored: {}, opts: store.get('opts', { names: 1, bars: 1, light: 1 }), hot: null, wins: {},
 };
 
@@ -68,7 +68,7 @@ class LocalNet {
 // ------------------------------------------------------------------ mapa e minimapa
 function loadMap(idx) { if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
-  S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.texts = []; S.speech = []; S.path = null; S.onArrive = null; S.pendingExit = 0; S.warns = []; S.syncedWarnings = false;
+  S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.texts = []; S.speech = []; S.dying = []; S.path = null; S.onArrive = null; S.pendingExit = 0; S.warns = []; S.syncedWarnings = false;
   buildMiniBase(); const m = S.map; { const z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
   showCenter(m.name, m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
 }
@@ -219,7 +219,7 @@ function onEvents(ev, now) {
       if (e[0] === 'cr' && S.warns) S.warns = S.warns.filter((warning) => warning.owner !== e[1]);
     }
     else if (e[0] === 'dd') {
-      (S.dying = S.dying || []).push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
+      S.dying.push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
       if (S.warns && e[5] != null) S.warns = S.warns.filter((warning) => warning.owner !== e[5]);
     }
     else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; } }
@@ -569,7 +569,7 @@ function render(now) {
     } }
   for (const sw of swings) drawSwing(...sw);
   // A morte encolhe a silhueta a partir do mesmo ponto em que ela estava apoiada.
-  if (S.dying?.length) {
+  if (S.dying.length) {
     S.dying = S.dying.filter((d) => now - d.s < 450);
     for (const d of S.dying) {
       const k = (now - d.s) / 450;

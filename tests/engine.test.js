@@ -36,6 +36,28 @@ test('cada ligação entre mapas funciona nos dois sentidos', () => {
   }
 });
 
+test('troca de mapa descarta eventos da origem e entrega eventos do destino', () => {
+  const w = world();
+  const traveler = player(w, 'Viajante', { level: 200 });
+  const neighbor = player(w, 'Vizinho');
+  pair(w, traveler, neighbor, 'vila_brasa');
+  traveler.outbox.length = neighbor.outbox.length = 0;
+  w.fx(traveler.map, traveler.x, traveler.y, 'fire');
+  w.event(traveler.map, traveler.x, traveler.y, ['dd', traveler.x, traveler.y, 'm:rato', 2]);
+  assert.equal(traveler.outbox.length, 2);
+  assert.equal(neighbor.outbox.length, 2);
+
+  const destination = RV.MAP_INDEX.campos_aurora;
+  w.ensureMap(destination);
+  const [x, y] = w.findFree(destination, ...w.maps[destination].temple);
+  w.changeMap(traveler, destination, x, y);
+  w.fx(destination, x, y, 'heal');
+  w.flush(traveler);
+  const events = traveler.inbox.flatMap((message) => message.ev || []);
+  assert.deepEqual(events, [['fx', x, y, 'heal']]);
+  assert.equal(neighbor.outbox.length, 2, 'jogadores que ficaram recebem os efeitos da origem');
+});
+
 test('movimento: parede, ocupado e velocidade são validados pelo servidor', () => {
   const w = world(); const a = player(w, 'Andarilho'), b = player(w, 'Obstaculo');
   const mi = RV.MAP_INDEX.campos_aurora; clearMonsters(w, mi); pair(w, a, b, 'campos_aurora');

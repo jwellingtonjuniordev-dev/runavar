@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.35**
+
+- Ao atravessar para outro mapa, o cliente encerra as animações de morte da área anterior. O servidor também descarta os efeitos da origem que ainda estavam na fila de envio do jogador que atravessou.
+- O teste de navegador cobre uma travessia com atraso de rede e verifica que o passo seguinte aguarda a confirmação.
+
 **Novidades da 1.34**
 
 - Heróis e NPCs foram calibrados para cerca de 27 pixels visíveis em um tile de 32. Ratos ficam com 14, aranhas e escorpiões com 20, e criaturas grandes têm escala própria. O ajuste se aplica no mapa nos modos Detalhado e Clássico, com ponto de apoio comum, montarias, nomes, sombras e barras alinhados.

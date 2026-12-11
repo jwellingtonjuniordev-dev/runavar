@@ -88,7 +88,13 @@ class World {
   at(mi, x, y) { const m = this.maps[mi]; if (!m.inb(x, y)) return null; const id = this.occ[mi][m.i(x, y)]; return id ? this.ents.get(id) : null; }
   free(mi, x, y, hero) { return this.maps[mi].walkable(x, y, hero) && !this.at(mi, x, y); }
   findFree(mi, x, y) { if (this.free(mi, x, y)) return [x, y]; for (let r = 1; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (this.free(mi, x + dx, y + dy) && !this.maps[mi].exitAt(x + dx, y + dy)) return [x + dx, y + dy]; return [x, y]; }
-  place(e, mi, x, y) { if (e.map !== mi) this._byMap = null; const om = this.maps[e.map]; const oi = om.i(e.x, e.y); if (this.occ[e.map][oi] === e.id) this.occ[e.map][oi] = 0; e.map = mi; e.x = x; e.y = y; this.occ[mi][this.maps[mi].i(x, y)] = e.id; }
+  place(e, mi, x, y) {
+    if (e.map !== mi) {
+      this._byMap = null;
+      // Os eventos ainda na fila usam coordenadas do mapa de origem.
+      if (e.kind === 'player') e.outbox.length = 0;
+    }
+    const om = this.maps[e.map]; const oi = om.i(e.x, e.y); if (this.occ[e.map][oi] === e.id) this.occ[e.map][oi] = 0; e.map = mi; e.x = x; e.y = y; this.occ[mi][this.maps[mi].i(x, y)] = e.id; }
   spawnMonster(mi, s) {
     const d = RV.MONSTERS[s.m]; const [x, y] = this.findFree(mi, s.x, s.y);
     return this.addEnt({ kind: 'mon', key: s.m, name: d.name, map: mi, x, y, hp: d.hp, maxHp: d.hp, speed: d.speed, spawn: s, dmgBy: new Map(), summoned: s.summon });
