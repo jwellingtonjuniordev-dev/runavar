@@ -621,6 +621,44 @@ SP.creature = (look, dir, frame, q = SP.Q) => {
 SP.creatureSize = (look) => { const sh = artSheet(look); if (sh) return sh.q; const sp = lookSpec(look); return (sp.t === 'hum' || sp.t === 'skel') && sp.size === 32 ? TALL_H : sp.size; };
 // posição de desenho do sprite em relação ao canto do quadrado: [dx, dy]
 SP.creatureOffset = (img) => { const q = img._q || 1, w = img.width / q, h = img.height / q; return w !== h ? [8 - w / 2, 24 - h] : [-8 - (w - 32), -8 - (h - 32)]; };
+// A escala do mapa usa a silhueta parada. Retratos e ícones continuam usando o sprite original.
+const worldProportions = new WeakMap();
+const creatureHeights = {
+  hum: 27, skel: 27, rat: 14, snake: 16, blob: 17, crab: 17,
+  spider: 20, scorp: 20, quad: 23, ghost: 25, wing: 25, golem: 31, ent: 33,
+};
+SP.worldCreature = (look, dir, frame, mounted = false, element) => {
+  const img = SP.creature(look, dir, frame, undefined, element);
+  const [base] = look.split('|');
+  const rest = SP.creature(base, 2, 0);
+  let profile = worldProportions.get(rest);
+  if (!profile) {
+    const { width, height } = rest;
+    const pixels = rest.getContext('2d').getImageData(0, 0, width, height).data;
+    let left = width, right = 0, top = height, bottom = 0;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (pixels[(y * width + x) * 4 + 3] < 100) continue;
+      left = Math.min(left, x); right = Math.max(right, x + 1);
+      top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+    }
+    const q = rest._q || 1;
+    const [kind, key] = base.split(':');
+    const monster = kind === 'm' ? RV.MONSTERS[key] : null;
+    const large = monster && SP.monsterSize(key) >= 64;
+    const desired = kind === 'mt' ? 29 : large ? (monster.boss ? 54 : 46) :
+      monster ? (monster.spr.small ? 21 : creatureHeights[monster.spr.t] || 27) : 27;
+    const maxWidth = kind === 'mt' ? 37 : large ? 55 : monster ? 31 : 33;
+    const scale = Math.min(desired * q / Math.max(1, bottom - top), maxWidth * q / Math.max(1, right - left));
+    profile = { top: top / q, bottom: bottom / q, scale, shadow: Math.min(maxWidth, Math.round((right - left) / q * scale * 0.8)) };
+    worldProportions.set(rest, profile);
+  }
+  const scale = profile.scale * (mounted ? 0.88 : 1);
+  const q = img._q || 1;
+  const w = Math.round(img.width / q * scale), h = Math.round(img.height / q * scale);
+  const foot = mounted ? 14 : 28;
+  const dy = foot - Math.round(profile.bottom * scale);
+  return { img, w, h, dx: 16 - Math.round(w / 2), dy, top: dy + Math.round(profile.top * scale), foot, shadow: profile.shadow };
+};
 // qualidade gráfica (1 a 3): personagens, monstros, NPCs, árvores e objetos são redesenhados com mais pixels; o chão ganha textura fina
 SP.Q = 1;
 // desenha um ícone ocupando a tela (canvas) inteira, em qualquer resolução

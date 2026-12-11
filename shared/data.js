@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.33.0';
+RV.VERSION = '1.34.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -200,6 +200,7 @@ RV.FRAGMENTS = ['frag_ferro', 'frag_lodo', 'frag_sal', 'frag_gelo', 'frag_selva'
 
 // ---------------------------------------------------------------- MAGIAS (palavras em "cinzálico")
 // kind: heal | strike | wave | aoe | ball | haste | light | healarea
+RV.COMBAT_STATUS = { rooted: 1, slow: 2, poison: 4 };
 RV.SPELLS = {
   'sana':        { name: 'Cura Leve', kind: 'heal', lvl: 1, mana: 20, cd: 1000, f: [1.4, 8, 1.8, 15], voc: ['ritualista'] },
   'lux':         { name: 'Luz da Brasa', kind: 'light', lvl: 1, mana: 20, cd: 2000, voc: null },

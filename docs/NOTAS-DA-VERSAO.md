@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.34**
+
+- Heróis e NPCs foram calibrados para cerca de 27 pixels visíveis em um tile de 32. Ratos ficam com 14, aranhas e escorpiões com 20, e criaturas grandes têm escala própria. O ajuste se aplica no mapa nos modos Detalhado e Clássico, com ponto de apoio comum, montarias, nomes, sombras e barras alinhados.
+- A Ritualista pode selecionar um integrante do grupo para curar. A seleção aparece em verde e permanece ativa entre ações enquanto o aliado estiver ao alcance.
+- Conjuração, área, recuperação e impacto têm sinais distintos. A cura em círculo usa a mesma área para o efeito no chão e para os alvos. Bloqueio de movimento, lentidão e veneno aparecem para quem está por perto e somem ao expirar.
+- A comparação em `docs/comparacao-1.34/index.html` coloca as silhuetas no mesmo tile e inclui capturas da versão anterior, da atual e do Clássico.
+
 **Novidades da 1.33**
 
 - Guardião, Batedor, Arcanista e Ritualista usam as peças ilustradas da 1.32 com animação por camada. Pernas e botas acompanham a passada, a arma muda de posição durante o golpe, disparo ou conjuração, e a ordem de arma e escudo acompanha a direção. O tamanho em jogo e as escolhas salvas de aparência foram preservados.
