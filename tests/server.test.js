@@ -269,8 +269,12 @@ test('painel de suporte autentica por e-mail e registra alterações e recupera�
 
     assert.equal((await makeRequest('/api/register', { name: 'Pessoa Teste', pass: 'senha-antiga' })).status, 201);
     const a = await s.store.loadAccount('Pessoa Teste');
-    a.email = 'pessoa@example.org';
-    await s.store.writeAccount(a);
+    const emailChange = { account: a.acc, email: ' Pessoa@example.org ', reason: 'Identidade confirmada no chamado' };
+    assert.equal((await api('email', { ...emailChange, reason: '' })).status, 400);
+    assert.equal((await api('email', { ...emailChange, email: 'inválido' })).status, 400);
+    assert.equal((await makeRequest('/api/admin/suporte/email', emailChange, { 'x-admin-token': cfg.adminToken })).status, 401);
+    assert.equal((await api('email', emailChange)).status, 200);
+    assert.equal((await s.store.loadAccount(a.acc)).email, 'pessoa@example.org');
     const accounts = await (await api('contas?q=pessoa')).json();
     assert.equal(accounts.total, 1);
     assert.deepEqual(accounts.accounts[0].characters, ['Pessoa Teste']);
@@ -338,7 +342,12 @@ test('painel de suporte autentica por e-mail e registra alterações e recupera�
     const closed = new Promise((resolve) => { playerWs.onclose = resolve; });
     assert.equal((await api('reset-senha', { account: a.acc, email: 'outro@example.org' })).status, 200);
     assert.equal(emails[1].to, 'pessoa@example.org');
-    const link = new URL(/https:\/\/[^\s]+/.exec(emails[1].text)[0]);
+    const oldLink = new URL(/https:\/\/[^\s]+/.exec(emails[1].text)[0]);
+    assert.equal((await api('email', { ...emailChange, email: 'novo@example.org' })).status, 200);
+    assert.equal((await makeRequest('/api/redefinir', { acc: a.acc, pass: 'senha-nova', t: oldLink.searchParams.get('t') })).status, 400);
+    assert.equal((await api('reset-senha', { account: a.acc })).status, 200);
+    assert.equal(emails[2].to, 'novo@example.org');
+    const link = new URL(/https:\/\/[^\s]+/.exec(emails[2].text)[0]);
     assert.equal(link.hostname, 'runavar.example.com');
     assert.equal((await makeRequest('/api/redefinir', { acc: a.acc, pass: 'senha-nova', t: link.searchParams.get('t') })).status, 200);
     await closed;
@@ -352,9 +361,9 @@ test('painel de suporte autentica por e-mail e registra alterações e recupera�
       assert.equal(error.expired, 1);
     } finally { rejected.close(); }
     const audit = await (await api('auditoria')).json();
-    assert.equal(audit.entries.length, 8);
-    assert.equal(audit.entries[1].previous, 30);
-    assert.equal(audit.entries[1].current, 33);
+    assert.equal(audit.entries.length, 11);
+    assert.equal(audit.entries[3].previous, 30);
+    assert.equal(audit.entries[3].current, 33);
     assert.equal(audit.entries[0].action, 'Recuperação enviada');
     assert.equal((await api('sair', {})).status, 200);
     assert.equal((await api('contas')).status, 401);
