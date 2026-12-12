@@ -1039,6 +1039,7 @@ RV.EN = {
 "Visitas... raramente. Tenho tarefa para quem quiser e poções para trocar.": "Visitors... rarely. I have a task for anyone who wants it and potions to trade.",
 "Épico": "Epic",
 "Lendário": "Legendary",
+"Mítico": "Mythic",
 "Ratos no Celeiro": "Rats in the Barn",
 "Os ratos estão roendo os sacos de centeio. Cace 20 nos Campos de Aurora.": "The rats are gnawing the rye sacks. Hunt 20 in the Aurora Fields.",
 "Peles para o Inverno": "Pelts for Winter",

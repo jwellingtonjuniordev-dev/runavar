@@ -398,9 +398,55 @@ RV.RARITY = [
   { name: 'Raro', c: '#4aa8ff', m: 1.3, hp: 35, mp: 18, sell: 4 },
   { name: 'Épico', c: '#c070ff', m: 1.5, hp: 60, mp: 30, sell: 8 },
   { name: 'Lendário', c: '#ffa020', m: 1.8, hp: 100, mp: 50, sell: 16 },
+  { name: 'Mítico', c: '#ff667e', m: 2, hp: 125, mp: 65, sell: 16 },
 ];
+// Cada conjunto tem quatro peças de armadura e uma arma exclusiva da vocação.
+RV.QUEST_SETS = {};
+const questSetStyles = {
+  guardiao: {
+    themes: ['da Vigília Glacial', 'da Guarda de Aldrath'], colors: ['#688da8', '#724d46'],
+    pieces: ['Elmo', 'Couraça', 'Grevas', 'Botas'], armor: [5, 11, 5, 3], bonus: [[80, 0], [120, 0]],
+    weapons: [{ wk: 'melee', atk: 29, kind: 'axe', name: 'Machado' }, { wk: 'melee', atk: 45, kind: 'sword', name: 'Espada' }],
+  },
+  batedor: {
+    themes: ['da Trilha Glacial', 'do Véu de Aldrath'], colors: ['#437961', '#566849'],
+    pieces: ['Capuz', 'Gibão', 'Calças', 'Botas'], armor: [4, 8, 4, 2], bonus: [[55, 25], [85, 40]],
+    weapons: [{ wk: 'dist', atk: 10, range: 7, ammo: 'flecha', kind: 'bow', name: 'Arco' }, { wk: 'dist', atk: 18, range: 7, ammo: 'flecha', kind: 'xbow', name: 'Besta' }],
+  },
+  arcanista: {
+    themes: ['do Prisma Glacial', 'do Firmamento de Aldrath'], colors: ['#505fbb', '#684297'],
+    pieces: ['Chapéu', 'Manto', 'Calças', 'Botas'], armor: [3, 6, 3, 2], bonus: [[0, 100], [0, 150]],
+    weapons: [{ wk: 'wand', dmg: [28, 44], mana: 8, range: 5, el: 'energy', kind: 'wand', name: 'Varinha' }, { wk: 'wand', dmg: [43, 68], mana: 12, range: 6, el: 'fire', kind: 'wand', name: 'Varinha' }],
+  },
+  ritualista: {
+    themes: ['da Aurora Glacial', 'do Santuário de Aldrath'], colors: ['#418f9b', '#a17040'],
+    pieces: ['Tiara', 'Túnica', 'Calças', 'Botas'], armor: [3, 7, 3, 2], bonus: [[35, 65], [55, 100]],
+    weapons: [{ wk: 'wand', dmg: [27, 43], mana: 8, range: 5, el: 'ice', kind: 'rod', name: 'Cetro' }, { wk: 'wand', dmg: [42, 66], mana: 12, range: 6, el: 'earth', kind: 'rod', name: 'Cetro' }],
+  },
+};
+for (const [voc, style] of Object.entries(questSetStyles)) for (const [tier, lvl] of [38, 72].entries()) {
+  const name = 'Conjunto ' + style.themes[tier];
+  const set = `quest_${voc}_${lvl}`;
+  const c = style.colors[tier], c2 = tier ? '#ffc06a' : '#b5e7ff';
+  const base = { lvl, voc: [voc], set };
+  const slots = ['head', 'body', 'legs', 'feet'];
+  const cloth = voc === 'arcanista' || voc === 'ritualista';
+  const kinds = [cloth ? 'hat' : 'helmet', cloth ? 'robe' : 'armor', 'legs', 'boots'];
+  const pieces = slots.map((slot, i) => {
+    const key = `${set}_${slot}`;
+    RV.ITEMS[key] = { ...base, slot, name: style.pieces[i] + ' ' + style.themes[tier],
+      arm: style.armor[i] + tier * (i === 1 ? 5 : 2), spr: { k: kinds[i], c, c2 } };
+    return key;
+  });
+  const { name: weaponName, kind, ...stats } = style.weapons[tier];
+  const weapon = set + '_weapon';
+  RV.ITEMS[weapon] = { ...base, ...stats, slot: 'rhand', name: weaponName + ' ' + style.themes[tier], spr: { k: kind, c, c2 } };
+  const [hp, mp] = style.bonus[tier];
+  RV.QUEST_SETS[set] = { name, voc, lvl, pieces, weapon, hp, mp };
+}
+
 // o campo r guarda a raridade (unidade) e o aprimoramento da bigorna (dezenas): r = 23 → Raro +2
-RV.rarIdx = (r) => Math.max(0, Math.min(4, (r | 0) % 10));
+RV.rarIdx = (r) => Math.max(0, Math.min(RV.RARITY.length - 1, (r | 0) % 10));
 RV.upOf = (inst) => Math.floor(((inst && inst.r) | 0) / 10);
 RV.UP_MAX = 20;
 RV.rarityOf = (inst) => RV.RARITY[RV.rarIdx(inst && inst.r)];

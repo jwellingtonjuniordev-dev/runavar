@@ -142,6 +142,20 @@ class World {
     const at = p.attrs || newAttrs(); p.maxHp = 150 + (p.level - 1) * v.hpLv + at.vig * 8; p.maxMp = 50 + (p.level - 1) * v.mpLv + at.esp * 6;
     let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {};
     let rHp = 0, rMp = 0; for (const s in p.eq) { const inst = p.eq[s], it = inst && RV.ITEMS[inst.k]; if (!it) continue; arm += RV.itemStat(inst, 'arm') || 0; if (s === 'lhand') def += RV.itemStat(inst, 'def') || 0; const rr = RV.rarityOf(inst); rHp += rr.hp; rMp += rr.mp; speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
+    const sets = new Map();
+    for (const [slot, inst] of Object.entries(p.eq)) {
+      const item = RV.ITEMS[inst?.k];
+      const set = RV.QUEST_SETS[item?.set];
+      if (set?.voc === p.voc && item.slot === slot && p.level >= set.lvl) {
+        sets.set(set, (sets.get(set) || 0) + 1);
+      }
+    }
+    for (const [set, count] of sets) {
+      if (count < 3) continue;
+      const multiplier = count === 5 ? 2 : 1;
+      rHp += set.hp * multiplier;
+      rMp += set.mp * multiplier;
+    }
     p.maxHp += rHp; p.maxMp += rMp; p.arm = arm; p.def = def; p.bonusMl = mlv; p.hpR = hpR; p.mpR = mpR; p.res = res;
     p.speed = Math.floor((260 + 2 * (p.level - 1) + speed) * (p.hasteUntil > this.now ? 1.35 : 1));
   }
@@ -1087,7 +1101,9 @@ class World {
   sideTalk(p, npc, low) {
     const st = this.sideState(p); const list = RV.SIDEQUESTS.filter((q) => q.npc === npc.key);
     const prog = (q) => q.type === 'steps' ? (() => { const s = st[q.id] || {}; const c = q.steps[s.step | 0] || {}; return c.t === 'kill' ? `${c.d} (${s.p | 0}/${c.n})` : c.d || ''; })() : q.type === 'kill' ? `${(st[q.id] || {}).p || 0}/${q.n} ${RV.MONSTERS[q.m].name}` : `${Math.min(this.count(p, q.k), q.n)}/${q.n} ${RV.ITEMS[q.k].name}`;
-    const rew = (q) => `${q.xp} XP, ${q.gold} moedas e ${RV.itemName({ k: q.itemBy ? q.itemBy[p.voc] || q.item[0] : q.item[0], r: q.item[1] })}`;
+    const rewards = (q) => q.rewardsBy?.[p.voc] ||
+      [{ k: q.itemBy?.[p.voc] || q.item[0], r: q.item[1] }];
+    const rew = (q) => `${q.xp} XP, ${q.gold} moedas e ${rewards(q).map(RV.itemName).join(', ')}`;
     const [, id, choice] = low.split(/\s+/);
     const pick = list.find((q) => q.id === id);
     const ref = RV.NPCS[npc.key].refuse && RV.NPCS[npc.key].refuse[p.faction]; if (ref) { this.npcSay(npc, p, ref); return; }
@@ -1097,8 +1113,15 @@ class World {
       if (pick.choice) { const key = own(pick.choice, choice) ? choice : null; if (!key) { this.npcSay(npc, p, pick.choiceAsk || 'O que você decide?', Object.entries(pick.choice).map(([k, c]) => [c.label, `entregar ${pick.id} ${k}`])); return; }
         const c = pick.choice[key]; st[pick.id] = { s: 2, choice: key }; p.faction = c.faction || p.faction; this.gainExp(p, pick.xp); p.gold += pick.gold; if (c.item) this.addItem(p, c.item, 1, true, 2); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
         this.npcSay(npc, p, c.say.replace('{name}', p.name)); this.msg(p, 'log', `Sua escolha em ${pick.name}: ${c.label}. ${c.efeito || ''}`); return; }
+      if (pick.rewardsBy && p.bp.length + rewards(pick).length > RV.bpCap()) {
+        this.npcSay(npc, p, `Libere ${rewards(pick).length} espaços na mochila para receber o equipamento.`);
+        return;
+      }
       if (pick.type === 'bring') this.removeItem(p, pick.k, pick.n);
-      st[pick.id] = { s: 2 }; this.gainExp(p, pick.xp); p.gold += pick.gold; this.addItem(p, pick.itemBy ? pick.itemBy[p.voc] || pick.item[0] : pick.item[0], 1, true, pick.item[1]);
+      st[pick.id] = { s: 2 };
+      this.gainExp(p, pick.xp);
+      p.gold += pick.gold;
+      for (const { k, r } of rewards(pick)) this.addItem(p, k, 1, true, r);
       if (pick.done) { this.npcSay(npc, p, pick.done.replace('{name}', p.name)); } p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
       this.npcSay(npc, p, `Muito obrigado! Recompensa: ${rew(pick)}. Quer ver outras {extras}?`); return; }
     if (pick && /aceitar/.test(low)) {
