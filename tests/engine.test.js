@@ -600,6 +600,28 @@ test('todas as missões extras têm objetivos disponíveis e entregam a recompen
   }
 });
 
+test('evento de combate informa a direção da magia e o movimento da habilidade', () => {
+  const cases = [
+    ['guardiao', 'kor ash', 'melee'],
+    ['batedor', 'sagitta', 'dist'],
+    ['arcanista', 'ignis', 'magic'],
+    ['ritualista', 'gelu', 'magic'],
+  ];
+  for (const [voc, spell, style] of cases) {
+    const w = world();
+    const p = player(w, 'Combatente', { level: 30, voc });
+    const map = RV.MAP_INDEX.ruinas_aldrath;
+    const [x, y] = openSpot(w, 'ruinas_aldrath');
+    w.changeMap(p, map, x, y);
+    const mon = w.spawnMonster(map, { m: 'dragao', x: x + 1, y });
+    p.target = mon.id;
+    p.dir = 3;
+    w.castSpell(p, spell, true);
+    assert.deepEqual(p.outbox.find((event) => event[0] === 'cs')?.slice(3), [1, style], voc);
+    assert.equal(p.dir, 3, 'a direção visual não altera a direção no motor');
+  }
+});
+
 test('Coração de Dragão conta 10 abates com Fagulha manual no nível 200', () => {
   const w = world();
   const p = player(w, 'Merlin', { level: 200, voc: 'arcanista' });
@@ -859,7 +881,7 @@ test('1.14: cura só da Ritualista (individual e em grupo), mana menor para guar
   for (const p of [r, g]) {
     w.flush(p);
     const events = p.inbox.flatMap((m) => m.ev || []);
-    assert.deepEqual(events.filter(([type]) => type === 'cs'), [['cs', r.id, 'heal']]);
+    assert.deepEqual(events.filter(([type]) => type === 'cs'), [['cs', r.id, 'heal', 1, 'magic']]);
     assert.deepEqual(events.filter(([type]) => type === 'fx'), [['fx', g.x, g.y, 'heal', 'recovery']]);
   }
   // cura do grupo

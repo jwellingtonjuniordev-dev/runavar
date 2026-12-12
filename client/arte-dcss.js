@@ -18,17 +18,24 @@ const fallbackCreature = SP.creature;
 const heroFrames = new Map(), weaponGrips = new Map();
 // Coordenadas da mão no recorte original, em ordem norte, leste, sul e oeste.
 const hands = {
-  arcanista_f: [[76, 72], [70, 67], [44, 72], [49, 68]],
-  arcanista_m: [[79, 58], [71, 72], [40, 72], [45, 70]],
+  arcanista_f: [[76, 72], [72, 68], [45, 72], [48, 69]],
+  arcanista_m: [[79, 58], [80, 71], [41, 73], [40, 71]],
   batedor_f: [[79, 72], [73, 68], [42, 69], [47, 68]],
   batedor_m: [[78, 71], [77, 69], [42, 70], [42, 68]],
   guardiao_f: [[81, 69], [70, 69], [41, 69], [50, 69]],
-  guardiao_m: [[81, 70], [69, 68], [41, 69], [47, 69]],
+  guardiao_m: [[81, 70], [70, 69], [41, 69], [45, 69]],
   ritualista_f: [[82, 57], [80, 57], [83, 57], [41, 57]],
   ritualista_m: [[80, 58], [77, 68], [83, 59], [44, 68]],
 };
+// Cada sequência usa o recorte original, com apoio nos pés e a arma presa à mão.
+const combatPoses = {
+  5: [-3, -1, .34], 6: [6, 2, -1.02], 7: [2, 1, -.45], // corpo a corpo
+  8: [-2, -1, .33], 11: [2, 0, -.19], 12: [0, 0, -.05], // arco
+  9: [-1, -3, .46], 10: [3, -4, -.57], 13: [0, -1, -.12], // magia
+};
 function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
   if (!atlas) return;
+  const kind = RV.ITEMS[weapon].spr.k;
   let grip = weaponGrips.get(weapon);
   if (!grip) {
     const held = D.boneco?.item?.[weapon];
@@ -36,8 +43,11 @@ function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
     // Algumas peças do atlas só têm a metade inferior do cajado.
     const pixels = (img) => img.getContext('2d').getImageData(0, 0, 32, 32).data;
     const row = (data, y) => Array.from({ length: 32 }, (_, x) => x).filter((x) => data[(y * 32 + x) * 4 + 3] > 128);
-    let pivot = tile && row(pixels(tile), 15);
-    if (!pivot?.length) {
+    const heldGripRow = 17;
+    const heldPixels = tile && pixels(tile);
+    const upperRow = heldPixels && row(heldPixels, 15);
+    let pivot;
+    if (!upperRow?.length) {
       tile = cut(D.itens[weapon]);
       if (!tile && RV.ITEMS[weapon]?.set) {
         const icon = SP.item(weapon);
@@ -48,7 +58,6 @@ function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
       }
       if (!tile) return;
       const data = pixels(tile);
-      const kind = RV.ITEMS[weapon].spr.k;
       const curved = kind === 'bow' || kind === 'xbow';
       const rows = Array.from({ length: 32 }, (_, y) => row(data, y));
       const first = rows.findIndex((r) => r.length);
@@ -58,15 +67,20 @@ function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
       pivot = rows[y];
       if (!pivot.length) pivot = rows.find((r, i) => i >= y && r.length);
       grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y, angle: curved ? 0 : -Math.PI / 4 };
-    } else grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y: 17.5, angle: 0 };
+    } else {
+      const gripRow = row(heldPixels, heldGripRow);
+      pivot = gripRow.length ? gripRow : upperRow;
+      grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y: heldGripRow + .5, angle: 0 };
+    }
     weaponGrips.set(weapon, grip);
   }
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(x > 60 ? -2.35 : 2.35, 2.35);
   const tilt = dir === 2 ? 0 : dir === 0 ? -.23 : -.32;
-  const swing = frame === 5 || frame === 9 ? .14 : frame === 6 || frame === 10 ? -.32 : 0;
-  ctx.rotate(grip.angle + tilt + swing);
+  const swing = combatPoses[frame]?.[2] || 0;
+  const angle = kind === 'rod' ? swing * .45 : tilt + swing;
+  ctx.rotate(grip.angle + angle);
   ctx.drawImage(grip.tile, -grip.x, -grip.y);
   ctx.restore();
 }
@@ -91,6 +105,14 @@ SP.creature = (look, dir, frame, q) => {
   ctx.imageSmoothingEnabled = false;
   const stride = [0, -3, 0, 3, 0][frame] || 0;
   const [hx, hy] = hands[costume][dir];
+  const pose = combatPoses[frame];
+  if (pose) {
+    const [reach, lift] = pose;
+    const offset = dir === 1 ? reach : dir === 3 ? -reach : 0;
+    ctx.translate(60, 99);
+    ctx.transform(1, 0, -offset / 72, 1 - lift / 96, 0, 0);
+    ctx.translate(-60, -99);
+  }
   const wield = () => drawHeroWeapon(ctx, weapon, hx, hy - (stride ? 3 : 0), dir, frame);
   if (weapon && dir === 0) wield();
   if (stride) {
@@ -104,7 +126,12 @@ SP.creature = (look, dir, frame, q) => {
   } else {
     ctx.drawImage(source, 0, top, 120, 108, 0, 0, 120, 108);
   }
-  if (weapon && dir !== 0) wield();
+  if (weapon && dir !== 0) {
+    wield();
+    // Recoloca os dedos originais à frente do cabo, com a mesma transformação da pose.
+    const handX = hx - 2, handY = hy - 2;
+    ctx.drawImage(source, handX, top + handY, 5, 5, handX, handY - (stride ? 3 : 0), 5, 5);
+  }
   c._q = 3; c._off = [-4, -7];
   if (heroFrames.size >= 640) heroFrames.delete(heroFrames.keys().next().value);
   heroFrames.set(key, c);
