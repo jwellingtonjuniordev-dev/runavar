@@ -368,7 +368,7 @@ test('pontos automáticos seguem a vocação; caça automática procura, ataca e
   h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });
 
-test('caça automática em mapa de farm dá experiência sem avançar missões de abate', () => {
+test('caça automática em mapa de farm conta para a tarefa de caça e preserva as missões extras', () => {
   const w = world();
   const p = player(w, 'Caçadora', { level: 20 });
   const mapId = 'bosque_sussurrante', mi = RV.MAP_INDEX[mapId];
@@ -389,13 +389,46 @@ test('caça automática em mapa de farm dá experiência sem avançar missões d
   assert.equal(p.autoHunt, true);
   killRat();
   assert.ok(p.exp > exp);
-  assert.equal(p.quests.task.p, 0);
+  assert.equal(p.quests.task.p, 1);
   assert.equal(p.quests.side.celeiro.p, 0);
 
   w.handle(p, { t: 'autohunt', v: false });
   killRat();
-  assert.equal(p.quests.task.p, 1);
+  assert.equal(p.quests.task.p, 2);
   assert.equal(p.quests.side.celeiro.p, 1);
+});
+
+test('Hollis: Cão de Cinza conta até 50 nos Ermos e entrega a recompensa uma vez', () => {
+  const w = world();
+  const p = player(w, 'Merlin', { level: 69, voc: 'arcanista' });
+  const npc = [...w.ents.values()].find(e => e.kind === 'npc' && e.key === 'ermitao');
+  w.taskTalk(p, npc, 'tarefa cao infernal');
+  assert.deepEqual(p.quests.task, { m: 'cao_infernal', n: 50, p: 0 });
+  p.level = 70;
+  const mi = RV.MAP_INDEX.ermos_cinza;
+  clearMonsters(w, mi);
+  const [x, y] = openSpot(w, 'ermos_cinza');
+  w.changeMap(p, mi, x, y);
+  const defeat = (m) => {
+    const mon = w.spawnMonster(mi, { m, x: x + 1, y });
+    w.damage(p, mon, 5000, 'energy');
+    assert.ok(mon.dead);
+  };
+  w.handle(p, { t: 'autohunt', v: true });
+  defeat('cinzento');
+  assert.equal(p.quests.task.p, 0);
+  for (let i = 0; i < 50; i++) defeat('cao_infernal');
+  assert.equal(p.quests.task.p, 50);
+  w.handle(p, { t: 'autohunt', v: false });
+  defeat('cao_infernal');
+  assert.equal(w.serialize(p).quests.task.p, 50);
+  w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
+  const gold = p.gold;
+  w.taskTalk(p, npc);
+  w.taskTalk(p, npc);
+  assert.equal(p.quests.task, null);
+  assert.equal(p.gold, gold + 4500);
+  assert.equal(w.count(p, 'botas_vento'), 1);
 });
 
 test('auto-caça ignora a parede e avança para o alvo acessível mais próximo', () => {
