@@ -1650,7 +1650,7 @@ function loginScreen() {
   S.redrawCharacters = redrawCharacters;
   const charCard = (c) => { const im = portrait(c); return `<div class="charRow inset" data-n="${esc(c.name)}" tabindex="0"><canvas width="${im.width}" height="${im.height}" data-voc="${esc(c.voc)}"></canvas><div><b>${esc(c.name)}</b>${c.online ? ' <span class="dim">(ainda no jogo)</span>' : ''}<br><span class="dim">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)} · nível ${c.level} · ${esc((RV.MAPS[c.map] || {}).name || '')}</span></div></div>`; };
   const draw = () => {
-    const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastAcc', store.get('lastName', '')), keepP = $('lPass') ? $('lPass').value : '';
+    const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastAcc', store.get('lastName', '')), keepP = $('lPass') ? $('lPass').value : '', keepEmail = $('lEmail')?.value || '';
     $('loginTitle').textContent = { login: 'Entrar na Conta', newacc: 'Criar Conta', chars: 'Escolha o Personagem', create: 'Criar Personagem' }[mode];
     let h = `<div id="loginErr"></div>`;
     if (mode === 'login' || mode === 'newacc') {
@@ -1659,6 +1659,7 @@ function loginScreen() {
       else if (S.worlds && S.worlds.mundos.length > 1) { const cur = S.worlds.mundos.find((w) => w.url.replace(/^https?:\/\//, '') === location.host) || S.worlds.mundos.find((w) => w.name === S.worlds.atual); h += `<label>Mundo <select id="lWorld">${S.worlds.mundos.map((w) => `<option value="${esc(w.url)}" ${w === cur ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label><div class="dim" style="margin-bottom:4px">Cada mundo tem suas próprias contas e personagens.</div>`; }
       else h += `<div class="dim" style="margin-bottom:4px">Servidor online: ${esc(location.host)}</div>`;
       h += `<label>Conta <input id="lName" maxlength="18" autocomplete="username" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="64" autocomplete="${mode === 'newacc' ? 'new-password' : 'current-password'}" value="${esc(keepP)}"></label>`;
+      if (online && mode === 'newacc') h += `<label>E-mail de recuperação <input id="lEmail" type="email" maxlength="254" autocomplete="email" required value="${esc(keepEmail)}"></label>`;
       if (mode === 'newacc') h += `<label>Repita a senha <input id="lPass2" type="password" maxlength="64" autocomplete="new-password"></label><div class="dim">Uma conta guarda até 5 personagens. Quem já tinha personagem: entre com o nome e a senha dele, que ele vira a sua conta.</div>`;
       else h += `<div class="dim">Na conta você escolhe ou cria personagens. Personagens antigos: use o nome do personagem como conta.</div>${online ? `<div style="margin-top:4px"><a href="/recuperar" target="_blank" rel="noopener" style="color:#e0b850">Esqueci a senha</a></div>` : ''}`;
     } else if (mode === 'chars') {
@@ -1697,8 +1698,11 @@ function loginScreen() {
     const acc = $('lName').value.trim().replace(/\s+/g, ' '), pass = $('lPass').value; if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/.test(acc)) return err('Nome de conta inválido (3 a 18 letras).');
     if (online && newAcc && pass.length < 6) return err('A senha precisa de pelo menos 6 caracteres.'); if (online && !pass) return err('Digite a senha.');
     if (newAcc && $('lPass2') && $('lPass2').value !== pass) return err('As duas senhas são diferentes.');
+    const emailField = online && newAcc ? $('lEmail') : null;
+    if (emailField && !emailField.reportValidity()) return err('Informe um e-mail de recuperação válido para criar a conta.');
+    const email = emailField?.value.trim();
     store.set('lastAcc', acc);
-    try { await connect(); S.net.send({ t: 'login', acc, pass, newAcc: newAcc ? 1 : 0 }); } catch (e) { err(e.message); S.net = null; }
+    try { await connect(); S.net.send({ t: 'login', acc, pass, newAcc: newAcc ? 1 : 0, email }); } catch (e) { err(e.message); S.net = null; }
   };
   const play = async (name) => { store.set('lastName', name); try { await connect(); S.net.send({ t: 'play', name }); } catch (e) { err(e.message); S.net = null; } };
   const createChar = async () => {

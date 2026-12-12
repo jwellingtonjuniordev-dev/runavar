@@ -431,6 +431,8 @@ RV.EN = {
 "Cada mundo tem suas próprias contas e personagens.": "Each world has its own accounts and characters.",
 "Servidor online: {}": "Online server: {}",
 "Repita a senha": "Repeat the password",
+"E-mail de recuperação": "Recovery email",
+"Informe um e-mail de recuperação válido para criar a conta.": "Enter a valid recovery email to create the account.",
 "Uma conta guarda até 5 personagens. Quem já tinha personagem: entre com o nome e a senha dele, que ele vira a sua conta.": "An account holds up to 5 characters. If you already had a character: log in with its name and password and it becomes your account.",
 "Na conta você escolhe ou cria personagens. Personagens antigos: use o nome do personagem como conta.": "In the account you choose or create characters. Old characters: use the character's name as the account.",
 "{} de {} personagens. Clique num personagem para jogar.": "{} of {} characters. Click a character to play.",
