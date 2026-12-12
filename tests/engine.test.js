@@ -368,8 +368,8 @@ test('pontos automáticos seguem a vocação; caça automática procura, ataca e
   h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });
 
-test('auto-caça à distância contorna paredes antes de disparar contra um grupo', () => {
-  const cases = [['batedor', 'arco'], ['arcanista', 'varinha_brasa'], ['ritualista', 'cetro_gelo']];
+test('auto-caça ignora a parede e avança para o alvo acessível mais próximo', () => {
+  const cases = [['guardiao', 'espada_curta'], ['batedor', 'arco'], ['arcanista', 'varinha_brasa'], ['ritualista', 'cetro_gelo']];
   for (const [voc, weapon] of cases) {
     const w = world();
     const p = player(w, voc, { voc, level: 50 });
@@ -385,46 +385,48 @@ test('auto-caça à distância contorna paredes antes de disparar contra um grup
     p.eq.rhand = { k: weapon };
     if (voc === 'batedor') p.eq.ammo = { k: 'flecha', n: 100 };
     const enemies = [-1, 0, 1].map((dy) => w.spawnMonster(mi, { m: 'rato', x: x + 2, y: y + dy }));
-    for (const enemy of enemies) enemy.stunUntil = w.now + 30000;
+    const first = w.spawnMonster(mi, { m: 'rato', x: x - 7, y });
+    const second = w.spawnMonster(mi, { m: 'rato', x: x - 8, y });
+    for (const enemy of [...enemies, first, second]) {
+      enemy.stunUntil = w.now + 30000;
+      enemy.hp = enemy.maxHp = 9999;
+    }
     assert.ok(enemies.every((enemy) => !w.los(mi, p, enemy)));
+    // A parede pode aparecer na linha de visão depois de selecionar um alvo.
+    p.target = enemies[1].id;
     w.handle(p, { t: 'autohunt', v: true });
-    let fired = false;
-    const project = w.proj.bind(w);
-    w.proj = (map, from, to, type) => {
-      if (from === p) {
-        assert.ok(w.los(map, from, to), voc + ' lançou sem visão');
-        fired = true;
-      }
-      project(map, from, to, type);
-    };
-    for (let i = 0; i < 80 && !fired; i++) w.step();
-    assert.ok(fired, voc + ' ficou sem disparar');
-    assert.notDeepEqual([p.x, p.y], [x, y]);
+    w.step();
+    assert.equal(p.target, first.id, voc + ' deve trocar de alvo no primeiro tick');
+    w.run(4000);
+    assert.ok(p.x < x, voc + ' deve avançar na direção do alvo acessível');
+    assert.ok(p.inbox.some((msg) => msg.ev?.some(([kind, id, tx, ty]) =>
+      kind === 'sw' && id === p.id && tx === first.x && ty === first.y)), voc + ' deve atacar o alvo acessível');
+    assert.ok(enemies.every((enemy) => enemy.hp === enemy.maxHp));
   }
 });
 
-test('auto-caça à distância troca um alvo sem rota por outro atacável', () => {
+test('auto-caça reconsidera o monstro assim que sai de trás da parede', () => {
   const w = world();
   const p = player(w, 'Arcano', { voc: 'arcanista', level: 50 });
   const mi = RV.MAP_INDEX.bosque_sussurrante;
   clearMonsters(w, mi);
-  const m = w.maps[mi];
-  for (let y = 16; y <= 24; y++) for (let x = 14; x <= 25; x++) {
-    m.setG(x, y, RV.G.grass);
-    m.setO(x, y, Math.max(Math.abs(x - 23), Math.abs(y - 20)) === 1 ? RV.O.w_stone : 0);
-    m.flags[m.i(x, y)] = 0;
+  const m = w.maps[mi], x = 20, y = 20;
+  m.spots = [];
+  for (let dx = 0; dx <= 3; dx++) {
+    m.setG(x + dx, y, RV.G.grass);
+    m.setO(x + dx, y, dx === 1 ? RV.O.w_stone : 0);
+    m.flags[m.i(x + dx, y)] = 0;
   }
-  w.changeMap(p, mi, 20, 20);
-  p.eq.rhand = { k: 'varinha_brasa' };
-  const hidden = w.spawnMonster(mi, { m: 'rato', x: 23, y: 20 });
-  const visible = w.spawnMonster(mi, { m: 'lobo', x: 16, y: 20 });
-  hidden.stunUntil = visible.stunUntil = w.now + 30000;
-  visible.hp = visible.maxHp = 9999;
+  w.changeMap(p, mi, x, y);
+  const hidden = w.spawnMonster(mi, { m: 'rato', x: x + 2, y });
+  hidden.stunUntil = w.now + 30000;
+  hidden.hp = hidden.maxHp = 9999;
   w.handle(p, { t: 'autohunt', v: true });
-  w.run(1000);
-  assert.ok(p.huntSkip[hidden.id] > w.now);
-  assert.equal(p.target, visible.id);
-  assert.ok(visible.hp < visible.maxHp);
+  w.step();
+  assert.equal(p.target, 0);
+  m.setO(x + 1, y, 0);
+  w.run(400);
+  assert.equal(p.target, hidden.id);
 });
 
 test('mapas: nível mínimo para entrar e caçar; cidades abertas', () => {

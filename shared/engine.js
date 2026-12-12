@@ -1042,7 +1042,11 @@ class World {
     else if (!p.target && !p.autoHunt && !this.missionActive(p)) this.autoTarget(p);
     if (p.traveling && now - (p.travelAt || 0) > 6000) this.setTravel(p, { v: 0 }); // viagem sem passos há 6 s: considera encerrada
     if (p.autoHunt && this.missionActive(p)) this.setHunt(p, false);
-    if (p.autoHunt && !p.traveling) this.autoHuntTick(p);
+    if (p.autoHunt && !p.traveling) {
+      // Um alvo pode ter passado atrás de uma parede entre ciclos da caça.
+      if (p.target && t?.kind === 'mon' && !this.los(p.map, p, t)) p.nextHunt = now;
+      this.autoHuntTick(p);
+    }
     t = p.target && this.ents.get(p.target);
     if (p.trade && now >= (p.nextTradeCheck || 0)) { p.nextTradeCheck = now + 500; const tr = this.tradeOf(p); const o = tr && this.tradeOther(tr, p); if (!o || o.map !== p.map || cheb(o, p) > RV.CONFIG.nearRange + 2) this.tradeClose(p, 'se afastou e cancelou'); }
     if (p.pendingParty && now >= (p.nextPartyCheck || 0)) { p.nextPartyCheck = now + 1000; const pt = this.parties.get(p.pendingParty); if (!pt || !(pt.invites.get(p.id) > now)) { p.pendingParty = 0; if (pt) { pt.invites.delete(p.id); if (pt.members.size <= 1 && !pt.invites.size) this.partyDisband(pt); } } }
@@ -1051,14 +1055,14 @@ class World {
       if (t.kind === 'player' && !this.canAttack(p, t, true)) { p.target = 0; this.sendTo(p, { t: 'target', id: 0 }); return; }
       const auto = (p.autoT === t.id || p.autoHunt) && !(p.manualUntil > now);
       const reach = this.reachOf(p);
-      const firingRange = p.autoHunt && t.kind === 'mon' && reach > 1 ? reach : 0;
-      const blocked = firingRange && !this.los(p.map, p, t);
-      if ((p.chase || auto) && !p.traveling && (blocked || cheb(p, t) > reach) && now >= p.nextMove && !(p.cond.paralyze > now)) {
+      const firingRange = p.autoHunt && t.kind === 'mon' ? reach : 0;
+      if (firingRange && !this.los(p.map, p, t)) return;
+      if ((p.chase || auto) && !p.traveling && cheb(p, t) > reach && now >= p.nextMove && !(p.cond.paralyze > now)) {
         const d = this.pathStep(p, t.x, t.y, true, firingRange);
         if (d >= 0) this.moveEnt(p, d);
         else if (firingRange) { this.skipHuntTarget(p, t); return; }
       }
-      if (now >= p.nextAttack) { if (this.playerAttack(p, t)) { p.nextAttack = now + RV.CONFIG.attackMs; this.event(p.map, p.x, p.y, ['sw', p.id, t.x, t.y, p.eq.rhand ? p.eq.rhand.k : '']); } else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
+      if (now >= p.nextAttack && (!firingRange || this.los(p.map, p, t))) { if (this.playerAttack(p, t)) { p.nextAttack = now + RV.CONFIG.attackMs; this.event(p.map, p.x, p.y, ['sw', p.id, t.x, t.y, p.eq.rhand ? p.eq.rhand.k : '']); } else p.nextAttack = now + 250; if (t.kind === 'player') p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     }
   }
   // ------------------------------------------------------------ missões extras
@@ -1117,12 +1121,23 @@ class World {
     if (p.voc === 'ritualista' && p.party) { const hurt = this.partyNear(this.partyOf(p) || { members: new Set() }, p).filter((x) => x !== p && cheb(x, p) <= 7 && x.hp < x.maxHp * 0.5); if (hurt.length && this.canCast(p, 'sana grex')) { this.castSpell(p, 'sana grex'); return; } }
     if (p.hp < p.maxHp * 0.6) { const heal = ['sana kor', 'sana vel', 'sana'].find((w) => this.canCast(p, w)); if (heal) { this.castSpell(p, heal); return; } }
     if (p.mp < p.maxMp * 0.3 && now >= (p.potCd || 0)) { const i = [have('pocao_mana_forte'), have('pocao_mana')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
-    // alvo: o monstro vivo mais próximo que ainda não foi descartado por ser inalcançável
-    p.huntSkip = p.huntSkip || {}; for (const k in p.huntSkip) if (p.huntSkip[k] < now) delete p.huntSkip[k];
-    let t = p.target && this.ents.get(p.target);
-    if (t && (t.dead || t.kind !== 'mon' || t.map !== p.map || m.isPZ(t.x, t.y) || p.huntSkip[t.id])) { t = null; p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
-    if (!t) { let best = null, bd = 11; for (const e of this.entsOn(p.map)) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || m.isPZ(e.x, e.y) || p.huntSkip[e.id] || (p.faction && RV.MONSTERS[e.key].faction === p.faction)) continue; const d = cheb(p, e); if (d < bd) { bd = d; best = e; } }
-      if (best) { p.target = best.id; p.autoT = best.id; this.sendTo(p, { t: 'target', id: best.id }); t = best; } }
+    p.huntSkip ||= {};
+    for (const id in p.huntSkip) if (p.huntSkip[id] <= now) delete p.huntSkip[id];
+    const valid = (e) => e && e.kind === 'mon' && !e.dead && e.map === p.map &&
+      !m.isPZ(e.x, e.y) && !p.huntSkip[e.id] &&
+      !(p.faction && RV.MONSTERS[e.key].faction === p.faction) &&
+      cheb(p, e) <= 10 && this.los(p.map, p, e);
+    let t = this.ents.get(p.target);
+    if (!valid(t)) {
+      const reach = this.reachOf(p);
+      const candidates = this.entsOn(p.map).filter(valid).sort((a, b) => cheb(p, a) - cheb(p, b));
+      t = candidates.find((e) => cheb(p, e) <= reach || this.pathStep(p, e.x, e.y, true, reach) >= 0);
+      if (p.target !== (t?.id || 0)) {
+        p.target = t?.id || 0;
+        p.autoT = p.target;
+        this.sendTo(p, { t: 'target', id: p.target });
+      }
+    }
     // sem progresso por 5 s (não chega perto nem acerta): ignora esse monstro por 20 s e procura outro
     if (t) { if (p.huntT !== t.id) { p.huntT = t.id; p.huntT0 = now; p.huntD0 = cheb(p, t); p.huntHp0 = t.hp; }
       else if (now - p.huntT0 > 5000) { const d = cheb(p, t); if (d >= p.huntD0 && t.hp >= p.huntHp0 && d > this.reachOf(p)) { this.skipHuntTarget(p, t); return; } p.huntT0 = now; p.huntD0 = d; p.huntHp0 = t.hp; } }
