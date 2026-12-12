@@ -522,8 +522,9 @@ function winterScene(m, ox, oy, tms) {
 const GROUND_CHUNK = 8;
 let groundCache = { map: null, quality: 0, detailed: false, chunks: new Map() };
 function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
-  if (SP.HD && m.id === 'minas_ferro') {
-    SP.draw(ctx, SP.ironMineArt('floor', x, y), px, py);
+  if (SP.HD && (m.id === 'minas_ferro' || m.id === 'abismo_cristal')) {
+    const art = m.id === 'minas_ferro' ? SP.ironMineArt : SP.crystalCaveArt;
+    SP.draw(ctx, art('floor', x, y), px, py);
     if (m.inb(x, y) && m.isPZ(x, y)) {
       ctx.fillStyle = PZ_TINT;
       ctx.fillRect(px, py, T, T);
@@ -580,11 +581,15 @@ function render(now) {
   const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
   const labels = [], swings = [];
   const ironMine = m.id === 'minas_ferro';
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (ironMine && SP.HD) { SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py); continue; } const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
+  const crystalCave = m.id === 'abismo_cristal';
+  const caveArt = ironMine ? SP.ironMineArt : crystalCave ? SP.crystalCaveArt : null;
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (caveArt && SP.HD) { SP.draw(nctx, caveArt('wall', x, y), px, py); continue; } const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
     const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
       if (ironMine && RV.isMineable(m, od)) SP.draw(nctx, SP.ironMineArt('vein', x, y), px, py);
       else if (ironMine && SP.HD && od.k === 'w_cave') SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py);
+      else if (crystalCave && SP.HD && od.k === 'w_crystal') SP.draw(nctx, SP.crystalCaveArt('wall', x, y), px, py);
+      else if (crystalCave && SP.HD && od.k === 'crystal') SP.draw(nctx, SP.crystalCaveArt('crystal', x, y), px, py);
       else {
       let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
         m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
@@ -684,14 +689,15 @@ function render(now) {
   // temporada: Inverno das Luzes (neve na superfície e uma árvore enfeitada perto do templo de cada cidade)
   if (S.season === 'natal' && RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena') winterScene(m, ox, oy, tms);
   // luz
-  const surf = RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena'; const amb = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : (SP.HD && ironMine ? 76 : m.def.light); if (S.opts.light && amb < 250) {
+  const caveAmbient = ironMine ? 76 : 94;
+  const surf = RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena'; const amb = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : (SP.HD && caveArt ? caveAmbient : m.def.light); if (S.opts.light && amb < 250) {
     lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, light.width, light.height); lctx.fillStyle = `rgba(4,2,10,${(1 - amb / 255) * 0.96})`; lctx.fillRect(0, 0, light.width, light.height);
     lctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { const g = lctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = g; lctx.fillRect(x - r, y - r, r * 2, r * 2); };
     hole(cx * T - ox + 16, cy * T - oy + 8, (S.st.light ? 6.5 : 3) * T);
     for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { const [rx, ry] = rpos(e, now); hole(rx * T - ox + 16, ry * T - oy + 8, 2.5 * T); }
-    const entry = SP.HD && ironMine ? m.exits.find(e => e.side === 'up') : null;
-    const lights = entry ? [...m.lights, [entry.x, entry.y, 3.5, '#ffc58a']] : m.lights;
+    const entry = SP.HD && caveArt ? m.exits.find(e => e.side === 'up') : null;
+    const lights = entry ? [...m.lights, [entry.x, entry.y, 3.5, ironMine ? '#ffc58a' : '#a9afff']] : m.lights;
     for (const [lx, ly, r] of lights) if (Math.abs(lx - cx) < 14 && Math.abs(ly - cy) < 11) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
     for (const f of S.fx) if (f.role !== 'area') hole(f.x * T - ox + 16, f.y * T - oy + 16, 1.6 * T);
     nctx.drawImage(light, 0, 0);
