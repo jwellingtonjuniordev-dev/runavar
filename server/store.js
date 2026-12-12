@@ -17,6 +17,11 @@ function fileStore(dir) {
     async write(s) { const f = fileOf(s.name); fs.writeFileSync(f + '.tmp', JSON.stringify(s)); fs.renameSync(f + '.tmp', f); },
     // contas (várias personagens por conta) ficam numa subpasta própria
     async loadAccount(acc) { try { return JSON.parse(fs.readFileSync(path.join(dir, 'contas', encodeURIComponent(key(acc)) + '.json'), 'utf8')); } catch (e) { return null; } },
+    async accountNames() {
+      const dir = path.join(this.where, 'contas');
+      if (!fs.existsSync(dir)) return [];
+      return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => decodeURIComponent(f.slice(0, -5)));
+    },
     async writeAccount(a) { const d = path.join(dir, 'contas'); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, encodeURIComponent(key(a.acc)) + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(a)); fs.renameSync(f + '.tmp', f); },
     async list() { const out = []; for (const f of fs.readdirSync(dir)) { if (!f.endsWith('.json')) continue; try { out.push(summary(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))); } catch (e) {} } return out; },
     // dados gerais do servidor (banimentos, métricas...)
@@ -43,6 +48,10 @@ function upstashStore(url, token, prefix = 'rv') {
     async load(name) { const [v] = await run([['GET', pk(name)]]); return v ? JSON.parse(v) : null; },
     async write(s) { await run([['SET', pk(s.name), JSON.stringify(s)], ['HSET', rank, key(s.name), JSON.stringify(summary(s))]]); },
     async loadAccount(acc) { const [v] = await run([['GET', `${prefix}:a:${key(acc)}`]]); return v ? JSON.parse(v) : null; },
+    async accountNames() {
+      const start = `${prefix}:a:`;
+      return [...new Set(await this.scanKeys(start + '*'))].map((k) => k.slice(start.length));
+    },
     async writeAccount(a) { await run([['SET', `${prefix}:a:${key(a.acc)}`, JSON.stringify(a)]]); },
     async list() { const [flat] = await run([['HGETALL', rank]]); const out = []; for (let i = 1; i < (flat || []).length; i += 2) { try { out.push(JSON.parse(flat[i])); } catch (e) {} } return out; },
     async ping() { await run([['PING']]); },

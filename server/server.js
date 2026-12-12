@@ -35,7 +35,14 @@ function start(opts = {}) {
   const cleanName = (n) => String(n || '').trim().replace(/\s+/g, ' ');
   const accLocks = new Map(); // evita duas criações simultâneas na mesma conta
   const withAcc = (acc, fn) => { const k = acc.toLowerCase(); const prev = accLocks.get(k) || Promise.resolve(); const run = prev.then(fn, fn); const tail = run.catch(() => {}); accLocks.set(k, tail); tail.then(() => { if (accLocks.get(k) === tail) accLocks.delete(k); }); return run; };
-  const loadChar = async (name) => { const on = world.findOnline(name); return on ? world.serialize(on) : await store.load(name); };
+  const loadedVersions = new WeakMap();
+  const loadChar = async (name) => {
+    const version = admin.version(name);
+    const on = world.findOnline(name);
+    const save = on ? world.serialize(on) : await store.load(name);
+    if (save) loadedVersions.set(save, version);
+    return save;
+  };
   const charInfo = async (a) => { const out = []; for (const n of a.chars) { const c = await loadChar(n); if (c) out.push({ name: c.name, voc: c.voc, level: c.level, map: c.map, outfit: c.outfit, eq: RV.equipmentLook(c.eq), online: !!(world.findOnline(c.name) || {}).send }); } return out; };
   // conta antiga: um personagem criado antes das contas vira uma conta com o mesmo nome e a mesma senha
   async function migrate(save, accName) {
@@ -164,10 +171,18 @@ function start(opts = {}) {
   }
   const dlMissing = (label) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runavar: download</title><body style="background:#14100c;color:#e8dcc0;font:16px system-ui;max-width:560px;margin:60px auto;padding:0 20px;line-height:1.5"><h1 style="color:#e0b850">Instalador ainda não disponível</h1><p>O instalador para <b>${label}</b> desta versão ainda está sendo gerado. Volte daqui a alguns minutos.</p><p>Enquanto isso, você pode jogar direto no navegador, sem instalar nada.</p><p><a style="color:#e0b850" href="/jogar">Jogar no navegador</a> · <a style="color:#e0b850" href="/">Voltar ao site</a></p></body>`;
 
-  const admin = setupAdmin({ RV, world, store, log, dataDir: DATA, root: ROOT, send, readBody, ipOf, limited, offsiteFetch: opts.offsiteFetch });
   world.nameExists = async (name) => { const on = world.findOnline(name); if (on) return on.name; const s0 = await store.load(name).catch(() => null); return s0 ? s0.name : false; };
   const push = setupPush({ RV, store, log, world, fetchImpl: opts.pushFetch });
-  const conta = setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf, root: ROOT, sendMail: opts.sendMail });
+  const revokeSessions = (acc) => {
+    const key = acc.toLowerCase();
+    for (const [token, session] of tokens) if (session.acc.toLowerCase() === key) tokens.delete(token);
+    for (const conn of conns) {
+      if ((conn.account?.acc || conn.player?.acc || '').toLowerCase() === key) conn.close();
+    }
+  };
+  const conta = setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf,
+    root: ROOT, sendMail: opts.sendMail, withAcc, revokeSessions });
+  const admin = setupAdmin({ RV, world, store, log, dataDir: DATA, root: ROOT, send, readBody, ipOf, limited, offsiteFetch: opts.offsiteFetch, conta, validName: (name) => NAME_RE.test(name) });
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x'); const p = url.pathname;
@@ -267,7 +282,7 @@ function start(opts = {}) {
       // conta: {acc, pass} entra na lista de personagens; {acc, pass, newAcc} cria a conta; {acc, token} volta depois de sair
       if (m.acc != null) {
         let r;
-        if (m.token) { const t = tokens.get(String(m.token)); if (!t || t.exp < Date.now() || t.acc.toLowerCase() !== cleanName(m.acc).toLowerCase()) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); const a = await store.loadAccount(t.acc); r = a ? { a } : { error: 'Conta não encontrada.' }; }
+        if (m.token) { const t = tokens.get(String(m.token)); if (!t || t.exp < Date.now() || t.acc.toLowerCase() !== cleanName(m.acc).toLowerCase()) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); const a = await store.loadAccount(t.acc); if (!tokens.has(String(m.token))) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); r = a ? { a } : { error: 'Conta não encontrada.' }; }
         else if (m.newAcc) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); r = await createAccount(m.acc, m.pass); }
         else r = await authAccount(m.acc, m.pass);
         if (r.error) return this.send({ t: 'loginErr', msg: r.error });
@@ -304,6 +319,7 @@ function start(opts = {}) {
     enter(save) {
       const name = save.name; const on = world.findOnline(name);
       if (this.closed) return;
+      if (admin.editing(name) || (loadedVersions.has(save) && loadedVersions.get(save) !== admin.version(name))) return this.send({ t: 'loginErr', msg: 'Personagem em atendimento. Tente novamente em instantes.' });
       if (admin.isBanned(name, save.acc)) { log('login recusado (banido)', name); return this.send({ t: 'loginErr', msg: 'Este personagem está banido deste servidor.' }); }
       if (on) { if (on.send) return this.send({ t: 'loginErr', msg: 'Este personagem já está online.' }); this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); return; }
       if ([...world.players.values()].filter((p) => p.send).length >= MAX_PLAYERS) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' });

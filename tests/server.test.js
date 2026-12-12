@@ -236,3 +236,111 @@ test('1.22: backup externo (pasta e nuvem S3 com assinatura V4) e restauração'
     assert.match(out, /Restaurado/); assert.ok(fs.existsSync(path.join(dest, 'meta', 'mundo.json'))); assert.ok(fs.readdirSync(path.join(dest, 'contas')).length >= 1); assert.ok(fs.readdirSync(dest).some((f) => /bem.*guardado/i.test(decodeURIComponent(f))));
   } finally { await s4.close(); fs.rmSync(tmp4, { recursive: true, force: true }); }
 });
+
+test('painel de suporte autentica por e-mail e registra alterações e recuperação', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runavar-support-'));
+  const emails = [];
+  const s = start({ port: 0, host: '127.0.0.1', dataDir: dir, quiet: true,
+    config: { ...cfg, publicUrl: 'https://runavar.example.com' },
+    sendMail: async (to, subject, html, text) => emails.push({ to, text }),
+  });
+  const { port } = await s.ready;
+  const root = `http://127.0.0.1:${port}`;
+  const headers = { 'x-admin-token': cfg.adminToken, 'content-type': 'application/json' };
+  const makeRequest = (url, body, h = headers) => fetch(root + url, {
+    headers: h, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+  });
+  const admin = (route, body) => makeRequest('/api/admin/' + route, body);
+  const api = (route, body) => admin('suporte/' + route, body);
+  try {
+    assert.equal((await makeRequest('/api/admin/suporte/codigo', {}, {})).status, 401);
+    assert.equal((await admin('estado')).status, 401);
+    assert.equal((await api('contas')).status, 401);
+    assert.equal((await api('codigo', { email: 'intruso@example.org' })).status, 200);
+    assert.equal(emails[0].to, 'jwellingtonjuniordev@gmail.com');
+    assert.equal((await api('entrar', { code: '00000000' })).status, 401);
+    const code = /\b\d{8}\b/.exec(emails[0].text)[0];
+    const login = await api('entrar', { code });
+    assert.equal(login.headers.get('cache-control'), 'no-store');
+    headers['x-admin-session'] = (await login.json()).session;
+    assert.ok(headers['x-admin-session']);
+    assert.equal((await api('entrar', { code })).status, 401);
+    assert.equal((await admin('estado')).status, 200);
+
+    assert.equal((await makeRequest('/api/register', { name: 'Pessoa Teste', pass: 'senha-antiga' })).status, 201);
+    const a = await s.store.loadAccount('Pessoa Teste');
+    a.email = 'pessoa@example.org';
+    await s.store.writeAccount(a);
+    const accounts = await (await api('contas?q=pessoa')).json();
+    assert.equal(accounts.total, 1);
+    assert.deepEqual(accounts.accounts[0].characters, ['Pessoa Teste']);
+    assert.equal(accounts.accounts[0].email, 'p*****@example.org');
+    assert.ok(!JSON.stringify(accounts).includes(a.pass));
+
+    const read = async () => (await (await api('personagem?name=Pessoa%20Teste')).json());
+    const saved = await s.store.load('Pessoa Teste');
+    saved.level = 30;
+    saved.quests.chests.minas_ferro = 1;
+    await s.store.writeNow(saved);
+    const first = await read();
+    assert.ok(first.chests.some(chest => chest.key === 'minas_ferro' && chest.opened));
+    const operation = { name: saved.name, revision: first.revision, reason: 'Chamado de suporte' };
+    const grant = { ...operation, operation: 'grant', item: 'pocao_vida', quantity: 3, target: 'depot' };
+    assert.equal((await api('item', { ...grant, item: '__proto__' })).status, 400);
+    const online = s.world.addPlayer(saved, () => {});
+    assert.equal((await api('item', grant)).status, 409);
+    s.world.removePlayer(online, true);
+    const edit = async (route, data) => api(route, { ...operation, revision: (await read()).revision, ...data });
+    assert.equal((await edit('item', { operation: 'grant', item: grant.item, quantity: grant.quantity, target: grant.target })).status, 200);
+    assert.equal((await read()).depot[0].quantity, 3);
+    const remove = { operation: 'remove', target: 'depot', slot: 0, quantity: 1 };
+    const beforeRemove = await read();
+    assert.equal((await edit('item', remove)).status, 200);
+    assert.equal((await api('item', { ...operation, ...remove, revision: beforeRemove.revision })).status, 409);
+    assert.equal((await read()).depot[0].quantity, 2);
+    assert.equal((await edit('bau', { chest: 'minas_ferro' })).status, 200);
+    assert.equal((await read()).chests.find(chest => chest.key === 'minas_ferro').opened, false);
+    assert.equal((await edit('reset-personagem', { confirm: 'errado' })).status, 400);
+    const reset = await edit('reset-personagem', { confirm: saved.name });
+    assert.equal(reset.status, 200);
+    const { backup } = await reset.json();
+    assert.equal((await read()).level, 1);
+    assert.equal((await read()).depot.length, 0);
+    assert.equal((await edit('restaurar-personagem', { confirm: saved.name, backup })).status, 200);
+    assert.equal((await read()).level, 30);
+    assert.equal((await read()).depot[0].quantity, 2);
+    assert.equal((await s.store.load(saved.name)).acc, a.acc);
+
+    const playerWs = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const playerToken = await new Promise((resolve, reject) => {
+      playerWs.onopen = () => playerWs.send(JSON.stringify({ t: 'login', acc: a.acc, pass: 'senha-antiga' }));
+      playerWs.onmessage = ({ data }) => {
+        const message = JSON.parse(data);
+        if (message.t === 'chars') resolve(message.token);
+        if (message.t === 'loginErr') reject(new Error(message.msg));
+      };
+      playerWs.onerror = reject;
+    });
+    const closed = new Promise((resolve) => { playerWs.onclose = resolve; });
+    assert.equal((await api('reset-senha', { account: a.acc, email: 'outro@example.org' })).status, 200);
+    assert.equal(emails[1].to, 'pessoa@example.org');
+    const link = new URL(/https:\/\/[^\s]+/.exec(emails[1].text)[0]);
+    assert.equal(link.hostname, 'runavar.example.com');
+    assert.equal((await makeRequest('/api/redefinir', { acc: a.acc, pass: 'senha-nova', t: link.searchParams.get('t') })).status, 200);
+    await closed;
+    const rejected = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    try {
+      const error = await new Promise((resolve, reject) => {
+        rejected.onopen = () => rejected.send(JSON.stringify({ t: 'login', acc: a.acc, token: playerToken }));
+        rejected.onmessage = ({ data }) => resolve(JSON.parse(data));
+        rejected.onerror = reject;
+      });
+      assert.equal(error.expired, 1);
+    } finally { rejected.close(); }
+    const audit = await (await api('auditoria')).json();
+    assert.equal(audit.entries.length, 6);
+    assert.equal(audit.entries[0].action, 'Recuperação enviada');
+    assert.equal((await api('sair', {})).status, 200);
+    assert.equal((await api('contas')).status, 401);
+  } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
