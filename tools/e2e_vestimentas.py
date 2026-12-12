@@ -1,12 +1,9 @@
-"""Compara a roupa no Chromium e verifica que o alfa do corpo permanece igual."""
+"""Verifica os sprites originais e captura o antes e depois do Ritualista."""
 import argparse
 import os
-from io import BytesIO
 from pathlib import Path
-from secrets import choice, token_urlsafe
 from urllib.parse import urlsplit
 
-from PIL import Image
 from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -16,97 +13,64 @@ parser.add_argument('saida', type=Path)
 args = parser.parse_args()
 for base in (args.antes, args.depois):
     if urlsplit(base).hostname not in {'localhost', '127.0.0.1', '::1'}:
-        parser.error('use servidores locais com dados de teste')
-out = args.saida
-out.mkdir(parents=True, exist_ok=True)
-with sync_playwright() as pw:
-    b = pw.chromium.launch(executable_path=os.environ.get('CHROME_PATH'))
-    for version, base in [('antes', args.antes), ('depois', args.depois)]:
-        p = b.new_page(viewport={'width': 1000, 'height': 1000}, locale='pt-BR')
-        p.goto(base.rstrip('/') + '/jogar')
-        p.wait_for_function('RV.SP.dcssReady')
-        result = p.evaluate("""async (final) => {
-    const {SP}=RV;
-    const c=SP.mkCanvas(902,858), x=c.getContext('2d');
-    Object.assign(c.style,{position:'fixed',inset:'0',zIndex:'999999'});
-    document.body.append(c); c.id='arte39';
-    x.fillStyle='#242124';x.fillRect(0,0,c.width,c.height);x.imageSmoothingEnabled=false;
-    const groups=['guardiao','batedor','arcanista','ritualista'];
-    const clothes=[
-      ['elmo_ferro','cota_malha','calca_malha','botas_couro','espada_longa','escudo_ferro'],
-      ['capuz_cacador','gibao_rastreador','calca_couro','botas_rastreador','arco_longo',''],
-      ['chapeu_arcano','manto_arcano','calca_couro','botas_couro','varinha_rubra',''],
-      ['tiara_aurora','tunica_ritual','calca_couro','botas_couro','cetro_glacial',''],
-    ];
-    const pixels=(im)=>im.getContext('2d').getImageData(0,0,120,108).data;
-    const identical=(a,b)=>a.every((v,i)=>v===b[i]);
-    const alpha=(a,b)=>a.every((v,i)=>i%4!==3||v===b[i]);
-    let checks=0, items=0;
-    x.fillStyle='#f0dfa9';x.textAlign='center';x.font='14px system-ui';
-    ['Original sul','Norte','Leste','Sul','Oeste','Tinta violeta'].forEach((label,i)=>x.fillText(label,205+121*i,23));
-    for(const [i,voc] of groups.entries()) for(const [j,sex] of ['m','f'].entries()){
-      const y=43+(i*2+j)*101, outfit={...RV.newCharacter('',voc).outfit,sex};
-      const look=RV.lookOf(voc,outfit), eq=clothes[i].join('.');
-      const dyed={...outfit,body:'#8040c0',custom:true};
-      if(final) dyed.dyes=2;
-      const tint=RV.lookOf(voc,dyed);
-      const views=[SP.creature(look+'|.....',2,0),...Array.from({length:4},(_,d)=>SP.creature(look+'|'+eq,d,0)),SP.creature(tint+'|'+eq,2,0)];
-      x.fillStyle='#ebd9cb';x.fillText(RV.VOCATIONS[voc].name+' · '+sex.toUpperCase(),67,y+45);
-      views.forEach((im,k)=>{
-        const mid=205+k*121; x.fillStyle='#38313a';x.fillRect(mid-53,y,106,88);
-        x.drawImage(im,mid-50,y-1,100,90);
-      });
-      if(!final) continue;
-      const raw=new Image(); raw.src=RV.DCSS.heroes[voc+'_'+sex];await raw.decode();
-      for(let d=0;d<4;d++){
-        const frame=SP.mkCanvas(120,108);
-        frame.getContext('2d').drawImage(raw,0,d*108,120,108,0,0,120,108);
-        const base=pixels(SP.creature(look+'|.....',d,0));
-        if(!identical(base,pixels(frame)))throw Error(voc+sex+d+' referência alterada');
-        for(const pose of [0,1,3,6,8,10]){
-          const naked=pixels(SP.creature(look+'|.....', d, pose));
-          const dressed=pixels(SP.creature(look+'|'+clothes[i].slice(0,4).join('.')+'..',d,pose));
-          const colored=pixels(SP.creature(tint+'|'+clothes[i].slice(0,4).join('.')+'..',d,pose));
-          if(!alpha(naked,dressed)||!alpha(naked,colored)||identical(naked,dressed)||identical(dressed,colored))throw Error(voc+sex+d+' roupa ou tinta');
-          checks++;
-        }
-      }
-      for(const [key,item] of Object.entries(RV.ITEMS)){
-        const part=['head','body','legs','feet'].indexOf(item.slot);
-        if(part<0 || item.voc&&!item.voc.includes(voc))continue;
-        const id=['','','','','',''];id[part]=key;
-        if(!RV.DCSS.boneco.item[key])throw Error(key+' sem grelha');
-        const base=pixels(SP.creature(look+'|.....',2,0));
-        const worn=pixels(SP.creature(look+'|'+id.join('.'),2,0));
-        if(!alpha(base,worn)||identical(base,worn))throw Error(voc+' '+key+' sobreposto ou ausente');
-        items++;
-      }
+        parser.error('use servidores locais')
+args.saida.mkdir(parents=True, exist_ok=True)
+
+CHECK = """async () => {
+  const { SP, DCSS } = RV;
+  for (const voc of Object.keys(RV.VOCATIONS)) for (const sex of ['m', 'f']) {
+    const source = new Image();
+    source.src = DCSS.heroes[voc + '_' + sex]; await source.decode();
+    const render = SP.mkCanvas(120, 108);
+    const ctx = render.getContext('2d');
+    for (let dir = 0; dir < 4; dir++) {
+      ctx.clearRect(0, 0, 120, 108);
+      ctx.drawImage(source, 0, dir * 108, 120, 108, 0, 0, 120, 108);
+      const look = 'p:' + voc + ':#a00000,#654321,#123456,#ffffff,' + sex + ',2,3,2,custom,15';
+      const classic = 'p:' + voc + ':#aaaaaa,#aaaaaa,#aaaaaa,#aaaaaa,' + sex;
+      if (SP.creature(look + '|elmo_ferro.manto_arcano.calca_malha.botas_couro.varinha_rubra.escudo_ferro', dir, 0).toDataURL() !== render.toDataURL())
+        throw Error(voc + ' ' + sex + ' ' + dir + ': sprite alterado');
+      if (SP.creature(look + '|.....', dir, 1) !== SP.creature(classic, dir, 1))
+        throw Error('A passada varia com a aparência salva');
     }
-    return {checks,items};
-  }""",version == 'depois')
-        shot = p.locator('#arte39').screenshot()
-        with Image.open(BytesIO(shot)) as img:
-            img.convert('RGB').save(out / f'{version}.webp', quality=93)
-        print(version,result,flush=True)
-    site=b.new_page(locale='pt-BR',viewport={'width':1160,'height':900})
+  }
+}"""
+GRID = """() => {
+  const c = RV.SP.mkCanvas(680, 280), x = c.getContext('2d');
+  Object.assign(c.style, { position:'fixed', inset:'0', zIndex:999999 }); c.id = 'ritualistas';
+  document.body.append(c);
+  x.fillStyle = '#29242a'; x.fillRect(0, 0, 680, 280);
+  x.font = '15px system-ui'; x.fillStyle = '#ede0ce'; x.textAlign = 'center';
+  ['Norte', 'Leste', 'Sul', 'Oeste'].forEach((label, d) => x.fillText(label, 163 + d * 143, 23));
+  ['m', 'f'].forEach((sex, i) => {
+    x.fillText(sex === 'm' ? 'Masculino' : 'Feminino', 51, 84 + 126 * i);
+    for (let d = 0; d < 4; d++) {
+      const sprite = RV.SP.creature('p:ritualista:#ddd000,#fff000,#fff000,#fff000,' + sex, d, 0);
+      x.drawImage(sprite, 103 + 143 * d, 29 + 126 * i, 120, 108);
+    }
+  });
+}"""
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ.get('CHROME_PATH'))
+    for tag, base in [('antes', args.antes), ('depois', args.depois)]:
+        page = browser.new_page(viewport={'width': 820, 'height': 600}, locale='pt-BR')
+        page.goto(base.rstrip('/') + '/jogar')
+        page.wait_for_function('RV.SP.dcssReady')
+        if tag == 'depois':
+            page.evaluate(CHECK)
+        page.evaluate(GRID)
+        page.locator('#ritualistas').screenshot(path=args.saida / f'{tag}.png')
+        page.close()
+
+    classic = browser.new_page(locale='pt-BR')
+    classic.add_init_script("localStorage.setItem('rv_gfx', 'classico')")
+    classic.goto(args.depois.rstrip('/') + '/jogar')
+    classic.wait_for_function('RV.SP.originalHeroesReady && !RV.SP.HD')
+    classic.evaluate(CHECK)
+
+    site = browser.new_page(locale='pt-BR')
     site.goto(args.depois)
-    site.wait_for_function('RV.SP.dcssReady && document.querySelectorAll(".vcard canvas").length===8')
-    assert site.locator('#pal button').count()==9
-    game=b.new_page(locale='pt-BR',viewport={'width':1280,'height':900})
-    game.goto(args.depois.rstrip('/') + '/jogar')
-    f=game.locator('#loginFoot')
-    f.get_by_text('Criar conta',exact=True).click()
-    name = 'Prova ' + ''.join(choice('abcdefghijk') for _ in range(7))
-    password = token_urlsafe(12)
-    game.fill('#lName',name);game.fill('#lPass',password);game.fill('#lPass2',password)
-    f.get_by_text('Criar conta',exact=True).click()
-    game.fill('#lChar',name)
-    assert game.locator('.pal button').count()==9
-    game.locator('.voc[data-v=arcanista]').click()
-    game.locator('[data-p=body]').click()
-    game.locator('[data-c="#8040c0"]').click()
-    game.locator('[data-p=head]').click()
-    assert game.locator('[data-c=""]').get_attribute('aria-pressed')=='true'
-    f.get_by_text('Criar e entrar',exact=True).click()
-    game.wait_for_function("RV._S.ents.get(RV._S.myId)?.look.endsWith(',custom,2')")
-    print('site e jogo: paleta de oito cores, original por parte e tinta do Arcanista persistida',flush=True)
+    site.wait_for_function('RV.SP.originalHeroesReady && Array.from(document.querySelectorAll(".vcard canvas")).filter(c => c.width === 120).length === 8')
+    assert site.locator('#pal, input[type=color]').count() == 0
+    print('32 vistas originais nos dois modos. O site mostra os oito modelos e a criação não oferece tintas.')

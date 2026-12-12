@@ -562,10 +562,6 @@ function render(now) {
         if (castT < 380 && castT <= swT) {
           pose = castT < 145 ? 9 : 10;
         } else if (swT < 320) {
-          const weapon = RV.ITEMS[e.wpn];
-          const kind = weapon?.spr.k;
-          const base = weapon?.wk === 'wand' ? 9 : kind === 'bow' || kind === 'xbow' ? 7 : 5;
-          pose = base + (swT >= (base === 7 ? 165 : 110) ? 1 : 0);
           const dx = (e.swTx ?? e.x) - e.x, dy = (e.swTy ?? e.y) - e.y;
           if (dx || dy) facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
         }
@@ -582,7 +578,7 @@ function render(now) {
         }
       }
       const px = Math.round(rx * T - ox), py = Math.round(ry * T - oy);
-      const sprite = SP.worldCreature(SP.HD && e.eq ? e.look + '|' + e.eq : e.look, facing, pose, false, e.chargeElement);
+      const sprite = SP.worldCreature(e.look, facing, pose, false, e.chargeElement);
       const shadow = sprite.shadow;
       if (SP.HD) nctx.drawImage(SP.shadow(shadow), px + 16 - shadow / 2, py + 21);
       if (e.id === S.target) { nctx.strokeStyle = healTarget(e.id) ? '#74edad' : '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1); }
@@ -1449,7 +1445,7 @@ function loginScreen() {
     for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; SP.draw(ctx, SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
     for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); SP.draw(ctx, SP.obj(k, tx, ty), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
   $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
-  const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' }, part = 'body', previewFace = false;
+  const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' };
   const ss = { get(k) { try { return JSON.parse(sessionStorage.getItem('rv_' + k)); } catch (e) { return null; } }, set(k, v) { try { if (v == null) sessionStorage.removeItem('rv_' + k); else sessionStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };
   // lista de personagens da conta (vem do servidor depois de entrar na conta)
   S.onChars = (m) => { S.acct = { acc: m.acc, max: m.max, list: m.list }; if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); store.set('lastAcc', m.acc); mode = m.list.length ? 'chars' : 'create'; draw(); };
@@ -1458,7 +1454,7 @@ function loginScreen() {
   if (online && !S.worlds) fetch('/api/mundos').then((r) => r.json()).then((w) => { S.worlds = w; if (w.mundos.length > 1 && mode === 'login' && !$('lWorld')) { const n = $('lName') && $('lName').value, pw = $('lPass') && $('lPass').value; draw(); if ($('lName')) { $('lName').value = n || ''; $('lPass').value = pw || ''; } } }).catch(() => {});
   const portrait = (c, dir = 2, frame = 0) => {
     const look = RV.lookOf(c.voc, c.outfit || {});
-    return SP.creature(SP.HD && c.eq ? look + '|' + c.eq : look, dir, frame);
+    return SP.creature(look, dir, frame);
   };
   const paintPortrait = (canvas, img) => {
     canvas.width = img.width;
@@ -1472,11 +1468,6 @@ function loginScreen() {
     }
   };
   S.redrawCharacters = redrawCharacters;
-  const startingPortrait = (voc, dir, frame) => {
-    const starter = RV.newCharacter('', voc, outfit);
-    if (previewFace) delete starter.eq.head;
-    return portrait({ voc, outfit, eq: RV.equipmentLook(starter.eq) }, dir, frame);
-  };
   const charCard = (c) => { const im = portrait(c); return `<div class="charRow inset" data-n="${esc(c.name)}" tabindex="0"><canvas width="${im.width}" height="${im.height}" data-voc="${esc(c.voc)}"></canvas><div><b>${esc(c.name)}</b>${c.online ? ' <span class="dim">(ainda no jogo)</span>' : ''}<br><span class="dim">${esc((RV.VOCATIONS[c.voc] || {}).name || c.voc)} · nível ${c.level} · ${esc((RV.MAPS[c.map] || {}).name || '')}</span></div></div>`; };
   const draw = () => {
     const b = $('loginBody'), f = $('loginFoot'); const keepN = $('lName') ? $('lName').value : store.get('lastAcc', store.get('lastName', '')), keepP = $('lPass') ? $('lPass').value : '';
@@ -1496,7 +1487,7 @@ function loginScreen() {
       h += `<label>Nome do personagem <input id="lChar" maxlength="18" value="${esc($('lChar') ? $('lChar').value : '')}"></label>`;
       h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
       <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
-      <div style="margin-top:4px"><b>Visual</b> ${SP.HD ? `<button id="previewFace" type="button" aria-pressed="${previewFace}">Ver rosto</button>` : ''}</div>${SP.HD ? `<div class="appearanceChoices">${Object.entries(RV.APPEARANCE).filter(([key]) => key === 'skin').map(([key, choices]) => `<label>${{ skin: 'Pele', hair: 'Cabelo', beard: 'Barba' }[key]} <select data-appearance="${key}">${choices.map((choice, index) => `<option value="${index}" ${(outfit[key] || 0) === index ? 'selected' : ''}>${choice}</option>`).join('')}</select></label>`).join('')}</div>` : ''}<div style="display:flex;gap:8px;align-items:center"><canvas id="prev" width="32" height="32" style="width:80px;height:96px;object-fit:contain;image-rendering:pixelated" class="inset"></canvas><div><div class="parts">${['head', 'body', 'legs', 'feet'].map((p) => `<button data-p="${p}" class="${p === part ? 'on' : ''}">${({ head: 'Cabeça', body: 'Tronco', legs: 'Pernas', feet: 'Pés' })[p]}</button>`).join('')}</div><div class="pal"><button type="button" data-c="" aria-pressed="${!(RV.outfitDyes(outfit) & (1 << RV.OUTFIT_PARTS.indexOf(part)))}">Original</button>${RV.OUTFIT_PALETTE.map(([c, label]) => `<button type="button" data-c="${c}" title="${label}" aria-label="${label}" aria-pressed="${!!(RV.outfitDyes(outfit) & (1 << RV.OUTFIT_PARTS.indexOf(part))) && outfit[part] === c}" style="background:${c}"></button>`).join('')}</div></div></div>`; }
+      <canvas id="prev" width="120" height="108" style="width:96px;height:86px;object-fit:contain;image-rendering:pixelated" class="inset" aria-label="Prévia do personagem"></canvas>`; }
     b.innerHTML = h; f.innerHTML = ''; if ($('lWorld')) $('lWorld').onchange = () => { location.href = $('lWorld').value + '/jogar'; }; if ($('lLang')) $('lLang').onchange = () => RV.setLang($('lLang').value);
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
     if (mode === 'login') { btn('Criar conta', () => { mode = 'newacc'; draw(); }); btn('Entrar', () => go()); }
@@ -1506,13 +1497,18 @@ function loginScreen() {
     redrawCharacters();
     b.querySelectorAll('.charRow').forEach((el) => { el.onclick = () => play(el.dataset.n); el.onkeydown = (ev) => { if (ev.key === 'Enter') play(el.dataset.n); }; });
     b.querySelectorAll('.voc').forEach((el) => { { const cv = el.querySelector('canvas'), im = SP.creature(RV.lookOf(el.dataset.v, outfit), 2, 0); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); } el.onclick = () => { voc = el.dataset.v; draw(); }; });
-    b.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { part = el.dataset.p; draw(); })); b.querySelectorAll('[data-sx]').forEach((el) => (el.onclick = () => { outfit.sex = el.dataset.sx; draw(); })); b.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { RV.setOutfitDye(outfit, part, el.dataset.c); draw(); }));
-    if ($('previewFace')) $('previewFace').onclick = () => { previewFace = !previewFace; draw(); };
-    b.querySelectorAll('[data-appearance]').forEach((select) => {
-      select.onchange = () => { outfit[select.dataset.appearance] = Number(select.value); draw(); };
-    });
-    const pv = $('prev'); if (pv) { let d = 2; const rot = () => { if (!document.body.contains(pv)) return; const look = RV.lookOf(voc, outfit);
-      const im = SP.HD ? startingPortrait(voc, d, d % 2 ? d : 0) : SP.creature(look, d, 0); pv.width = im.width; pv.height = im.height; const c = pv.getContext('2d'); c.clearRect(0, 0, pv.width, pv.height); c.drawImage(im, 0, 0); d = (d + 1) % 4; setTimeout(rot, 700); }; rot(); }
+    b.querySelectorAll('[data-sx]').forEach((el) => { el.onclick = () => { outfit.sex = el.dataset.sx; draw(); }; });
+    const pv = $('prev');
+    if (pv) {
+      let dir = 2;
+      const rotate = () => {
+        if (!document.body.contains(pv)) return;
+        paintPortrait(pv, portrait({ voc, outfit }, dir));
+        dir = (dir + 1) % 4;
+        setTimeout(rotate, 700);
+      };
+      rotate();
+    }
     b.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; if (mode === 'create') createChar(); else go(mode === 'newacc'); }));
   };
   const err = (t) => { $('loginErr').textContent = t; };

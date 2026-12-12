@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.40**
+
+- Os heróis usam a arte fixa das folhas enviadas, no site e nos modos Clássico e Detalhado. A criação permite escolher a vocação e o modelo. Equipamento e tintas legadas já não mudam as imagens.
+- Os dois Ritualistas foram recortados novamente a partir das poses enviadas. O braço e a mão que seguram o cajado aparecem completos nos quadros correspondentes.
+
 **Novidades da 1.39**
 
 - As vestimentas do modo Detalhado são aplicadas dentro do contorno da pose original. Cada peça da grelha fornece a textura da sua região, e arma e escudo continuam em camadas próprias.
