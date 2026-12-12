@@ -750,6 +750,48 @@ SP.ironMineArt = (part, x, y) => {
   return tile;
 };
 
+// O Abismo usa superfícies foscas e cristais claros como referências no caminho.
+const crystalCaveTiles = new Map();
+SP.crystalCaveArt = (part, x, y) => {
+  const variant = (RV.hashStr(x + ',' + y) >>> 0) % 8;
+  const key = part + ':' + variant;
+  if (crystalCaveTiles.has(key)) return crystalCaveTiles.get(key);
+  const b = new Buf(32, 32);
+  const seam = 9 + variant;
+  if (part === 'floor') {
+    b.rect(0, 0, 32, 32, '#343449');
+    b.tri(0, 0, 31, 0, seam, 22, '#39394f');
+    b.tri(0, 31, seam, 22, 31, 31, '#303044');
+    b.line(0, 27, seam, 22, '#272738', 1);
+    b.line(seam, 22, 31, 26, '#272738', 1);
+    for (let i = 0; i < 13; i++) {
+      b.px((i * 13 + variant * 17) & 31, (i * i * 7 + variant * 3) & 31, i % 4 === 0 ? '#52526d' : '#2d2e40');
+    }
+  } else if (part === 'wall') {
+    b.rect(0, 0, 32, 32, '#202033');
+    b.tri(0, 0, 31, 0, seam, 16, '#56546e');
+    b.tri(0, 0, seam, 16, 0, 24, '#44445e');
+    b.tri(31, 0, seam, 16, 31, 23, '#37374e');
+    b.line(0, 24, seam, 16, '#2b2b40', 1);
+    b.line(seam, 16, 31, 23, '#2b2b40', 1);
+    b.line(seam - 4, 11, seam + 3, 5, '#686785', 1);
+    b.rect(0, 29, 32, 3, '#191929');
+  } else {
+    b.ell(16, 26, 13, 4, '#211e35', { flat: 1 });
+    for (const [px, top, width] of [[7, 13, 6], [14, 4 + variant % 3, 8], [21, 11, 6]]) {
+      const tip = px + (width >> 1);
+      b.tri(px, 25, tip, top, px + width, 24, '#8e8ad1');
+      b.tri(tip, top, tip, 25, px + width, 24, '#55528e');
+      b.line(tip - 1, top + 5, tip - 2, 20, '#c4c6ff', 1);
+    }
+    b.px(16, 9 + variant % 3, '#eeedff');
+    b.outline(0.35);
+  }
+  const tile = b.canvas();
+  crystalCaveTiles.set(key, tile);
+  return tile;
+};
+
 SP.draw = (ctx, img, x, y) => { const q = img._q || 1; if (q === 1) ctx.drawImage(img, x, y); else ctx.drawImage(img, x, y, img.width / q, img.height / q); };
 
 const corpseCache = {};
