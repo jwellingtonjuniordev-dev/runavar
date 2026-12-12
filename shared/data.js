@@ -384,7 +384,7 @@ RV.TASKS = [
   { m: 'mumia', n: 40, lvl: 30, xp: 20000, gold: 1800, item: 'anel_vigor' },
   { m: 'guerreiro_gelo', n: 40, lvl: 40, xp: 36000, gold: 3000, item: 'pergaminho_mestre' },
   { m: 'cao_infernal', n: 50, lvl: 50, xp: 60000, gold: 4500, item: 'botas_vento' },
-  { m: 'cavaleiro_caido', n: 50, lvl: 70, xp: 120000, gold: 9000, item: 'pergaminho_mestre' },
+  { m: 'cavaleiro_caido', n: 50, lvl: 72, xp: 120000, gold: 9000, item: 'pergaminho_mestre' },
 ];
 
 // ---------------------------------------------------------------- MUNDO
@@ -451,7 +451,7 @@ RV.SIDEQUESTS = [
   { id: 'cristais', npc: 'sentinela', name: 'Cristais do Norte', lvl: 35, type: 'bring', k: 'cristal_gelo', n: 10, xp: 85000, gold: 4500, item: ['escudo_glacial', 3], desc: 'A Fortaleza Glacial precisa de 10 Cristais de Gelo para reforçar os muros.' },
   { id: 'espectros', npc: 'ermitao', name: 'Mortos Inquietos', lvl: 40, type: 'kill', m: 'espectro', n: 30, xp: 130000, gold: 6500, item: ['amuleto_lua', 3], desc: 'Espectros vagam pelas Catacumbas. Liberte 30 almas.' },
   { id: 'essencias', npc: 'yara', name: 'Essência da Marca', lvl: 50, type: 'bring', k: 'essencia', n: 5, xp: 200000, gold: 9000, item: ['anel_mana', 3], desc: 'Cinco Essências da Marca bastam para um anel que nunca se apaga.' },
-  { id: 'dragoes', npc: 'teodric', name: 'Coração de Dragão', lvl: 60, type: 'kill', m: 'dragao', n: 10, xp: 450000, gold: 25000, item: ['armadura_draconica', 4], desc: 'Dez dragões guardam o Caldeirão. Derrote-os e traga a glória de volta à vila.' },
+  { id: 'dragoes', npc: 'teodric', name: 'Coração de Dragão', lvl: 72, type: 'kill', m: 'dragao', n: 10, xp: 450000, gold: 25000, item: ['armadura_draconica', 4], desc: 'Derrote 10 Dragões Ancestrais nas Ruínas de Aldrath e volte ao Ancião Teodric para receber a recompensa.' },
 ];
 
 RV.SPAWN_MULT = 1.7; // quantidade de monstros em cada mapa (1 = original)

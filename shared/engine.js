@@ -427,7 +427,7 @@ class World {
     if (src) { const k = src.kind === 'player' ? src.id : -1; const prev = t.dmgBy.get(k) || { d: 0, t: 0, p: src.kind === 'player' }; prev.d += dmg; prev.t = this.now; t.dmgBy.set(k, prev); }
     if (t.kind === 'player') { t.dirty.stats = 1; if (src) t.hitAt = this.now; if (src) this.msg(t, 'log', `Você perdeu ${dmg} de vida por um ataque de ${src.kind === 'player' ? src.name : 'um(a) ' + src.name}.`); }
     if (t.kind === 'mon' && src && src.kind === 'player' && !t.target) t.target = src.id;
-    if (t.hp <= 0) this.die(t, src);
+    if (t.hp <= 0) this.die(t, src, opts.manualSpell);
     return dmg;
   }
   heal(t, n) { if (!t || t.dead) return; const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + Math.floor(n)); const d = t.hp - before; if (d > 0) { this.text(t.map, t.x, t.y, '+' + d, '#60ff60'); } this.fx(t.map, t.x, t.y, 'heal', 'recovery'); if (t.kind === 'player') t.dirty.stats = 1; }
@@ -437,7 +437,7 @@ class World {
       if (p.level === RV.CONFIG.pvpMinLevel) this.msg(p, 'log', 'Sua Marca despertou! A partir de agora outros Marcados podem te atacar fora das zonas protegidas.'); }
     this.autoPoints(p); p.dirty.stats = 1;
   }
-  die(t, killer) {
+  die(t, killer, manualSpell = false) {
     const m = this.maps[t.map];
     if (t.kind === 'mon') {
       const md = RV.MONSTERS[t.key]; t.dead = true; this.event(t.map, t.x, t.y, ['dd', t.x, t.y, 'm:' + t.key, t.dir | 0, t.id]);
@@ -465,7 +465,7 @@ class World {
         near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
       const zone = RV.mapXpBonus(t.map); const night = RV.mapZ(t.map) === 0 && RV.isNight(Date.now()) ? (RV.CONFIG.nightXp ?? 1.15) : 1; xpOf.forEach((xp, p) => this.gainExp(p, xp * night * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
       credited.forEach((p) => {
-        this.sideKill(p, t.key);
+        this.sideKill(p, t.key, manualSpell && p === killer);
         // Contratos de caça também contam abates automáticos nas áreas de farm.
         const task = p.quests.task;
         if (task?.m === t.key && task.p < task.n && (!p.autoHunt || this.isFarmZone(t.map))) {
@@ -547,7 +547,7 @@ class World {
   }
   addCorpse(mi, x, y, c) { c.expire = this.now + RV.CONFIG.corpseMs; c.id = this.nextId++; const key = x + ',' + y; const g = this.ground[mi]; const arr = g.get(key) || []; arr.push(c); if (arr.length > 8) arr.shift(); g.set(key, arr); }
   // ------------------------------------------------------------ magias
-  castSpell(p, words) {
+  castSpell(p, words, manual = false) {
     const sp = own(RV.SPELLS, words); if (!sp) return false;
     const now = this.now;
     if (sp.voc && !sp.voc.includes(p.voc)) { this.msg(p, 'log', 'Sua vocação não domina essa magia.'); this.fx(p.map, p.x, p.y, 'puff'); return true; }
@@ -568,7 +568,7 @@ class World {
         if (!m.walkable(x, y) && !e) continue;
         if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || this.canAttack(p, e, true))) {
           const hp = e.hp;
-          const damage = this.damage(p, e, roll(), el);
+          const damage = this.damage(p, e, roll(), el, { manualSpell: manual });
           if (damage > 0 && damage < hp) this.control(e, sp);
         } else {
           this.fx(p.map, x, y, fxName, 'area');
@@ -594,7 +594,7 @@ class World {
         const t = this.ents.get(p.target);
         if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t) || !this.canAttack(p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
         if (!sp.melee) this.proj(p.map, p, t, PROJ_BY_EL[sp.el]);
-        this.damage(p, t, roll(), sp.el); break;
+        this.damage(p, t, roll(), sp.el, { manualSpell: manual }); break;
       }
       case 'wave': {
         // vira para o lado com mais inimigos
@@ -651,7 +651,7 @@ class World {
     if (ch === 'guild') { if (this.guildChat) this.guildChat(p, text); return; }
     if (ch === 'party') { const pt = this.partyOf(p); if (!pt) { this.msg(p, 'log', 'Você não está em um grupo. Convide alguém: botão direito no jogador → Convidar para o grupo.'); return; } this.partySend(pt, { t: 'msg', ch: 'party', from: p.name, text, lvl: p.level }); return; }
     if (ch === 'pm' && to) { const o = [...this.players.values()].find((x) => x.name.toLowerCase() === String(to).toLowerCase()); if (!o) { this.msg(p, 'log', 'Jogador não está online.'); return; } this.sendTo(o, { t: 'msg', ch: 'pm', from: p.name, text, peer: p.name }); this.sendTo(p, { t: 'msg', ch: 'pm', from: p.name, text, peer: o.name }); return; }
-    if (own(RV.SPELLS, low)) { this.say(p, text, 'spell'); this.castSpell(p, low); return; }
+    if (own(RV.SPELLS, low)) { this.say(p, text, 'spell'); this.castSpell(p, low, true); return; }
     this.say(p, text);
     this.npcHear(p, low);
   }
@@ -1083,7 +1083,7 @@ class World {
   sideStep(p, q, s) { s.step = (s.step | 0) + 1; s.p = 0; p.dirty.stats = 1; const nx = q.steps[s.step]; this.msg(p, 'log', `${q.name}: ${nx ? nx.d : 'concluída'}`); this.fx(p.map, p.x, p.y, 'holy'); this.skipReach(p, q, s); }
   skipReach(p, q, s) { const c = q.steps[s.step | 0]; if (c && c.t === 'reach' && RV.MAP_INDEX[c.map] === p.map) this.sideStep(p, q, s); }
   sideReach(p, mi) { const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type !== 'steps' || !s || s.s !== 1) continue; const c = q.steps[s.step | 0]; if (c && c.t === 'reach' && RV.MAP_INDEX[c.map] === mi) this.sideStep(p, q, s); } }
-  sideKill(p, key) { if (p.autoHunt) return; const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type === 'steps') { const c = s && s.s === 1 && q.steps[s.step | 0]; if (c && c.t === 'kill' && c.m === key && (!c.map || RV.MAP_INDEX[c.map] === p.map)) { s.p = (s.p | 0) + 1; p.dirty.stats = 1; if (s.p >= c.n) this.sideStep(p, q, s); else if (c.n > 1) this.msg(p, 'log', `${q.name}: ${s.p}/${c.n} ${RV.MONSTERS[c.m].name}`); } continue; } if (q.type === 'kill' && q.m === key && s && s.s === 1 && s.p < q.n) { s.p++; p.dirty.stats = 1; if (s.p === q.n) this.msg(p, 'log', `Missão extra concluída: ${q.name}. Volte para receber a recompensa.`); } } }
+  sideKill(p, key, manualSpell = false) { if (p.autoHunt && !manualSpell) return; const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type === 'steps') { const c = s && s.s === 1 && q.steps[s.step | 0]; if (c && c.t === 'kill' && c.m === key && (!c.map || RV.MAP_INDEX[c.map] === p.map)) { s.p = (s.p | 0) + 1; p.dirty.stats = 1; if (s.p >= c.n) this.sideStep(p, q, s); else if (c.n > 1) this.msg(p, 'log', `${q.name}: ${s.p}/${c.n} ${RV.MONSTERS[c.m].name}`); } continue; } if (q.type === 'kill' && q.m === key && s && s.s === 1 && s.p < q.n) { s.p++; p.dirty.stats = 1; if (s.p === q.n) this.msg(p, 'log', `Missão extra concluída: ${q.name}. Volte para receber a recompensa.`); } } }
   sideTalk(p, npc, low) {
     const st = this.sideState(p); const list = RV.SIDEQUESTS.filter((q) => q.npc === npc.key);
     const prog = (q) => q.type === 'steps' ? (() => { const s = st[q.id] || {}; const c = q.steps[s.step | 0] || {}; return c.t === 'kill' ? `${c.d} (${s.p | 0}/${c.n})` : c.d || ''; })() : q.type === 'kill' ? `${(st[q.id] || {}).p || 0}/${q.n} ${RV.MONSTERS[q.m].name}` : `${Math.min(this.count(p, q.k), q.n)}/${q.n} ${RV.ITEMS[q.k].name}`;
