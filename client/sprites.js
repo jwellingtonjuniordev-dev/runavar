@@ -712,6 +712,22 @@ SP.item = (k) => {
   switch (s.k) {
     case 'sword': b.line(9, 23, 23, 7, c, 2.5); b.line(10, 22, 22, 8, shade(c, 1.4)); b.line(7, 19, 13, 25, c2, 2); b.line(5, 27, 9, 23, '#5a3a1a', 2); break;
     case 'gem': b.ell(16, 18, 8, 6.5, shade(c, 0.7)); b.ell(15, 17, 7, 5.5, c); b.ell(13, 15, 3, 2, shade(c, 1.5)); b.px(19, 19, c2); b.px(11, 20, c2); b.px(17, 14, '#ffffff'); break;
+    case 'pickaxe':
+      // Cabo diagonal e cabeça de aço arqueada, com uma ponta de cada lado.
+      b.line(7, 27, 21, 12, '#3f291f', 4);
+      b.line(7, 27, 21, 12, c2, 2.5);
+      b.line(7, 26, 20, 12, '#c78d56', 1);
+      b.line(9, 6, 16, 7, '#303943', 3);
+      b.line(16, 7, 23, 12, '#303943', 5);
+      b.line(23, 12, 26, 21, '#303943', 4);
+      b.tri(5, 6, 17, 5, 16, 9, c);
+      b.line(16, 7, 22, 12, c, 3);
+      b.tri(22, 10, 27, 14, 28, 24, c);
+      b.line(23, 13, 27, 21, c, 2);
+      b.line(11, 6, 16, 6, '#d6e0e8', 1);
+      b.line(16, 6, 22, 10, '#d6e0e8', 1);
+      b.line(24, 13, 27, 18, '#b7c8d7', 1);
+      break;
     case 'axe': b.line(8, 26, 22, 8, '#6a4a2a', 2); b.ell(21, 11, 5.5, 6, c); b.ell(23, 10, 2.5, 4, shade(c, 1.4) && c2); break;
     case 'club': b.line(8, 26, 19, 13, '#6a4a2a', 2.5); b.ell(21, 10, 5.5, 5.5, c); for (let i = 0; i < 5; i++) b.px(17 + R() * 8, 6 + R() * 8, '#d0d0d0'); break;
     case 'bow': for (let t = -10; t <= 10; t++) b.px(12 + Math.round(Math.cos(t / 7) * 7) - 4, 16 + t, c); b.line(8, 6, 8, 26, c2); break;

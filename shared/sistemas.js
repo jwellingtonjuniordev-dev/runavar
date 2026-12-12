@@ -10,7 +10,7 @@ const low = (s) => String(s || '').trim().toLowerCase();
 
 // ---------------------------------------------------------------- itens novos
 const I = (k, o) => { RV.ITEMS[k] = o; };
-I('picareta', { name: 'Picareta', stack: 0, tool: 'mine', buy: 300, sell: 60, spr: { k: 'axe', c: '#8a8a90', c2: '#6a4a2a' } });
+I('picareta', { name: 'Picareta', stack: 0, tool: 'mine', buy: 300, sell: 60, spr: { k: 'pickaxe', c: '#8c9aaa', c2: '#97613b' } });
 I('vara_pesca', { name: 'Vara de Pesca', stack: 0, tool: 'fish', buy: 200, sell: 40, spr: { k: 'spear', c: '#8a6a3a', c2: '#e0e0e0' } });
 const ORES = [['minerio_cobre', 'Minério de Cobre', '#c87a3a', 0], ['minerio_ferro', 'Minério de Ferro', '#9a9aa0', 15], ['minerio_prata', 'Minério de Prata', '#e0e0f0', 40], ['minerio_mithril', 'Minério de Mithril', '#80e0ff', 80], ['minerio_obsidiana', 'Minério de Obsidiana', '#5a3a7a', 140]];
 ORES.forEach(([k, n, c]) => I(k, { name: n, stack: 1, sell: 0, mat: 1, spr: { k: 'gem', c, c2: '#3a3a3a' } }));
