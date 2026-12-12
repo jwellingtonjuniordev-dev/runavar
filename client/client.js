@@ -522,6 +522,14 @@ function winterScene(m, ox, oy, tms) {
 const GROUND_CHUNK = 8;
 let groundCache = { map: null, quality: 0, detailed: false, chunks: new Map() };
 function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
+  if (SP.HD && m.id === 'minas_ferro') {
+    SP.draw(ctx, SP.ironMineArt('floor', x, y), px, py);
+    if (m.inb(x, y) && m.isPZ(x, y)) {
+      ctx.fillStyle = PZ_TINT;
+      ctx.fillRect(px, py, T, T);
+    }
+    return;
+  }
   if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(outG, x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py);
     const p = GP(g); const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
     for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p) SP.draw(ctx, SP.border(g2, sd, x + dx, y + dy), px, py); }
@@ -571,10 +579,17 @@ function render(now) {
   const meEnt = S.ents.get(S.myId); if (meEnt) add(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
   const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
   const labels = [], swings = [];
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
+  const ironMine = m.id === 'minas_ferro';
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (ironMine && SP.HD) { SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py); continue; } const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
-    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
+    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
+      if (ironMine && RV.isMineable(m, od)) SP.draw(nctx, SP.ironMineArt('vein', x, y), px, py);
+      else if (ironMine && SP.HD && od.k === 'w_cave') SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py);
+      else {
+      let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
         m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
+      }
+      if (ironMine && SP.HD && od.k === 'stairs_up') SP.draw(nctx, SP.ironMineArt('entry', x, y), px, py);
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) for (const e of cs) {
@@ -669,16 +684,18 @@ function render(now) {
   // temporada: Inverno das Luzes (neve na superfície e uma árvore enfeitada perto do templo de cada cidade)
   if (S.season === 'natal' && RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena') winterScene(m, ox, oy, tms);
   // luz
-  const surf = RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena'; const amb = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : m.def.light; if (S.opts.light && amb < 250) {
+  const surf = RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena'; const amb = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : (SP.HD && ironMine ? 76 : m.def.light); if (S.opts.light && amb < 250) {
     lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, light.width, light.height); lctx.fillStyle = `rgba(4,2,10,${(1 - amb / 255) * 0.96})`; lctx.fillRect(0, 0, light.width, light.height);
     lctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { const g = lctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = g; lctx.fillRect(x - r, y - r, r * 2, r * 2); };
     hole(cx * T - ox + 16, cy * T - oy + 8, (S.st.light ? 6.5 : 3) * T);
     for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { const [rx, ry] = rpos(e, now); hole(rx * T - ox + 16, ry * T - oy + 8, 2.5 * T); }
-    for (const [lx, ly, r] of m.lights) if (Math.abs(lx - cx) < 14 && Math.abs(ly - cy) < 11) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
+    const entry = SP.HD && ironMine ? m.exits.find(e => e.side === 'up') : null;
+    const lights = entry ? [...m.lights, [entry.x, entry.y, 3.5, '#ffc58a']] : m.lights;
+    for (const [lx, ly, r] of lights) if (Math.abs(lx - cx) < 14 && Math.abs(ly - cy) < 11) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
     for (const f of S.fx) if (f.role !== 'area') hole(f.x * T - ox + 16, f.y * T - oy + 16, 1.6 * T);
     nctx.drawImage(light, 0, 0);
-    nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of m.lights) if (Math.abs(lx - cx) < 12 && Math.abs(ly - cy) < 9) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
+    nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of lights) if (Math.abs(lx - cx) < 12 && Math.abs(ly - cy) < 9) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
   }
   if (SP.HD && S.warns?.length) {
     S.warns = S.warns.filter((warning) => now - warning.s < warning.d);
@@ -1567,7 +1584,16 @@ function showOptions() { const o = S.opts; showModal('Opções', `<label><input 
 
 // ------------------------------------------------------------------ entrada
 function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - HX), Math.floor(ny / T + cy - HY)]; }
-view.addEventListener('mousemove', (ev) => { if (!S.myId) return; const [x, y] = tileAt(ev); const e = entAt(x, y); view.classList.toggle('atk', !!(e && e.kind === 1)); });
+view.addEventListener('mousemove', (ev) => {
+  if (!S.myId || !S.map) return;
+  const [x, y] = tileAt(ev);
+  const entity = entAt(x, y);
+  const object = S.map.inb(x, y) && RV.OBJECTS[S.map.o(x, y)];
+  const mine = !entity && RV.isMineable(S.map, object);
+  view.classList.toggle('atk', entity?.kind === 1);
+  view.classList.toggle('mine', mine);
+  view.title = mine ? (RV.LANG === 'en' ? 'Mine' : 'Minerar') : '';
+});
 function entAt(x, y) { for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
 function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
 function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([healTarget(e.id) ? (S.target === e.id ? 'Tirar seleção' : 'Selecionar para cura') : (S.target === e.id ? 'Parar ataque' : 'Atacar'), () => attack(e.id)]); if (e.kind === 0 && e.id !== S.myId) { const pt = S.st && S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === e.id); const lead = pt && pt.l === S.myId;
@@ -1579,10 +1605,10 @@ view.addEventListener('mousedown', (ev) => { if (ev.button !== 0) return; ev.pre
   if (ev.ctrlKey) return useAt(x, y);
   const e = entAt(x, y); if (e) { if (e.kind === 2) walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' })); else attack(e.id); return; }
   if (S.ground.some((g) => g[0] === x && g[1] === y)) return useAt(x, y);
-  const m = S.map; const ob = m.inb(x, y) && m.o(x, y); if (ob && RV.OBJECTS[ob].use && !RV.OBJECTS[ob].exit) return useAt(x, y);
+  const m = S.map; const ob = m.inb(x, y) && m.o(x, y); if (ob && (RV.isMineable(m, RV.OBJECTS[ob]) || (RV.OBJECTS[ob].use && !RV.OBJECTS[ob].exit))) return useAt(x, y);
   walkTo(x, y); });
 view.addEventListener('contextmenu', (ev) => { ev.preventDefault(); const [x, y] = tileAt(ev); const e = entAt(x, y); if (e) return entMenu(ev, e); const has = S.ground.some((g) => g[0] === x && g[1] === y); const ob = S.map.inb(x, y) && S.map.o(x, y);
-  const o = [['Olhar', () => S.net.send({ t: 'look', x, y })]]; if (has) o.unshift(['Abrir', () => useAt(x, y)]); else if (ob && (RV.OBJECTS[ob].use || RV.OBJECTS[ob].exit)) o.unshift(['Usar', () => useAt(x, y)]); o.push(['Andar até aqui', () => walkTo(x, y)]);
+  const o = [['Olhar', () => S.net.send({ t: 'look', x, y })]]; if (has) o.unshift(['Abrir', () => useAt(x, y)]); else if (RV.isMineable(S.map, RV.OBJECTS[ob])) o.unshift([RV.LANG === 'en' ? 'Mine' : 'Minerar', () => useAt(x, y)]); else if (ob && (RV.OBJECTS[ob].use || RV.OBJECTS[ob].exit)) o.unshift(['Usar', () => useAt(x, y)]); o.push(['Andar até aqui', () => walkTo(x, y)]);
   if (has || (ob && RV.OBJECTS[ob].use)) { useAt(x, y); return; } ctxMenu(ev, o); });
 view.addEventListener('dragover', (ev) => ev.preventDefault());
 view.addEventListener('drop', (ev) => { ev.preventDefault(); const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) S.net.send({ t: 'drop', i: +v.slice(3) }); });

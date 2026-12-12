@@ -689,6 +689,67 @@ SP.Q = 1;
 SP.drawIcon = (ctx, k) => { const img = SP.item(k); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height); };
 SP.setQuality = (q) => { q = Math.max(1, Math.min(3, q | 0)); if (q === SP.Q) return false; SP.Q = q; for (const c of [creatureCache, objCache, hiGroundCache]) for (const k in c) delete c[k]; return true; };
 // desenha um sprite no tamanho lógico (32 px por quadrado), qualquer que seja a resolução em que foi gerado
+// Terreno das Minas de Ferro Velho. As variantes são fixas por coordenada.
+const ironMineTiles = new Map();
+SP.ironMineArt = (part, x, y) => {
+  const h = RV.hashStr(x + ',' + y) >>> 0;
+  const variant = h % 8;
+  const key = part + ':' + variant;
+  if (ironMineTiles.has(key)) return ironMineTiles.get(key);
+  const b = new Buf(32, 32);
+  if (part === 'floor') {
+    b.rect(0, 0, 32, 32, '#3f3530');
+    // Lajes irregulares de xisto e poeira na passagem.
+    const shift = variant % 5;
+    b.tri(0, 3 + shift, 18, 0, 24, 17, '#493d34');
+    b.tri(0, 3 + shift, 24, 17, 0, 25, '#483c33');
+    b.tri(18, 0, 32, 9 + shift, 24, 17, '#3a3230');
+    b.tri(0, 25, 24, 17, 32, 31, '#4b4036');
+    b.line(0, 25, 24, 17, '#332c28', 1);
+    b.line(24, 17, 20, 7 + shift, '#52463b', 1);
+    for (let i = 0; i < 38; i++) {
+      const px = (i * 13 + variant * 17) & 31, py = ((i * i * 7) + i * 3 + variant * 5) & 31;
+      b.px(px, py, i % 4 === 0 ? '#625041' : '#382f2a');
+    }
+  } else if (part === 'wall') {
+    // Face escavada com camadas frias e um talude escuro na base.
+    b.rect(0, 0, 32, 32, '#302d30');
+    for (let row = 0; row < 4; row++) {
+      const yy = row * 8, turn = 11 + ((variant * 3 + row * 7) % 12);
+      const depth = 2 + ((variant + row) % 3);
+      b.tri(0, yy, 32, yy, turn, yy + 7, ['#615653', '#574d4d', '#4b4243', '#3b3437'][row]);
+      b.line(0, yy + depth, turn, yy + 1, '#776460', 1);
+      b.line(turn, yy + 7, 32, yy + depth, '#231f22', 1);
+      b.px(turn - 3, yy + 4, '#a2795f');
+    }
+    b.rect(0, 30, 32, 2, '#241f21');
+  } else if (part === 'entry') {
+    b.rect(3, 0, 3, 28, '#735039');
+    b.rect(26, 0, 3, 28, '#735039');
+    b.rect(3, 0, 26, 4, '#a27750');
+    b.rect(3, 4, 26, 2, '#443024');
+    b.rect(5, 6, 1, 21, '#a27750');
+    b.rect(27, 6, 1, 21, '#a27750');
+    b.px(5, 2, '#d4ae73'); b.px(27, 2, '#d4ae73');
+  } else {
+    // A crosta ferruginosa distingue um veio explorável dos detritos.
+    const inset = variant % 3;
+    b.ell(16, 25, 12, 4, '#251e1a', { flat: 1 });
+    b.tri(4, 23, 12, 8 + inset, 27, 21, '#65514c');
+    b.tri(4, 23, 27, 21, 22, 28, '#46383a');
+    b.tri(12, 8 + inset, 22, 11, 27, 21, '#51414a');
+    b.line(12, 11 + inset, 15, 17, '#b77b53', 2);
+    b.line(15, 17, 21, 15, '#d3a075', 2);
+    b.line(21, 15, 24, 20, '#a76c4c', 2);
+    b.line(12, 21, 18, 22, '#9b5b40', 1);
+    b.px(16, 16, '#ebbc8b'); b.px(22, 17, '#d8a57e');
+    b.outline(0.35);
+  }
+  const tile = b.canvas();
+  ironMineTiles.set(key, tile);
+  return tile;
+};
+
 SP.draw = (ctx, img, x, y) => { const q = img._q || 1; if (q === 1) ctx.drawImage(img, x, y); else ctx.drawImage(img, x, y, img.width / q, img.height / q); };
 
 const corpseCache = {};
