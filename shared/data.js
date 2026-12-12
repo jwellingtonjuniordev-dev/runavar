@@ -457,6 +457,18 @@ for (const [voc, style] of Object.entries(questSetStyles)) for (const [tier, lvl
   RV.QUEST_SETS[set] = { name, voc, lvl, pieces, weapon, hp, mp };
 }
 
+RV.equippedQuestSets = (voc, level, equipment = {}) => {
+  const counts = new Map();
+  for (const [slot, inst] of Object.entries(equipment)) {
+    const item = RV.ITEMS[inst?.k];
+    const set = RV.QUEST_SETS[item?.set];
+    if (set?.voc === voc && item.slot === slot && level >= set.lvl) {
+      counts.set(item.set, (counts.get(item.set) || 0) + 1);
+    }
+  }
+  return counts;
+};
+
 // o campo r guarda a raridade (unidade) e o aprimoramento da bigorna (dezenas): r = 23 → Raro +2
 RV.rarIdx = (r) => Math.max(0, Math.min(RV.RARITY.length - 1, (r | 0) % 10));
 RV.upOf = (inst) => Math.floor(((inst && inst.r) | 0) / 10);

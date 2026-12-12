@@ -119,7 +119,7 @@ for (const trial of setTrials) {
     }));
     RV.SIDEQUESTS.push({
       id, npc: trial.npc, name: trial.name + ' · ' + ['Armadura inicial', 'Couraça ou traje', 'Arma da vocação'][stage],
-      lvl: trial.lvl, type: 'steps', xp, gold, desc: goal, rewardsBy,
+      lvl: trial.lvl, setTier: trial.lvl, type: 'steps', xp, gold, desc: goal, rewardsBy,
       requires: stage ? `conjunto_${trial.lvl}_${stage}` : undefined,
       steps: [
         { t: 'reach', map: trial.map, d: 'Viaje até ' + region + '.' },

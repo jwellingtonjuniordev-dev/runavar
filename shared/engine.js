@@ -143,15 +143,8 @@ class World {
     const at = p.attrs || newAttrs(); p.maxHp = 150 + (p.level - 1) * v.hpLv + at.vig * 8; p.maxMp = 50 + (p.level - 1) * v.mpLv + at.esp * 6;
     let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {};
     let rHp = 0, rMp = 0; for (const s in p.eq) { const inst = p.eq[s], it = inst && RV.ITEMS[inst.k]; if (!it) continue; arm += RV.itemStat(inst, 'arm') || 0; if (s === 'lhand') def += RV.itemStat(inst, 'def') || 0; const rr = RV.rarityOf(inst); rHp += rr.hp; rMp += rr.mp; speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
-    const sets = new Map();
-    for (const [slot, inst] of Object.entries(p.eq)) {
-      const item = RV.ITEMS[inst?.k];
-      const set = RV.QUEST_SETS[item?.set];
-      if (set?.voc === p.voc && item.slot === slot && p.level >= set.lvl) {
-        sets.set(set, (sets.get(set) || 0) + 1);
-      }
-    }
-    for (const [set, count] of sets) {
+    for (const [id, count] of RV.equippedQuestSets(p.voc, p.level, p.eq)) {
+      const set = RV.QUEST_SETS[id];
       if (count < 3) continue;
       const multiplier = count === 5 ? 2 : 1;
       rHp += set.hp * multiplier;
