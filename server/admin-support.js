@@ -39,18 +39,37 @@
       const characters = row.insertCell();
       characters.className = 'row';
       for (const name of account.characters) characters.append(button(name, run(() => character(name))));
-      const reset = button('Enviar link de senha', run(async () => {
-        if (!confirm('Enviar o link de recuperação de ' + account.name + ' ao e-mail cadastrado?')) return;
-        await api('suporte/reset-senha', { account: account.name });
-        report('Link de recuperação enviado.', true);
-      }));
-      reset.disabled = !account.email;
-      row.insertCell().append(reset);
+      row.insertCell().append(recoveryButton(account.name, account.email));
     }
     byId('accountResults').replaceChildren(data.accounts.length ? table : el('p', 'Nenhuma conta nesta página.'));
     byId('accountPage').textContent = `${data.total} contas · Página ${page + 1} de ${Math.max(1, Math.ceil(data.total / 20))}`;
     byId('prevAccount').disabled = page === 0;
     byId('nextAccount').disabled = (page + 1) * 20 >= data.total;
+  }
+
+  function recoveryButton(account, email) {
+    const recovery = button('Enviar link de recuperação', run(async () => {
+      if (!confirm(`Enviar um link de recuperação para ${email}, da conta ${account}?`)) return;
+      await api('suporte/reset-senha', { account });
+      report('Link de recuperação enviado para ' + email + '.', true);
+    }));
+    recovery.disabled = !account || !email;
+    return recovery;
+  }
+
+  function resourceForm(label, action, min, max, mutate) {
+    const form = el('form');
+    form.className = 'row';
+    const field = el('label', label + ' ');
+    const amount = el('input');
+    Object.assign(amount, { type: 'number', min, max, step: 1, required: true });
+    field.append(amount);
+    form.append(field, el('button', action));
+    form.onsubmit = run(async (ev) => {
+      ev.preventDefault();
+      await mutate(amount.valueAsNumber);
+    });
+    return form;
   }
 
   async function character(name) {
@@ -62,6 +81,9 @@
     section.replaceChildren(el('h3', s.name),
       el('p', `${s.vocation} · Nível ${s.level} · ${s.gold} moedas · ${s.map} · ${s.online ? 'Em jogo ou desconectando' : 'Fora do jogo'}`),
       button('Atualizar ficha', run(() => character(name))));
+    if (s.account) section.append(
+      el('p', `Conta ${s.account} · ${s.recoveryEmail || 'Sem e-mail cadastrado'}`),
+      recoveryButton(s.account, s.recoveryEmail));
     if (s.online) section.append(el('p', 'Peça ao jogador para sair antes de alterar a ficha.'));
     const why = el('input');
     why.maxLength = 200;
@@ -74,7 +96,13 @@
       await character(name);
       report(result.backup ? result.action + '. Cópia anterior ' + result.backup + '.' : 'Alteração salva.', true);
     };
-    if (!s.online) section.append(reasonLabel);
+    if (!s.online) {
+      section.append(el('h4', 'Recursos do personagem'), reasonLabel,
+        resourceForm('Moedas', 'Adicionar ouro', 1, Number.MAX_SAFE_INTEGER - (s.gold || 0),
+          (amount) => mutate('recurso', { resource: 'gold', amount })));
+      if (s.level < 5000) section.append(resourceForm('Novo nível', 'Aumentar nível', s.level + 1, 5000,
+        (amount) => mutate('recurso', { resource: 'level', amount })));
+    }
     const grid = el('div');
     grid.className = 'support-grid';
     for (const [target, title, contents] of [['eq', 'Equipamento', s.equipment], ['bp', 'Mochila', s.inventory],
@@ -157,7 +185,7 @@
     const { entries } = await api('suporte/auditoria');
     const rows = entries.map((entry) => el('li', [
       new Date(entry.at).toLocaleString(), entry.target, entry.action, entry.item, entry.quantity,
-      entry.chest, entry.reason, entry.backup && 'Cópia ' + entry.backup,
+      entry.previous != null ? entry.previous + ' → ' + entry.current : '', entry.chest, entry.reason, entry.backup && 'Cópia ' + entry.backup,
     ].filter(Boolean).join(' · ')));
     byId('supportAudit').replaceChildren(...(rows.length ? rows : [el('li', 'Nenhuma alteração registrada.')]));
   });
