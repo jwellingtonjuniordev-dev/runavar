@@ -216,9 +216,9 @@ class World {
       Object.values(p.quests.side || {}).some((q) => q.s === 1);
   }
   setHunt(p, on) {
-    if (on && (!this.isFarmZone(p.map) || this.missionActive(p))) {
+    if (on && !this.isFarmZone(p.map)) {
       p.autoHunt = false;
-      this.msg(p, 'log', this.missionActive(p) ? 'Conclua ou cancele a missão antes de usar a caça automática.' : 'Caça automática disponível apenas em áreas de caça.');
+      this.msg(p, 'log', 'Caça automática disponível apenas em áreas de caça.');
       return;
     }
     if (on && p.traveling) {
@@ -1041,7 +1041,6 @@ class World {
     if (p.target && (!t || t.dead || t.map !== p.map || cheb(p, t) > 10)) { p.target = 0; p.autoT = 0; this.sendTo(p, { t: 'target', id: 0 }); }
     else if (!p.target && !p.autoHunt && !this.missionActive(p)) this.autoTarget(p);
     if (p.traveling && now - (p.travelAt || 0) > 6000) this.setTravel(p, { v: 0 }); // viagem sem passos há 6 s: considera encerrada
-    if (p.autoHunt && this.missionActive(p)) this.setHunt(p, false);
     if (p.autoHunt && !p.traveling) {
       // Um alvo pode ter passado atrás de uma parede entre ciclos da caça.
       if (p.target && t?.kind === 'mon' && !this.los(p.map, p, t)) p.nextHunt = now;

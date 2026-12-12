@@ -329,7 +329,7 @@ RV.EN = {
 "Defensivo: mais bloqueio": "Defensive: more blocking",
 "Perseguir o alvo automaticamente": "Chase the target automatically",
 "Modo seguro: impede atacar Marcados inocentes": "Safe mode: prevents attacking innocent Marked",
-"Caça automática: procura monstros, usa magias de área, cura e bebe poções sozinho (só fora das cidades)": "Auto-hunt: looks for monsters, uses area spells, heals and drinks potions by itself (only outside towns)",
+"Caça automática: procura monstros, usa magias de área, cura e bebe poções sozinho (só em áreas de caça)": "Auto-hunt: looks for monsters, uses area spells, heals and drinks potions by itself (only in hunting areas)",
 "Criaturas que você já derrotou": "Creatures you have already defeated",
 "Comprar e vender entre jogadores (nas cidades)": "Buy and sell between players (in towns)",
 "Conquistas, títulos, montarias e ofícios": "Achievements, titles, mounts and crafts",

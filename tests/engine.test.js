@@ -368,6 +368,36 @@ test('pontos automáticos seguem a vocação; caça automática procura, ataca e
   h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });
 
+test('caça automática em mapa de farm dá experiência sem avançar missões de abate', () => {
+  const w = world();
+  const p = player(w, 'Caçadora', { level: 20 });
+  const mapId = 'bosque_sussurrante', mi = RV.MAP_INDEX[mapId];
+  const [x, y] = openSpot(w, mapId);
+  w.changeMap(p, mi, x, y);
+  p.quests.task = { m: 'rato', p: 0, n: 10 };
+  p.quests.side = { celeiro: { s: 1, p: 0 } };
+
+  const killRat = () => {
+    const mon = w.spawnMonster(mi, { m: 'rato', x: x + 1, y });
+    mon.dmgBy.set(p.id, { d: mon.hp });
+    w.die(mon, p);
+  };
+
+  w.handle(p, { t: 'autohunt', v: true });
+  const exp = p.exp;
+  w.playerTick(p);
+  assert.equal(p.autoHunt, true);
+  killRat();
+  assert.ok(p.exp > exp);
+  assert.equal(p.quests.task.p, 0);
+  assert.equal(p.quests.side.celeiro.p, 0);
+
+  w.handle(p, { t: 'autohunt', v: false });
+  killRat();
+  assert.equal(p.quests.task.p, 1);
+  assert.equal(p.quests.side.celeiro.p, 1);
+});
+
 test('auto-caça ignora a parede e avança para o alvo acessível mais próximo', () => {
   const cases = [['guardiao', 'espada_curta'], ['batedor', 'arco'], ['arcanista', 'varinha_brasa'], ['ritualista', 'cetro_gelo']];
   for (const [voc, weapon] of cases) {
@@ -1023,7 +1053,7 @@ test('Atlas: só regiões exploradas ganham teleporte e viagens de farm ligam a 
   w.handle(p, { t: 'travel', v: 0, arrived: true });
   assert.equal(p.autoHunt, false, 'uma viagem de missão nunca ativa a caça');
   w.handle(p, { t: 'autohunt', v: true });
-  assert.equal(p.autoHunt, false, 'caça manual pelo botão também fica bloqueada no destino da missão');
+  assert.equal(p.autoHunt, true, 'o botão pode ativar a caça quando o destino também é uma área de caça');
 });
 
 test('evoluções das quatro vocações consomem materiais e suspendem a caça', () => {
@@ -1040,7 +1070,7 @@ test('evoluções das quatro vocações consomem materiais e suspendem a caça',
     w.handle(p, { t: 'promotion', action: 'start' });
     assert.equal(p.autoHunt, false);
     w.handle(p, { t: 'autohunt', v: true });
-    assert.equal(p.autoHunt, false);
+    assert.equal(p.autoHunt, true);
     w.handle(p, { t: 'promotion', action: 'finish' });
     assert.equal(p.quests.promotion, 'active');
     for (const [key, count] of def.items) w.addItem(p, key, count, true);
