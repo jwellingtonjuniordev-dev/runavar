@@ -99,6 +99,13 @@ $('miniZoom').onclick = () => { S.miniZ = { 1: 2, 2: 4, 4: 1 }[S.miniZ || 1]; $(
 S.miniZ = store.get('miniZ', 1); $('miniZoom').textContent = S.miniZ + '×';
 $('mini').addEventListener('click', (ev) => { const c = $('mini'); const r = c.getBoundingClientRect(); const z = S.miniZ || 1, k = c.width / r.width; const tx = Math.floor(S.me.x - c.width / z / 2 + (ev.clientX - r.left) * k / z), ty = Math.floor(S.me.y - c.height / z / 2 + (ev.clientY - r.top) * k / z); walkTo(tx, ty); });
 
+const COMBAT_MOTION = {
+  melee: { poses: [5, 6, 7], windup: 80, release: 160, end: 320 },
+  dist: { poses: [8, 11, 12], windup: 105, release: 165, end: 320 },
+  magic: { poses: [9, 10, 13], windup: 100, release: 215, end: 380 },
+};
+const CAST_COLORS = { fire: '#ff8030', ice: '#90e0ff', energy: '#c080ff', earth: '#60e060', death: '#a050a0', holy: '#ffe070', heal: '#80ff90' };
+
 // animação de ataque: o herói avança um pouco na direção do alvo e mexe a arma (espada gira, arco puxa, cajado e varinha apontam com brilho)
 function drawSwing(e, t, cx, cy) {
   const dx = Math.sign((e.swTx ?? e.x) - e.x), dy = Math.sign((e.swTy ?? e.y) - e.y); const lunge = Math.sin(t * Math.PI) * 4;
@@ -106,7 +113,16 @@ function drawSwing(e, t, cx, cy) {
   const ang0 = Math.atan2(dy || (dx ? 0 : 1), dx || (dy ? 0 : 1)); const px = cx + 16 + dx * (6 + lunge), py = cy + 14 + dy * (6 + lunge); const icon = it && !(SP.directionalHeroes && e.kind === 0) ? SP.item(w) : null;
   nctx.save(); nctx.translate(px, py);
   if (wk === 'melee') { const a = ang0 - 1.4 + t * 2.8; nctx.rotate(a + Math.PI / 4); if (icon) nctx.drawImage(icon, -8, -32, 30, 30); nctx.restore(); nctx.save(); nctx.globalAlpha = 0.75 * (1 - t * 0.6); nctx.strokeStyle = '#ffffff'; nctx.lineWidth = 3; nctx.beginPath(); nctx.arc(px, py, 20, ang0 - 1.4 + Math.max(0, t - 0.45) * 2.8, ang0 - 1.4 + t * 2.8); nctx.stroke(); }
-  else if (wk === 'dist') { const pull = t < 0.6 ? t / 0.6 : 1 - (t - 0.6) / 0.4; nctx.rotate(ang0); if (icon) nctx.drawImage(icon, -12 - pull * 4, -14, 28, 28); nctx.strokeStyle = '#e8e0c8'; nctx.lineWidth = 1; nctx.beginPath(); nctx.moveTo(-2 - pull * 6, -9); nctx.lineTo(-6 - pull * 8, 0); nctx.lineTo(-2 - pull * 6, 9); nctx.stroke(); }
+  else if (wk === 'dist') {
+    const release = COMBAT_MOTION.dist.windup / COMBAT_MOTION.dist.end;
+    const pull = t < release ? t / release : Math.max(0, 1 - (t - release) * 8);
+    nctx.rotate(ang0);
+    if (icon) nctx.drawImage(icon, -12 - pull * 4, -14, 28, 28);
+    if (it.spr.k === 'bow' || it.spr.k === 'xbow') {
+      nctx.strokeStyle = '#e8e0c8'; nctx.lineWidth = 1; nctx.beginPath();
+      nctx.moveTo(-2 - pull * 6, -9); nctx.lineTo(-6 - pull * 8, 0); nctx.lineTo(-2 - pull * 6, 9); nctx.stroke();
+    }
+  }
   else { const lift = Math.sin(t * Math.PI); nctx.rotate(ang0 - 0.9 + lift * 0.9); if (icon) nctx.drawImage(icon, -4, -22 - lift * 3, 26, 26); nctx.globalAlpha = lift; nctx.fillStyle = ice ? '#a0e8ff' : '#ffb040'; nctx.beginPath(); nctx.arc(14, -14 - lift * 3, 2 + lift * 3, 0, 7); nctx.fill(); }
   nctx.restore();
 }
@@ -241,7 +257,7 @@ function onEvents(ev, now) {
       S.dying.push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
       if (S.warns && e[5] != null) S.warns = S.warns.filter((warning) => warning.owner !== e[5]);
     }
-    else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; } }
+    else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; en.castDir = e[3]; en.castStyle = e[4]; } }
     else if (e[0] === 'su') {
       const en = S.ents.get(e[1]);
       if (en) en.summonAt = now;
@@ -601,14 +617,22 @@ function render(now) {
       const [rx, ry, walking] = rpos(e, now); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
       const swT = e.swing ? now - e.swing : 1e9;
       const castT = e.castAt ? now - e.castAt : Infinity;
+      const casting = castT < COMBAT_MOTION.magic.end && castT <= swT;
+      const weaponKind = RV.ITEMS[e.wpn]?.wk;
+      const attackStyle = weaponKind === 'wand' ? 'magic' : weaponKind === 'dist' ? 'dist' : 'melee';
+      const movement = COMBAT_MOTION[casting ? e.castStyle : attackStyle] || COMBAT_MOTION.magic;
       let pose = frame, facing = e.dir & 3;
       if (SP.directionalHeroes && e.kind === 0) {
-        if (castT < 380 && castT <= swT) {
-          pose = castT < 145 ? 9 : 10;
-        } else if (swT < 320) {
-          const dx = (e.swTx ?? e.x) - e.x, dy = (e.swTy ?? e.y) - e.y;
-          pose = swT < 115 ? 5 : 6;
-          if (dx || dy) facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+        const elapsed = casting ? castT : swT;
+        if (elapsed < movement.end) {
+          const phase = elapsed < movement.windup ? 0 : elapsed < movement.release ? 1 : 2;
+          pose = movement.poses[phase];
+          if (casting) {
+            facing = e.castDir ?? facing;
+          } else {
+            const dx = (e.swTx ?? e.x) - e.x, dy = (e.swTy ?? e.y) - e.y;
+            if (dx || dy) facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+          }
         }
       } else if (SP.dcssReady && e.kind === 1) {
         const boss = SP.bossSequence(e.look);
@@ -629,14 +653,15 @@ function render(now) {
       if (SP.HD) nctx.drawImage(SP.shadow(shadow), px + 16 - shadow / 2, py + 21);
       if (e.id === S.target) { nctx.strokeStyle = healTarget(e.id) ? '#74edad' : '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1); }
       if (e.chargeUntil > now) { const k = Math.max(0, Math.min(1, (now - e.chargeStart) / Math.max(1, e.chargeUntil - e.chargeStart))); nctx.save(); nctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(now / 70)); nctx.fillStyle = '#ff3010'; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 26, 12 + k * 8, 5 + k * 3, 0, 0, 7); nctx.fill(); nctx.restore(); }
-      if (e.castAt && now - e.castAt < 380) { const k = (now - e.castAt) / 380; nctx.save(); nctx.globalAlpha = 1 - k; nctx.strokeStyle = { fire: '#ff8030', ice: '#90e0ff', energy: '#c080ff', earth: '#60e060', death: '#a050a0', holy: '#ffe070', heal: '#80ff90' }[e.castEl] || '#ffe070'; nctx.lineWidth = 2; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 24, 6 + k * 18, 3 + k * 8, 0, 0, 7); nctx.stroke(); nctx.restore(); }
+      if (casting) { const k = castT / COMBAT_MOTION.magic.end; nctx.save(); nctx.globalAlpha = 1 - k; nctx.strokeStyle = CAST_COLORS[e.castEl] || '#ffe070'; nctx.lineWidth = 2; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 24, 6 + k * 18, 3 + k * 8, 0, 0, 7); nctx.stroke(); nctx.restore(); }
       const shake = e.chargeUntil > now ? Math.round(Math.sin(now / 25) * 1.5) : 0;
       let shiftX = shake, shiftY = 0;
-      if (swT < 320) {
-        const lunge = Math.sin(swT / 320 * Math.PI) * 4;
+      if (!casting && swT < movement.end) {
+        const progress = swT / movement.end;
+        const lunge = attackStyle === 'melee' ? Math.sin(progress * Math.PI) * 4 : 0;
         shiftX = Math.sign((e.swTx ?? e.x) - e.x) * lunge;
         shiftY = Math.sign((e.swTy ?? e.y) - e.y) * lunge;
-        swings.push([e, swT / 320, px, py]);
+        swings.push([e, progress, px, py]);
       }
       nctx.drawImage(sprite.img, px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h);
       labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });

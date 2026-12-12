@@ -27,6 +27,12 @@ const hands = {
   ritualista_f: [[82, 57], [80, 57], [83, 57], [41, 57]],
   ritualista_m: [[80, 58], [77, 68], [83, 59], [44, 68]],
 };
+// Cada sequência usa o recorte original, com apoio nos pés e a arma presa à mão.
+const combatPoses = {
+  5: [-3, -1, .34], 6: [6, 2, -1.02], 7: [2, 1, -.45], // corpo a corpo
+  8: [-2, -1, .33], 11: [2, 0, -.19], 12: [0, 0, -.05], // arco
+  9: [-1, -3, .46], 10: [3, -4, -.57], 13: [0, -1, -.12], // magia
+};
 function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
   if (!atlas) return;
   let grip = weaponGrips.get(weapon);
@@ -65,7 +71,7 @@ function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
   ctx.translate(x, y);
   ctx.scale(x > 60 ? -2.35 : 2.35, 2.35);
   const tilt = dir === 2 ? 0 : dir === 0 ? -.23 : -.32;
-  const swing = frame === 5 || frame === 9 ? .14 : frame === 6 || frame === 10 ? -.32 : 0;
+  const swing = combatPoses[frame]?.[2] || 0;
   ctx.rotate(grip.angle + tilt + swing);
   ctx.drawImage(grip.tile, -grip.x, -grip.y);
   ctx.restore();
@@ -91,6 +97,14 @@ SP.creature = (look, dir, frame, q) => {
   ctx.imageSmoothingEnabled = false;
   const stride = [0, -3, 0, 3, 0][frame] || 0;
   const [hx, hy] = hands[costume][dir];
+  const pose = combatPoses[frame];
+  if (pose) {
+    const [reach, lift] = pose;
+    const offset = dir === 1 ? reach : dir === 3 ? -reach : 0;
+    ctx.translate(60, 99);
+    ctx.transform(1, 0, -offset / 72, 1 - lift / 96, 0, 0);
+    ctx.translate(-60, -99);
+  }
   const wield = () => drawHeroWeapon(ctx, weapon, hx, hy - (stride ? 3 : 0), dir, frame);
   if (weapon && dir === 0) wield();
   if (stride) {

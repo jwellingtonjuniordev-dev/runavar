@@ -590,9 +590,10 @@ class World {
         }
       }
     };
+    let castTarget;
     switch (sp.kind) {
       case 'heal': { // cura o aliado do grupo selecionado (ao alcance) ou a si mesmo
-        const t = this.ents.get(p.target); const ally = this.canHealAlly(p, t) ? t : p; this.heal(ally, roll()); break; }
+        const t = this.ents.get(p.target); const ally = this.canHealAlly(p, t) ? t : p; this.heal(ally, roll()); castTarget = ally; break; }
       case 'healparty': { const pt = this.partyOf(p); const list = pt ? [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === p.map && cheb(x, p) <= sp.r) : [p]; if (!list.includes(p)) list.push(p); list.forEach((x) => this.heal(x, roll())); break; }
       case 'healarea':
         for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) {
@@ -608,6 +609,7 @@ class World {
       case 'strike': {
         const t = this.ents.get(p.target);
         if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t) || !this.canAttack(p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
+        castTarget = t;
         if (!sp.melee) this.proj(p.map, p, t, PROJ_BY_EL[sp.el]);
         this.damage(p, t, roll(), sp.el, { manualSpell: manual }); break;
       }
@@ -620,16 +622,21 @@ class World {
       case 'aoe': { // golpes corpo a corpo giram em volta do herói; magias de área vão para o grupo de inimigos mais cheio por perto
         const c = sp.melee ? { x: p.x, y: p.y } : this.bestCenter(p, sp.r, sp.aim || 4, true) || { x: p.x, y: p.y };
         const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if ((dx || dy || c.x !== p.x || c.y !== p.y) && dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([c.x + dx, c.y + dy]);
+        castTarget = c;
         if (c.x !== p.x || c.y !== p.y) this.proj(p.map, p, c, PROJ_BY_EL[sp.el] || 'arrow');
         hitArea(tiles, sp.el, ELFX[sp.el] === 'blood' ? 'hit' : ELFX[sp.el]); break; }
       case 'ball': {
         const t = this.bestCenter(p, sp.r, sp.range, false); if (!t) { this.msg(p, 'log', 'Nenhum inimigo ao alcance.'); return true; }
+        castTarget = t;
         this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
       }
     }
     this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;
     this.sendTo(p, { t: 'cooldown', spell: words, duration: sp.cd, global: 1000 });
-    this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy')]);
+    const dx = (castTarget?.x ?? p.x) - p.x, dy = (castTarget?.y ?? p.y) - p.y;
+    const facing = dx || dy ? (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)) : p.dir;
+    this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy'),
+      facing, sp.melee ? 'melee' : sp.dist ? 'dist' : 'magic']);
     if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player' && this.canAttack(p, t, true)) p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     return true;
   }
