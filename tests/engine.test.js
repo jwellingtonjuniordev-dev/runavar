@@ -442,17 +442,26 @@ test('Hollis: Cão de Cinza conta até 50 nos Ermos e entrega a recompensa uma v
   assert.equal(w.count(p, 'botas_vento'), 1);
 });
 
-test('todos os contratos de caça podem ser aceitos, contados e entregues no nível máximo', () => {
+test('todos os contratos de caça podem ser aceitos, contados e entregues no nível mínimo e em níveis altos', () => {
   const w = world();
   const p = player(w, 'Contratos', { level: 100 });
   const npc = [...w.ents.values()].find(e => e.key === 'ermitao');
   const maps = RV.MAPS.map((_, i) => RV.generateMap(i));
-  for (const q of RV.TASKS) {
-    const [mi, spawn] = maps.map((m, i) => [i, m.spawns.find(s => s.m === q.m)]).find(([, s]) => s) || [];
+  for (const level of [0, 200, 5000]) for (const q of RV.TASKS) {
+    p.level = q.lvl - 1;
+    p.exp = RV.expForLevel(Math.max(1, p.level));
+    const [mi, spawn] = maps.map((m, i) => [i, m.spawns.find(s => s.m === q.m)]).find(([i, s]) => s && RV.mapLevel(i) <= q.lvl) || [];
     assert.ok(spawn, q.m);
     w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
     p.talk = npc.id;
-    w.npcHear(p, 'tarefa ' + q.m.replace(/_/g, ' '));
+    const command = 'tarefa ' + q.m.replace(/_/g, ' ');
+    if (p.level >= 1) {
+      w.npcHear(p, command);
+      assert.equal(p.quests.task, null, q.m);
+    }
+    p.level = level || q.lvl;
+    p.exp = RV.expForLevel(p.level);
+    w.npcHear(p, command);
     assert.equal(p.quests.task?.m, q.m);
     w.changeMap(p, mi, ...w.findFree(mi, spawn.x, spawn.y));
     for (let i = 0; i < q.n; i++) {
@@ -474,43 +483,107 @@ test('todas as missões extras têm objetivos disponíveis e entregam a recompen
   const w = world();
   const p = player(w, 'Missoes', { level: 100 });
   const maps = RV.MAPS.map((_, i) => RV.generateMap(i));
-  for (const q of RV.SIDEQUESTS) {
-    const npc = [...w.ents.values()].find(e => e.key === q.npc);
-    assert.ok(npc, q.id);
-    const visit = () => {
-      w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
-      p.talk = npc.id;
-    };
-    visit();
-    w.npcHear(p, 'aceitar ' + q.id);
-    assert.equal(p.quests.side[q.id]?.s, 1, q.id);
-    assert.equal(w.sideDone(p, q), false, q.id);
-    const kill = (key, count, mi = maps.findIndex(m => m.spawns.some(s => s.m === key))) => {
-      const sp = maps[mi]?.spawns.find(s => s.m === key);
-      assert.ok(sp, q.id + ' ' + key);
-      w.changeMap(p, mi, ...w.findFree(mi, sp.x, sp.y));
-      for (let i = 0; i < count; i++) w.sideKill(p, key);
-    };
-    if (q.type === 'steps') {
-      for (const step of q.steps) {
-        const mi = RV.MAP_INDEX[step.map];
-        if (step.t === 'reach') w.changeMap(p, mi, ...w.findFree(mi, ...maps[mi].temple));
-        if (step.t === 'kill') kill(step.m, step.n, mi);
+  for (const level of [0, 200, 5000]) {
+    p.quests.side = {};
+    p.faction = '';
+    for (const q of RV.SIDEQUESTS) {
+      p.bp = RV.newCharacter(p.name, p.voc).bp;
+      p.level = q.lvl - 1;
+      p.exp = RV.expForLevel(Math.max(1, p.level));
+      const npc = [...w.ents.values()].find(e => e.key === q.npc);
+      assert.ok(npc, q.id);
+      const visit = () => {
+        w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
+        p.talk = npc.id;
+      };
+      visit();
+      const command = 'aceitar ' + q.id;
+      if (p.level >= 1) {
+        w.npcHear(p, command);
+        assert.equal(p.quests.side[q.id], undefined, q.id);
       }
-    } else if (q.type === 'kill') kill(q.m, q.n);
-    else {
-      assert.ok(Object.values(RV.MONSTERS).some(m => m.loot.some(([key]) => key === q.k)), q.id);
-      w.addItem(p, q.k, q.n, true);
+      p.level = level || q.lvl;
+      p.exp = RV.expForLevel(p.level);
+      w.npcHear(p, command);
+      assert.equal(p.quests.side[q.id]?.s, 1, q.id);
+      assert.equal(w.sideDone(p, q), false, q.id);
+      const kill = (key, count, mi = maps.findIndex((m, i) => RV.mapLevel(i) <= q.lvl && m.spawns.some(s => s.m === key))) => {
+        const sp = maps[mi]?.spawns.find(s => s.m === key);
+        assert.ok(sp, q.id + ' ' + key);
+        w.changeMap(p, mi, ...w.findFree(mi, sp.x, sp.y));
+        assert.ok(RV.mapLevel(mi) <= q.lvl, q.id + ' ' + maps[mi].id);
+        for (let i = 0; i < count; i++) {
+          const mon = w.spawnMonster(mi, { m: key, x: sp.x, y: sp.y });
+          w.damage(p, mon, 100000, 'energy');
+        }
+      };
+      if (q.type === 'steps') {
+        for (const step of q.steps) {
+          const mi = RV.MAP_INDEX[step.map];
+          if (step.t === 'reach') {
+            assert.ok(RV.mapLevel(mi) <= q.lvl, q.id);
+            w.changeMap(p, mi, ...w.findFree(mi, ...maps[mi].temple));
+          }
+          if (step.t === 'kill') kill(step.m, step.n, mi);
+        }
+      } else if (q.type === 'kill') kill(q.m, q.n);
+      else {
+        assert.ok(maps.some((map, i) => RV.mapLevel(i) <= q.lvl &&
+          map.spawns.some(sp => RV.MONSTERS[sp.m].loot.some(([key]) => key === q.k))), q.id);
+        w.addItem(p, q.k, q.n, true);
+      }
+      assert.equal(w.sideDone(p, q), true, q.id);
+      visit();
+      const cmd = 'entregar ' + q.id + (q.choice ? ' ' + Object.keys(q.choice)[0] : '');
+      const gold = p.gold;
+      w.npcHear(p, cmd);
+      w.npcHear(p, cmd);
+      assert.equal(p.quests.side[q.id].s, 2, q.id);
+      assert.equal(p.gold - gold, q.gold, q.id);
     }
-    assert.equal(w.sideDone(p, q), true, q.id);
-    visit();
-    const cmd = 'entregar ' + q.id + (q.choice ? ' ' + Object.keys(q.choice)[0] : '');
-    const gold = p.gold;
-    w.npcHear(p, cmd);
-    w.npcHear(p, cmd);
-    assert.equal(p.quests.side[q.id].s, 2, q.id);
-    assert.equal(p.gold - gold, q.gold, q.id);
   }
+});
+
+test('Coração de Dragão conta 10 abates com Fagulha manual no nível 200', () => {
+  const w = world();
+  const p = player(w, 'Merlin', { level: 200, voc: 'arcanista' });
+  const city = RV.MAP_INDEX.cidadela_pedra;
+  const npc = [...w.ents.values()].find(e => e.key === 'teodric' && e.map === city);
+  const visit = () => {
+    w.changeMap(p, city, ...w.findFree(city, npc.x + 1, npc.y));
+    p.talk = npc.id;
+  };
+  visit();
+  w.handle(p, { t: 'say', text: 'aceitar dragoes' });
+  const mi = RV.MAP_INDEX.ruinas_aldrath;
+  const [x, y] = openSpot(w, 'ruinas_aldrath');
+  w.changeMap(p, mi, x, y);
+  w.handle(p, { t: 'autohunt', v: true });
+  const defeat = (key, manual) => {
+    const mon = w.spawnMonster(mi, { m: key, x: x + 1, y });
+    mon.hp = 1;
+    w.handle(p, { t: 'attack', id: mon.id });
+    p.gcd = p.spellCd.ignis = 0;
+    p.mp = p.maxMp;
+    if (manual) w.handle(p, { t: 'say', text: 'ignis' });
+    else w.castSpell(p, 'ignis');
+    assert.ok(mon.dead, key);
+  };
+  defeat('dragao_jovem', true);
+  defeat('dragao', false);
+  assert.equal(p.quests.side.dragoes.p, 0);
+  for (let i = 1; i <= 10; i++) {
+    defeat('dragao', true);
+    assert.equal(p.quests.side.dragoes.p, i);
+  }
+  defeat('dragao', true);
+  assert.equal(w.serialize(p).quests.side.dragoes.p, 10);
+  visit();
+  const gold = p.gold;
+  w.handle(p, { t: 'say', text: 'entregar dragoes' });
+  w.handle(p, { t: 'say', text: 'entregar dragoes' });
+  assert.equal(p.quests.side.dragoes.s, 2);
+  assert.equal(p.gold - gold, 25000);
 });
 
 test('auto-caça ignora a parede e avança para o alvo acessível mais próximo', () => {

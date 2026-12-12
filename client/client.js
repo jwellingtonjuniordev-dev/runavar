@@ -305,7 +305,16 @@ const HUNT = [[1, 'campos_aurora'], [4, 'cripta_brasa'], [7, 'bosque_sussurrante
 function nearestMap(list) { let best = null, bl = 1e9; for (const i of list) { const r = routeMaps(S.mapIdx, i); if (r && r.length < bl) { bl = r.length; best = i; } } return best; }
 const mapsWith = (pred) => RV.MAPS.map((_, i) => i).filter((i) => pred(RV.MAPS[i]));
 function npcGoal(id, keys, title, desc) { const mi = nearestMap(mapsWith((d) => (d.npcs || []).some((n) => keys.includes(n[0])))); if (mi == null) return null; const n = (gmap(mi).npcs || []).find((n) => keys.includes(n.key)); return { id, title, desc, map: mi, x: n.x, y: n.y, near: 1 }; }
-function spawnGoal(id, mk, title, desc) { const mi = nearestMap(mapsWith((d) => d.mons.some(([k]) => k === mk))); if (mi == null) return null; const sp = gmap(mi).spawns.find((x) => x.m === mk); return { id, title, desc, map: mi, x: sp.x, y: sp.y, near: 1 }; }
+function spawnGoal(id, mk, title, desc) {
+  const regions = mapsWith((d) => d.mons.some(([k]) => k === mk))
+    .map((map) => ({ map, spawn: gmap(map).spawns.find((s) => s.m === mk) }))
+    .filter((region) => region.spawn);
+  const mi = nearestMap(regions.filter(({ map }) => RV.mapLevel(map) <= S.st.lv).map(({ map }) => map))
+    ?? nearestMap(regions.map(({ map }) => map));
+  if (mi == null) return null;
+  const { spawn } = regions.find(({ map }) => map === mi);
+  return { id, title, desc, map: mi, x: spawn.x, y: spawn.y, near: 1 };
+}
 function extraGoal(q, state) {
   const id = 'side:' + q.id, turnIn = () => npcGoal(id, [q.npc], q.name, 'Volte ao NPC para entregar a missão.');
   if (state.s !== 1) return null;
@@ -320,7 +329,7 @@ function extraGoal(q, state) {
     }
     return npcGoal(id, [q.npc], title, current.d);
   }
-  if (q.type === 'kill') return state.p >= q.n ? turnIn() : spawnGoal(id, q.m, q.name, 'Cace o monstro indicado.');
+  if (q.type === 'kill') return state.p >= q.n ? turnIn() : spawnGoal(id, q.m, q.name, 'Derrote ' + RV.MONSTERS[q.m].name + ' em combate manual. Depois, volte para entregar a missão.');
   if (countItem(q.k) >= q.n) return turnIn();
   const map = nearestMap(mapsWith((d) => (d.mons || []).some(([k]) => RV.MONSTERS[k].loot.some(([item]) => item === q.k))));
   return map == null ? null : { id, title: q.name, desc: 'Procure o material nesta região.', map, x: -1, y: -1 };

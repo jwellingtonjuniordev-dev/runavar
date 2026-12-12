@@ -38,7 +38,7 @@ RV.NPCS.lucena = {
 
 // Missão completa: começa na vila, desce os dois pisos da masmorra e pode ser feita em grupo
 RV.SIDEQUESTS.unshift({
-  id: 'chama_fria', npc: 'lucena', name: 'A Chama Fria', lvl: 3, type: 'steps', xp: 3500, gold: 400,
+  id: 'chama_fria', npc: 'lucena', name: 'A Chama Fria', lvl: 4, type: 'steps', xp: 3500, gold: 400,
   item: ['espada_longa', 2], itemBy: { guardiao: 'espada_longa', batedor: 'arco_longo', arcanista: 'varinha_fagulha', ritualista: 'cetro_orvalho' },
   desc: 'O fogo do templo está enfraquecendo. Alguém roubou o calor da Chama Velha. Desça à cripta, abra caminho entre os Acólitos Cinzentos e traga de volta a Chama Fria.',
   done: 'A Chama voltou a arder, {name}. A Vigília não esquece quem desce primeiro.',
@@ -91,7 +91,7 @@ RV.SIDEQUESTS.push(
     desc: 'As Tumbas de Sal acordaram. Akhet, o faraó sem rosto, quer o oásis de volta. Leve companhia: as múmias andam em bando.',
     done: 'O deserto voltou a dormir. Fique com isto, {name}: ventos bons para quem caça.',
     steps: [{ t: 'reach', map: 'tumbas_sal', d: 'Entre nas Tumbas de Sal (no Deserto de Kahrsun).' }, { t: 'kill', m: 'mumia', n: 10, map: 'tumbas_sal', d: 'Derrote 10 Múmias.' }, { t: 'kill', m: 'boss_akhet', n: 1, map: 'tumbas_sal', d: 'Derrote Akhet, o faraó sem rosto.' }, { t: 'talk', d: 'Volte a Kaia, no Oásis de Ammar.' }] },
-  { id: 'inverno_eterno', npc: 'sentinela', name: 'O Inverno Eterno', lvl: 36, type: 'steps', xp: 60000, gold: 5000, item: ['escudo_torre', 3], itemBy: { guardiao: 'escudo_torre', batedor: 'gibao_rastreador', arcanista: 'manto_arcano', ritualista: 'tunica_ritual' },
+  { id: 'inverno_eterno', npc: 'sentinela', name: 'O Inverno Eterno', lvl: 38, type: 'steps', xp: 60000, gold: 5000, item: ['escudo_torre', 3], itemBy: { guardiao: 'escudo_torre', batedor: 'gibao_rastreador', arcanista: 'manto_arcano', ritualista: 'tunica_ritual' },
     desc: 'Hjalmor, o rei de gelo, quer cobrir a Cidadela de neve. Os guerreiros dele já marcham na Fortaleza Glacial.',
     done: 'A Cidadela não vai congelar este ano. Obrigado, {name}.',
     steps: [{ t: 'reach', map: 'fortaleza_glacial', d: 'Entre na Fortaleza Glacial (nos Picos de Gelo).' }, { t: 'kill', m: 'guerreiro_gelo', n: 10, map: 'fortaleza_glacial', d: 'Derrote 10 Guerreiros de Gelo.' }, { t: 'kill', m: 'boss_hjalmor', n: 1, map: 'fortaleza_glacial', d: 'Derrote Hjalmor, o rei de gelo.' }, { t: 'talk', d: 'Volte à Sentinela na Cidadela da Pedra.' }] },
