@@ -670,7 +670,7 @@ test('as seis missões entregam os oito conjuntos e aplicam o bônus ao equipar'
   for (const [id, set] of Object.entries(RV.QUEST_SETS)) {
     const p = player(w, set.name, { level: set.lvl, voc: set.voc });
     const expected = [...set.pieces, set.weapon];
-    const quests = RV.SIDEQUESTS.filter(q => q.id.startsWith(`conjunto_${set.lvl}_`));
+    const quests = RV.SIDEQUESTS.filter(q => q.setTier === set.lvl);
     assert.equal(quests.length, 3);
     for (const [stage, q] of quests.entries()) {
       const npc = [...w.ents.values()].find(e => e.key === q.npc);
@@ -722,11 +722,16 @@ test('as seis missões entregam os oito conjuntos e aplicam o bônus ao equipar'
     const baseHp = p.maxHp, baseMp = p.maxMp;
     for (const [index, key] of expected.entries()) {
       equip(key);
+      assert.equal(RV.equippedQuestSets(p.voc, p.level, p.eq).get(id), index + 1);
       const mult = index < 2 ? 0 : index < 4 ? 1 : 2;
       assert.equal(extra(p.maxHp, baseHp, 'hp'), mult * set.hp);
       assert.equal(extra(p.maxMp, baseMp, 'mp'), mult * set.mp);
     }
+    assert.equal(RV.equippedQuestSets(p.voc, set.lvl - 1, p.eq).get(id), undefined);
+    const otherVoc = Object.keys(RV.VOCATIONS).find(voc => voc !== p.voc);
+    assert.equal(RV.equippedQuestSets(otherVoc, p.level, p.eq).get(id), undefined);
     w.handle(p, { t: 'useEq', slot: 'rhand' });
+    assert.equal(RV.equippedQuestSets(p.voc, p.level, p.eq).get(id), 4);
     assert.equal(extra(p.maxHp, baseHp, 'hp'), set.hp);
     assert.equal(extra(p.maxMp, baseMp, 'mp'), set.mp);
     w.removePlayer(p, true);

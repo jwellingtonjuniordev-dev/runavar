@@ -139,7 +139,7 @@ function onMsg(m) {
     case 'welcome': if (m.now) S.timeOff = m.now - Date.now(); if (m.season != null) S.season = m.season; SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto') || (S.st && S.st.lv > 5)) { guideDone(); return; } startTutorial(); }, 1500); break;
     case 'map': S.travelTeleportUntil = 0; showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
-    case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge || (S.wins.quest && S.st?.promotion === 'active')) renderSide(); if (S.shop && S._shopRedraw && $('sl')) S._shopRedraw(); break;
+    case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge || S.wins.quest) renderSide(); if (S.shop && S._shopRedraw && $('sl')) S._shopRedraw(); break;
     case 'msg': onChat(m); break;
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
@@ -360,6 +360,9 @@ function goToExtra(id, waitForSnapshot = false) {
   if (!routeMaps(S.mapIdx, target.map)) { status('Não há rota disponível para este mapa.'); return; }
   S.opts.tracker = 1; store.set('opts', S.opts); setTrack(target.id); toggleTravel(true);
 }
+function canStartSetQuest(q, state) {
+  return q.setTier && S.st.lv >= q.lvl && !state[q.id] && (!q.requires || state[q.requires]?.s === 2);
+}
 function objectives() {
   const st = S.st; if (!st) return []; const q = st.q; const out = [];
   if (S.forgeGoal) out.push(S.forgeGoal);
@@ -376,6 +379,7 @@ function objectives() {
   const sd = st.side || {};
   for (const q of RV.SIDEQUESTS) {
     if (sd[q.id]) out.push(extraGoal(q, sd[q.id]));
+    else if (canStartSetQuest(q, sd)) out.push(npcGoal('side:' + q.id, [q.npc], q.name, 'Fale com o NPC e escolha Missões extras.'));
     else if (st.lv >= q.lvl && q.id === 'chama_fria') out.push(npcGoal('side:' + q.id, [q.npc], 'Missão em grupo: ' + q.name, 'Fale com o NPC e escolha Missões extras.'));
   }
   const tk = q.task;
@@ -916,6 +920,45 @@ function moveBackpackItem(action, index) {
       send(field.valueAsNumber); closeModal();
     }]]);
 }
+function renderQuestSets(panel) {
+  const details = document.createElement('details');
+  details.className = 'q questSets';
+  details.open = !!S.questSetsOpen;
+  details.ontoggle = () => { S.questSetsOpen = details.open; };
+  const state = S.st.side || {};
+  const equipped = RV.equippedQuestSets(S.voc, S.st.lv, S.inv?.eq);
+  const bonusText = (hp, mp) => [hp && '+' + hp + ' vida', mp && '+' + mp + ' mana'].filter(Boolean).join(' e ');
+  const sets = Object.entries(RV.QUEST_SETS).filter(([, set]) => set.voc === S.voc);
+  details.innerHTML = '<summary><b>Conjuntos da vocação</b></summary>' + sets.map(([id, set]) => {
+    const quests = RV.SIDEQUESTS.filter((q) => q.setTier === set.lvl);
+    const count = equipped.get(id) || 0;
+    const complete = quests.filter((q) => state[q.id]?.s === 2).length;
+    const bonus = count >= 3 ? 'Bônus ativo · ' + bonusText(set.hp * (count === 5 ? 2 : 1), set.mp * (count === 5 ? 2 : 1)) : 'Bônus ao equipar 3 peças · ' + bonusText(set.hp, set.mp);
+    const stages = quests.map((q) => {
+      const step = state[q.id];
+      const active = step?.s === 1;
+      const objective = active ? q.steps[step.step | 0] : null;
+      const available = canStartSetQuest(q, state);
+      const status = step?.s === 2 ? 'Concluída' : active ? (objective?.t === 'talk' ? 'Pronta para entregar' : 'Em andamento')
+        : available ? 'Disponível' : S.st.lv < q.lvl ? 'Disponível no nível ' + q.lvl : 'Conclua a missão anterior';
+      const progress = objective?.t === 'kill' ? ' (' + (step.p | 0) + '/' + objective.n + ')' : '';
+      const rewards = q.rewardsBy[S.voc].map((item) => {
+        const rarity = RV.rarityOf(item);
+        return '<li style="color:' + rarity.c + '">' + esc(RV.ITEMS[item.k].name + ' · ' + rarity.name) + '</li>';
+      }).join('');
+      return `<div class="setStage"><b>${esc(q.name)}</b><div class="dim">${esc(status)}</div>
+        ${objective ? '<div>' + esc(objective.d + progress) + '</div>' : ''}
+        <ul>${rewards}</ul>
+        ${active || available ? '<button data-extra-route="' + esc(q.id) + '">' + (active ? 'Ir ao objetivo' : 'Ir ao NPC') + '</button>' : ''}</div>`;
+    }).join('');
+    return `<section class="questSet"><b>${esc(set.name)} · Nível ${set.lvl}</b>
+      <div>${complete}/${quests.length} missões concluídas · ${count}/5 peças equipadas</div>
+      <div class="${count >= 3 ? 'ok' : 'dim'}">${esc(bonus)}</div>
+      <div class="dim">Bônus com 5 peças · ${esc(bonusText(set.hp * 2, set.mp * 2))}</div>
+      <div class="dim">NPC · ${esc(RV.NPCS[quests[0].npc].name)}</div>${stages}</section>`;
+  }).join('');
+  panel.prepend(details);
+}
 function itemReq(it) {
   const d = RV.ITEMS[it.k];
   const requirements = [];
@@ -1066,6 +1109,7 @@ function renderSide() {
       }
       b.prepend(box);
     }
+    renderQuestSets(b);
     b.querySelectorAll('[data-extra-route]').forEach((el) => { el.onclick = () => goToExtra(el.dataset.extraRoute); });
     for (const quest of RV.SIDEQUESTS.filter((entry) => S.st.side?.[entry.id]?.s === 1)) {
       const btn = document.createElement('button'); btn.textContent = 'Cancelar ' + quest.name;

@@ -198,3 +198,9 @@ body.mobile #tutBox{top:auto;bottom:150px;max-width:86%}
 .spl .spellIcon{width:28px;height:28px;image-rendering:pixelated;flex-shrink:0}
 body.mobile .hk .spellIcon + span{display:none}
 .forgeLocation{margin-bottom:5px}
+
+.questSets summary { cursor: pointer; }
+.questSet { margin-top: 8px; padding-top: 8px; border-top: 1px solid #625446; }
+.setStage { margin-top: 7px; padding-left: 6px; border-left: 1px solid #625446; }
+.setStage ul { margin: 3px 0; padding-left: 14px; }
+.win .body:has(.questSets[open]) { max-height: min(440px, 55vh); }
