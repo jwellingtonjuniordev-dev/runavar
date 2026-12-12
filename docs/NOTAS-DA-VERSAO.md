@@ -13,6 +13,10 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.41**
+
+- A caça automática deixa de perseguir monstros que ficam atrás de uma parede. Procura o mais próximo com linha de visão e ao alcance ou com um caminho disponível. Quando a passagem volta a permitir visão, o alvo volta a ser considerado.
+
 **Novidades da 1.40**
 
 - Os heróis usam a arte fixa das folhas enviadas, no site e nos modos Clássico e Detalhado. A criação permite escolher a vocação e o modelo. Equipamento e tintas legadas já não mudam as imagens.
