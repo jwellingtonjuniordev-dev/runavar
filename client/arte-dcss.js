@@ -12,22 +12,80 @@ const referenceReady = Object.entries(D.heroes || {}).map(([key, url]) => new Pr
   img.onerror = resolve;
   img.src = url;
 }));
+const idx = {}; D.files.forEach((f, i) => { idx[f] = i; });
+let atlas = null; const cell = {};
 const fallbackCreature = SP.creature;
-const heroFrames = new Map();
+const heroFrames = new Map(), weaponGrips = new Map();
+// Coordenadas da mão no recorte original, em ordem norte, leste, sul e oeste.
+const hands = {
+  arcanista_f: [[76, 72], [70, 67], [44, 72], [49, 68]],
+  arcanista_m: [[79, 58], [71, 72], [40, 72], [45, 70]],
+  batedor_f: [[79, 72], [73, 68], [42, 69], [47, 68]],
+  batedor_m: [[78, 71], [77, 69], [42, 70], [42, 68]],
+  guardiao_f: [[81, 69], [70, 69], [41, 69], [50, 69]],
+  guardiao_m: [[81, 70], [69, 68], [41, 69], [47, 69]],
+  ritualista_f: [[82, 57], [80, 57], [83, 57], [41, 57]],
+  ritualista_m: [[80, 58], [77, 68], [83, 59], [44, 68]],
+};
+function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
+  if (!atlas) return;
+  let grip = weaponGrips.get(weapon);
+  if (!grip) {
+    const held = D.boneco?.item?.[weapon];
+    let tile = held && cut('player/' + held);
+    // Algumas peças do atlas só têm a metade inferior do cajado.
+    const pixels = (img) => img.getContext('2d').getImageData(0, 0, 32, 32).data;
+    const row = (data, y) => Array.from({ length: 32 }, (_, x) => x).filter((x) => data[(y * 32 + x) * 4 + 3] > 128);
+    let pivot = tile && row(pixels(tile), 15);
+    if (!pivot?.length) {
+      tile = cut(D.itens[weapon]);
+      if (!tile) return;
+      const data = pixels(tile);
+      const kind = RV.ITEMS[weapon].spr.k;
+      const curved = kind === 'bow' || kind === 'xbow';
+      const rows = Array.from({ length: 32 }, (_, y) => row(data, y));
+      const first = rows.findIndex((r) => r.length);
+      const last = rows.findLastIndex((r) => r.length);
+      if (first < 0) return;
+      const y = Math.round(first + (last - first) * (curved || kind === 'rod' ? .55 : .8));
+      pivot = rows[y];
+      if (!pivot.length) pivot = rows.find((r, i) => i >= y && r.length);
+      grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y, angle: curved ? 0 : -Math.PI / 4 };
+    } else grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y: 17.5, angle: 0 };
+    weaponGrips.set(weapon, grip);
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(x > 60 ? -2.35 : 2.35, 2.35);
+  const tilt = dir === 2 ? 0 : dir === 0 ? -.23 : -.32;
+  const swing = frame === 5 || frame === 9 ? .14 : frame === 6 || frame === 10 ? -.32 : 0;
+  ctx.rotate(grip.angle + tilt + swing);
+  ctx.drawImage(grip.tile, -grip.x, -grip.y);
+  ctx.restore();
+}
+
 SP.creature = (look, dir, frame, q) => {
   if (!look.startsWith('p:')) return fallbackCreature(look, dir, frame, q);
-  const [base] = look.split('|');
+  const [base, equipment] = look.split('|');
   const [, voc, appearance = ''] = base.split(':');
   const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
-  const costume = voc + '_' + sex, source = referenceHeroes[costume];
+  const costume = voc + '_' + sex;
+  const inWorld = equipment !== undefined;
+  const source = (inWorld && referenceHeroes[costume + '-world']) || referenceHeroes[costume];
   if (!source) return fallbackCreature(base, dir, frame, q);
+  dir &= 3;
 
-  const top = (dir & 3) * 108;
-  const key = costume + ':' + top + ':' + frame;
+  const item = equipment?.split('.')[4];
+  const weapon = RV.ITEMS[item]?.slot === 'rhand' ? item : '';
+  const top = dir * 108;
+  const key = [costume, inWorld, dir, frame, weapon].join(':');
   if (heroFrames.has(key)) return heroFrames.get(key);
   const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const stride = [0, -3, 0, 3, 0][frame] || 0;
+  const [hx, hy] = hands[costume][dir];
+  const wield = () => drawHeroWeapon(ctx, weapon, hx, hy - (stride ? 3 : 0), dir, frame);
+  if (weapon && dir === 0) wield();
   if (stride) {
     const seam = 83;
     const side = dir === 1 || dir === 3;
@@ -39,24 +97,40 @@ SP.creature = (look, dir, frame, q) => {
   } else {
     ctx.drawImage(source, 0, top, 120, 108, 0, 0, 120, 108);
   }
+  if (weapon && dir !== 0) wield();
   c._q = 3; c._off = [-4, -7];
+  if (heroFrames.size >= 640) heroFrames.delete(heroFrames.keys().next().value);
   heroFrames.set(key, c);
   return c;
 };
 Promise.all(referenceReady).then(() => {
+  heroFrames.clear();
   SP.originalHeroesReady = true;
   SP.directionalHeroes = true;
   if (RV._ui) RV._ui.redrawIcons();
   document.dispatchEvent(new Event('runavar-art-ready'));
 });
-if (!SP.HD) return;
-const idx = {}; D.files.forEach((f, i) => { idx[f] = i; });
-let atlas = null; const cell = {};
 const mk = (w, h) => SP.mkCanvas(w, h);
 function cut(f) {
   if (cell[f]) return cell[f]; const i = idx[f]; if (i === undefined || !atlas) return null;
   const c = mk(32, 32); c.getContext('2d').drawImage(atlas, (i % D.cols) * 32, Math.floor(i / D.cols) * 32, 32, 32, 0, 0, 32, 32); return (cell[f] = c);
 }
+const im = new Image();
+im.onload = async () => {
+  await Promise.all(referenceReady);
+  atlas = mk(im.naturalWidth, im.naturalHeight);
+  atlas.getContext('2d').drawImage(im, 0, 0);
+  heroFrames.clear();
+  SP.heroWeaponsReady = true;
+  if (SP.HD) {
+    SP.clearCaches();
+    SP.dcssReady = true;
+  }
+  if (RV._ui) RV._ui.redrawIcons();
+};
+im.src = D.img;
+if (!SP.HD) return;
+
 // para que lado o desenho olha: o lado onde fica a "cabeça" (mais pixels na metade de cima)
 const faceL = {};
 function olhaEsq(f) {
@@ -404,7 +478,6 @@ SP.creature = (look, dir, frame, q, element) => {
 SP.creatureSize = (look) => { const bar = look.indexOf('|'); return _size(bar < 0 ? look : look.slice(0, bar)); };
 SP.creatureOffset = (img) => img._off || _off(img);
 
-const im = new Image();
 // objetos naturais (árvores, pedras, arbustos, flores, cogumelos...) aparecem espelhados em metade das casas
 const MIRROR = new Set(['tree', 'pine', 'palm', 'deadtree', 'bush', 'boulder', 'rock', 'cactus', 'crystal', 'stalagmite', 'icicle', 'lavarock', 'mushroom', 'flowers', 'tuft', 'reed', 'bones', 'coral', 'moonflower', 'skullpile']);
 const objBase = SP.obj, mirCache = new WeakMap();
@@ -414,12 +487,4 @@ SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
   let m = mirCache.get(img); if (m) return m;
   m = mk(img.width, img.height); const c = m.getContext('2d'); c.translate(img.width, 0); c.scale(-1, 1); c.drawImage(img, 0, 0); m._q = img._q; mirCache.set(img, m); return m;
 };
-im.onload = async () => {
-  await Promise.all(referenceReady);
-  const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); atlas = c;
-  SP.clearCaches();
-  SP.dcssReady = true;
-  if (RV._ui) RV._ui.redrawIcons();
-};
-im.src = D.img;
 })();
