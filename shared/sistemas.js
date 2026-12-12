@@ -127,11 +127,12 @@ W.handleSys = function (p, m) {
 
 // ---------------------------------------------------------------- ofícios
 W.craftXp = function (p, k, xp) { p.craft = p.craft || {}; const c = (p.craft[k] = p.craft[k] || { xp: 0, lv: 1 }); c.xp += xp; const lv = RV.craftLevelFor(c.xp); if (lv > c.lv) { c.lv = lv; this.msg(p, 'log', `Você avançou para o nível ${lv} em ${{ mine: 'Mineração', fish: 'Pesca', forge: 'Forja' }[k]}.`); this.fx(p.map, p.x, p.y, 'holy'); } p.dirty.stats = 1; };
+const mineableObjects = new Set(['rock', 'boulder', 'stalagmite', 'crystal', 'lavarock']);
+RV.isMineable = (map, object) => map?.def.kind !== 'town' && mineableObjects.has(object?.k);
 W.useSys = function (p, x, y, od) {
   const m = this.maps[p.map], now = this.now, key = `${p.map}:${x},${y}`; this.nodes = this.nodes || new Map();
   if (od && od.k === 'anvil') { this.sendTo(p, { t: 'forge', recipes: RV.RECIPES.map((r) => r.k) }); this.msg(p, 'log', 'Bigorna: escolha o que forjar.'); return true; }
-  const mineable = od && ['rock', 'boulder', 'stalagmite', 'crystal', 'lavarock'].includes(od.k) && m.def.kind !== 'town';
-  if (mineable) {
+  if (RV.isMineable(m, od)) {
     if (!p.bp.some((s) => s.k === 'picareta')) { this.msg(p, 'log', 'Para minerar, leve uma Picareta (vende na Mercadora Mirela e no ferreiro Borin).'); return true; }
     if (now < (p.toolAt || 0)) return true; p.toolAt = now + 1500;
     if ((this.nodes.get(key) || 0) > now) { this.msg(p, 'log', 'Este veio está esgotado. Volte mais tarde.'); return true; }
