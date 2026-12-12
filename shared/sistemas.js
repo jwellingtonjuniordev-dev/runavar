@@ -158,8 +158,18 @@ W.doUpgrade = function (p, where, s) {
   const u = RV.upOf(inst); if (u >= RV.UP_MAX) { this.msg(p, 'log', `${RV.itemName(inst)} já está no máximo (+${RV.UP_MAX}).`); return; }
   const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Eles caem abaixo do andar 40 do Abismo.`); return; }
   if (p.gold < c.gold) { this.msg(p, 'log', `Faltam moedas: ${c.gold}.`); return; }
+  const nextRarity = RV.rarIdx(inst.r) + 10 * (u + 1);
+  const split = where === 'bp' && inst.n > 1;
+  if (split && !this.canAdd(p, inst.k, 1, nextRarity)) {
+    this.msg(p, 'log', 'Libere um espaço para separar o item aprimorado.');
+    return;
+  }
   this.removeItem(p, 'fragmento_abissal', c.frag); p.gold -= c.gold; p.dirty.inv = 1; this.craftXp(p, 'forge', 10 + u * 3);
-  if (Math.random() < c.chance) { inst.r = RV.rarIdx(inst.r) + 10 * (u + 1); this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `Sucesso! Agora é ${RV.itemName(inst)}.`); if (where === 'eq') { this.recalc(p); p.dirty.stats = 1; } (p.stats = p.stats || {}).upgrades = (p.stats.upgrades | 0) + 1; }
+  if (Math.random() < c.chance) { const improved = { ...inst, n: 1, r: nextRarity };
+    if (where === 'bp') {
+      if (--inst.n === 0) p.bp.splice(p.bp.indexOf(inst), 1);
+      RV.mergeBackpackItem(p.bp, improved);
+    } else inst.r = nextRarity; this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `Sucesso! Agora é ${RV.itemName(improved)}.`); if (where === 'eq') { this.recalc(p); p.dirty.stats = 1; } (p.stats = p.stats || {}).upgrades = (p.stats.upgrades | 0) + 1; }
   else { this.fx(p.map, p.x, p.y, 'fire'); this.msg(p, 'log', `O aprimoramento falhou. ${RV.itemName(inst)} continua igual; o material foi gasto.`); }
   this.sendTo(p, { t: 'upRes' });
 };
@@ -208,7 +218,7 @@ W.marketBuy = function (p, id) {
   const M = metaInit(this); if (!this.inTown(p)) { this.msg(p, 'log', 'O Mercado só funciona dentro das cidades.'); return; }
   const i = M.market.findIndex((o) => o.id === id); if (i < 0) { this.msg(p, 'log', 'Essa oferta não existe mais.'); return this.handleSys(p, { t: 'mkList' }); }
   const o = M.market[i]; if (o.seller === p.name) return this.marketCancel(p, id); if (p.gold < o.price) { this.msg(p, 'log', 'Moedas insuficientes.'); return; }
-  if (!this.canAdd(p, o.item.k, o.item.n)) { this.msg(p, 'log', 'Sua mochila está cheia.'); return; }
+  if (!this.canAdd(p, o.item.k, o.item.n, o.item.r)) { this.msg(p, 'log', 'Sua mochila está cheia.'); return; }
   M.market.splice(i, 1); p.gold -= o.price; this.addItem(p, o.item.k, o.item.n, true, o.item.r); p.dirty.inv = 1; touch(this);
   const sel = this.findOnline(o.seller); if (sel) { sel.gold += o.price; sel.dirty.inv = 1; (sel.stats = sel.stats || {}).sold = (sel.stats.sold | 0) + 1; this.msg(sel, 'log', `Mercado: ${p.name} comprou ${RV.itemName(o.item)} por ${o.price} moedas.`); }
   else { M.credits[low(o.seller)] = (M.credits[low(o.seller)] || { gold: 0, sold: 0 }); M.credits[low(o.seller)].gold += o.price; M.credits[low(o.seller)].sold++; if (this.onNotify) this.onNotify('sale', { name: o.seller, buyer: p.name, item: RV.itemName(o.item), price: o.price }); }

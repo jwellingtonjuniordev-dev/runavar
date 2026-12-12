@@ -75,6 +75,7 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     const online = world.findOnline(name);
     const s = online ? world.serialize(online) : await store.load(name);
     if (!s) return fail(404, 'Personagem não encontrado.');
+    s.bp = RV.compactBackpack(s.bp);
     const contents = (items) => Object.entries(items || {}).filter(([, item]) => item)
       .map(([slot, item]) => itemView(slot, item));
     const account = s.acc && await store.loadAccount(s.acc);
@@ -128,13 +129,18 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
 
   function editItem(s, body) {
     const quantity = body.quantity;
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return 'Informe uma quantidade entre 1 e 100.';
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return 'Informe uma quantidade inteira positiva.';
     if (body.operation === 'grant') {
       const item = RV.own(RV.ITEMS, body.item);
-      if (!item || item.mount || (!item.stack && quantity !== 1)) return 'Item ou quantidade inválida.';
+      if (!item || item.mount || quantity > 100 || (body.target === 'depot' && !item.stack && quantity !== 1)) return 'Item ou quantidade inválida.';
       if (!['bp', 'depot'].includes(body.target)) return 'Selecione mochila ou depósito.';
       const list = (s[body.target] ||= []);
       const cap = body.target === 'bp' ? RV.bpCap() : RV.CONFIG.depotSlots || 150;
+      if (body.target === 'bp') {
+        if (list.length >= cap && !RV.backpackStack(list, body.item, 0)) return 'A mochila está cheia.';
+        RV.mergeBackpackItem(list, { k: body.item, n: quantity });
+        return null;
+      }
       const stack = item.stack && list.find((entry) => entry.k === body.item && !entry.r && entry.n + quantity <= 100);
       if (stack) stack.n += quantity;
       else {
@@ -167,6 +173,7 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
       await store.flush();
       let s = await store.load(name);
       if (!s) return fail(404, 'Personagem não encontrado.');
+      s.bp = RV.compactBackpack(s.bp);
       if (body.revision !== revision(s)) return fail(409, 'A ficha mudou. Atualize o personagem e tente novamente.');
       const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : '';
       if (!reason) return fail(400, 'Informe o motivo da alteração.');

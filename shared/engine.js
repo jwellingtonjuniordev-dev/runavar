@@ -110,8 +110,9 @@ class World {
       pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, gcd: 0, potCd: 0, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
     if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined || RV.CONFIG.forceAutoloot) p.autoloot = true; if (p.autoPts === undefined) p.autoPts = true; p.points = p.points || 0;
     p.skills = p.skills || newSkills(); p.quests = p.quests || { main: 0, frags: {}, task: null, chests: {} }; p.mount = ''; p.depot = p.depot || []; p.frags = p.frags || [];
+    p.bp = RV.compactBackpack(p.bp);
     // equipamento de outra vocação (de antes da 1.14) volta para a mochila, ou para o depósito se ela estiver cheia
-    const moved = []; for (const sl of Object.keys(p.eq || {})) { const it = p.eq[sl]; if (!it || RV.canUse(p.voc, it.k)) continue; delete p.eq[sl]; if (p.bp.length < RV.bpCap()) p.bp.push(it); else p.depot.push(it); moved.push(RV.itemName(it)); }
+    const moved = []; for (const sl of Object.keys(p.eq || {})) { const it = p.eq[sl]; if (!it || RV.canUse(p.voc, it.k)) continue; delete p.eq[sl]; if (this.canAdd(p, it.k, it.n, it.r)) this.addItem(p, it.k, it.n, false, it.r); else p.depot.push(it); moved.push(RV.itemName(it)); }
     this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
     this.players.set(p.id, p);
     this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), now: Date.now(), name: p.name, voc: p.voc, season: RV.temporada ? (RV.temporada() || {}).id || '' : '', cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
@@ -180,12 +181,12 @@ class World {
       case 'say': this.onSay(p, String(m.text || '').slice(0, 200), m.ch, m.to); break;
       case 'useInv': this.useInv(p, m.i | 0); break;
       case 'useEq': this.unequip(p, String(m.slot)); break;
-      case 'drop': this.dropInv(p, m.i | 0); break;
+      case 'drop': this.dropInv(p, m.i | 0, m.n); break;
       case 'use': this.useTile(p, m.x | 0, m.y | 0); break;
       case 'look': this.look(p, m.x | 0, m.y | 0); break;
       case 'lookInv': { const it = p.bp[m.i | 0]; if (it) this.msg(p, 'log', this.describeItem(it)); break; }
       case 'take': this.takeFromOpen(p, m.i | 0); break;
-      case 'store': this.storeDepot(p, m.i | 0); break;
+      case 'store': this.storeDepot(p, m.i | 0, m.n); break;
       case 'closeCont': p.open = null; break;
       case 'buy': this.buy(p, String(m.k), Math.max(1, Math.min(100, m.n | 0))); break;
       case 'sell': this.sell(p, String(m.k), Math.max(1, Math.min(100, m.n | 0))); break;
@@ -498,7 +499,7 @@ class World {
       if (top) {
         const txt = [...items.map((i) => `${i.n > 1 ? i.n + ' ' : ''}${RV.itemName(i)}`), gold ? gold + ' moedas' : ''].filter(Boolean).join(', ') || 'nada';
         if (top.autoloot) { if (gold) { const pt = this.partyOf(top); const near = pt ? this.partyNear(pt, t, RV.CONFIG.partyLootRange) : [top]; if (!near.includes(top)) near.push(top);
-            const each = Math.floor(gold / near.length); near.forEach((x) => { const g = x === top ? gold - each * (near.length - 1) : each; if (g > 0) { x.gold += g; x.dirty.inv = 1; if (x !== top) this.msg(x, 'log', `Sua parte do ouro do grupo: ${g} moedas (${md.name}).`); } }); gold = 0; } for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (this.canAdd(top, it.k, it.n)) { this.addItem(top, it.k, it.n, false, it.r); items.splice(i, 1); } } top.dirty.inv = 1; if (items.length) { this.overflow(top, items.splice(0)); }
+            const each = Math.floor(gold / near.length); near.forEach((x) => { const g = x === top ? gold - each * (near.length - 1) : each; if (g > 0) { x.gold += g; x.dirty.inv = 1; if (x !== top) this.msg(x, 'log', `Sua parte do ouro do grupo: ${g} moedas (${md.name}).`); } }); gold = 0; } for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (this.canAdd(top, it.k, it.n, it.r)) { this.addItem(top, it.k, it.n, false, it.r); items.splice(i, 1); } } top.dirty.inv = 1; if (items.length) { this.overflow(top, items.splice(0)); }
           this.msg(top, 'log', `Saque de ${md.name}: ${txt}${(top.overflow || []).length ? ' (mochila cheia: escolha se o resto vai para o baú)' : ' (coletado)'}.`); }
         else this.msg(top, 'log', `Saque de ${md.name}: ${txt}.`);
       }
@@ -754,7 +755,7 @@ class World {
   sell(p, k, n) {
     const npc = this.shopNpc(p); if (!npc) return; const it = own(RV.ITEMS, k); if (!it || !it.sell || it.quest) { this.npcSay(npc, p, 'Isso eu não compro.'); return; } // todo mercador compra qualquer item que tenha preço de venda
     let have = this.count(p, k); n = Math.min(n, have); if (n <= 0) { this.npcSay(npc, p, 'Você não tem isso.'); return; }
-    let total = 0, sold = 0; while (sold < n) { let bi = -1; p.bp.forEach((s2, j) => { if (s2.k === k && (bi < 0 || (s2.r | 0) < (p.bp[bi].r | 0))) bi = j; }); if (bi < 0) break; const s2 = p.bp[bi]; const q = it.stack ? Math.min(s2.n, n - sold) : 1;
+    let total = 0, sold = 0; while (sold < n) { let bi = -1; p.bp.forEach((s2, j) => { if (s2.k === k && (bi < 0 || (s2.r | 0) < (p.bp[bi].r | 0))) bi = j; }); if (bi < 0) break; const s2 = p.bp[bi]; const q = Math.min(s2.n, n - sold);
       total += it.sell * RV.rarityOf(s2).sell * q; sold += q; s2.n -= q; if (s2.n <= 0) p.bp.splice(bi, 1); }
     p.gold += total; p.dirty.inv = 1; this.msg(p, 'log', `Vendeu ${sold}x ${it.name} por ${total} moedas.`);
   }
@@ -785,14 +786,22 @@ class World {
 
   // ------------------------------------------------------------ inventário
   count(p, k) { let n = 0; p.bp.forEach((it) => { if (it.k === k) n += it.n; }); return n; }
-  canAdd(p, k, n) { const it = RV.ITEMS[k]; if (it.stack) { const free = p.bp.filter((x) => x.k === k).reduce((a, x) => a + (100 - x.n), 0); const slots = RV.bpCap() - p.bp.length; return free + slots * 100 >= n; } return p.bp.length + n <= RV.bpCap(); }
+  canAdd(p, k, n, r) {
+    return !!RV.own(RV.ITEMS, k) && Number.isSafeInteger(n) && n > 0 &&
+      (p.bp.length < RV.bpCap() || !!RV.backpackStack(p.bp, k, r));
+  }
   addItem(p, k, n, dropIfFull, r) {
-    if (r && RV.canRarity(k) && r >= 3) { const nm = RV.itemName({ k, r }); if (r === 4) this.broadcast({ t: 'msg', ch: 'world', text: `${p.name} encontrou ${nm}!`, sys: 1 }); }
-    const it = RV.ITEMS[k]; if (!it) return false;
-    if (it.stack) { for (const s of p.bp) if (s.k === k && s.n < 100) { const add = Math.min(100 - s.n, n); s.n += add; n -= add; if (!n) break; } while (n > 0 && p.bp.length < RV.bpCap()) { const add = Math.min(100, n); p.bp.push({ k, n: add }); n -= add; } }
-    else while (n > 0 && p.bp.length < RV.bpCap()) { const o = { k, n: 1 }; if (r) o.r = r | 0; p.bp.push(o); n--; }
+    if (!RV.own(RV.ITEMS, k) || !Number.isSafeInteger(n) || n <= 0) return false;
+    const item = r ? { k, n, r: r | 0 } : { k, n };
+    if (!this.canAdd(p, k, n, r)) {
+      if (dropIfFull) this.overflow(p, [item]);
+      return false;
+    }
+    RV.mergeBackpackItem(p.bp, item);
     p.dirty.inv = 1;
-    if (n > 0) { if (dropIfFull) { const o = { k, n }; if (r) o.r = r | 0; this.overflow(p, [o]); } return false; }
+    if (r === 4 && RV.canRarity(k)) {
+      this.broadcast({ t: 'msg', ch: 'world', text: `${p.name} encontrou ${RV.itemName(item)}!`, sys: 1 });
+    }
     return true;
   }
   // teleporte: cidades (e andares do Abismo já alcançados) — fora de combate; o resto do caminho é a pé
@@ -841,12 +850,42 @@ class World {
     if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Você precisa do nível ${it.lvl} para usar ${it.name}.`); return; }
     if (it.voc && !it.voc.includes(p.voc)) { this.msg(p, 'log', 'Sua vocação não pode usar este item.'); return; }
     const slot = it.slot; const cur = p.eq[slot];
-    if (it.stack && cur && cur.k === s.k) { const add = Math.min(100 - cur.n, s.n); cur.n += add; s.n -= add; if (s.n <= 0) p.bp.splice(i, 1); }
-    else { p.bp.splice(i, 1); p.eq[slot] = Object.assign({}, s); if (cur) p.bp.push(cur); }
+    const same = cur?.k === s.k && (cur.r | 0) === (s.r | 0);
+    const amount = it.stack ? Math.min(Math.max(0, 100 - (same ? cur.n : 0)), s.n) : 1;
+    if (!amount) return;
+    if (same) {
+      if (!it.stack) return;
+      cur.n += amount;
+    } else {
+      if (cur && s.n > amount && !this.canAdd(p, cur.k, cur.n, cur.r)) {
+        this.msg(p, 'log', 'Mochila cheia.');
+        return;
+      }
+      p.eq[slot] = { ...s, n: amount };
+    }
+    s.n -= amount;
+    if (!s.n) p.bp.splice(i, 1);
+    if (cur && p.eq[slot] !== cur) RV.mergeBackpackItem(p.bp, cur);
     this.recalc(p); p.dirty.inv = 1; p.dirty.stats = 1;
   }
-  unequip(p, slot) { const cur = own(p.eq, slot); if (!cur || !cur.k) return; if (slot === 'back') { this.msg(p, 'log', 'Você não pode tirar a mochila.'); return; } if (!this.canAdd(p, cur.k, cur.n)) { this.msg(p, 'log', 'Mochila cheia.'); return; } delete p.eq[slot]; this.addItem(p, cur.k, cur.n); this.recalc(p); p.dirty.stats = 1; }
-  dropInv(p, i) { const s = p.bp[i]; if (!s) return; p.bp.splice(i, 1); this.addCorpse(p.map, p.x, p.y, { items: [s], gold: 0, loose: 1 }); p.dirty.inv = 1; this.msg(p, 'log', `Você largou ${s.n}x ${RV.ITEMS[s.k].name}.`); }
+  unequip(p, slot) { const cur = own(p.eq, slot); if (!cur || !cur.k) return; if (slot === 'back') { this.msg(p, 'log', 'Você não pode tirar a mochila.'); return; } if (!this.canAdd(p, cur.k, cur.n, cur.r)) { this.msg(p, 'log', 'Mochila cheia.'); return; } delete p.eq[slot]; this.addItem(p, cur.k, cur.n, false, cur.r); this.recalc(p); p.dirty.stats = 1; }
+  takeBackpackAmount(p, i, amount) {
+    const stack = p.bp[i];
+    if (!stack) return null;
+    const n = amount ?? stack.n;
+    if (!Number.isSafeInteger(n) || n < 1 || n > stack.n) return null;
+    const item = { ...stack, n };
+    stack.n -= n;
+    if (!stack.n) p.bp.splice(i, 1);
+    p.dirty.inv = 1;
+    return item;
+  }
+  dropInv(p, i, amount) {
+    const item = this.takeBackpackAmount(p, i, amount);
+    if (!item) return;
+    this.addCorpse(p.map, p.x, p.y, { items: [item], gold: 0, loose: 1 });
+    this.msg(p, 'log', `Você largou ${item.n}x ${RV.itemName(item)}.`);
+  }
   describeItem(s) {
     const it = RV.ITEMS[s.k]; const parts = [];
     if (it.atk) parts.push('Ataque ' + it.atk); if (it.dmg) parts.push(`Dano ${it.dmg[0]}-${it.dmg[1]} (${it.el})`); if (it.def) parts.push('Defesa ' + it.def); if (it.arm) parts.push('Armadura ' + it.arm);
@@ -890,12 +929,19 @@ class World {
   }
   takeFromOpen(p, i) {
     const v = this.openView(p); if (!v) return; const e = v.list[i]; if (!e) return;
-    if (p.open.type === 'tile') { if (Math.max(Math.abs(p.x - p.open.x), Math.abs(p.y - p.open.y)) > 1) return; if (!this.canAdd(p, e.it.k, e.it.n)) { this.msg(p, 'log', 'Mochila cheia.'); return; } e.c.items.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n, false, e.it.r); this.msg(p, 'log', `Você pegou ${e.it.n}x ${RV.itemName(e.it)}.`);
+    if (p.open.type === 'tile') { if (Math.max(Math.abs(p.x - p.open.x), Math.abs(p.y - p.open.y)) > 1) return; if (!this.canAdd(p, e.it.k, e.it.n, e.it.r)) { this.msg(p, 'log', 'Mochila cheia.'); return; } e.c.items.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n, false, e.it.r); this.msg(p, 'log', `Você pegou ${e.it.n}x ${RV.itemName(e.it)}.`);
       const key = p.open.x + ',' + p.open.y; const arr = this.ground[p.map].get(key); const left = arr.filter((c) => !(c.loose && !c.items.length)); if (left.length) this.ground[p.map].set(key, left); else this.ground[p.map].delete(key); }
-    else if (p.open.type === 'depot') { if (!this.canAdd(p, e.it.k, e.it.n)) { this.msg(p, 'log', 'Mochila cheia.'); return; } p.depot.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n, false, e.it.r); }
+    else if (p.open.type === 'depot') { if (!this.canAdd(p, e.it.k, e.it.n, e.it.r)) { this.msg(p, 'log', 'Mochila cheia.'); return; } p.depot.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n, false, e.it.r); }
     this.sendOpen(p);
   }
-  storeDepot(p, i) { if (!p.open || p.open.type !== 'depot') { this.msg(p, 'log', 'Abra um depósito primeiro.'); return; } const s = p.bp[i]; if (!s) return; if (p.depot.length >= (RV.CONFIG.depotSlots || 150)) { this.msg(p, 'log', 'Depósito cheio.'); return; } p.bp.splice(i, 1); p.depot.push(s); p.dirty.inv = 1; this.sendOpen(p); }
+  storeDepot(p, i, amount) {
+    if (p.open?.type !== 'depot') { this.msg(p, 'log', 'Abra um depósito primeiro.'); return; }
+    if (p.depot.length >= (RV.CONFIG.depotSlots || 150)) { this.msg(p, 'log', 'Depósito cheio.'); return; }
+    const item = this.takeBackpackAmount(p, i, amount);
+    if (!item) return;
+    p.depot.push(item);
+    this.sendOpen(p);
+  }
   look(p, x, y) {
     const m = this.maps[p.map]; if (!m.inb(x, y)) return; const e = this.at(p.map, x, y);
     if (e) { if (e.kind === 'player') this.msg(p, 'log', `Você vê ${e === p ? 'a si mesmo' : e.name} (Nível ${e.level}). ${RV.VOCATIONS[e.voc].name}. Marca: ${['limpa', 'branca', 'rubra'][this.skullOf(e)]}.`); else if (e.kind === 'npc') this.msg(p, 'log', `Você vê ${e.name}. Diga "oi" para conversar.`); else { const md = RV.MONSTERS[e.key]; const n = (p.bestiary || {})[e.key] | 0; this.msg(p, 'log', `Você vê ${e.name}${md.desc ? ` — ${md.desc}` : md.boss ? ' (chefe).' : '.'}${n ? ` Você já derrotou ${n}.` : ''}`); } return; }
@@ -1113,7 +1159,7 @@ class World {
       if (pick.choice) { const key = own(pick.choice, choice) ? choice : null; if (!key) { this.npcSay(npc, p, pick.choiceAsk || 'O que você decide?', Object.entries(pick.choice).map(([k, c]) => [c.label, `entregar ${pick.id} ${k}`])); return; }
         const c = pick.choice[key]; st[pick.id] = { s: 2, choice: key }; p.faction = c.faction || p.faction; this.gainExp(p, pick.xp); p.gold += pick.gold; if (c.item) this.addItem(p, c.item, 1, true, 2); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
         this.npcSay(npc, p, c.say.replace('{name}', p.name)); this.msg(p, 'log', `Sua escolha em ${pick.name}: ${c.label}. ${c.efeito || ''}`); return; }
-      if (pick.rewardsBy && p.bp.length + rewards(pick).length > RV.bpCap()) {
+      if (pick.rewardsBy && RV.compactBackpack([...p.bp, ...rewards(pick).map(item => ({ ...item, n: 1 }))]).length > RV.bpCap()) {
         this.npcSay(npc, p, `Libere ${rewards(pick).length} espaços na mochila para receber o equipamento.`);
         return;
       }
@@ -1211,11 +1257,11 @@ class World {
   tradeSync(tr) {
     for (const id of [tr.a, tr.b]) { const me = this.ents.get(id), ot = me && this.tradeOther(tr, me); if (!me || !ot) continue; const mo = tr.off[id], oo = tr.off[ot.id];
       const view = (o) => o.items.map((it) => [it.k, it.n, it.r | 0]);
-      this.sendTo(me, { t: 'trade', with: ot.name, mine: view(mo), theirs: view(oo), mg: mo.gold, tg: oo.gold, okMe: !!tr.ok[id], okThem: !!tr.ok[ot.id], bp: mo.items.map((it) => me.bp.indexOf(it)) }); }
+      this.sendTo(me, { t: 'trade', with: ot.name, mine: view(mo), theirs: view(oo), mg: mo.gold, tg: oo.gold, okMe: !!tr.ok[id], okThem: !!tr.ok[ot.id], bp: mo.items.map((it) => me.bp.indexOf(it.ref)) }); }
   }
   tradeOffer(p, m) {
     const tr = this.tradeOf(p); if (!tr) return; const o = tr.off[p.id];
-    if (m.add != null) { const it = p.bp[m.add | 0]; if (it && !o.items.includes(it)) { if (RV.ITEMS[it.k] && RV.ITEMS[it.k].quest) { this.msg(p, 'log', 'Itens de missão não podem ser negociados.'); return; } if (o.items.length >= 8) { this.msg(p, 'log', 'No máximo 8 itens por troca.'); return; } o.items.push(it); } }
+    if (m.add != null) { const it = p.bp[m.add | 0]; if (it && !o.items.some(entry => entry.ref === it)) { if (RV.ITEMS[it.k] && RV.ITEMS[it.k].quest) { this.msg(p, 'log', 'Itens de missão não podem ser negociados.'); return; } if (o.items.length >= 8) { this.msg(p, 'log', 'No máximo 8 itens por troca.'); return; } o.items.push({ ref: it, ...it }); } }
     if (m.rem != null) o.items.splice(m.rem | 0, 1);
     if (m.gold != null) o.gold = Math.max(0, Math.min(p.gold, Math.floor(+m.gold) || 0));
     tr.ok = {}; this.tradeSync(tr);
@@ -1225,12 +1271,15 @@ class World {
     const a = this.ents.get(tr.a), b = this.ents.get(tr.b); if (!a || !b) { this.tradeClose(p, 'saiu'); return; }
     if (!(tr.ok[tr.a] && tr.ok[tr.b])) { this.tradeSync(tr); return; }
     const oa = tr.off[a.id], ob = tr.off[b.id];
-    const valid = (pl, o) => o.items.every((it) => pl.bp.includes(it)) && pl.gold >= o.gold;
-    if (!valid(a, oa) || !valid(b, ob)) { tr.ok = {}; this.tradeSync(tr); for (const x of [a, b]) this.msg(x, 'log', 'A negociação mudou; confiram de novo.'); return; }
-    const room = (pl, give, get) => pl.bp.length - give.length + get.length <= RV.bpCap();
+    const valid = (pl, o) => o.items.every((it) => pl.bp.includes(it.ref) && it.n === it.ref.n && (it.r | 0) === (it.ref.r | 0)) && pl.gold >= o.gold;
+    if (!valid(a, oa) || !valid(b, ob)) { oa.items = []; ob.items = []; tr.ok = {}; this.tradeSync(tr); for (const x of [a, b]) this.msg(x, 'log', 'A negociação mudou; confiram de novo.'); return; }
+    const room = (pl, give, get) => RV.compactBackpack([
+      ...pl.bp.filter(it => !give.some(entry => entry.ref === it)), ...get,
+    ]).length <= RV.bpCap();
     if (!room(a, oa.items, ob.items) || !room(b, ob.items, oa.items)) { tr.ok = {}; this.tradeSync(tr); for (const x of [a, b]) this.msg(x, 'log', 'Falta espaço na mochila para concluir a troca.'); return; }
-    for (const it of oa.items) a.bp.splice(a.bp.indexOf(it), 1); for (const it of ob.items) b.bp.splice(b.bp.indexOf(it), 1);
-    for (const it of oa.items) b.bp.push(it); for (const it of ob.items) a.bp.push(it);
+    for (const it of oa.items) a.bp.splice(a.bp.indexOf(it.ref), 1); for (const it of ob.items) b.bp.splice(b.bp.indexOf(it.ref), 1);
+    for (const { ref } of oa.items) RV.mergeBackpackItem(b.bp, ref);
+    for (const { ref } of ob.items) RV.mergeBackpackItem(a.bp, ref);
     a.gold += ob.gold - oa.gold; b.gold += oa.gold - ob.gold;
     for (const x of [a, b]) { x.dirty.inv = 1; x.dirty.stats = 1; x.trade = 0; this.sendTo(x, { t: 'trade', close: 1 }); }
     this.trades.delete(tr.id);
