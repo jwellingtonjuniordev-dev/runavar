@@ -18,6 +18,12 @@ args.saida.mkdir(parents=True, exist_ok=True)
 
 CHECK = """async () => {
   const { SP, DCSS } = RV;
+  const weapons = {
+    guardiao: ['espada_curta', 'machado_guerra'],
+    batedor: ['arco', 'arco_lunar'],
+    arcanista: ['varinha_brasa', 'varinha_rubra'],
+    ritualista: ['cetro_gelo', 'cetro_raiz'],
+  };
   for (const voc of Object.keys(RV.VOCATIONS)) for (const sex of ['m', 'f']) {
     const source = new Image();
     source.src = DCSS.heroes[voc + '_' + sex]; await source.decode();
@@ -28,9 +34,18 @@ CHECK = """async () => {
       ctx.drawImage(source, 0, dir * 108, 120, 108, 0, 0, 120, 108);
       const look = 'p:' + voc + ':#a00000,#654321,#123456,#ffffff,' + sex + ',2,3,2,custom,15';
       const classic = 'p:' + voc + ':#aaaaaa,#aaaaaa,#aaaaaa,#aaaaaa,' + sex;
-      if (SP.creature(look + '|elmo_ferro.manto_arcano.calca_malha.botas_couro.varinha_rubra.escudo_ferro', dir, 0).toDataURL() !== render.toDataURL())
+      if (SP.creature(look, dir, 0).toDataURL() !== render.toDataURL())
         throw Error(voc + ' ' + sex + ' ' + dir + ': sprite alterado');
-      if (SP.creature(look + '|.....', dir, 1) !== SP.creature(classic, dir, 1))
+      const world = (key = '', frame = 0) => SP.worldCreature(look + '|....' + key + '.', dir, frame);
+      const [a, b] = weapons[voc];
+      const armed = world(a), changed = world(b), empty = world();
+      if (new Set([armed, changed, empty].map(({ img }) => img.toDataURL())).size !== 3)
+        throw Error(voc + ' ' + sex + ' ' + dir + ': a troca de arma não altera a imagem');
+      if (armed.w !== empty.w || armed.h !== empty.h || armed.dy !== empty.dy)
+        throw Error('A arma alterou o tamanho ou apoio do herói');
+      if (world(a, 6).img.toDataURL() === armed.img.toDataURL())
+        throw Error('A arma não se move no ataque');
+      if (world('', 1).img !== SP.creature(classic + '|armadura....', dir, 1))
         throw Error('A passada varia com a aparência salva');
     }
   }
@@ -58,6 +73,7 @@ with sync_playwright() as pw:
         page.goto(base.rstrip('/') + '/jogar')
         page.wait_for_function('RV.SP.dcssReady')
         if tag == 'depois':
+            page.wait_for_function('RV.SP.heroWeaponsReady')
             page.evaluate(CHECK)
         page.evaluate(GRID)
         page.locator('#ritualistas').screenshot(path=args.saida / f'{tag}.png')
@@ -66,11 +82,11 @@ with sync_playwright() as pw:
     classic = browser.new_page(locale='pt-BR')
     classic.add_init_script("localStorage.setItem('rv_gfx', 'classico')")
     classic.goto(args.depois.rstrip('/') + '/jogar')
-    classic.wait_for_function('RV.SP.originalHeroesReady && !RV.SP.HD')
+    classic.wait_for_function('RV.SP.heroWeaponsReady && !RV.SP.HD')
     classic.evaluate(CHECK)
 
     site = browser.new_page(locale='pt-BR')
     site.goto(args.depois)
     site.wait_for_function('RV.SP.originalHeroesReady && Array.from(document.querySelectorAll(".vcard canvas")).filter(c => c.width === 120).length === 8')
     assert site.locator('#pal, input[type=color]').count() == 0
-    print('32 vistas originais nos dois modos. O site mostra os oito modelos e a criação não oferece tintas.')
+    print('32 vistas verificadas nos dois modos, incluindo equipar, trocar e remover armas. O site mostra os oito modelos originais.')

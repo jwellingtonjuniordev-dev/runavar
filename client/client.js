@@ -563,6 +563,7 @@ function render(now) {
           pose = castT < 145 ? 9 : 10;
         } else if (swT < 320) {
           const dx = (e.swTx ?? e.x) - e.x, dy = (e.swTy ?? e.y) - e.y;
+          pose = swT < 115 ? 5 : 6;
           if (dx || dy) facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
         }
       } else if (SP.dcssReady && e.kind === 1) {
@@ -578,7 +579,8 @@ function render(now) {
         }
       }
       const px = Math.round(rx * T - ox), py = Math.round(ry * T - oy);
-      const sprite = SP.worldCreature(e.look, facing, pose, false, e.chargeElement);
+      const look = e.kind === 0 ? e.look + '|' + e.eq : e.look;
+      const sprite = SP.worldCreature(look, facing, pose, false, e.chargeElement);
       const shadow = sprite.shadow;
       if (SP.HD) nctx.drawImage(SP.shadow(shadow), px + 16 - shadow / 2, py + 21);
       if (e.id === S.target) { nctx.strokeStyle = healTarget(e.id) ? '#74edad' : '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1); }
