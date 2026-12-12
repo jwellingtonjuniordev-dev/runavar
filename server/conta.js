@@ -13,7 +13,7 @@ const path = require('path');
 
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 
-function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf, root, sendMail: sendMailOpt }) {
+function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf, root, sendMail: sendMailOpt, withAcc = (_acc, fn) => fn(), revokeSessions = () => {} }) {
   const PROVIDER = (process.env.RUNAVAR_EMAIL_PROVIDER || RV.CONFIG.emailProvider || '').toLowerCase();
   const KEY = process.env.RUNAVAR_EMAIL_KEY || RV.CONFIG.emailKey || '';
   const FROM = process.env.RUNAVAR_EMAIL_FROM || RV.CONFIG.emailFrom || '';
@@ -23,10 +23,10 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
   async function sendMail(to, subject, html, text) {
     if (sendMailOpt) return sendMailOpt(to, subject, html, text);
     if (PROVIDER === 'brevo') {
-      const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': KEY, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sender: { email: FROM, name: RV.GAME_NAME || 'Runavar' }, to: [{ email: to }], subject, htmlContent: html, textContent: text }) });
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { 'api-key': KEY, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sender: { email: FROM, name: RV.GAME_NAME || 'Runavar' }, to: [{ email: to }], subject, htmlContent: html, textContent: text }) });
       if (!r.ok) throw new Error('Brevo ' + r.status + ' ' + (await r.text()).slice(0, 200));
     } else if (PROVIDER === 'resend') {
-      const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from: `${RV.GAME_NAME || 'Runavar'} <${FROM}>`, to: [to], subject, html, text }) });
+      const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from: `${RV.GAME_NAME || 'Runavar'} <${FROM}>`, to: [to], subject, html, text }) });
       if (!r.ok) throw new Error('Resend ' + r.status + ' ' + (await r.text()).slice(0, 200));
     } else throw new Error('provedor de e-mail não configurado');
   }
@@ -35,13 +35,34 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
   async function setEmail(acc, email) {
     email = String(email || '').trim().toLowerCase();
     if (email && !EMAIL_RE.test(email)) return { error: 'E-mail inválido.' };
-    const a = await store.loadAccount(acc); if (!a) return { error: 'Conta não encontrada.' };
-    if (email) a.email = email; else delete a.email; await store.writeAccount(a); log('e-mail da conta', acc, email ? 'definido' : 'removido');
-    return { ok: true, email: a.email || '' };
+    return withAcc(acc, async () => {
+      const a = await store.loadAccount(acc); if (!a) return { error: 'Conta não encontrada.' };
+      if (email) a.email = email; else delete a.email;
+      await store.writeAccount(a);
+      log('e-mail da conta', acc, email ? 'definido' : 'removido');
+      return { ok: true, email: a.email || '' };
+    });
   }
   const mask = (e) => (e ? e.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) : '');
 
   const baseUrl = (req) => (process.env.RUNAVAR_PUBLIC_URL || RV.CONFIG.publicUrl || `https://${String(req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`).replace(/\/$/, '');
+
+  async function requestReset(acc, base) {
+    return withAcc(acc, async () => {
+      const account = await store.loadAccount(acc);
+      if (!account?.email || !EMAIL_RE.test(account.email)) return false;
+      const token = crypto.randomBytes(24).toString('base64url');
+      account.reset = { h: sha(token), exp: Date.now() + 3600e3 };
+      await store.writeAccount(account);
+      const link = `${base}/recuperar?c=${encodeURIComponent(account.acc)}&t=${token}`;
+      const message = 'O link vale por 1 hora e só pode ser usado uma vez.';
+      await sendMail(account.email, 'Runavar — redefinir senha',
+        `<p><a href="${link}">Escolher uma nova senha</a></p><p>${message}</p>`,
+        `Escolha uma nova senha em ${link}\n${message}`);
+      log('link de senha enviado', account.acc);
+      return true;
+    });
+  }
 
   async function handle(req, res, url) {
     const p = url.pathname;
@@ -52,13 +73,7 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
       let b; try { b = JSON.parse(await readBody(req)); } catch (e) { send(res, 400, { error: 'Pedido inválido.' }); return true; }
       const acc = cleanName(b && b.acc); const ok = { ok: true, msg: 'Se a conta existir e tiver um e-mail cadastrado, o link chega em alguns minutos. Confira também o spam.' };
       if (!acc || limited('rec-acc:' + acc.toLowerCase(), 3, 3600e3)) { send(res, 200, ok); return true; }
-      const a = await store.loadAccount(acc);
-      if (a && a.email) {
-        const token = crypto.randomBytes(24).toString('base64url'); a.reset = { h: sha(token), exp: Date.now() + 3600e3 }; await store.writeAccount(a);
-        const link = `${baseUrl(req)}/recuperar?c=${encodeURIComponent(a.acc)}&t=${token}`;
-        const html = `<p>Olá! Alguém pediu para trocar a senha da conta <b>${a.acc.replace(/[<>&]/g, '')}</b> de ${RV.GAME_NAME || 'Runavar'}.</p><p><a href="${link}">Clique aqui para escolher uma senha nova</a>. O link vale por 1 hora e só funciona uma vez.</p><p>Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>`;
-        sendMail(a.email, `${RV.GAME_NAME || 'Runavar'}: trocar a senha`, html, `Para trocar a senha da conta ${a.acc}, abra: ${link}\nO link vale por 1 hora. Se não foi você, ignore.`).then(() => log('link de senha enviado', a.acc), (e) => log('erro ao enviar e-mail', e.message));
-      }
+      requestReset(acc, baseUrl(req)).catch(() => log('erro ao enviar e-mail de recuperação', acc));
       send(res, 200, ok); return true;
     }
     if (req.method === 'POST' && p === '/api/redefinir') {
@@ -66,14 +81,24 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
       let b; try { b = JSON.parse(await readBody(req)); } catch (e) { send(res, 400, { error: 'Pedido inválido.' }); return true; }
       const acc = cleanName(b && b.acc), pass = String((b && b.pass) || ''), token = String((b && b.t) || '');
       if (pass.length < 6 || pass.length > 64) { send(res, 400, { error: 'A senha precisa ter de 6 a 64 caracteres.' }); return true; }
-      const a = acc && (await store.loadAccount(acc));
-      const r = a && a.reset; const good = r && r.exp > Date.now() && token.length > 20 && crypto.timingSafeEqual(Buffer.from(sha(token)), Buffer.from(r.h));
-      if (!good) { send(res, 400, { error: 'Link inválido ou vencido. Peça um novo.' }); return true; }
-      a.salt = crypto.randomBytes(12).toString('hex'); a.pass = hashPass(pass, a.salt); delete a.reset; await store.writeAccount(a); log('senha redefinida pelo e-mail', a.acc);
+      const changed = acc && await withAcc(acc, async () => {
+        const a = await store.loadAccount(acc);
+        const r = a?.reset;
+        if (!r || r.exp <= Date.now() || token.length <= 20 || !/^[a-f0-9]{64}$/.test(r.h) ||
+            !crypto.timingSafeEqual(Buffer.from(sha(token)), Buffer.from(r.h))) return false;
+        a.salt = crypto.randomBytes(12).toString('hex');
+        a.pass = hashPass(pass, a.salt);
+        delete a.reset;
+        await store.writeAccount(a);
+        revokeSessions(a.acc);
+        log('senha redefinida pelo e-mail', a.acc);
+        return true;
+      });
+      if (!changed) { send(res, 400, { error: 'Link inválido ou vencido. Peça um novo.' }); return true; }
       send(res, 200, { ok: true, msg: 'Senha trocada. Já pode entrar no jogo com a senha nova.' }); return true;
     }
     return false;
   }
-  return { handle, setEmail, mask, enabled };
+  return { handle, setEmail, mask, enabled, sendMail, requestReset };
 }
 module.exports = { setupConta, EMAIL_RE };

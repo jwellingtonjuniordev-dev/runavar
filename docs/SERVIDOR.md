@@ -79,8 +79,12 @@ Mudanças na configuração valem após reiniciar o servidor.
 
 ## Painel admin e backups
 
-- O painel fica em `/admin` e só liga com um token: variável `RUNAVAR_ADMIN_TOKEN` ou `"adminToken"` no `config.json`. O instalador do VPS gera um token em `/etc/runavar/env` (veja com `sudo cat /etc/runavar/env`).
-- No painel: jogadores online, avisos para todos, expulsar, banir e desbanir, ajustar nível, fazer backup na hora, refazer o ranking, baixar o último backup e métricas anônimas (mortes, abates, mapas e níveis em que os jogadores saem, duração das sessões).
+- Abra `/admin` no endereço HTTPS do jogo. Configure `RUNAVAR_ADMIN_TOKEN` como segredo da hospedagem. O instalador de VPS também grava um token em `/etc/runavar/env`.
+- Para o suporte, configure `RUNAVAR_EMAIL_PROVIDER`, `RUNAVAR_EMAIL_KEY` e `RUNAVAR_EMAIL_FROM` conforme a seção de recuperação. Com o envio de e-mail ativo, o painel exige o token e um código enviado a **jwellingtonjuniordev@gmail.com**. O código vale 10 minutos e a sessão vale 30 minutos. Servidores sem envio de e-mail oferecem apenas as ferramentas de moderação do painel anterior.
+- Defina `RUNAVAR_PUBLIC_URL` com o endereço HTTPS público do jogo, por exemplo `https://runavar.example.com`. Na pesquisa de contas, **Enviar link de senha** envia um link de uso único ao e-mail cadastrado pelo jogador. Ao concluir a troca, o jogo encerra as sessões daquela conta neste servidor.
+- Na ficha do personagem, consulte equipamento, mochila, depósito, itens pendentes e baús recolhidos. Para alterar a ficha, peça ao jogador para sair do jogo e informe o motivo da alteração. Pode entregar itens à mochila ou ao depósito, remover itens de uma posição e reabrir um baú de exploração por mapa.
+- **Reiniciar personagem** volta ao nível 1 e repõe o progresso e os itens iniciais. Nome, conta, vocação e aparência são preservados. O histórico mostra o identificador da cópia anterior. **Restaurar cópia** usa esse identificador e guarda outra cópia da ficha que substituir.
+- O painel também mantém a lista de jogadores online, denúncias, avisos, expulsões, banimentos, ajuste de nível, ranking, métricas e backups.
 - **Backup diário** em `.json.gz` na pasta `RUNAVAR_BACKUP_DIR` (padrão: `backups` ao lado dos dados), no horário `backupHour` (UTC, padrão 4), guardando os últimos `backupKeep` (padrão 14).
 - O ranking é refeito sozinho a cada 6 horas.
 - Chefe de evento: `eventEveryHours` (padrão 6; 0 desliga).

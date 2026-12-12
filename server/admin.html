@@ -3,14 +3,33 @@
 <style>
 body{background:#14100c;color:#e8dcc0;font:14px system-ui,sans-serif;margin:0;padding:16px;max-width:980px;margin:auto}
 h1{font-size:20px;color:#f0c060;margin:0 0 4px}h2{font-size:15px;color:#e0b850;margin:18px 0 6px;border-bottom:1px solid #3a2e20;padding-bottom:3px}
-input,button,textarea{font:inherit;background:#221a12;color:#e8dcc0;border:1px solid #5a4630;border-radius:4px;padding:5px 8px}button{cursor:pointer;background:#3a2a18}button:hover{border-color:#e0b850}
+input,button,textarea,select{font:inherit;background:#221a12;color:#e8dcc0;border:1px solid #5a4630;border-radius:4px;padding:5px 8px}button{cursor:pointer;background:#3a2a18}button:hover{border-color:#e0b850}
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #2a2018;padding:4px 6px;text-align:left}th{color:#b0a080;font-weight:600}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}.dim{color:#9a8a70}.ok{color:#70e070}.err{color:#ff7060}#msg{min-height:18px}
+[hidden]{display:none!important}.support-card{border:1px solid #4a3a2a;border-radius:6px;padding:12px;margin:12px 0}
+.support-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.support-grid details{min-width:0;background:#211913;border-radius:4px;padding:8px}
+.support-scroll{overflow:auto}#supportStatus{min-height:20px}button:disabled{opacity:.5;cursor:default}
 </style></head><body>
-<h1>Runavar: administração</h1><div class="dim" id="info">Digite o token de administrador para entrar.</div>
-<div class="row" id="login"><input id="tok" type="password" placeholder="Token" style="min-width:260px"><button onclick="entrar()">Entrar</button></div>
+<h1>Administração do Runavar</h1><p class="dim" id="info">Entre para atender jogadores e administrar o servidor.</p>
+<div id="login" class="support-card">
+  <form class="row" id="adminLogin"><label>Token <input id="tok" type="password" required autocomplete="off"></label>
+  <button id="sendCode">Enviar código</button></form>
+  <form class="row" id="verifyCode" hidden><label>Código do e-mail <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" required></label>
+  <button>Entrar</button></form>
+</div>
 <div id="msg"></div>
 <div id="painel" style="display:none">
+<button id="adminExit">Sair do painel</button>
+<section id="support" hidden>
+  <h2>Contas cadastradas</h2>
+  <form class="row" id="accountSearch"><label>Nome da conta <input name="query" type="search" maxlength="80"></label><button>Pesquisar</button></form>
+  <div id="supportStatus" role="status"></div>
+  <div id="accountResults" class="support-scroll"></div>
+  <div class="row"><button id="prevAccount">Anterior</button><span id="accountPage"></span><button id="nextAccount">Seguinte</button></div>
+  <section id="supportCharacter" class="support-card" hidden></section>
+  <details class="support-card"><summary>Histórico do suporte</summary><button id="loadAudit">Atualizar histórico</button><ol id="supportAudit"></ol></details>
+</section>
 <h2>Jogadores online</h2><table id="on"><thead><tr><th>Personagem</th><th>Conta</th><th>Vocação</th><th>Nível</th><th>Onde (X, Y, Z)</th><th></th></tr></thead><tbody></tbody></table>
 <h2>Denúncias</h2><div id="den" class="dim">Nenhuma denúncia.</div>
 <h2>Silenciar no chat</h2><div class="row"><input id="sNome" placeholder="Personagem"><input id="sMin" type="number" min="0" value="60" style="width:90px" title="Minutos (0 tira o silêncio)"><button onclick="acao('silenciar',{name:v('sNome'),min:+v('sMin')})">Silenciar</button><span class="dim">minutos (0 remove)</span></div>
@@ -21,10 +40,64 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
 <h2>Backups</h2><div id="fora" class="dim" style="margin-bottom:6px"></div><div class="row"><button onclick="acao('backup')">Fazer backup agora</button><button onclick="acao('ranking')">Refazer ranking</button><span class="dim">Backup automático todo dia; ranking refeito a cada 6 horas.</span></div><ul id="bk"></ul>
 </div>
 <script>
-const v = (id) => document.getElementById(id).value.trim(); let T = sessionStorage.getItem('rvAdmin') || '';
+const v = (id) => document.getElementById(id).value.trim();
+const requiresCode = __SUPPORT_ENABLED__;
+let T = '', session = '';
+sessionStorage.removeItem('rvAdmin');
 const msg = (t, ok) => { const m = document.getElementById('msg'); m.textContent = t; m.className = ok ? 'ok' : 'err'; };
-async function api(a, body) { const r = await fetch('/api/admin/' + a + (a.includes('?') ? '' : ''), { method: body ? 'POST' : 'GET', headers: { 'x-admin-token': T, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; }
-async function entrar() { T = document.getElementById('tok').value.trim() || T; try { await carregar(); sessionStorage.setItem('rvAdmin', T); document.getElementById('login').style.display = 'none'; document.getElementById('painel').style.display = ''; } catch (e) { msg('Não entrou: ' + e.message); } }
+const headers = () => ({ 'x-admin-token': T, 'x-admin-session': session, 'content-type': 'application/json' });
+async function api(action, body) {
+  const r = await fetch('/api/admin/' + action, { method: body ? 'POST' : 'GET', headers: headers(),
+    cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && session && !action.startsWith('suporte/entrar')) leave();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+function leave() {
+  T = session = '';
+  document.getElementById('painel').style.display = 'none';
+  document.getElementById('login').hidden = false;
+  document.getElementById('verifyCode').hidden = true;
+  document.getElementById('support').hidden = true;
+  for (const id of ['accountResults', 'supportCharacter', 'supportAudit']) document.getElementById(id).replaceChildren();
+  document.getElementById('supportCharacter').hidden = true;
+  document.getElementById('on').querySelector('tbody').replaceChildren();
+  for (const id of ['den', 'bans', 'met', 'fora', 'bk', 'supportStatus']) document.getElementById(id).replaceChildren();
+  document.getElementById('info').textContent = 'Sessão encerrada.';
+  for (const id of ['tok', 'code']) document.getElementById(id).value = '';
+}
+async function entrar() {
+  await carregar();
+  document.getElementById('tok').value = document.getElementById('code').value = '';
+  document.getElementById('login').hidden = true;
+  document.getElementById('painel').style.display = '';
+  if (requiresCode) await window.loadSupport();
+}
+document.getElementById('sendCode').textContent = requiresCode ? 'Enviar código' : 'Entrar';
+document.getElementById('adminLogin').onsubmit = async (ev) => {
+  ev.preventDefault();
+  T = v('tok');
+  try {
+    if (!requiresCode) { await entrar(); return; }
+    const { email } = await api('suporte/codigo', {});
+    document.getElementById('verifyCode').hidden = false;
+    document.getElementById('code').focus();
+    msg('Código enviado para ' + email + '.', true);
+  } catch (e) { msg(e.message); }
+};
+document.getElementById('verifyCode').onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    ({ session } = await api('suporte/entrar', { code: v('code') }));
+    await entrar();
+    msg('Sessão iniciada.', true);
+  } catch (e) { msg(e.message); }
+};
+document.getElementById('adminExit').onclick = async () => {
+  if (session) await api('suporte/sair', {}).catch(() => {});
+  leave();
+};
 async function acao(a, body) { try { const j = await api(a, body || {}); msg('Feito: ' + a + (j.file ? ' (' + j.file + ')' : '') + (j.total != null ? ' (' + j.total + ' personagens)' : ''), true); carregar(); } catch (e) { msg('Erro: ' + e.message); } }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 async function carregar() {
@@ -42,7 +115,7 @@ async function carregar() {
   { const o = s.offsite || {}; const f = (x, n) => !x ? `${n}: não configurado` : `${n} (${esc(x.where)}): ${x.at ? (x.ok ? 'último envio ' + new Date(x.at).toLocaleString() + ' · ' + esc(x.file) : 'FALHOU ' + new Date(x.at).toLocaleString() + ' · ' + esc(x.err)) : 'aguardando o próximo backup'}`;
     document.getElementById('fora').innerHTML = `${f(o.copy, 'Pasta externa')}<br>${f(o.s3, 'Nuvem')}`; document.getElementById('fora').style.color = (o.copy && o.copy.ok === false) || (o.s3 && o.s3.ok === false) ? '#ff7060' : ''; }
   document.getElementById('bk').innerHTML = s.backups.slice(0, 14).map((f) => `<li><a href="#" data-f="${esc(f)}" style="color:#e0b850">${esc(f)}</a></li>`).join('') || '<li class="dim">Nenhum backup ainda.</li>';
-  document.querySelectorAll('#bk [data-f]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); const r = await fetch('/api/admin/baixar?f=' + encodeURIComponent(a.dataset.f), { headers: { 'x-admin-token': T } }); const bl = await r.blob(); const u = URL.createObjectURL(bl); const x = document.createElement('a'); x.href = u; x.download = a.dataset.f; x.click(); URL.revokeObjectURL(u); }));
+  document.querySelectorAll('#bk [data-f]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); const r = await fetch('/api/admin/baixar?f=' + encodeURIComponent(a.dataset.f), { headers: headers() }); if (!r.ok) { msg('Falha ao baixar o backup.'); return; } const bl = await r.blob(); const u = URL.createObjectURL(bl); const x = document.createElement('a'); x.href = u; x.download = a.dataset.f; x.click(); URL.revokeObjectURL(u); }));
 }
-if (T) entrar(); setInterval(() => { if (document.getElementById('painel').style.display === '') carregar().catch(() => {}); }, 10000);
-</script></body></html>
+setInterval(() => { if (document.getElementById('painel').style.display === '') carregar().catch(() => {}); }, 10000);
+</script><script src="/admin/support.js"></script></body></html>
