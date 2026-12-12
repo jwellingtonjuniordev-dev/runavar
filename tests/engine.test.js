@@ -586,6 +586,75 @@ test('Coração de Dragão conta 10 abates com Fagulha manual no nível 200', ()
   assert.equal(p.gold - gold, 25000);
 });
 
+test('as seis missões entregam os oito conjuntos e aplicam o bônus ao equipar', () => {
+  const w = world();
+  assert.equal(Object.keys(RV.QUEST_SETS).length, 8);
+  for (const [id, set] of Object.entries(RV.QUEST_SETS)) {
+    const p = player(w, set.name, { level: set.lvl, voc: set.voc });
+    const expected = [...set.pieces, set.weapon];
+    const quests = RV.SIDEQUESTS.filter(q => q.id.startsWith(`conjunto_${set.lvl}_`));
+    assert.equal(quests.length, 3);
+    for (const [stage, q] of quests.entries()) {
+      const npc = [...w.ents.values()].find(e => e.key === q.npc);
+      const visit = () => {
+        w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
+        p.talk = npc.id;
+      };
+      visit();
+      if (stage === 0) {
+        const last = quests[2];
+        w.npcHear(p, 'aceitar ' + last.id);
+        assert.equal(p.quests.side?.[last.id], undefined);
+      }
+      w.npcHear(p, 'aceitar ' + q.id);
+      const [, kill] = q.steps;
+      const map = RV.MAP_INDEX[kill.map];
+      const spawn = w.maps[map].spawns.find(s => s.m === kill.m);
+      w.changeMap(p, map, ...w.findFree(map, spawn.x, spawn.y));
+      for (let i = 0; i < kill.n; i++) {
+        const mon = w.spawnMonster(map, { m: kill.m, x: spawn.x, y: spawn.y });
+        w.damage(p, mon, 100000, 'energy');
+      }
+      assert.equal(w.sideDone(p, q), true);
+      visit();
+      if (stage === 0) {
+        const backpack = p.bp;
+        p.bp = Array.from({ length: RV.bpCap() - 2 }, () => ({ k: 'pao', n: 1 }));
+        w.npcHear(p, 'entregar ' + q.id);
+        assert.equal(p.quests.side[q.id].s, 1, 'a entrega aguarda espaço para as três peças');
+        p.bp = backpack;
+      }
+      w.npcHear(p, 'entregar ' + q.id);
+      w.npcHear(p, 'entregar ' + q.id);
+      assert.equal(p.quests.side[q.id].s, 2);
+      const reward = q.rewardsBy[p.voc];
+      assert.deepEqual(reward.map(i => i.r), stage === 0 ? [2, 2, 2] : [stage === 1 ? 3 : 5]);
+      for (const item of reward) assert.equal(p.bp.filter(o => o.k === item.k && o.r === item.r).length, 1);
+    }
+    const original = w.serialize(p);
+    for (const key of expected) {
+      const def = RV.ITEMS[key];
+      assert.equal(def.set, id);
+      assert.equal(def.lvl, set.lvl);
+      assert.ok(Object.keys(RV.VOCATIONS).every(voc => RV.canUse(voc, key) === (voc === p.voc)));
+    }
+    assert.equal(RV.rarityOf(original.bp.find(i => i.k === set.weapon)).name, 'Mítico');
+    const equip = (key) => w.handle(p, { t: 'useInv', i: p.bp.findIndex(i => i.k === key) });
+    const extra = (v, base, field) => v - base - Object.values(p.eq).reduce((sum, item) => sum + RV.rarityOf(item)[field], 0);
+    const baseHp = p.maxHp, baseMp = p.maxMp;
+    for (const [index, key] of expected.entries()) {
+      equip(key);
+      const mult = index < 2 ? 0 : index < 4 ? 1 : 2;
+      assert.equal(extra(p.maxHp, baseHp, 'hp'), mult * set.hp);
+      assert.equal(extra(p.maxMp, baseMp, 'mp'), mult * set.mp);
+    }
+    w.handle(p, { t: 'useEq', slot: 'rhand' });
+    assert.equal(extra(p.maxHp, baseHp, 'hp'), set.hp);
+    assert.equal(extra(p.maxMp, baseMp, 'mp'), set.mp);
+    w.removePlayer(p, true);
+  }
+});
+
 test('auto-caça ignora a parede e avança para o alvo acessível mais próximo', () => {
   const cases = [['guardiao', 'espada_curta'], ['batedor', 'arco'], ['arcanista', 'varinha_brasa'], ['ritualista', 'cetro_gelo']];
   for (const [voc, weapon] of cases) {

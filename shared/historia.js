@@ -96,4 +96,37 @@ RV.SIDEQUESTS.push(
     done: 'A Cidadela não vai congelar este ano. Obrigado, {name}.',
     steps: [{ t: 'reach', map: 'fortaleza_glacial', d: 'Entre na Fortaleza Glacial (nos Picos de Gelo).' }, { t: 'kill', m: 'guerreiro_gelo', n: 10, map: 'fortaleza_glacial', d: 'Derrote 10 Guerreiros de Gelo.' }, { t: 'kill', m: 'boss_hjalmor', n: 1, map: 'fortaleza_glacial', d: 'Derrote Hjalmor, o rei de gelo.' }, { t: 'talk', d: 'Volte à Sentinela na Cidadela da Pedra.' }] },
 );
+// As três recompensas de cada série completam o conjunto da vocação do jogador.
+const setTrials = [
+  { lvl: 38, npc: 'sentinela', map: 'fortaleza_glacial', name: 'Forja Glacial', stages: [
+    ['guerreiro_gelo', 8, 18000, 1200], ['guerreiro_gelo', 15, 32000, 2200], ['boss_hjalmor', 1, 55000, 3500],
+  ] },
+  { lvl: 72, npc: 'teodric', map: 'ruinas_aldrath', name: 'Herança de Aldrath', stages: [
+    ['cavaleiro_caido', 12, 55000, 3500], ['arauto', 12, 85000, 5500], ['dragao', 10, 125000, 8000],
+  ] },
+];
+for (const trial of setTrials) {
+  const sets = Object.values(RV.QUEST_SETS).filter((set) => set.lvl === trial.lvl);
+  trial.stages.forEach(([monster, count, xp, gold], stage) => {
+    const id = `conjunto_${trial.lvl}_${stage + 1}`;
+    const region = RV.MAPS[RV.MAP_INDEX[trial.map]].name;
+    const goal = `Derrote ${count} × ${RV.MONSTERS[monster].name} em ${region}.`;
+    const rarity = [2, 3, 5][stage];
+    const rewardsBy = Object.fromEntries(sets.map((set) => {
+      const [head, body, legs, feet] = set.pieces;
+      const keys = [[head, legs, feet], [body], [set.weapon]][stage];
+      return [set.voc, keys.map((k) => ({ k, r: rarity }))];
+    }));
+    RV.SIDEQUESTS.push({
+      id, npc: trial.npc, name: trial.name + ' · ' + ['Armadura inicial', 'Couraça ou traje', 'Arma da vocação'][stage],
+      lvl: trial.lvl, type: 'steps', xp, gold, desc: goal, rewardsBy,
+      requires: stage ? `conjunto_${trial.lvl}_${stage}` : undefined,
+      steps: [
+        { t: 'reach', map: trial.map, d: 'Viaje até ' + region + '.' },
+        { t: 'kill', map: trial.map, m: monster, n: count, d: goal },
+        { t: 'talk', d: 'Volte a ' + RV.NPCS[trial.npc].name + ' para receber a recompensa.' },
+      ],
+    });
+  });
+}
 })();

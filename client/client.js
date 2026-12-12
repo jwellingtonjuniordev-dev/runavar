@@ -850,7 +850,18 @@ function itemStats(it) {
   return out;
 }
 const canUseItem = (k) => !S.voc || RV.canUse(S.voc, k);
-function itemReq(it) { const d = RV.ITEMS[it.k]; const r = []; if (d.lvl) r.push('Requer nível ' + d.lvl); if (d.voc) r.push((canUseItem(it.k) ? 'Para ' : 'Só para ') + d.voc.map((v) => RV.VOCATIONS[v].name).join(' e ')); return r; }
+function itemReq(it) {
+  const d = RV.ITEMS[it.k];
+  const requirements = [];
+  if (d.lvl) requirements.push('Requer nível ' + d.lvl);
+  if (d.voc) requirements.push((canUseItem(it.k) ? 'Para ' : 'Só para ') + d.voc.map((v) => RV.VOCATIONS[v].name).join(' e '));
+  const set = RV.QUEST_SETS[d.set];
+  if (set) {
+    const bonus = [set.hp && '+' + set.hp + ' vida', set.mp && '+' + set.mp + ' mana'].filter(Boolean).join(' e ');
+    requirements.push(set.name + ' · 3 peças: ' + bonus + ' · 5 peças: dobro do bônus');
+  }
+  return requirements;
+}
 function itemDesc(it) { const rr = RV.rarityOf(it); const p = itemStats(it).map(([l, v, df]) => `${l} ${v}${df ? ` (${df > 0 ? '▲ +' : '▼ '}${df})` : ''}`).concat(itemReq(it)); return `${it.n > 1 ? it.n + 'x ' : ''}${RV.itemName(it)}${(it.r | 0) ? ' [' + rr.name + ']' : ''}${!canUseItem(it.k) ? ' — não serve para sua vocação' : ''}${p.length ? '\n' + p.join(' · ') : ''}`; }
 function itemHtml(it) { const rows = itemStats(it).map(([l, v, df]) => `<div><span class="dim">${esc(l)}</span> <b>${esc(String(v))}</b>${df ? ` <span style="color:${df > 0 ? '#60e060' : '#ff6060'}">${df > 0 ? '▲ +' + df : '▼ ' + df}</span>` : ''}</div>`).join('');
   const req = itemReq(it).map((t) => `<div style="color:${/^Só/.test(t) ? '#ff6060' : '#b0a890'}">${esc(t)}</div>`).join(''); const r = it.r | 0;

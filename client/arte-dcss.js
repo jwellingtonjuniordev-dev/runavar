@@ -39,6 +39,13 @@ function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
     let pivot = tile && row(pixels(tile), 15);
     if (!pivot?.length) {
       tile = cut(D.itens[weapon]);
+      if (!tile && RV.ITEMS[weapon]?.set) {
+        const icon = SP.item(weapon);
+        tile = SP.mkCanvas(32, 32);
+        const context = tile.getContext('2d');
+        context.imageSmoothingEnabled = false;
+        context.drawImage(icon, 0, 0, 32, 32);
+      }
       if (!tile) return;
       const data = pixels(tile);
       const kind = RV.ITEMS[weapon].spr.k;
