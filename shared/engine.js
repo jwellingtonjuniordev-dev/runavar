@@ -464,7 +464,15 @@ class World {
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
         near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
       const zone = RV.mapXpBonus(t.map); const night = RV.mapZ(t.map) === 0 && RV.isNight(Date.now()) ? (RV.CONFIG.nightXp ?? 1.15) : 1; xpOf.forEach((xp, p) => this.gainExp(p, xp * night * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
-      credited.forEach((p) => { if (!p.autoHunt) this.sideKill(p, t.key); const tk = !p.autoHunt && p.quests.task; if (tk && tk.m === t.key && tk.p < tk.n) { tk.p++; p.dirty.stats = 1; if (tk.p === tk.n) this.msg(p, 'log', `Tarefa concluída: ${tk.n}x ${md.name}. Volte a quem te contratou.`); }
+      credited.forEach((p) => {
+        this.sideKill(p, t.key);
+        // Contratos de caça também contam abates automáticos nas áreas de farm.
+        const task = p.quests.task;
+        if (task?.m === t.key && task.p < task.n && (!p.autoHunt || this.isFarmZone(t.map))) {
+          task.p++;
+          p.dirty.stats = 1;
+          if (task.p === task.n) this.msg(p, 'log', `Tarefa concluída: ${task.n}x ${md.name}. Volte a quem te contratou.`);
+        }
         p.kills++; if (p.target === t.id) { p.target = 0; p.autoT = 0; } });
       credited.forEach((x) => { x.bestiary = x.bestiary || {}; const first = !x.bestiary[t.key]; x.bestiary[t.key] = (x.bestiary[t.key] | 0) + 1; if (first) { x.dirty.stats = 1; if (RV.MONSTERS[t.key].desc) this.msg(x, 'log', `Bestiário: nova criatura registrada, ${md.name}.`); } });
       // chefes: quem é do grupo e está no mesmo mapa também conta a morte para as missões (mesmo longe da luta)
