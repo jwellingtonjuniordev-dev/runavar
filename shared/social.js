@@ -124,11 +124,13 @@ W.mailSend = function (p, m) {
   if (idx.some((i) => (RV.ITEMS[p.bp[i].k] || {}).quest)) { this.msg(p, 'log', 'Itens de missão não podem ir pelo Correio.'); return; }
   if (!txt.trim() && !idx.length && !gold) { this.msg(p, 'log', 'Escreva algo ou anexe itens ou moedas.'); return; }
   const fee = 10 + 5 * idx.length; if (p.gold < gold + fee) { this.msg(p, 'log', `Moedas insuficientes: a carta custa ${fee} moedas${gold ? ` além das ${gold} enviadas` : ''}.`); return; }
+  const attachments = idx.map((i) => ({ ref: p.bp[i], ...p.bp[i] }));
   const deliver = (fix) => {
     if (!this.ents.has(p.id)) return; const M = meta(this); const box = (M.mail[low(fix)] = M.mail[low(fix)] || []);
     if (box.length >= RV.MAIL_MAX) { this.msg(p, 'log', `A caixa de ${fix} está cheia.`); return; }
     // confere de novo (a mochila pode ter mudado enquanto procurava o destinatário)
-    const its = idx.map((i) => p.bp[i]).filter(Boolean); if (its.length !== idx.length || p.gold < gold + fee) { this.msg(p, 'log', 'A mochila mudou; tente de novo.'); return; }
+    const its = attachments.map(it => it.ref);
+    if (attachments.some(it => !p.bp.includes(it.ref) || it.ref.n !== it.n || it.ref.r !== it.r) || p.gold < gold + fee) { this.msg(p, 'log', 'A mochila mudou; tente de novo.'); return; }
     for (const it of its) p.bp.splice(p.bp.indexOf(it), 1); p.gold -= gold + fee; p.dirty.inv = 1;
     const c = { id: M.mailId++, from: p.name, at: Date.now(), txt, items: its.map((it) => ({ k: it.k, n: it.n, r: it.r | 0 })), gold, read: 0 }; box.push(c); touch(this);
     this.msg(p, 'log', `Carta enviada para ${fix}${its.length || gold ? ' com ' + [its.length ? `${its.length} ${its.length === 1 ? 'item' : 'itens'}` : '', gold ? `${gold} moedas` : ''].filter(Boolean).join(' e ') : ''} (custo ${fee} moedas).`);
@@ -143,7 +145,7 @@ W.mailSend = function (p, m) {
 W.mailTake = function (p, id) {
   const box = meta(this).mail[low(p.name)] || []; const c = box.find((x) => x.id === id); if (!c) return;
   c.read = 1; let left = [];
-  for (const it of c.items) { if (this.canAdd(p, it.k, it.n)) this.addItem(p, it.k, it.n, true, it.r); else left.push(it); }
+  for (const it of c.items) { if (this.canAdd(p, it.k, it.n, it.r)) this.addItem(p, it.k, it.n, true, it.r); else left.push(it); }
   if (c.gold) p.gold += c.gold; const got = c.items.length - left.length; c.items = left; c.gold = 0; p.dirty.inv = 1; touch(this);
   if (left.length) this.msg(p, 'log', `Mochila cheia: ${left.length} ${left.length === 1 ? 'item ficou' : 'itens ficaram'} na carta.`); else if (got) this.msg(p, 'log', 'Você pegou o que veio na carta.');
   this.sendMail(p); this.onSave && this.onSave(this.serialize(p));

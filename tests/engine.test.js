@@ -184,6 +184,62 @@ test('magias: nível, mana, vocação e exaustão', () => {
   r.mp = r.maxMp; r.hp = 10; w.handle(r, { t: 'say', text: 'sana' }); assert.ok(r.hp > 10); w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /exausto/);
 });
 
+test('mochila reúne pilhas antigas e preserva cópias ao equipar, aprimorar e mover', () => {
+  const w = world();
+  const saved = RV.newCharacter('Pilhas', 'guardiao');
+  saved.level = 80;
+  saved.exp = RV.expForLevel(80);
+  saved.bp = [
+    { k: 'pocao_vida', n: 100 }, { k: 'pocao_vida', n: 100 }, { k: 'pocao_vida', n: 97 },
+    { k: 'espada_curta', n: 1, r: 2 }, { k: 'espada_curta', n: 2, r: 2 },
+    { k: 'espada_curta', n: 1, r: 12 }, { k: 'flecha', n: 230 },
+  ];
+  const p = w.addPlayer(saved, () => {});
+  const stack = (k, r) => RV.backpackStack(p.bp, k, r);
+  const position = (k, r) => p.bp.indexOf(stack(k, r));
+  assert.equal(p.bp.length, 4);
+  assert.equal(stack('pocao_vida').n, 297);
+  assert.equal(stack('espada_curta', 2).n, 3);
+  assert.equal(stack('espada_curta', 12).n, 1);
+  w.handle(p, { t: 'useInv', i: position('espada_curta', 2) });
+  assert.equal(p.eq.rhand.n, 1);
+  assert.equal(stack('espada_curta', 2).n, 2);
+  w.handle(p, { t: 'useEq', slot: 'rhand' });
+  assert.equal(stack('espada_curta', 2).n, 3);
+  const scout = player(w, 'Arqueira', { voc: 'batedor' });
+  delete scout.eq.ammo;
+  w.addItem(scout, 'flecha', 230);
+  w.handle(scout, { t: 'useInv', i: scout.bp.findIndex(it => it.k === 'flecha') });
+  assert.equal(scout.eq.ammo.n, 100);
+  assert.equal(RV.backpackStack(scout.bp, 'flecha').n, 130);
+  p.open = { type: 'depot' };
+  w.storeDepot(p, position('pocao_vida'), 10);
+  assert.equal(p.depot[0].n, 10);
+  assert.equal(stack('pocao_vida').n, 287);
+  w.takeFromOpen(p, 0);
+  assert.equal(stack('pocao_vida').n, 297);
+  w.dropInv(p, position('pocao_vida'), 100);
+  assert.equal(stack('pocao_vida').n, 197);
+  assert.equal(w.ground[p.map].get(p.x + ',' + p.y).at(-1).items[0].n, 100);
+
+  const m = w.maps[p.map];
+  w.changeMap(p, p.map, ...w.findFree(p.map, m.anvil[0] + 1, m.anvil[1]));
+  p.gold = 100000;
+  w.addItem(p, 'fragmento_abissal', 10);
+  w.doUpgrade(p, 'bp', position('espada_curta', 2));
+  assert.equal(stack('espada_curta', 2).n, 2);
+  assert.equal(stack('espada_curta', 12).n, 2);
+
+  for (const k of Object.keys(RV.ITEMS)) {
+    if (p.bp.length === RV.bpCap()) break;
+    if (!stack(k)) w.addItem(p, k, 1);
+  }
+  assert.equal(w.addItem(p, 'pocao_vida', 200), true, 'uma pilha existente cabe na mochila cheia');
+  assert.equal(stack('pocao_vida').n, 397);
+  assert.equal(w.canAdd(p, 'espada_curta', 1, 3), false, 'raridade diferente requer espaço');
+  assert.equal(p.bp.length, RV.bpCap());
+});
+
 test('equipamento respeita vocação e nível; poções têm exaustão', () => {
   const w = world(); const p = player(w, 'Cavaleiro'); p.bp.push({ k: 'varinha_brasa', n: 1 }, { k: 'armadura_draconica', n: 1 });
   w.handle(p, { t: 'useInv', i: p.bp.findIndex((i) => i.k === 'varinha_brasa') }); assert.match(p.last(), /vocação/);
@@ -619,7 +675,7 @@ test('as seis missões entregam os oito conjuntos e aplicam o bônus ao equipar'
       visit();
       if (stage === 0) {
         const backpack = p.bp;
-        p.bp = Array.from({ length: RV.bpCap() - 2 }, () => ({ k: 'pao', n: 1 }));
+        p.bp = Object.keys(RV.ITEMS).slice(0, RV.bpCap() - 2).map(k => ({ k, n: 1 }));
         w.npcHear(p, 'entregar ' + q.id);
         assert.equal(p.quests.side[q.id].s, 1, 'a entrega aguarda espaço para as três peças');
         p.bp = backpack;

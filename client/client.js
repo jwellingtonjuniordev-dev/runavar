@@ -850,6 +850,24 @@ function itemStats(it) {
   return out;
 }
 const canUseItem = (k) => !S.voc || RV.canUse(S.voc, k);
+function moveBackpackItem(action, index) {
+  const item = S.inv.bp[index];
+  if (!item) return;
+  const send = (n) => S.net.send({ t: action, i: index, n });
+  if (item.n === 1) { send(1); return; }
+  const input = '<label>Quantidade <input id="bpAmount" type="number" min="1" max="' + item.n + '" value="1"></label>';
+  showModal(action === 'store' ? 'Guardar no depósito' : 'Largar no chão',
+    '<p>' + esc(RV.itemName(item)) + ' · ' + item.n + ' disponível(is)</p>' + input,
+    [['Cancelar', closeModal], ['Confirmar', () => {
+      const field = $('bpAmount');
+      if (!field.reportValidity() || !Number.isInteger(field.valueAsNumber)) return;
+      const current = S.inv.bp[index];
+      if (!current || current.k !== item.k || (current.r | 0) !== (item.r | 0)) {
+        closeModal(); status('A mochila mudou. Escolha o item novamente.'); return;
+      }
+      send(field.valueAsNumber); closeModal();
+    }]]);
+}
 function itemReq(it) {
   const d = RV.ITEMS[it.k];
   const requirements = [];
@@ -956,7 +974,7 @@ function renderSide() {
   sw.replaceChildren(); dock.replaceChildren();
   if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n, r], i) => { const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc({ k, n, r }); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
     for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
-    g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') S.net.send({ t: 'store', i: +v.slice(3) }); };
+    g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') moveBackpackItem('store', +v.slice(3)); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
   if (S.wins.trade && S.trade) sw.appendChild(win('trade', 'Negociação com ' + S.trade.with, (b) => renderTrade(b)));
   if (S.wins.forge) sw.appendChild(win('forge', 'Forja', (b) => { b.style.maxHeight = '60vh'; renderForge(b); }));
@@ -974,7 +992,7 @@ function renderSide() {
     const show = (it) => { info.innerHTML = itemHtml(it); };
     for (let i = 0; i < (S.inv.cap || 40); i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onmouseenter = () => show(it);
         d.onclick = () => { if (IS_MOBILE && S._bpPick !== i) { S._bpPick = i; show(it); info.insertAdjacentHTML('beforeend', '<div class="dim">Toque de novo para usar/equipar.</div>'); return; } S._bpPick = -1; S.net.send({ t: 'useInv', i }); };
-        d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => S.net.send({ t: 'drop', i })]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => S.net.send({ t: 'store', i })]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
+        d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => moveBackpackItem('drop', i)]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => moveBackpackItem('store', i)]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
         d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
       g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('eq:')) S.net.send({ t: 'useEq', slot: v.slice(3) }); if (v.startsWith('ct:')) S.net.send({ t: 'take', i: +v.slice(3) }); };

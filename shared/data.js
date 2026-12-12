@@ -195,6 +195,18 @@ RV.ITEMS = {
     else if (['elmo_ferro', 'cota_malha', 'calca_malha', 'armadura_placas', 'armadura_draconica', 'elmo_guerreiro'].includes(k)) it.voc = G.concat(B);
     else if (['capuz_cacador', 'gibao_rastreador', 'botas_rastreador'].includes(k)) it.voc = B;
     else if (['chapeu_mago', 'manto_cinza', 'amuleto_lua'].includes(k)) it.voc = M2; else if (['chapeu_arcano', 'manto_arcano'].includes(k)) it.voc = ['arcanista']; else if (['tiara_aurora', 'tunica_ritual'].includes(k)) it.voc = ['ritualista']; } }
+// A mochila agrupa o mesmo item com a mesma raridade e aprimoramento.
+RV.backpackStack = (items, k, r) => items.find((item) => item.k === k && (item.r | 0) === (r | 0));
+RV.mergeBackpackItem = (items, item) => {
+  const stack = RV.backpackStack(items, item.k, item.r);
+  if (stack) stack.n += item.n;
+  else items.push({ ...item });
+};
+RV.compactBackpack = (items) => {
+  const compact = [];
+  for (const item of items || []) RV.mergeBackpackItem(compact, item);
+  return compact;
+};
 RV.canUse = (voc, k) => { const it = RV.ITEMS[k]; return !it || !it.voc || it.voc.includes(voc); };
 RV.PROMOTIONS = {
   guardiao: { title: 'Sentinela da Brasa', items: [['minerio', 12], ['pele_lobo', 6]], attr: 'vig' },
