@@ -28,7 +28,14 @@ test('páginas: site, jogo, core.js, status, health e 404', async () => {
 });
 
 test('cadastro: válido, duplicado, nome ruim, senha curta, robô e corpo gigante', async () => {
-  let r = await post('/api/register', { name: 'Aurelia', pass: 'segredo1', voc: 'ritualista', outfit: { head: '#ff0000', body: '#00ff00', legs: '#0000ff', feet: '#000000' } }); assert.equal(r.status, 201);
+  let r = await post('/api/register', { name: 'Aurelia', email: ' Aurelia@Example.org ', pass: 'segredo1', voc: 'ritualista', outfit: { head: '#ff0000', body: '#00ff00', legs: '#0000ff', feet: '#000000' } }); assert.equal(r.status, 201);
+  assert.equal((await srv.store.loadAccount('Aurelia')).email, 'aurelia@example.org');
+  r = await post('/api/register', { name: 'Sem Email', pass: 'segredo1' });
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /e-mail de recuperação/);
+  r = await post('/api/register', { name: 'Email Invalido', pass: 'segredo1', email: 'inválido' });
+  assert.equal(r.status, 400);
+  assert.equal(await srv.store.loadAccount('Email Invalido'), null);
   r = await post('/api/register', { name: 'aurelia', pass: 'segredo1' }); assert.equal(r.status, 400, 'duplicado (maiúsculas não importam)');
   r = await post('/api/register', { name: 'A1', pass: 'segredo1' }); assert.equal(r.status, 400);
   r = await post('/api/register', { name: '<script>', pass: 'segredo1' }); assert.equal(r.status, 400);
@@ -36,7 +43,7 @@ test('cadastro: válido, duplicado, nome ruim, senha curta, robô e corpo gigant
   r = await post('/api/register', { name: 'Robo', pass: 'segredo1', website: 'http://spam' }); assert.equal(r.status, 400);
   r = await post('/api/register', 'não é json'); assert.equal(r.status, 400);
   r = await post('/api/register', { name: 'Gigante', pass: 'x'.repeat(10000) }).catch(() => ({ status: 0 })); assert.notEqual(r.status, 201);
-  r = await post('/api/register', { name: 'Vocacao Falsa', pass: 'segredo1', voc: 'constructor', outfit: { head: 'javascript:alert(1)' } }); assert.equal(r.status, 201);
+  r = await post('/api/register', { name: 'Vocacao Falsa', email: 'vocacao@example.org', pass: 'segredo1', voc: 'constructor', outfit: { head: 'javascript:alert(1)' } }); assert.equal(r.status, 201);
   const saved = JSON.parse(fs.readFileSync(path.join(tmp, encodeURIComponent('vocacao falsa') + '.json'), 'utf8')); assert.equal(saved.voc, 'guardiao'); assert.equal(saved.outfit.head, '#5a5a5a'); assert.ok(!saved.pass.includes('segredo'));
   const chk = await (await fetch(base + '/api/check-name?name=Aurelia')).json(); assert.equal(chk.free, false);
 });
@@ -54,7 +61,7 @@ test('WebSocket: senha errada, login, movimento e login duplicado', async () => 
 });
 
 test('WebSocket: criação pelo jogo e mensagens malformadas não derrubam a conexão', async () => {
-  const c = await client(); c.send({ t: 'login', name: 'Caio', pass: 'segredo2', create: { voc: 'batedor', outfit: {} } }); await c.wait((m) => m.t === 'welcome');
+  const c = await client(); c.send({ t: 'login', name: 'Caio', pass: 'segredo2', create: { voc: 'batedor', outfit: {}, email: 'caio@example.org' } }); await c.wait((m) => m.t === 'welcome');
   for (const bad of ['{', '[]', 'null', '42', JSON.stringify({ t: 'move', d: 'x' }), JSON.stringify({ t: '__proto__' }), JSON.stringify({ t: 'login', name: 'Outro', pass: 'x' })]) c.ws.send(bad);
   for (let i = 0; i < 300; i++) c.send({ t: 'turn', d: i % 4 }); // acima do limite por segundo
   await sleep(300); c.msgs.length = 0; c.send({ t: 'say', ch: 'local', text: 'ainda vivo' }); await sleep(1100); c.send({ t: 'say', ch: 'local', text: 'ainda vivo' }); await c.wait((m) => m.text === 'ainda vivo'); assert.ok(!c.closed);
@@ -77,7 +84,7 @@ test('persistência: progresso sobrevive a reinício do servidor', async () => {
 
 test('limite de cadastros por IP', async () => {
   await srv.close(); srv = start({ port: 0, host: '127.0.0.1', dataDir: tmp, quiet: true, config: Object.assign({}, cfg, { registerPerHour: 2 }) }); const { port } = await srv.ready; base = `http://127.0.0.1:${port}`; wsUrl = `ws://127.0.0.1:${port}/ws`;
-  const codes = []; for (const n of ['Limite Um', 'Limite Dois', 'Limite Tres']) codes.push((await post('/api/register', { name: n, pass: 'segredo1' })).status);
+  const codes = []; for (const n of ['Limite Um', 'Limite Dois', 'Limite Tres']) codes.push((await post('/api/register', { name: n, email: 'limite@example.org', pass: 'segredo1' })).status);
   assert.deepEqual(codes, [201, 201, 429]);
 });
 
@@ -93,8 +100,8 @@ test('downloads: arquivo local é entregue direto; plataforma inválida dá 404'
 
 test('cadastro: personagem feminino é salvo; valor inválido vira masculino', async () => {
   globalThis.RV.CONFIG.registerPerHour = 1000;
-  let r = await post('/api/register', { name: 'Guerreira', pass: 'segredo1', voc: 'guardiao', outfit: { head: '#aa0000', body: '#00aa00', legs: '#0000aa', feet: '#111111', sex: 'f' } }); assert.equal(r.status, 201);
-  r = await post('/api/register', { name: 'Neutro', pass: 'segredo1', voc: 'batedor', outfit: { head: '#aa0000', body: '#00aa00', legs: '#0000aa', feet: '#111111', sex: '<x>' } }); assert.equal(r.status, 201);
+  let r = await post('/api/register', { name: 'Guerreira', email: 'cadastro@example.org', pass: 'segredo1', voc: 'guardiao', outfit: { head: '#aa0000', body: '#00aa00', legs: '#0000aa', feet: '#111111', sex: 'f' } }); assert.equal(r.status, 201);
+  r = await post('/api/register', { name: 'Neutro', email: 'cadastro@example.org', pass: 'segredo1', voc: 'batedor', outfit: { head: '#aa0000', body: '#00aa00', legs: '#0000aa', feet: '#111111', sex: '<x>' } }); assert.equal(r.status, 201);
   assert.equal((await srv.store.load('Guerreira')).outfit.sex, 'f'); assert.equal((await srv.store.load('Neutro')).outfit.sex, 'm');
   assert.equal(RV_look('guardiao', { head: '#1', body: '#2', legs: '#3', feet: '#4', sex: 'f' }), 'p:guardiao:#1,#2,#3,#4,f');
 });
@@ -102,12 +109,18 @@ const RV_look = (v, o) => globalThis.RV.lookOf(v, o);
 
 test('contas: vários personagens por conta, escolha na lista, volta após sair e migração de personagem antigo', async () => {
   // cria a conta pelo jogo, depois dois personagens nela
-  const a = await client(); a.send({ t: 'login', acc: 'Familia Brasa', pass: 'segredo9', newAcc: 1 });
+  const invalid = await client();
+  invalid.send({ t: 'login', acc: 'Cadastro Invalido', pass: 'segredo9', newAcc: 1 });
+  await invalid.wait(m => m.t === 'loginErr' && /e-mail de recuperação/.test(m.msg));
+  invalid.ws.close();
+  assert.equal(await srv.store.loadAccount('Cadastro Invalido'), null);
+  const a = await client(); a.send({ t: 'login', acc: 'Familia Brasa', pass: 'segredo9', newAcc: 1, email: "cadastro@example.org" });
   let ch = await a.wait((m) => m.t === 'chars'); assert.equal(ch.list.length, 0); assert.equal(ch.max, 5); assert.ok(ch.token);
   a.send({ t: 'newchar', name: 'Irma Mais Velha', voc: 'ritualista', outfit: { sex: 'f' } }); await a.wait((m) => m.t === 'welcome' && m.name === 'Irma Mais Velha');
   const acct = await a.wait((m) => m.t === 'acct'); a.send({ t: 'logout' }); await a.wait((m) => m.t === 'bye');
   // site: segundo personagem na mesma conta (senha certa) e tentativa com senha errada
-  let r = await post('/api/register', { acc: 'Familia Brasa', name: 'Irmao Caçula', pass: 'segredo9', voc: 'batedor' }); assert.equal(r.status, 201); assert.equal((await r.json()).acc, 'Familia Brasa');
+  let r = await post('/api/register', { acc: 'Familia Brasa', name: 'Irmao Caçula', pass: 'segredo9', email: 'outro@example.org', voc: 'batedor' }); assert.equal(r.status, 201); assert.equal((await r.json()).acc, 'Familia Brasa');
+  assert.equal((await srv.store.loadAccount('Familia Brasa')).email, 'cadastro@example.org');
   r = await post('/api/register', { acc: 'Familia Brasa', name: 'Intruso', pass: 'errada99' }); assert.equal(r.status, 400);
   // volta à lista com a ficha (sem senha) e escolhe o segundo personagem
   const b = await client(); b.send({ t: 'login', acc: 'familia brasa', token: acct.token }); ch = await b.wait((m) => m.t === 'chars');
@@ -138,7 +151,7 @@ test('1.17: painel de administração, backup, ranking, nível e banimento', asy
   const H = { 'x-admin-token': 'token-de-teste-123', 'content-type': 'application/json' };
   let r = await fetch(base + '/api/admin/estado'); assert.equal(r.status, 401, 'sem token não entra');
   r = await fetch(base + '/admin'); assert.equal(r.status, 200); assert.match(await r.text(), /administração/);
-  const a = await client(); a.send({ t: 'login', acc: 'Conta Admin Teste', pass: 'segredo9', newAcc: 1 }); await a.wait((m) => m.t === 'chars');
+  const a = await client(); a.send({ t: 'login', acc: 'Conta Admin Teste', pass: 'segredo9', newAcc: 1, email: "cadastro@example.org" }); await a.wait((m) => m.t === 'chars');
   a.send({ t: 'newchar', name: 'Alvo Do Admin', voc: 'batedor' }); await a.wait((m) => m.t === 'welcome');
   r = await fetch(base + '/api/admin/estado', { headers: H }); const st = await r.json(); assert.ok(st.online.some((p) => p.name === 'Alvo Do Admin' && p.z === 0));
   r = await fetch(base + '/api/admin/nivel', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Admin', level: 33 }) }); assert.equal(r.status, 200);
@@ -158,7 +171,7 @@ test('1.20: e-mail da conta e recuperação de senha por link de uso único', as
   const { port } = await s2.ready; const b2 = `http://127.0.0.1:${port}`; const post2 = (p, body) => fetch(b2 + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   try {
     const conn = () => new Promise((res, rej) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); const c = { ws, msgs: [], send: (o) => ws.send(JSON.stringify(o)), wait: (pred, ms = 3000) => new Promise((ok, no) => { const t0 = Date.now(); const iv = setInterval(() => { const m = c.msgs.find(pred); if (m) { clearInterval(iv); ok(m); } else if (Date.now() - t0 > ms) { clearInterval(iv); no(new Error('tempo esgotado')); } }, 10); }) }; ws.onmessage = (e) => c.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(c); ws.onerror = rej; });
-    const a = await conn(); a.send({ t: 'login', acc: 'Esquecido', pass: 'antiga123', newAcc: 1 }); await a.wait((m) => m.t === 'chars');
+    const a = await conn(); a.send({ t: 'login', acc: 'Esquecido', pass: 'antiga123', newAcc: 1, email: "cadastro@example.org" }); await a.wait((m) => m.t === 'chars');
     a.send({ t: 'newchar', name: 'Memoria Fraca', voc: 'guardiao' }); await a.wait((m) => m.t === 'welcome');
     a.send({ t: 'email', email: 'nao-e-email' }); assert.equal((await a.wait((m) => m.t === 'email')).ok, false);
     a.msgs.length = 0; a.send({ t: 'email', email: 'Jogador@Exemplo.com' }); const em = await a.wait((m) => m.t === 'email'); assert.equal(em.ok, true); assert.match(em.email, /^j\*+@exemplo\.com$/);
@@ -188,7 +201,7 @@ test('1.21: notificações Web Push cifradas (RFC 8291) e assinadas (VAPID)', as
   try {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); const msgs = []; ws.onmessage = (e) => msgs.push(JSON.parse(e.data)); await new Promise((r) => (ws.onopen = r));
     const wait = (pred) => new Promise((ok, no) => { const t0 = Date.now(); const iv = setInterval(() => { const m = msgs.find(pred); if (m) { clearInterval(iv); ok(m); } else if (Date.now() - t0 > 3000) { clearInterval(iv); no(new Error('tempo esgotado')); } }, 10); });
-    ws.send(JSON.stringify({ t: 'login', acc: 'Avisado', pass: 'segredo9', newAcc: 1 })); await wait((m) => m.t === 'chars');
+    ws.send(JSON.stringify({ t: 'login', acc: 'Avisado', pass: 'segredo9', newAcc: 1, email: "cadastro@example.org" })); await wait((m) => m.t === 'chars');
     ws.send(JSON.stringify({ t: 'newchar', name: 'Sempre Avisado', voc: 'batedor' })); const acct = await wait((m) => m.t === 'acct' && m.vapid); assert.equal(Buffer.from(acct.vapid, 'base64url').length, 65);
     const ua = crypto.createECDH('prime256v1'); ua.generateKeys(); const auth = crypto.randomBytes(16);
     ws.send(JSON.stringify({ t: 'push', sub: { endpoint: 'https://push.exemplo.com/abc', keys: { p256dh: ua.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } }, lang: 'en' }));
@@ -224,7 +237,7 @@ test('1.22: backup externo (pasta e nuvem S3 com assinatura V4) e restauração'
   const { port } = await s4.ready;
   try {
     const c = await new Promise((ok) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); ws.onopen = () => ok(ws); });
-    c.send(JSON.stringify({ t: 'login', acc: 'Guardado', pass: 'segredo9', newAcc: 1 })); await sleep(300); c.send(JSON.stringify({ t: 'newchar', name: 'Bem Guardado', voc: 'guardiao' })); await sleep(500); c.close(); await sleep(200);
+    c.send(JSON.stringify({ t: 'login', acc: 'Guardado', pass: 'segredo9', newAcc: 1, email: "cadastro@example.org" })); await sleep(300); c.send(JSON.stringify({ t: 'newchar', name: 'Bem Guardado', voc: 'guardiao' })); await sleep(500); c.close(); await sleep(200);
     s4.world.meta = Object.assign(s4.world.meta || {}, { guilds: { 1: { id: 1, name: 'Teste', tag: 'TT', members: {} } } }); s4.world.metaDirty = 1; await s4.saveAll();
     const r = await fetch(`http://127.0.0.1:${port}/api/admin/backup`, { method: 'POST', headers: { 'x-admin-token': cfg.adminToken, 'content-type': 'application/json' }, body: '{}' }); const j = await r.json();
     assert.deepEqual(j.offsite, ['pasta', 'nuvem']); assert.ok(fs.existsSync(path.join(copy, j.file)), 'cópia na pasta');
@@ -267,7 +280,7 @@ test('painel de suporte autentica por e-mail e registra alterações e recupera�
     assert.equal((await api('entrar', { code })).status, 401);
     assert.equal((await admin('estado')).status, 200);
 
-    assert.equal((await makeRequest('/api/register', { name: 'Pessoa Teste', pass: 'senha-antiga' })).status, 201);
+    assert.equal((await makeRequest('/api/register', { name: 'Pessoa Teste', email: 'cadastro@example.org', pass: 'senha-antiga' })).status, 201);
     const a = await s.store.loadAccount('Pessoa Teste');
     const emailChange = { account: a.acc, email: ' Pessoa@example.org ', reason: 'Identidade confirmada no chamado' };
     assert.equal((await api('email', { ...emailChange, reason: '' })).status, 400);

@@ -26,7 +26,7 @@ test('personagens ficam no Upstash e sobrevivem a reinícios sem disco', async (
   try {
     let { s, base, ws } = await boot();
     assert.equal(s.store.kind, 'upstash');
-    let r = await fetch(base + '/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Nuvem', pass: 'segredo1', voc: 'batedor' }) });
+    let r = await fetch(base + '/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Nuvem', email: 'nuvem@example.org', pass: 'segredo1', voc: 'batedor' }) });
     assert.equal(r.status, 201); assert.ok(up.kv.has('rv:p:nuvem'));
     r = await fetch(base + '/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'NUVEM', pass: 'segredo1' }) }); assert.equal(r.status, 400);
     const c = new WebSocket(ws); const msgs = []; c.onmessage = (e) => msgs.push(JSON.parse(e.data)); await new Promise((ok) => (c.onopen = ok));

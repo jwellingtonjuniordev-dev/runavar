@@ -105,6 +105,7 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
       <label>Nome do personagem<input type="text" id="rName" maxlength="18" autocomplete="off" required><span class="hint" id="nameHint">De 3 a 18 letras.</span></label>
       <label>Senha<input type="password" id="rPass" maxlength="64" autocomplete="new-password" required><span class="hint">Pelo menos 6 caracteres.</span></label>
       <label>Repita a senha<input type="password" id="rPass2" maxlength="64" autocomplete="new-password" required></label>
+      <label>E-mail de recuperação<input type="email" id="rEmail" maxlength="254" autocomplete="email"><span class="hint">Obrigatório para uma nova conta. Use um endereço a que tem acesso.</span></label>
       <input class="hp" type="text" id="rSite" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div><b>Personagem</b><div class="parts" id="sexes"></div></div>
       <div><b>Vocação</b><div class="vocs" id="vocs"></div><p class="dim" id="vocDesc"></p></div>
@@ -264,8 +265,8 @@ $('regForm').addEventListener('submit', async (ev) => {
   if (pass !== $('rPass2').value) return show(false, 'As senhas não são iguais.');
   if (pass.length < 6) return show(false, 'A senha precisa ter pelo menos 6 caracteres.');
   $('regBtn').disabled = true;
-  try { const r = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acc, name, pass, voc: st.voc, outfit: st.outfit, website: $('rSite').value }) }); const j = await r.json();
-    if (r.ok) { show(true, `${esc(j.name)} despertou em Runavar, na conta <b>${esc(j.acc || acc)}</b>! Entre no jogo com essa conta e senha. <a href="/jogar">Jogar agora no navegador</a>.`); $('regForm').querySelectorAll('input[type=password]').forEach((i) => (i.value = '')); loadRank(); }
+  try { const r = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acc, name, pass, email: $('rEmail').value.trim(), voc: st.voc, outfit: st.outfit, website: $('rSite').value }) }); const j = await r.json();
+    if (r.ok) { show(true, `${esc(j.name)} despertou em Runavar, na conta <b>${esc(j.acc || acc)}</b>! Entre no jogo com essa conta e senha. <a href="/jogar">Jogar agora no navegador</a>.`); $('regForm').querySelectorAll('input[type=password]').forEach((i) => (i.value = '')); $('rEmail').value = ''; loadRank(); }
     else show(false, esc(j.error || 'Não foi possível criar.'));
   } catch (e) { show(false, 'Servidor indisponível. Tente de novo em instantes.'); }
   $('regBtn').disabled = false;

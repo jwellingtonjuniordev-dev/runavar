@@ -65,7 +65,7 @@ Mudanças na configuração valem após reiniciar o servidor.
 | `GET /health` | `{ ok, tickMs }` para monitoramento |
 | `GET /api/ranking?by=level\|pvp` | `{ by, total, top[25] }` com nome, vocação, nível, abates PvP, mortes, visual |
 | `GET /api/check-name?name=` | `{ valid, free }` |
-| `POST /api/register` | Corpo JSON `{ name, pass, voc, outfit: { head, body, legs, feet } }`. Respostas: `201 { ok, name, voc }`, `400 { error }`, `403` (cadastros fechados), `429` (limite por IP) |
+| `POST /api/register` | Corpo JSON `{ acc, name, pass, email, voc, outfit: { head, body, legs, feet } }`. Respostas: `201 { ok, name, voc }`, `400 { error }`, `403` (cadastros fechados), `429` (limite por IP) |
 | `GET /ws` (upgrade) | WebSocket do jogo (veja [PROTOCOLO.md](PROTOCOLO.md)) |
 
 ## Contas e dados
@@ -123,6 +123,8 @@ sudo systemctl start runavar
 O Inverno das Luzes liga sozinho de 1º de dezembro a 6 de janeiro. No `config.json`, `"forceSeason": "natal"` força a temporada (para testar) e `"nenhuma"` desliga. `"natalEveryMin"` muda o intervalo do Ladrão de Presentes (padrão 120 minutos).
 
 ## Recuperação de senha por e-mail
+
+Contas novas criadas no site ou no jogo online exigem um endereço de recuperação válido. O servidor guarda o endereço na conta. Ao acrescentar um personagem a uma conta existente pelo site, o e-mail original continua associado à conta. A mensagem de recuperação é enviada quando o jogador pede um link.
 
 Desligada até você configurar um serviço de envio. O mais simples é a **Brevo** (grátis, 300 e-mails por dia, sem precisar de domínio próprio):
 
