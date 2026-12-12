@@ -91,10 +91,6 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 .parts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .parts button{font:600 14px Lora,serif;min-height:36px;padding:0 12px;border:2px solid var(--edge);background:#f7efdb;border-radius:4px;cursor:pointer}
 .parts button[aria-pressed=true]{background:var(--edge);color:#fff}
-.pal{display:flex;flex-wrap:wrap;gap:5px;max-width:360px;align-items:center}
-.pal button{min-height:22px;border:1px solid #000;border-radius:2px;cursor:pointer;padding:0 6px}
-.pal button:empty{width:22px;padding:0}
-.pal button[aria-pressed=true]{outline:3px solid var(--ember);outline-offset:1px}
 .preview{background:#2a3a1f;border:3px solid var(--edge);border-radius:6px;display:grid;place-items:center;aspect-ratio:1;max-width:340px;margin:0 auto}
 .preview canvas{width:70%;height:70%}
 .msg{padding:12px 14px;border-radius:4px;font-weight:600;display:none}.msg.ok{display:block;background:#dff0d0;border:2px solid var(--ok)}.msg.bad{display:block;background:#f6d6cc;border:2px solid var(--bad)}
@@ -102,7 +98,7 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 </style>
 <section class="sheet" id="cadastro">
   <h2>Crie seu Marcado</h2>
-  <p class="dim">Escolha a sua conta, um nome único para o personagem, uma vocação e as cores da roupa. Cada conta guarda até 5 personagens: para criar outro, use a mesma conta e senha aqui ou no próprio jogo.</p>
+  <p class="dim">Escolha a sua conta, um nome único para o personagem, uma vocação e o modelo do personagem. Cada conta guarda até 5 personagens: para criar outro, use a mesma conta e senha aqui ou no próprio jogo.</p>
   <div class="reg">
     <form class="f" id="regForm" novalidate>
       <label>Conta<input type="text" id="rAcc" maxlength="18" autocomplete="username"><span class="hint">Deixe vazio para usar o nome do personagem. Conta que já existe: o personagem entra nela (com a senha certa).</span></label>
@@ -112,7 +108,6 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
       <input class="hp" type="text" id="rSite" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div><b>Personagem</b><div class="parts" id="sexes"></div></div>
       <div><b>Vocação</b><div class="vocs" id="vocs"></div><p class="dim" id="vocDesc"></p></div>
-      <div><b>Cores da roupa</b><div class="parts" id="parts"></div><div class="pal" id="pal"></div></div>
       <div class="msg" id="regMsg" role="status"></div>
       <button class="btn main" type="submit" id="regBtn" style="align-self:flex-start">Criar personagem</button>
     </form>
@@ -215,7 +210,7 @@ footer a{color:var(--ember2)}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RV = window.RV, SP = RV && RV.SP;
-const st = { voc: 'guardiao', part: 'body', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' } };
+const st = { voc: 'guardiao', outfit: { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' } };
 if (typeof RV !== 'undefined' && !RV.lookOf) RV.lookOf = (voc, o) => 'p:' + voc + ':' + [o.head, o.body, o.legs, o.feet].join(',') + (o.sex === 'f' ? ',f' : ''); // core.js antigo em cache
 const look = (v) => RV.lookOf(v, st.outfit);
 const draw = (cv, src) => { if (cv.width !== src.width || cv.height !== src.height) { cv.width = src.width; cv.height = src.height; } const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0); };
@@ -239,18 +234,7 @@ function vocUI() {
   for (const v of Object.keys(RV.VOCATIONS)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'voc'; b.setAttribute('aria-pressed', v === st.voc); const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(look(v), 2, 0)); b.append(c, RV.VOCATIONS[v].name); b.onclick = () => { st.voc = v; vocUI(); }; box.appendChild(b); }
   $('vocDesc').textContent = RV.VOCATIONS[st.voc].desc;
   const sx = $('sexes'); sx.innerHTML = ''; for (const [k, n] of [['m', 'Masculino'], ['f', 'Feminino']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', st.outfit.sex === k); b.onclick = () => { st.outfit.sex = k; vocUI(); }; sx.appendChild(b); }
-  const parts = $('parts'); parts.innerHTML = ''; for (const [k, n] of [['head', 'Cabeça'], ['body', 'Tronco'], ['legs', 'Pernas'], ['feet', 'Pés']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', k === st.part); b.onclick = () => { st.part = k; vocUI(); }; parts.appendChild(b); }
-  const pal = $('pal'); pal.replaceChildren();
-  const dyed = !!(RV.outfitDyes(st.outfit) & (1 << RV.OUTFIT_PARTS.indexOf(st.part)));
-  for (const [c, label] of [['', 'Original'], ...RV.OUTFIT_PALETTE]) {
-    const b = document.createElement('button'); b.type = 'button';
-    if (c) b.style.background = c;
-    else b.textContent = label;
-    b.title = label; b.setAttribute('aria-label', label);
-    b.setAttribute('aria-pressed', c ? dyed && st.outfit[st.part] === c : !dyed);
-    b.onclick = () => { RV.setOutfitDye(st.outfit, st.part, c); vocUI(); };
-    pal.appendChild(b);
-  }
+
 }
 let rot = 2; setInterval(() => { if (SP) { draw($('prev'), SP.creature(look(st.voc), rot, 0)); rot = (rot + 1) % 4; } }, 700);
 

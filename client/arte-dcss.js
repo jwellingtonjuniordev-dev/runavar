@@ -1,10 +1,55 @@
 // RUNAVAR — ilustrações do modo "Gráficos Detalhados" (carregado depois de arte-hd.js)
 // ------------------------------------------------------------------------------------------------
 // Itens, monstros, NPCs e montarias usam ilustrações do Dungeon Crawl Stone Soup
-// (veja assets/dcss/CREDITOS.txt). O herói tem um desenho próprio com equipamento em camadas.
+// (veja assets/dcss/CREDITOS.txt). Os heróis usam as folhas de referência nos dois modos gráficos.
 (function () {
 const RV = globalThis.RV, SP = RV && RV.SP, D = RV && RV.DCSS;
-if (!SP || !SP.HD || !D || typeof Image === 'undefined' || !globalThis.document) return;
+if (!SP || !D || typeof Image === 'undefined' || !globalThis.document) return;
+const referenceHeroes = {};
+const referenceReady = Object.entries(D.heroes || {}).map(([key, url]) => new Promise((resolve) => {
+  const img = new Image();
+  img.onload = () => { if (img.naturalWidth === 120 && img.naturalHeight === 432) referenceHeroes[key] = img; resolve(); };
+  img.onerror = resolve;
+  img.src = url;
+}));
+const fallbackCreature = SP.creature;
+const heroFrames = new Map();
+SP.creature = (look, dir, frame, q) => {
+  if (!look.startsWith('p:')) return fallbackCreature(look, dir, frame, q);
+  const [base] = look.split('|');
+  const [, voc, appearance = ''] = base.split(':');
+  const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
+  const costume = voc + '_' + sex, source = referenceHeroes[costume];
+  if (!source) return fallbackCreature(base, dir, frame, q);
+
+  const top = (dir & 3) * 108;
+  const key = costume + ':' + top + ':' + frame;
+  if (heroFrames.has(key)) return heroFrames.get(key);
+  const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const stride = [0, -3, 0, 3, 0][frame] || 0;
+  if (stride) {
+    const seam = 83;
+    const side = dir === 1 || dir === 3;
+    ctx.drawImage(source, 0, top, 120, seam, 0, -3, 120, seam);
+    for (const [leg, offset] of [[0, stride], [60, -stride]]) {
+      ctx.drawImage(source, leg, top + seam, 60, 108 - seam,
+        leg + (side ? offset : 0), seam - 3 + offset, 60, 108 - seam);
+    }
+  } else {
+    ctx.drawImage(source, 0, top, 120, 108, 0, 0, 120, 108);
+  }
+  c._q = 3; c._off = [-4, -7];
+  heroFrames.set(key, c);
+  return c;
+};
+Promise.all(referenceReady).then(() => {
+  SP.originalHeroesReady = true;
+  SP.directionalHeroes = true;
+  if (RV._ui) RV._ui.redrawIcons();
+  document.dispatchEvent(new Event('runavar-art-ready'));
+});
+if (!SP.HD) return;
 const idx = {}; D.files.forEach((f, i) => { idx[f] = i; });
 let atlas = null; const cell = {};
 const mk = (w, h) => SP.mkCanvas(w, h);
@@ -131,116 +176,9 @@ const _item = SP.item; const iCache = {};
 SP.item = (k) => { if (!atlas || !D.itens[k]) return _item(k); if (iCache[k]) return iCache[k]; const c = cut(D.itens[k]); return (iCache[k] = c || _item(k)); };
 
 // ------------------------------------------------------------------ criaturas e heróis
-const _creature = SP.creature, _size = SP.creatureSize, _off = SP.creatureOffset; const cCache = {}, heroCache = new Map();
-const vocationColors = {
-  guardiao: ['#9ca8af', '#ae4734'],
-  batedor: ['#898354', '#426944'],
-  arcanista: ['#665297', '#975fd0'],
-  ritualista: ['#456d98', '#5cabbd'],
-};
-// Cada peça ilustrada compartilha o quadro 32 × 32 do atlas. A pose é aplicada antes da composição.
-// O tile e o tamanho de exibição continuam iguais aos dos retratos da 1.32.
-function dollLayers(look, eq, back) {
-  const [, voc, appearance = ''] = look.split(':');
-  const [hairTint, , , , sexMark, skinIndex, hairIndex, beard] = appearance.split(',');
-  const sex = sexMark === 'f' ? 'f' : 'm', DOLL = D.boneco;
-  const bases = [].concat(DOLL.base[sex]);
-  const body = bases[Number(skinIndex)] || bases[0];
-  const hairs = DOLL.cabelo[sex];
-  const hi = Number(hairIndex) > 0 ? Number(hairIndex) - 1 : RV.hashStr(hairTint || voc) % hairs.length;
-  const nu = DOLL.nu[voc] || DOLL.nu.guardiao, items = DOLL.item;
-  const [head, armor, legs, feet, weapon, shield] = eq.split('.');
-  const item = (key, fallback) => items[key] ? 'player/' + items[key] : fallback;
-  return {
-    body, boots: item(feet, 'player/boots/' + nu.feet), pants: item(legs, 'player/legs/' + nu.legs),
-    coat: item(armor, 'player/body/' + nu.body), helm: item(head),
-    weapon: item(weapon), shield: item(shield), hair: 'player/hair/' + hairs[hi % hairs.length],
-    beard: !back && sex === 'm' && Number(beard) && DOLL.barba ? 'player/beard/' + DOLL.barba[hi % DOLL.barba.length] : null,
-    beardStyle: Number(beard) || 0,
-    weaponColor: RV.ITEMS[weapon]?.spr?.c2,
-  };
-}
+const _creature = SP.creature, _size = SP.creatureSize, _off = SP.creatureOffset;
+const cCache = {};
 
-function drawDollLegs(ctx, img, dir, stride, x, y) {
-  if (!stride) {
-    ctx.drawImage(img, x, y);
-    return;
-  }
-  ctx.drawImage(img, 0, 0, 32, 22, x, y, 32, 22);
-  for (const [index, offset] of [[0, stride], [16, -stride]]) {
-    const side = dir === 1 || dir === 3;
-    ctx.drawImage(img, index, 22, 16, 10, x + index + (side ? offset : 0),
-      y + 22 + (side ? 0 : Math.min(0, offset)), 16, 10);
-  }
-}
-
-function boneco(look, eq, dir, frame) {
-  const [, voc] = look.split(':');
-  const back = dir === 0, side = dir === 1 || dir === 3;
-  const layers = dollLayers(look, eq, back);
-  const c = mk(40, 36), ctx = c.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  const stride = [0, -1, 0, 1, 0][frame] || 0;
-  const leap = voc === 'batedor' ? 2 : 1;
-  const swing = frame === 5 || frame === 6, bow = frame === 7 || frame === 8;
-  const cast = frame === 9 || frame === 10;
-  const release = frame === 6 || frame === 8 || frame === 10;
-  const dx = side && (swing || bow) ? (release ? 1 : -1) : 0;
-  const dy = stride ? -leap : cast ? -1 : 0;
-  const gripX = swing || bow ? (release ? (side ? 4 : 2) : -2) : cast && release ? 3 : stride;
-  const gripY = cast ? (voc === 'ritualista' ? -3 : -5) : swing && !release ? -3 : swing && !side ? (back ? -4 : 2) : 0;
-  ctx.save();
-  ctx.translate(back || dir === 3 ? 36 : 4, 4);
-  if (back || dir === 3) ctx.scale(-1, 1);
-  if (side) {
-    ctx.translate(3, 0);
-    ctx.scale(26 / 32, 1);
-  }
-  const put = (key, x = dx, y = dy) => {
-    const tile = cut(layers[key]);
-    if (tile) ctx.drawImage(tile, x, y);
-  };
-  if (back) {
-    put('shield', dx - stride, dy);
-    put('weapon', dx + gripX, dy + gripY);
-  }
-  for (const name of ['body', 'boots', 'pants']) {
-    const tile = cut(layers[name]);
-    if (tile) drawDollLegs(ctx, tile, dir, stride * leap, dx, dy);
-  }
-  put('coat');
-  if (side) put('shield', dx - stride, dy);
-  put('hair');
-  if (back) {
-    put('hair', dx, dy + 3);
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = 'rgba(18,12,28,0.2)';
-    ctx.fillRect(-6, -4, 44, 36);
-    ctx.globalCompositeOperation = 'source-over';
-  }
-  if (layers.beardStyle >= 3) put('beard', dx, dy + 2);
-  if (layers.beardStyle === 1) ctx.globalAlpha = 0.62;
-  put('beard');
-  ctx.globalAlpha = 1;
-  put('helm');
-  if (!side && !back) put('shield', dx - stride, dy);
-  if (!back) put('weapon', dx + gripX, dy + gripY);
-  ctx.restore();
-  if (cast) {
-    const color = /^#[0-9a-f]{6}$/i.test(layers.weaponColor || '') ? layers.weaponColor
-      : (vocationColors[voc] || vocationColors.guardiao)[1];
-    const x = dir === 3 || back ? (release ? 8 : 10) : (release ? 32 : 30), y = 18 + gripY;
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 2, y - 1, 5, 3);
-    ctx.fillRect(x, y - (release ? 4 : 2), 1, release ? 9 : 5);
-    ctx.fillStyle = '#fff6d8';
-    ctx.fillRect(x, y, 1, 1);
-  }
-  c._q = 1; c._off = [-4, -7];
-  return c;
-}
-
-// ---------------------------------------------------------------- VISTAS E PASSOS
 // Os desenhos originais olham para a frente. Daqui saem as quatro vistas:
 //  - sul: o desenho original;
 //  - norte: de costas (espelhado e na sombra; no herói, o cabelo cobre o rosto);
@@ -411,180 +349,16 @@ function bossPose(ctx, src, look, frame, size, element) {
   ctx.drawImage(b.canvas(), 0, 0, size, size);
 }
 
-const referenceGear = new Map();
-function gearGrip(key, tile, shield) {
-  if (referenceGear.has(key)) return referenceGear.get(key);
-  const item = RV.ITEMS[key];
-  const kind = item?.spr.k;
-  const pixels = tile.getContext('2d').getImageData(0, 0, 32, 32).data;
-  const rows = Array.from({ length: 32 }, (_, y) =>
-    Array.from({ length: 32 }, (_, x) => x).filter((x) => pixels[(y * 32 + x) * 4 + 3] > 128));
-  const top = rows.findIndex((row) => row.length);
-  const bottom = rows.findLastIndex((row) => row.length);
-  const blade = !shield && item?.wk !== 'wand' && kind !== 'bow' && kind !== 'xbow';
-  const y = Math.round(top + (bottom - top) * (blade ? 0.8 : 0.55));
-  let sample = y;
-  while (sample > top && !rows[sample].length) sample--;
-  const row = rows[sample];
-  const grip = { x: row[Math.floor(row.length / 2)] ?? 16, y, tip: top - y };
-  referenceGear.set(key, grip);
-  return grip;
-}
-const wornTextures = new Map(), dressedPoses = new Map();
-const hexColor = (value) => /^#[0-9a-f]{6}$/i.test(value || '') ? value.slice(1).match(/../g).map((hex) => parseInt(hex, 16)) : null;
-const outfitBoxes = [
-  [42, 15, 79, 48], [34, 46, 87, 77], [38, 77, 82, 95], [37, 94, 83, 102],
-];
-const skinTones = [null, [175, 116, 75], [105, 69, 55]];
-
-function wornTexture(key) {
-  if (wornTextures.has(key)) return wornTextures.get(key);
-  const item = RV.ITEMS[key], path = D.boneco.item[key];
-  const tile = path && cut('player/' + path);
-  if (!item || !tile) return null;
-  const pixels = tile.getContext('2d').getImageData(0, 0, 32, 32).data;
-  let left = 32, top = 32, right = -1, bottom = -1;
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    if (!pixels[(y * 32 + x) * 4 + 3]) continue;
-    left = Math.min(left, x); top = Math.min(top, y);
-    right = Math.max(right, x); bottom = Math.max(bottom, y);
-  }
-  if (right < left) return null;
-  const texture = { pixels, left, top, width: right - left + 1, height: bottom - top + 1, color: hexColor(item.spr?.c) };
-  wornTextures.set(key, texture);
-  return texture;
-}
-
-function referencePose(source, costume, appearance, dir, clothes) {
-  const key = [costume, dir, appearance, ...clothes].join('|');
-  if (dressedPoses.has(key)) return dressedPoses.get(key);
-  const pose = mk(120, 108), ctx = pose.getContext('2d');
-  ctx.drawImage(source, 0, (dir & 3) * 108, 120, 108, 0, 0, 120, 108);
-  const values = appearance.split(',');
-  const skin = skinTones[Number(values[5])];
-  // Marcados salvos antes da seleção por peça usavam as quatro tintas de uma vez.
-  const dyes = values[8] === 'custom' ? (values[9] == null ? 15 : Number(values[9]) & 15) : 0;
-  const colors = values.slice(0, 4).map((value, part) => dyes & (1 << part) ? hexColor(value) : null);
-  const textures = clothes.map(wornTexture);
-  const cloak = dir === 0 && costume !== 'batedor_m';
-
-  if (skin || dyes || textures.some(Boolean)) {
-    const image = ctx.getImageData(0, 0, 120, 108), data = image.data;
-    for (let y = 15; y < 102; y++) for (let x = 25; x < 95; x++) {
-      const i = (120 * y + x) * 4;
-      if (!data[i + 3]) continue;
-      const r = data[i], g = data[i + 1], b = data[i + 2];
-      const warmth = r - b > 24 && g - b > 10 && r > 115 && r - g < 95;
-      const face = dir !== 0 && y > 24 && y < 47 && warmth && x > 46 && x < 78;
-      const hands = dir !== 0 && y >= 63 && y < 79 && warmth && (x < 43 || x > 76);
-      const region = y < 47 ? 0 : y < 77 || (cloak && y < 94) ? 1 : y < 94 ? 2 : 3;
-      const cloth = face || hands ? null : textures[region];
-      const dye = face || hands ? skin : colors[region];
-      if (!cloth && !dye) continue;
-      const shade = r * .30 + g * .59 + b * .11;
-      let atlasColor;
-      if (cloth) {
-        const [left, top, right, bottom] = outfitBoxes[region];
-        const u = Math.max(0, Math.min(.999, (x - left) / (right - left)));
-        const lower = region === 1 && cloak ? 94 : bottom;
-        const v = Math.max(0, Math.min(.999, (y - top) / (lower - top)));
-        const tx = cloth.left + Math.floor((dir === 0 || dir === 3 ? .999 - u : u) * cloth.width);
-        const ty = cloth.top + Math.floor(v * cloth.height);
-        const j = (ty * 32 + tx) * 4;
-        if (cloth.pixels[j + 3] > 128) atlasColor = cloth.pixels.subarray(j, j + 3);
-      }
-      const light = shade / (face || hands ? 162 : 120);
-      for (let k = 0; k < 3; k++) {
-        const original = data[i + k];
-        const material = atlasColor ? original * .33 + atlasColor[k] * (.45 + shade / 510) * .67
-          : cloth?.color ? original * .48 + cloth.color[k] * light * .52 : original;
-        data[i + k] = dye ? material * .28 + dye[k] * light * .72 : material;
-      }
-    }
-    // A transparência da referência permanece intacta. Só arma e escudo podem sair do corpo.
-    ctx.putImageData(image, 0, 0);
-  }
-  if (dressedPoses.size >= 256) dressedPoses.delete(dressedPoses.keys().next().value);
-  dressedPoses.set(key, pose);
-  return pose;
-}
-
-function referenceHero(look, eq, dir, frame) {
-  const [, voc, appearance] = look.split(':');
-  const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
-  const costume = voc + '_' + sex;
-  const source = referenceHeroes[costume];
-  if (!source) return null;
-  const [head, armor, legs, feet, hand, offhand] = eq.split('.');
-  const layers = dollLayers(look, eq, dir === 0);
-  const c = mk(120, 108), ctx = c.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  ctx.scale(3, 3);
-
-  const stride = [0, -1, 0, 1, 0][frame] || 0;
-  const casting = frame === 9 || frame === 10;
-  const windup = [5, 7, 9].includes(frame);
-  const release = [6, 8, 10].includes(frame);
-  const side = dir === 1 || dir === 3;
-  const flip = dir === 0 || dir === 1;
-  const dx = side && (windup || release) ? (dir === 1 ? 1 : -1) : 0;
-  const dy = stride ? -1 : 0;
-  const wield = (key, file, shield = false) => {
-    const tile = cut(file);
-    if (!tile) return;
-    const grip = gearGrip(key, tile, shield);
-    const right = shield ? !flip : flip;
-    const x = dx + (right ? 26 : 14) + (!shield && release ? (right ? 2 : -2) : 0);
-    const y = dy + 22 + (!shield && casting ? -3 : !shield && windup ? -2 : 0);
-    const angle = !shield && !casting ? (release ? 0.52 : windup ? -0.4 : 0) : 0;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(right ? -1 : 1, 1);
-    ctx.rotate(angle);
-    ctx.drawImage(tile, -grip.x, -grip.y);
-    ctx.restore();
-    if (casting && !shield && release) {
-      ctx.fillStyle = layers.weaponColor || vocationColors[voc][1];
-      ctx.fillRect(x - 1, y + grip.tip - 1, 3, 2);
-    }
-  };
-  if (dir === 0) {
-    wield(hand, layers.weapon);
-    wield(offhand, layers.shield, true);
-  }
-  const pose = referencePose(source, costume, appearance, dir, [head, armor, legs, feet]);
-  if (stride) {
-    const seam = 83;
-    ctx.drawImage(pose, 0, 0, 120, seam, dx, dy, 40, seam / 3);
-    for (const [leg, offset] of [[0, stride], [60, -stride]]) {
-      ctx.drawImage(pose, leg, seam, 60, 108 - seam,
-        dx + leg / 3 + (side ? offset : 0), dy + seam / 3 + offset, 20, (108 - seam) / 3);
-    }
-  } else ctx.drawImage(pose, dx, dy, 40, 36);
-  if (dir !== 0) {
-    wield(offhand, layers.shield, true);
-    wield(hand, layers.weapon);
-  }
-  c._q = 3; c._off = [-4, -7];
-  return c;
-}
-
 function fonte(look) {
   const k = look.slice(look.indexOf(':') + 1);
   if (look.startsWith('m:')) return D.criaturas[k]; if (look.startsWith('n:')) return D.npcs[k]; if (look.startsWith('mt:')) return D.montarias[k]; return null;
 }
 SP.creature = (look, dir, frame, q, element) => {
-  const bar = look.indexOf('|'); const lk = bar < 0 ? look : look.slice(0, bar); const eq = bar < 0 ? '' : look.slice(bar + 1);
-  if (!atlas) return _creature(lk, dir, frame, q);
+  if (look.startsWith('p:') || !atlas) return _creature(look, dir, frame, q);
+  const lk = look;
   const bossElement = lk === 'm:boss_nhalzur' && frame >= 11 && element === 'death' ? 'death' : '';
-  const key = look + '|' + dir + '|' + frame + '|' + (q ?? SP.Q) + bossElement; if (cCache[key]) return cCache[key];
-  if (lk.startsWith('p:')) {
-    if (heroCache.has(key)) return heroCache.get(key);
-    if (heroCache.size >= 640) heroCache.delete(heroCache.keys().next().value);
-    const sprite = referenceHero(lk, eq, dir, frame) || boneco(lk, eq, dir, frame);
-    heroCache.set(key, sprite);
-    return sprite;
-  }
+  const key = look + '|' + dir + '|' + frame + '|' + (q ?? SP.Q) + bossElement;
+  if (cCache[key]) return cCache[key];
   let src = null, esq = false;
   const file = fonte(lk);
   if (file) {
@@ -630,13 +404,6 @@ SP.creature = (look, dir, frame, q, element) => {
 SP.creatureSize = (look) => { const bar = look.indexOf('|'); return _size(bar < 0 ? look : look.slice(0, bar)); };
 SP.creatureOffset = (img) => img._off || _off(img);
 
-const referenceHeroes = {};
-const referenceReady = Object.entries(D.heroes || {}).map(([key, url]) => new Promise((resolve) => {
-  const img = new Image();
-  img.onload = () => { if (img.naturalWidth === 120 && img.naturalHeight === 432) referenceHeroes[key] = img; resolve(); };
-  img.onerror = resolve;
-  img.src = url;
-}));
 const im = new Image();
 // objetos naturais (árvores, pedras, arbustos, flores, cogumelos...) aparecem espelhados em metade das casas
 const MIRROR = new Set(['tree', 'pine', 'palm', 'deadtree', 'bush', 'boulder', 'rock', 'cactus', 'crystal', 'stalagmite', 'icicle', 'lavarock', 'mushroom', 'flowers', 'tuft', 'reed', 'bones', 'coral', 'moonflower', 'skullpile']);
@@ -652,9 +419,7 @@ im.onload = async () => {
   const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); atlas = c;
   SP.clearCaches();
   SP.dcssReady = true;
-  SP.directionalHeroes = true;
   if (RV._ui) RV._ui.redrawIcons();
-  document.dispatchEvent(new Event('runavar-art-ready'));
 };
 im.src = D.img;
 })();

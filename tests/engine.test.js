@@ -1054,17 +1054,14 @@ test('evoluções das quatro vocações consomem materiais e suspendem a caça',
   }
 });
 
-test('paleta comum aplica tinta por peça e mantém tintas salvas da 1.38', () => {
-  const outfit = RV.newCharacter('', 'arcanista').outfit;
-  assert.equal(RV.OUTFIT_PALETTE.length, 8);
-  assert.equal(RV.outfitDyes({ ...outfit, custom: true }), 15);
-  RV.setOutfitDye(outfit, 'body', '#8040c0');
-  assert.equal(RV.outfitDyes(outfit), 2);
-  assert.match(RV.lookOf('arcanista', outfit), /,custom,2$/);
-  RV.setOutfitDye(outfit, 'feet', '#141414');
-  RV.setOutfitDye(outfit, 'body', '');
-  assert.equal(RV.outfitDyes(outfit), 8);
-  RV.setOutfitDye(outfit, 'feet', '');
-  assert.equal(RV.outfitDyes(outfit), 0);
-  assert.doesNotMatch(RV.lookOf('arcanista', outfit), /,custom/);
+test('cores legadas podem ser lidas sem alterar as estatísticas do equipamento', () => {
+  const w = world();
+  const p = player(w, 'Ritualista', { voc: 'ritualista', level: 50 });
+  p.outfit.custom = true;
+  assert.equal(RV.outfitDyes(p.outfit), 15);
+  p.bp.push({ k: 'tunica_ritual', n: 1 });
+  const armor = p.arm;
+  w.handle(p, { t: 'useInv', i: p.bp.length - 1 });
+  assert.equal(p.eq.body.k, 'tunica_ritual');
+  assert.ok(p.arm > armor);
 });

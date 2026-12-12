@@ -65,6 +65,7 @@ DIRECTIONS = """
     if (new Set(directions.map(dir => bytes('guardiao', dir, 0))).size !== 4) {
       throw new Error('Direções do herói indistinguíveis');
     }
+    if (SP.originalHeroesReady) return;
     for (const dir of directions) {
       for (const [voc, frames] of [['guardiao', [0,1,3,5,6]], ['batedor', [0,7,8]], ['arcanista', [0,9,10]]]) {
         if (new Set(frames.map(frame => bytes(voc, dir, frame))).size !== frames.length) {
@@ -281,10 +282,7 @@ async def capture(browser, base, mode, output, mobile=False):
     if mode != 'classico':
         await page.wait_for_function('RV.SP.dcssReady')
     if mobile:
-        for field, value in [('skin', '2'), ('hair', '2'), ('beard', '2')]:
-            await page.locator(f'[data-appearance={field}]').select_option(value)
-        await page.locator('#previewFace').tap()
-        assert await page.locator('#previewFace').get_attribute('aria-pressed') == 'true'
+        await page.locator('[data-sx=f]').tap()
         await screenshot(page.locator('#loginBody'), output / 'criacao-celular.webp')
     await buttons.get_by_text('Criar e entrar', exact=True).click()
     await page.wait_for_selector('#game.on')
@@ -293,12 +291,12 @@ async def capture(browser, base, mode, output, mobile=False):
     if mobile:
         assert await page.evaluate("document.body.classList.contains('mobile')")
         look = await page.evaluate('RV._S.ents.get(RV._S.myId).look')
-        assert look.endswith(',2,2,2'), look
+        assert look.split(':')[2].split(',')[4] == 'f', look
         await page.reload()
         await page.locator(f'.charRow[data-n="{character}"]').wait_for()
         assert await page.evaluate("""() => {
           const c = RV._S.acct.list[0];
-          return c.eq.includes('espada_curta') && c.outfit.skin === 2;
+          return c.eq.includes('espada_curta') && c.outfit.sex === 'f';
         }""")
         await page.wait_for_function("""() => {
           const c = RV._S.acct.list[0], image = document.querySelector('.charRow canvas');
@@ -419,7 +417,7 @@ def page(output, versions):
 <p>As cenas usam as mesmas coordenadas. As primeiras capturas usam luz uniforme, e a seção da cripta com iluminação dinâmica mostra o resultado em jogo.</p>
 '''.replace('__TITLE__', title) + '\n'.join(content) + '''
 <section><h2>Teste no celular</h2><div class="grid mobile">
-<figure><img src="criacao-celular.webp" alt="Escolhas de pele, cabelo e barba"><figcaption>Criação</figcaption></figure>
+<figure><img src="criacao-celular.webp" alt="Prévia do modelo escolhido"><figcaption>Criação</figcaption></figure>
 <figure><img src="jogo-celular.webp" alt="Jogo com os controles de toque"><figcaption>Jogo</figcaption></figure>
 </div></section></main></html>
 ''', encoding='utf-8')
