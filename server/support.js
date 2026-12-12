@@ -77,8 +77,9 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     if (!s) return fail(404, 'Personagem não encontrado.');
     const contents = (items) => Object.entries(items || {}).filter(([, item]) => item)
       .map(([slot, item]) => itemView(slot, item));
+    const account = s.acc && await store.loadAccount(s.acc);
     return result({
-      name: s.name, account: s.acc, level: s.level, vocation: RV.VOCATIONS[s.voc]?.name,
+      name: s.name, account: account?.acc, recoveryEmail: conta.mask(account?.email), level: s.level, vocation: RV.VOCATIONS[s.voc]?.name,
       online: !!online, gold: s.gold, map: RV.MAPS[s.map]?.name, revision: revision(s),
       inventory: contents(s.bp), equipment: contents(s.eq), depot: contents(s.depot), overflow: contents(s.overflow),
       chests: [...chestMaps].map(([key, name]) => ({ key, name, opened: !!s.quests?.chests?.[key] })),
@@ -176,6 +177,23 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
         if (!chestMaps.has(body.chest) || !s.quests?.chests?.[body.chest]) return fail(400, 'O baú ainda não foi aberto ou não existe.');
         delete s.quests.chests[body.chest];
         Object.assign(audit, { action: 'Baú reaberto', chest: body.chest });
+      } else if (act === 'suporte/recurso') {
+        const { resource, amount } = body;
+        if (!Number.isSafeInteger(amount) || amount <= 0) return fail(400, 'Informe um valor inteiro positivo.');
+        if (resource === 'gold') {
+          const previous = s.gold || 0;
+          const balance = previous + amount;
+          if (!Number.isSafeInteger(balance)) return fail(400, 'O saldo ultrapassa o limite permitido.');
+          s.gold = balance;
+          Object.assign(audit, { action: 'Ouro entregue', quantity: amount, previous, current: balance });
+        } else if (resource === 'level') {
+          if (amount <= s.level || amount > 5000) return fail(400, 'Informe um nível acima do atual, até 5000.');
+          const previous = s.level;
+          s.points = (s.points || 0) + (amount - previous) * RV.POINTS_PER_LEVEL;
+          s.level = amount;
+          s.exp = RV.expForLevel(amount);
+          Object.assign(audit, { action: 'Nível aumentado', previous, current: amount });
+        } else return fail(400, 'Recurso inválido.');
       } else {
         const error = editItem(s, body);
         if (error) return fail(400, error);
@@ -207,7 +225,7 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
       if (act === 'suporte/sair') { session = null; return result({ ok: true }); }
       const whileAuthorized = (fn) => serialize(() => authorized(req) ? fn() : fail(401, 'Sessão administrativa expirada.'));
       if (act === 'suporte/reset-senha') return whileAuthorized(() => resetPassword(body));
-      if (['suporte/item', 'suporte/bau', 'suporte/reset-personagem', 'suporte/restaurar-personagem'].includes(act)) {
+      if (['suporte/recurso', 'suporte/item', 'suporte/bau', 'suporte/reset-personagem', 'suporte/restaurar-personagem'].includes(act)) {
         return whileAuthorized(() => changeCharacter(act, body));
       }
     }

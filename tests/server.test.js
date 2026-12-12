@@ -310,6 +310,20 @@ test('painel de suporte autentica por e-mail e registra alterações e recupera�
     assert.equal((await read()).level, 30);
     assert.equal((await read()).depot[0].quantity, 2);
     assert.equal((await s.store.load(saved.name)).acc, a.acc);
+    const resources = await read();
+    assert.equal(resources.recoveryEmail, 'p*****@example.org');
+    assert.equal((await edit('recurso', { resource: 'gold', amount: -1 })).status, 400);
+    assert.equal((await edit('recurso', { resource: 'gold', amount: Number.MAX_SAFE_INTEGER })).status, 400);
+    assert.equal((await edit('recurso', { resource: 'gold', amount: 1250 })).status, 200);
+    assert.equal((await api('recurso', { ...operation, resource: 'gold', amount: 1250, revision: resources.revision })).status, 409);
+    assert.equal((await read()).gold, resources.gold + 1250);
+    assert.equal((await edit('recurso', { resource: 'level', amount: 29 })).status, 400);
+    assert.equal((await edit('recurso', { resource: 'level', amount: 33 })).status, 200);
+    const progressed = await s.store.load(saved.name);
+    assert.equal(progressed.level, 33);
+    assert.equal(progressed.exp, globalThis.RV.expForLevel(33));
+    assert.equal(progressed.points, saved.points + 3 * globalThis.RV.POINTS_PER_LEVEL);
+
 
     const playerWs = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     const playerToken = await new Promise((resolve, reject) => {
@@ -338,7 +352,9 @@ test('painel de suporte autentica por e-mail e registra alterações e recupera�
       assert.equal(error.expired, 1);
     } finally { rejected.close(); }
     const audit = await (await api('auditoria')).json();
-    assert.equal(audit.entries.length, 6);
+    assert.equal(audit.entries.length, 8);
+    assert.equal(audit.entries[1].previous, 30);
+    assert.equal(audit.entries[1].current, 33);
     assert.equal(audit.entries[0].action, 'Recuperação enviada');
     assert.equal((await api('sair', {})).status, 200);
     assert.equal((await api('contas')).status, 401);
