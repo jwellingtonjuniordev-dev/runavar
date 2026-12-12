@@ -92,6 +92,21 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     await store.writeMeta('supportAudit', audit.slice(0, 200));
   }
 
+  async function assignEmail(body) {
+    const name = typeof body.account === 'string' ? body.account.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!validName(name)) return fail(400, 'Nome de conta inválido.');
+    if (!email || !reason || reason.length > 200) return fail(400, 'Informe o e-mail e o motivo da alteração.');
+    const saved = await conta.setEmail(name, email);
+    if (saved.error) return fail(400, saved.error);
+    if (saved.changed) await record({
+      action: 'E-mail de recuperação alterado', target: name, reason,
+      previous: conta.mask(saved.previous) || 'Sem e-mail cadastrado', current: conta.mask(saved.email),
+    });
+    return result({ ok: true, changed: saved.changed });
+  }
+
   async function resetPassword(body) {
     const name = typeof body.account === 'string' ? body.account.trim() : '';
     if (!validName(name)) return fail(400, 'Nome de conta inválido.');
@@ -224,6 +239,7 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     if (req.method === 'POST') {
       if (act === 'suporte/sair') { session = null; return result({ ok: true }); }
       const whileAuthorized = (fn) => serialize(() => authorized(req) ? fn() : fail(401, 'Sessão administrativa expirada.'));
+      if (act === 'suporte/email') return whileAuthorized(() => assignEmail(body));
       if (act === 'suporte/reset-senha') return whileAuthorized(() => resetPassword(body));
       if (['suporte/recurso', 'suporte/item', 'suporte/bau', 'suporte/reset-personagem', 'suporte/restaurar-personagem'].includes(act)) {
         return whileAuthorized(() => changeCharacter(act, body));

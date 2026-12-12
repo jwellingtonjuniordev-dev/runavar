@@ -24,7 +24,7 @@
     try { await fn(ev); } catch (e) { report(e.message); }
     finally { if (control instanceof HTMLButtonElement) control.disabled = false; }
   };
-  let page = 0, query = '', catalog = [], requestId = 0;
+  let page = 0, query = '', catalog = [], requestId = 0, selectedCharacter;
   async function accounts(next = 0) {
     const data = await api('suporte/contas?' + new URLSearchParams({ q: query, page: next }));
     page = data.page;
@@ -39,12 +39,40 @@
       const characters = row.insertCell();
       characters.className = 'row';
       for (const name of account.characters) characters.append(button(name, run(() => character(name))));
-      row.insertCell().append(recoveryButton(account.name, account.email));
+      row.insertCell().append(recoveryButton(account.name, account.email), emailForm(account));
     }
     byId('accountResults').replaceChildren(data.accounts.length ? table : el('p', 'Nenhuma conta nesta página.'));
     byId('accountPage').textContent = `${data.total} contas · Página ${page + 1} de ${Math.max(1, Math.ceil(data.total / 20))}`;
     byId('prevAccount').disabled = page === 0;
     byId('nextAccount').disabled = (page + 1) * 20 >= data.total;
+  }
+
+  function emailForm(account) {
+    const box = el('details');
+    box.append(el('summary', account.email ? 'Alterar e-mail' : 'Atribuir e-mail'));
+    const form = el('form');
+    form.className = 'row';
+    const emailLabel = el('label', 'Novo e-mail ');
+    const email = el('input');
+    Object.assign(email, { type: 'email', required: true, maxLength: 254 });
+    emailLabel.append(email);
+    const reasonLabel = el('label', 'Motivo da alteração ');
+    const reason = el('input');
+    Object.assign(reason, { required: true, maxLength: 200 });
+    reasonLabel.append(reason);
+    form.append(emailLabel, reasonLabel, el('button', 'Guardar e-mail'));
+    form.onsubmit = run(async (ev) => {
+      ev.preventDefault();
+      const address = email.value.trim();
+      if (!confirm(`Definir ${address} como e-mail de recuperação da conta ${account.name}?`)) return;
+      const { changed } = await api('suporte/email', { account: account.name, email: address, reason: reason.value });
+      const opened = selectedCharacter;
+      await accounts(page);
+      if (opened && account.characters.includes(opened)) await character(opened);
+      report(changed ? 'E-mail guardado. Pode enviar um novo link de recuperação.' : 'O endereço já estava cadastrado.', true);
+    });
+    box.append(form);
+    return box;
   }
 
   function recoveryButton(account, email) {
@@ -76,6 +104,7 @@
     const currentRequest = ++requestId;
     const s = await api('suporte/personagem?' + new URLSearchParams({ name }));
     if (currentRequest !== requestId) return;
+    selectedCharacter = s.name;
     const section = byId('supportCharacter');
     section.hidden = false;
     section.replaceChildren(el('h3', s.name),
@@ -190,6 +219,7 @@
     byId('supportAudit').replaceChildren(...(rows.length ? rows : [el('li', 'Nenhuma alteração registrada.')]));
   });
   window.loadSupport = async () => {
+    selectedCharacter = undefined;
     catalog = (await api('suporte/catalogo')).items.sort((a, b) => a.name.localeCompare(b.name, 'pt'));
     byId('support').hidden = false;
     await accounts();

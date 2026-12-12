@@ -37,10 +37,13 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
     if (email && !EMAIL_RE.test(email)) return { error: 'E-mail inválido.' };
     return withAcc(acc, async () => {
       const a = await store.loadAccount(acc); if (!a) return { error: 'Conta não encontrada.' };
+      const previous = a.email || '';
+      if (previous === email) return { ok: true, email, previous, changed: false };
       if (email) a.email = email; else delete a.email;
+      delete a.reset;
       await store.writeAccount(a);
       log('e-mail da conta', acc, email ? 'definido' : 'removido');
-      return { ok: true, email: a.email || '' };
+      return { ok: true, email: a.email || '', previous, changed: true };
     });
   }
   const mask = (e) => (e ? e.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) : '');
