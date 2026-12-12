@@ -612,7 +612,9 @@ class World {
         this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
       }
     }
-    this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd; this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy')]);
+    this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;
+    this.sendTo(p, { t: 'cooldown', spell: words, duration: sp.cd, global: 1000 });
+    this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy')]);
     if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player' && this.canAttack(p, t, true)) p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     return true;
   }
@@ -686,12 +688,12 @@ class World {
       if (!best) return; p.talk = best.id; const d = RV.NPCS[best.key]; best.dir = Math.abs(p.x - best.x) > Math.abs(p.y - best.y) ? (p.x > best.x ? 1 : 3) : (p.y > best.y ? 2 : 0);
       this.npcSay(best, p, (d.greetBy && d.greetBy[p.faction]) || d.greet); return; }
     if (!npc) return;
-    if (/\b(extras?|aceitar|entregar)\b/.test(low) && RV.SIDEQUESTS.some((q) => q.npc === npc.key)) return this.sideTalk(p, npc, low);
     const d = RV.NPCS[npc.key];
     if (['tchau', 'adeus', 'bye'].some((w) => words.includes(w))) { this.npcSay(npc, p, 'Que a Chama te guarde.'); p.talk = null; this.sendTo(p, { t: 'npc', close: 1 }); if (p.open && p.open.type === 'npc') { p.open = null; } this.sendTo(p, { t: 'shop', close: 1 }); return; }
     if ((low.includes('trocar') || low.includes('trade') || low.includes('comércio') || low.includes('comprar')) && d.shop) { this.openShop(p, npc); this.npcSay(npc, p, 'Dê uma olhada.'); return; }
     if ((low.includes('missão') || low.includes('missao') || low.includes('quest')) && d.quest === 'main') return this.mainQuest(p, npc);
     if ((low.includes('tarefa') || low.includes('task')) && d.task) return this.taskTalk(p, npc, low);
+    if (/\b(extras?|aceitar|entregar)\b/.test(low) && RV.SIDEQUESTS.some((q) => q.npc === npc.key)) return this.sideTalk(p, npc, low);
     if ((low.includes('abençoar') || low.includes('abencoar')) && d.bless) {
       if (p.blessed) return this.npcSay(npc, p, 'Sua Marca já está abençoada.');
       if (p.gold < d.bless) return this.npcSay(npc, p, `A bênção custa ${d.bless} moedas. Você não tem o suficiente.`);
@@ -760,8 +762,9 @@ class World {
     if (tk && tk.p >= tk.n) { const def = RV.TASKS.find((t) => t.m === tk.m) || { xp: 0, gold: 0 }; this.gainExp(p, def.xp); p.gold += def.gold; if (def.item) this.addItem(p, def.item, 1, true); q.task = null; p.dirty.inv = 1; p.dirty.stats = 1; this.npcSay(npc, p, `Excelente caçada! Aqui está sua recompensa: ${def.xp} de experiência e ${def.gold} moedas${def.item ? ' e ' + RV.ITEMS[def.item].name : ''}. Quer outra {tarefa}?`); return; }
     if (tk && /cancel|desist/.test(low)) { q.task = null; p.dirty.stats = 1; this.npcSay(npc, p, 'Tudo bem. Volte quando quiser outra {tarefa}.'); return; }
     if (tk) { this.npcSay(npc, p, `Você matou ${tk.p} de ${tk.n} ${name(tk.m)}. Continue. (Se preferir outra, posso {cancelar tarefa}.)`); return; }
-    const opts = RV.TASKS.filter((t) => t.lvl <= p.level).slice(-4).reverse();
-    const pick = opts.find((t) => low.includes(t.m.replace(/_/g, ' ')) || low.includes(name(t.m).toLowerCase()));
+    const opts = RV.TASKS.filter((t) => t.lvl <= p.level).reverse();
+    const request = low.replace(/^(?:tarefa|task)\s*/, '').trim();
+    const pick = opts.find((t) => request === t.m || request === t.m.replace(/_/g, ' ') || request === name(t.m).toLowerCase());
     if (!pick) { this.npcSay(npc, p, 'Escolha sua caçada: ' + opts.map((t) => `${t.n} ${name(t.m)} (${t.xp} XP, ${t.gold} moedas${t.item ? ', ' + RV.ITEMS[t.item].name : ''})`).join('; ') + '.', opts.map((t) => [`Caçar ${name(t.m)}`, 'tarefa ' + t.m.replace(/_/g, ' ')])); return; }
     this.setHunt(p, false); q.task = { m: pick.m, n: pick.n, p: 0 }; p.dirty.stats = 1; this.npcSay(npc, p, `Combinado: cace ${pick.n} ${name(pick.m)}. Recompensa: ${pick.xp} de experiência e ${pick.gold} moedas${pick.item ? ' e ' + RV.ITEMS[pick.item].name : ''}. Volte aqui quando terminar.`);
   }
@@ -808,11 +811,12 @@ class World {
     if (it.use) {
       if (this.now < p.potCd) { this.msg(p, 'log', 'Você está exausto.'); return; }
       if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Requer nível ${it.lvl}.`); return; }
-      p.potCd = this.now + 1000;
       if (it.use === 'heal') this.heal(p, rnd(it.val[0], it.val[1]));
       else if (it.use === 'mana') { const v = rnd(it.val[0], it.val[1]); p.mp = Math.min(p.maxMp, p.mp + v); this.text(p.map, p.x, p.y, '+' + v, '#5a8aff'); this.fx(p.map, p.x, p.y, 'mana'); }
       else if (it.use === 'xpboost') { p.xpBoostUntil = Math.max(p.xpBoostUntil || 0, this.now) + it.val * 60e3; this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `${it.name}: +50% de experiência dos monstros por mais ${it.val} minutos (total: ${Math.ceil((p.xpBoostUntil - this.now) / 60e3)} min).`); p.dirty.stats = 1; }
       else if (it.use === 'food') { if (p.food > this.now + 600e3) { this.msg(p, 'log', 'Você está satisfeito.'); return; } p.food = Math.max(p.food, this.now) + it.val * 1000; this.say(p, 'Munch.'); }
+      p.potCd = this.now + 1000;
+      this.sendTo(p, { t: 'cooldown', item: true, duration: 1000 });
       s.n--; if (s.n <= 0) p.bp.splice(i, 1); p.dirty.inv = 1; p.dirty.stats = 1; return;
     }
     if (it.slot) return this.equip(p, i);
@@ -1084,12 +1088,13 @@ class World {
     const st = this.sideState(p); const list = RV.SIDEQUESTS.filter((q) => q.npc === npc.key);
     const prog = (q) => q.type === 'steps' ? (() => { const s = st[q.id] || {}; const c = q.steps[s.step | 0] || {}; return c.t === 'kill' ? `${c.d} (${s.p | 0}/${c.n})` : c.d || ''; })() : q.type === 'kill' ? `${(st[q.id] || {}).p || 0}/${q.n} ${RV.MONSTERS[q.m].name}` : `${Math.min(this.count(p, q.k), q.n)}/${q.n} ${RV.ITEMS[q.k].name}`;
     const rew = (q) => `${q.xp} XP, ${q.gold} moedas e ${RV.itemName({ k: q.itemBy ? q.itemBy[p.voc] || q.item[0] : q.item[0], r: q.item[1] })}`;
-    const pick = list.find((q) => low.includes(q.id));
+    const [, id, choice] = low.split(/\s+/);
+    const pick = list.find((q) => q.id === id);
     const ref = RV.NPCS[npc.key].refuse && RV.NPCS[npc.key].refuse[p.faction]; if (ref) { this.npcSay(npc, p, ref); return; }
     if (pick && /entregar/.test(low)) {
       if (!this.sideDone(p, pick)) { this.npcSay(npc, p, `Ainda falta: ${prog(pick)}.`); return; }
       // escolha com consequência: o jogador decide o destino da missão (e a facção)
-      if (pick.choice) { const key = Object.keys(pick.choice).find((k) => low.includes(' ' + k)); if (!key) { this.npcSay(npc, p, pick.choiceAsk || 'O que você decide?', Object.entries(pick.choice).map(([k, c]) => [c.label, `entregar ${pick.id} ${k}`])); return; }
+      if (pick.choice) { const key = own(pick.choice, choice) ? choice : null; if (!key) { this.npcSay(npc, p, pick.choiceAsk || 'O que você decide?', Object.entries(pick.choice).map(([k, c]) => [c.label, `entregar ${pick.id} ${k}`])); return; }
         const c = pick.choice[key]; st[pick.id] = { s: 2, choice: key }; p.faction = c.faction || p.faction; this.gainExp(p, pick.xp); p.gold += pick.gold; if (c.item) this.addItem(p, c.item, 1, true, 2); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
         this.npcSay(npc, p, c.say.replace('{name}', p.name)); this.msg(p, 'log', `Sua escolha em ${pick.name}: ${c.label}. ${c.efeito || ''}`); return; }
       if (pick.type === 'bring') this.removeItem(p, pick.k, pick.n);

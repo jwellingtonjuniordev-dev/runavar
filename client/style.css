@@ -189,3 +189,11 @@ body.mobile #tutBox{top:auto;bottom:150px;max-width:86%}
 #sideWins .charRow { flex-wrap: wrap }
 #sideWins .atlas-it { flex-wrap: wrap }
 #sideWins button[hidden] { display: none }
+
+.hk .hkMove{position:absolute;top:0;right:0;z-index:2;padding:0 3px;line-height:14px;cursor:grab;touch-action:none}
+.hk.moving{outline:1px solid #e0b850}
+.hk .spellIcon{width:24px;height:24px;flex-shrink:0}
+.hk .hkTime{position:absolute;z-index:2;bottom:1px;left:2px;color:#fff;background:#222;padding:0 2px;font-size:10px}
+.spl .spellIcon{width:28px;height:28px;image-rendering:pixelated;flex-shrink:0}
+body.mobile .hk .spellIcon + span{display:none}
+.forgeLocation{margin-bottom:5px}

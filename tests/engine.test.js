@@ -170,7 +170,15 @@ test('magias: nível, mana, vocação e exaustão', () => {
   const w = world(); const p = player(w, 'Mago', { voc: 'arcanista', level: 20 });
   w.handle(p, { t: 'say', text: 'kor ash' }); assert.match(p.last(), /vocação não domina/);
   w.handle(p, { t: 'say', text: 'cinis vor' }); assert.match(p.last(), /nível 35/);
-  w.handle(p, { t: 'say', text: 'sana' }); assert.match(p.last(), /vocação não domina/, 'só a Ritualista cura');
+  for (const voc of Object.keys(RV.VOCATIONS)) {
+    const novice = player(w, 'Cura ' + voc, { voc, level: 1 });
+    novice.hp = 10;
+    novice.mp = novice.maxMp;
+    w.handle(novice, { t: 'say', text: 'sana' });
+    assert.ok(novice.hp > 10, voc);
+    assert.deepEqual(novice.inbox.find(m => m.t === 'cooldown'),
+      { t: 'cooldown', spell: 'sana', duration: 1000, global: 1000 });
+  }
   const r = player(w, 'Curandeira', { voc: 'ritualista', level: 20 });
   r.mp = 0; w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /Mana insuficiente/);
   r.mp = r.maxMp; r.hp = 10; w.handle(r, { t: 'say', text: 'sana' }); assert.ok(r.hp > 10); w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /exausto/);
@@ -192,6 +200,9 @@ test('missão principal: fragmentos → coroa → Portal Selado', () => {
   const ru = w.maps[RV.MAP_INDEX.ruinas_aldrath]; const seal = ru.exits.find((e) => e.sealed);
   const q = player(w, 'SemCoroa', { level: 90 }); w.changeMap(q, ru.idx, ...w.findFree(ru.idx, seal.x, seal.y + 1)); w.useExit(q, seal); assert.equal(q.map, ru.idx, 'sem coroa não passa');
   w.changeMap(p, ru.idx, ...w.findFree(ru.idx, seal.x, seal.y + 1)); w.useExit(p, seal); assert.equal(p.map, RV.MAP_INDEX.trono_eclipse);
+  const finalBoss = [...w.ents.values()].find(e => e.key === 'boss_nhalzur' && e.map === p.map);
+  w.damage(p, finalBoss, 1e6, 'phys');
+  assert.equal(p.quests.main, 3);
 });
 
 test('tarefa de caça: atribui, conta e paga uma vez', () => {
@@ -429,6 +440,77 @@ test('Hollis: Cão de Cinza conta até 50 nos Ermos e entrega a recompensa uma v
   assert.equal(p.quests.task, null);
   assert.equal(p.gold, gold + 4500);
   assert.equal(w.count(p, 'botas_vento'), 1);
+});
+
+test('todos os contratos de caça podem ser aceitos, contados e entregues no nível máximo', () => {
+  const w = world();
+  const p = player(w, 'Contratos', { level: 100 });
+  const npc = [...w.ents.values()].find(e => e.key === 'ermitao');
+  const maps = RV.MAPS.map((_, i) => RV.generateMap(i));
+  for (const q of RV.TASKS) {
+    const [mi, spawn] = maps.map((m, i) => [i, m.spawns.find(s => s.m === q.m)]).find(([, s]) => s) || [];
+    assert.ok(spawn, q.m);
+    w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
+    p.talk = npc.id;
+    w.npcHear(p, 'tarefa ' + q.m.replace(/_/g, ' '));
+    assert.equal(p.quests.task?.m, q.m);
+    w.changeMap(p, mi, ...w.findFree(mi, spawn.x, spawn.y));
+    for (let i = 0; i < q.n; i++) {
+      const mon = w.spawnMonster(mi, { m: q.m, x: spawn.x, y: spawn.y });
+      w.damage(p, mon, 100000, 'energy');
+    }
+    assert.equal(p.quests.task.p, q.n, q.m);
+    w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
+    p.talk = npc.id;
+    const gold = p.gold;
+    w.npcHear(p, 'entregar tarefa');
+    w.npcHear(p, 'entregar tarefa');
+    assert.equal(p.quests.task, null, q.m);
+    assert.equal(p.gold - gold, q.gold, q.m);
+  }
+});
+
+test('todas as missões extras têm objetivos disponíveis e entregam a recompensa uma vez', () => {
+  const w = world();
+  const p = player(w, 'Missoes', { level: 100 });
+  const maps = RV.MAPS.map((_, i) => RV.generateMap(i));
+  for (const q of RV.SIDEQUESTS) {
+    const npc = [...w.ents.values()].find(e => e.key === q.npc);
+    assert.ok(npc, q.id);
+    const visit = () => {
+      w.changeMap(p, npc.map, ...w.findFree(npc.map, npc.x + 1, npc.y));
+      p.talk = npc.id;
+    };
+    visit();
+    w.npcHear(p, 'aceitar ' + q.id);
+    assert.equal(p.quests.side[q.id]?.s, 1, q.id);
+    assert.equal(w.sideDone(p, q), false, q.id);
+    const kill = (key, count, mi = maps.findIndex(m => m.spawns.some(s => s.m === key))) => {
+      const sp = maps[mi]?.spawns.find(s => s.m === key);
+      assert.ok(sp, q.id + ' ' + key);
+      w.changeMap(p, mi, ...w.findFree(mi, sp.x, sp.y));
+      for (let i = 0; i < count; i++) w.sideKill(p, key);
+    };
+    if (q.type === 'steps') {
+      for (const step of q.steps) {
+        const mi = RV.MAP_INDEX[step.map];
+        if (step.t === 'reach') w.changeMap(p, mi, ...w.findFree(mi, ...maps[mi].temple));
+        if (step.t === 'kill') kill(step.m, step.n, mi);
+      }
+    } else if (q.type === 'kill') kill(q.m, q.n);
+    else {
+      assert.ok(Object.values(RV.MONSTERS).some(m => m.loot.some(([key]) => key === q.k)), q.id);
+      w.addItem(p, q.k, q.n, true);
+    }
+    assert.equal(w.sideDone(p, q), true, q.id);
+    visit();
+    const cmd = 'entregar ' + q.id + (q.choice ? ' ' + Object.keys(q.choice)[0] : '');
+    const gold = p.gold;
+    w.npcHear(p, cmd);
+    w.npcHear(p, cmd);
+    assert.equal(p.quests.side[q.id].s, 2, q.id);
+    assert.equal(p.gold - gold, q.gold, q.id);
+  }
 });
 
 test('auto-caça ignora a parede e avança para o alvo acessível mais próximo', () => {
