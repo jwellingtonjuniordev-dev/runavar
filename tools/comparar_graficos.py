@@ -19,6 +19,7 @@ SCENES = [
     ('cais', 'Cais do Pântano', 'pantano_morvena', 35, 17),
     ('recife', 'Recifes de Coral Partido', 'recifes_coral', 38, 16),
     ('costa', 'Costa dos Naufrágios', 'costa_naufragios', 54, 50),
+    ('barco', 'Barco nos Recifes', 'recifes_coral', 36, 11),
     ('deserto', "Deserto de Kahr’Sun", 'deserto_kahrsun', 54, 22),
     ('gelo', 'Picos de Gelo Eterno', 'picos_gelo', 10, 32),
     ('cripta', 'Cripta da Chama Velha', 'cripta_brasa', 8, 9),

@@ -218,6 +218,55 @@ SP.waterGlint = (ctx, tiles, ox, oy, tms) => {
   ctx.restore();
 };
 
+// ---------------------------------------------------------------- FUNDO DA ÁGUA
+// De vez em quando: pedrinhas vistas através da água rasa, ou algas na água funda (meio apagadas pela água).
+const subCache = {};
+SP.subaqua = (deep, h) => {
+  const kind = h % 17; if (kind > 1) return null; const v = (h >>> 5) & 3, key = deep + ':' + kind + ':' + v + ':' + SP.Q;
+  if (subCache[key] !== undefined) return subCache[key];
+  const q = SP.Q, c = mk(32 * q, 32 * q), x = c.getContext('2d'); x.scale(q, q); const r = RV.rng(h % 7919 + (deep ? 99 : 7));
+  if (!deep) {
+    for (let i = 0; i < 3 + v; i++) { const px = 6 + r() * 20, py = 6 + r() * 20, rw = 1.5 + r() * 2.2;
+      x.fillStyle = 'rgba(48,60,58,0.68)'; x.beginPath(); x.ellipse(px, py, rw, rw * 0.7, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(180,210,200,0.55)'; x.fillRect(Math.round(px - rw / 2), Math.round(py - rw * 0.6), 1, 1); }
+  } else {
+    x.strokeStyle = 'rgba(40,110,70,0.72)'; x.lineWidth = 1.4;
+    for (let i = 0; i < 3 + v; i++) { const bx = 8 + r() * 16, by = 26 - r() * 4, hgt = 8 + r() * 10, sw = (r() - 0.5) * 6; x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(bx + sw, by - hgt / 2, bx - sw / 2, by - hgt); x.stroke(); }
+  }
+  c._q = q; return (subCache[key] = c);
+};
+
+// ---------------------------------------------------------------- BARCO NO CAIS
+// Barco de viagem desenhado em detalhe: casco de tábuas com friso e quilha, mastro, vela com sombra e
+// bandeira. `bob` (0–3) é o quadro do balanço na água; `beached` deita o barco em terra, sem balanço.
+const boatCache = {};
+SP.boatHD = (bob = 0, beached = false) => {
+  const key = bob + ':' + beached + ':' + SP.Q; if (boatCache[key]) return boatCache[key];
+  const W = 56, H = 52, q = SP.Q, c = mk(W * q, H * q), x = c.getContext('2d'); x.scale(q, q);
+  const tilt = beached ? -0.08 : [0, 0.03, 0, -0.03][bob], lift = beached ? 0 : [0, -0.6, -1, -0.6][bob];
+  x.translate(W / 2, 40 + lift); x.rotate(tilt);
+  // casco
+  const hull = new Path2D(); hull.moveTo(-25, -9); hull.lineTo(25, -11); hull.quadraticCurveTo(22, 3, 13, 7); hull.lineTo(-15, 7); hull.quadraticCurveTo(-24, 2, -25, -9); hull.closePath();
+  const hg = x.createLinearGradient(0, -11, 0, 7); hg.addColorStop(0, '#9a6638'); hg.addColorStop(0.45, '#7a4a26'); hg.addColorStop(1, '#4a2a16');
+  x.fillStyle = hg; x.fill(hull); x.save(); x.clip(hull);
+  x.strokeStyle = 'rgba(40,22,10,0.55)'; x.lineWidth = 0.8; for (const yy of [-5, -1, 3]) { x.beginPath(); x.moveTo(-26, yy); x.lineTo(26, yy - 1.5); x.stroke(); }
+  x.fillStyle = 'rgba(255,220,160,0.18)'; x.fillRect(-26, -10, 52, 2);
+  x.restore();
+  x.strokeStyle = '#2c180c'; x.lineWidth = 1; x.stroke(hull);
+  x.fillStyle = '#c8955a'; x.fillRect(-24, -11.5, 49, 1.6); x.fillStyle = '#3a2210'; x.fillRect(-24, -10, 49, 0.8);  // friso da borda
+  x.fillStyle = '#5a3a1e'; for (const px of [-14, 0, 14]) x.fillRect(px, -12.5, 2, 1.6);                              // toletes
+  // mastro, vela e bandeira
+  x.fillStyle = '#4a2c14'; x.fillRect(-1.5, -38, 3, 28); x.fillStyle = '#7a5030'; x.fillRect(-1.5, -38, 1, 28);
+  const sail = new Path2D(); sail.moveTo(2, -36); sail.quadraticCurveTo(15, -25, 19, -13); sail.lineTo(2, -13); sail.closePath();
+  const sg = x.createLinearGradient(2, -36, 19, -13); sg.addColorStop(0, '#f4ecd8'); sg.addColorStop(1, '#cbbd9c'); x.fillStyle = sg; x.fill(sail);
+  x.strokeStyle = 'rgba(90,70,40,0.6)'; x.lineWidth = 0.7; x.stroke(sail); x.beginPath(); x.moveTo(3, -25); x.quadraticCurveTo(10, -22, 14, -18); x.stroke();
+  const jib = new Path2D(); jib.moveTo(-2, -33); jib.lineTo(-17, -13); jib.lineTo(-2, -13); jib.closePath();
+  const jg = x.createLinearGradient(-17, -13, -2, -33); jg.addColorStop(0, '#d9ccaa'); jg.addColorStop(1, '#efe5cc'); x.fillStyle = jg; x.fill(jib); x.stroke(jib);
+  x.fillStyle = '#b8302a'; x.beginPath(); x.moveTo(1.5, -38); x.lineTo(9, -36.5 + bob * 0.4); x.lineTo(1.5, -35); x.fill();
+  x.strokeStyle = 'rgba(40,25,10,0.7)'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(0, -37); x.lineTo(24, -11); x.moveTo(0, -37); x.lineTo(-24, -9); x.stroke(); // cabos
+  c._q = q; return (boatCache[key] = c);
+};
+
 // ---------------------------------------------------------------- DESGASTE DOS PISOS CONSTRUÍDOS
 // Em lajotas, mármore e arenito: rachaduras, cantos lascados, laje mais escura e (no arenito) areia
 // acumulada, sorteados por casa. Quebra a monotonia de pátios e salões grandes.

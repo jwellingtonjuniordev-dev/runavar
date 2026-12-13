@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.60**
+
+- **Reação ao dano:** quem é atingido (monstro, herói ou NPC) pisca em vermelho e dá um tranco para longe de quem bateu. Vale nos modos Clássico e Detalhado.
+- **Barcos de viagem no Detalhado:** o barco ficou maior, com casco de tábuas, mastro, vela, bandeira e cabos. Quando há água por perto, ele fica ancorado nela, balançando, com marola em volta e uma prancha até a casa de embarque. Sem água, fica em terra. A casa onde se pisa para viajar não mudou.
+- **Fundo da água:** de vez em quando aparecem pedrinhas na água rasa e algas na água funda.
+- Veja a [comparação visual](comparacao-1.60/index.html), com a cena nova do barco nos Recifes.
+
 **Novidades da 1.59**
 
 - **Cais e pontes de verdade:** no Detalhado, a madeira termina em linha reta sobre a água, com a viga de borda iluminada. Do lado de quem olha, aparece a lateral de tábuas, com sombra na água. Estacas em pé entram na água com uma marola que se move. A espuma de praia deixou de contornar a madeira.
