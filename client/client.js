@@ -499,11 +499,34 @@ function waterShallow(ctx, m, x, y, px, py) {
 }
 // a parte da margem que avança sobre a água fica molhada (mais escura), seguindo a curva da beira
 const wetCache = new WeakMap();
-function wetBorder(bd) {
-  let w = wetCache.get(bd); if (w) return w;
-  w = SP.mkCanvas(bd.width, bd.height); const c = w.getContext('2d'); c.drawImage(bd, 0, 0);
-  c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(38,28,18,0.36)'; c.fillRect(0, 0, w.width, w.height);
-  w._q = bd._q; wetCache.set(bd, w); return w;
+function wetBorder(bd, side) {
+  let cache = wetCache.get(bd); if (!cache) wetCache.set(bd, (cache = {})); if (cache[side]) return cache[side];
+  const w = SP.mkCanvas(bd.width, bd.height), c = w.getContext('2d'), N = w.width; c.drawImage(bd, 0, 0);
+  // seca junto à terra (beira da casa) e fica molhada perto da água: a beira reta da casa não aparece
+  const d = N * 12 / 32, g = side === 'n' ? c.createLinearGradient(0, 0, 0, d) : side === 's' ? c.createLinearGradient(0, N, 0, N - d) : side === 'w' ? c.createLinearGradient(0, 0, d, 0) : c.createLinearGradient(N, 0, N - d, 0);
+  g.addColorStop(0, 'rgba(38,28,18,0)'); g.addColorStop(1, 'rgba(38,28,18,0.46)');
+  c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, 0, N, N);
+  w._q = bd._q; return (cache[side] = w);
+}
+// Cantos de lago e rio: onde a água tem terra natural dos dois lados (norte+oeste, por exemplo), uma
+// curva de terra molhada cobre o canto. Só desenho: a casa continua sendo água para andar e colidir.
+const CORNERS = [[-1, -1, 0, 0], [1, -1, 32, 0], [-1, 1, 0, 32], [1, 1, 32, 32]];
+function roundWaterCorners(ctx, m, x, y, px, py, tms = 0) {
+  for (const [dx, dy, cx, cy] of CORNERS) {
+    if (!m.inb(x + dx, y) || !m.inb(x, y + dy)) continue;
+    const ga = m.g(x + dx, y), gb = m.g(x, y + dy), A = RV.GROUNDS[ga], B = RV.GROUNDS[gb];
+    if (!NATURAL_SHORE.has(A.k) || !NATURAL_SHORE.has(B.k)) continue;
+    const land = GP(ga) >= GP(gb) ? ga : gb, r = 22;
+    ctx.save(); ctx.translate(px, py); ctx.beginPath(); ctx.rect(0, 0, 32, 32); ctx.clip();
+    const disc = new Path2D(); disc.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.save(); ctx.clip(disc); SP.draw(ctx, SP.ground(land, x + dx, y, 0), 0, 0);
+    // a beira curva fica molhada, como as bordas retas ao lado
+    const wet = ctx.createRadialGradient(cx, cy, r - 7, cx, cy, r); wet.addColorStop(0, 'rgba(38,28,18,0)'); wet.addColorStop(1, 'rgba(38,28,18,0.4)');
+    ctx.fillStyle = wet; ctx.fillRect(0, 0, 32, 32); ctx.restore();
+    // espuma acompanhando a curva
+    ctx.strokeStyle = 'rgba(236,248,250,0.75)'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.lineDashOffset = -Math.floor(tms / 260); ctx.beginPath(); ctx.arc(cx, cy, r + 1, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
 }
 const NATURAL_SHORE = new Set(['sand', 'dirt', 'grass', 'swamp', 'mud', 'jungle', 'snow', 'ash']);
 function waterShore(ctx, m, x, y, px, py, tms) {
@@ -511,8 +534,9 @@ function waterShore(ctx, m, x, y, px, py, tms) {
     if (!m.inb(x + dx, y + dy)) continue;
     const adj = RV.GROUNDS[m.g(x + dx, y + dy)]; if (adj.pat === 'water' || adj.block) continue;
     if (adj.k === 'wood') { ctx.save(); ctx.translate(px, py); dockOverWater(ctx, side, x, y, tms); ctx.restore(); continue; }
-    ctx.save(); ctx.translate(px + 16, py + 16); ctx.rotate(SHORE_ANGLE[side]); ctx.translate(-16, -16);
-    SP.draw(ctx, SP.foam('n', Math.floor(tms / 200) % 8), 0, 0);
+    // espuma seguindo a borda ondulada da terra (a mesma curva usada pela borda)
+    ctx.save(); ctx.translate(px, py);
+    SP.draw(ctx, SP.borderFoam ? SP.borderFoam(m.g(x + dx, y + dy), side, x + dx, y + dy, Math.floor(tms / 260)) : SP.foam(side, Math.floor(tms / 200) % 8), 0, 0);
     ctx.restore();
   }
 }
@@ -554,10 +578,6 @@ function shoreDetail(ctx, m, x, y, tile, px, py, tms) {
       // borda do tabuleiro: viga com a luz batendo em cima
       ctx.fillStyle = '#4d3023'; ctx.fillRect(0, 0, 32, 3);
       ctx.fillStyle = '#b7895a'; ctx.fillRect(0, 2, 32, 1);
-    } else {
-      // terra molhada junto à água
-      const g = ctx.createLinearGradient(0, 0, 0, 7); g.addColorStop(0, 'rgba(38,28,18,0.36)'); g.addColorStop(1, 'rgba(38,28,18,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 8);
     }
     ctx.restore();
   }
@@ -602,8 +622,10 @@ function drawBoat(m, x, y, px, py, tms) {
   const ph = (tms / 1100) % 1; nctx.save(); nctx.strokeStyle = `rgba(210,240,245,${(0.5 * (1 - ph)).toFixed(2)})`; nctx.lineWidth = 1;
   nctx.beginPath(); nctx.ellipse(cx, cy + 8, 24 + ph * 6, 5 + ph * 2, 0, 0, Math.PI * 2); nctx.stroke();
   nctx.fillStyle = 'rgba(4,14,22,0.35)'; nctx.beginPath(); nctx.ellipse(cx + 2, cy + 9, 24, 5, 0, 0, Math.PI * 2); nctx.fill(); nctx.restore();
-  const img = SP.boatHD(Math.floor(tms / 420 + x) % 4); nctx.drawImage(img, cx - 28, cy + 8 - 40, 56, 52);
+  // o casco é desenhado depois dos objetos: copas de árvores vizinhas não o escondem
+  lateBoats.push([SP.boatHD(Math.floor(tms / 420 + x) % 4), cx - 28, cy + 8 - 40]);
 }
+const lateBoats = [];
 const HURT_MS = 260, hurtCache = new WeakMap();
 function hurtTint(img) {
   let c = hurtCache.get(img); if (c) return c;
@@ -649,8 +671,9 @@ function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
   }
   if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(outG, x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py); if (SP.HD && RV.GROUNDS[g].pat === 'water') { const sub = SP.subaqua && SP.subaqua(RV.GROUNDS[g].k === 'deepwater', SP.hash2(x * 5 + 2, y * 11 + 9)); if (sub) SP.draw(ctx, sub, px, py); waterShallow(ctx, m, x, y, px, py); }
     const p = GP(g); const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
-    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p && !(SP.HD && RV.GROUNDS[g2].k === 'wood')) { const bd = SP.border(g2, sd, x + dx, y + dy); SP.draw(ctx, SP.HD && RV.GROUNDS[g].pat === 'water' && NATURAL_SHORE.has(RV.GROUNDS[g2].k) ? wetBorder(bd) : bd, px, py); } }
+    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p && !(SP.HD && RV.GROUNDS[g2].k === 'wood')) { const bd = SP.border(g2, sd, x + dx, y + dy); SP.draw(ctx, SP.HD && RV.GROUNDS[g].pat === 'water' && NATURAL_SHORE.has(RV.GROUNDS[g2].k) ? wetBorder(bd, sd) : bd, px, py); } }
     if (SP.HD) hdGroundExtras(ctx, m, x, y, g, p, px, py, tms);
+    if (SP.HD && RV.GROUNDS[g].pat === 'water') roundWaterCorners(ctx, m, x, y, px, py, tms);
     if (m.isPZ(x, y) && m.def.pvp !== 'safe') { ctx.fillStyle = PZ_TINT; ctx.fillRect(px, py, T, T); }
 }
 const waterTiles = [];
@@ -778,6 +801,7 @@ function render(now) {
       if (hurtT < HURT_MS) { nctx.save(); nctx.globalAlpha = 0.62 * (1 - hurtT / HURT_MS); nctx.drawImage(hurtTint(sprite.img), px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h); nctx.restore(); }
       labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });
     } }
+  for (const [img, bx, by] of lateBoats) nctx.drawImage(img, bx, by, 56, 52); lateBoats.length = 0;
   for (const sw of swings) drawSwing(...sw);
   // A morte encolhe a silhueta a partir do mesmo ponto em que ela estava apoiada.
   if (S.dying.length) {
