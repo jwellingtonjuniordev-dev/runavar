@@ -320,6 +320,19 @@ SP.border = (gi, side, tx = 0, ty = 0) => {
     return dep(i) - dd + 0.5;
   }));
 };
+// Espuma que acompanha a borda ondulada da margem (mesma curva de SP.border), com o tracejado andando.
+const bfCache = {};
+SP.borderFoam = (gi, side, tx = 0, ty = 0, fr = 0) => {
+  const v = groundVariant(tx, ty), key = [gi, side, v, fr & 7, SP.Q].join(':');
+  if (bfCache[key]) return bfCache[key];
+  const dep = edgeMask(gi * 31 + v * 97 + side.charCodeAt(0)), q = SP.Q, c = mk(32 * q, 32 * q), x = c.getContext('2d'); x.scale(q, q);
+  for (let i = 0; i < 32; i++) {
+    const d = dep(i + 0.5) + 0.6, on = (i + fr) % 5 < 3; if (!on) continue;
+    const put = (dd, a) => { x.fillStyle = `rgba(236,248,250,${a})`; if (side === 'n') x.fillRect(i, dd, 1, 1); else if (side === 's') x.fillRect(i, 31 - dd, 1, 1); else if (side === 'w') x.fillRect(dd, i, 1, 1); else x.fillRect(31 - dd, i, 1, 1); };
+    put(Math.round(d), 0.8); if ((i + fr) % 5 === 1) put(Math.round(d + 1.6), 0.4);
+  }
+  c._q = q; return (bfCache[key] = c);
+};
 SP.corner = (gi, c, inner, tx = 0, ty = 0) => {
   const v = groundVariant(tx, ty), key = [gi, c, inner, v, SP.Q].join(':');
   if (bCache[key]) return bCache[key];

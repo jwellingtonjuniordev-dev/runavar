@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.61**
+
+- **Lagos e rios sem cantos retos:** no Detalhado, os cantos de água cercados de terra viram curvas de areia ou de grama. É só desenho: as casas continuam as mesmas para andar e colidir.
+- **Espuma que segue a margem:** a espuma acompanha a borda ondulada da terra, em vez de correr em linha reta na beira da casa.
+- **Areia molhada sem moldura:** a umidade aumenta aos poucos em direção à água, e a beira reta da casa deixou de aparecer em volta de lagoas e margens.
+- **Barco à frente das árvores:** no Porto Salgado, as copas das palmeiras não escondem mais o barco ancorado.
+- O modo Clássico não muda.
+- Veja a [comparação visual](comparacao-1.61/index.html).
+
 **Novidades da 1.60**
 
 - **Reação ao dano:** quem é atingido (monstro, herói ou NPC) pisca em vermelho e dá um tranco para longe de quem bateu. Vale nos modos Clássico e Detalhado.
