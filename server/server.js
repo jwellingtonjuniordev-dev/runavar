@@ -4,7 +4,7 @@
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const { createStore } = require('./store.js');
 const { setupAdmin } = require('./admin.js');
-const { setupConta } = require('./conta.js');
+const { setupConta, normalizeEmail } = require('./conta.js');
 const { setupPush } = require('./push.js');
 
 const NAME_RE = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/;
@@ -57,15 +57,21 @@ function start(opts = {}) {
     if (!safeEq(hashPass(pass, a.salt), a.pass)) return { error: 'Senha incorreta.' };
     return { a };
   }
-  async function createAccount(acc, pass) {
+  async function createAccount(acc, pass, recoveryEmail) {
     acc = cleanName(acc); pass = String(pass || '');
     if (!NAME_RE.test(acc)) return { error: 'Nome de conta inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
     if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
+    const email = normalizeEmail(recoveryEmail);
+    if (recoveryEmail != null && !email) return { error: 'Informe um e-mail de recuperação válido.' };
     return withAcc(acc, async () => {
       if (await store.loadAccount(acc)) return { error: 'Essa conta já existe. Use "Entrar" com a senha dela.' };
       const old = await loadChar(acc); if (old && !old.acc) return { error: 'Já existe um personagem antigo com esse nome. Entre com o nome e a senha dele: ele vira sua conta.' };
       const salt = crypto.randomBytes(12).toString('hex'); const a = { acc, salt, pass: hashPass(pass, salt), chars: [], created: Date.now() };
-      await store.writeAccount(a); log('nova conta', acc); return { a };
+      if (email) a.emailConfirm = { email };
+      await store.writeAccount(a);
+      if (email) conta.setEmail(acc, null, true).catch(() => log('erro ao iniciar confirmação de e-mail', acc));
+      log('nova conta', acc);
+      return { a };
     });
   }
   async function addChar(a, name, voc, outfit) {
@@ -82,12 +88,12 @@ function start(opts = {}) {
     });
   }
   // cadastro do site e login antigo com "create": a conta usa o nome informado (ou o do personagem) e recebe o novo personagem
-  async function createChar(name, pass, voc, outfit, accName) {
+  async function createChar(name, pass, voc, outfit, accName, email) {
     name = cleanName(name); pass = String(pass || ''); const acc = cleanName(accName) || name;
     if (!NAME_RE.test(name)) return { error: 'Nome inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
     if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
     if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
-    let r = await store.loadAccount(acc) ? await authAccount(acc, pass) : await createAccount(acc, pass); if (r.error) return r;
+    let r = await store.loadAccount(acc) ? await authAccount(acc, pass) : await createAccount(acc, pass, email); if (r.error) return r;
     return addChar(r.a, name, voc, outfit);
   }
   // fichas curtas para voltar à lista de personagens depois de sair (sem guardar a senha no navegador)
@@ -219,7 +225,7 @@ function start(opts = {}) {
         const ip = ipOf(req); if (limited('reg:' + ip, RV.CONFIG.registerPerHour || 5, 3600e3)) return send(res, 429, { error: 'Muitos cadastros deste endereço. Tente de novo mais tarde.' });
         let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return send(res, 400, { error: 'Pedido inválido.' }); }
         if (!b || typeof b !== 'object' || b.website) return send(res, 400, { error: 'Pedido inválido.' }); // campo-isca contra robôs
-        const r = await createChar(b.name, b.pass, b.voc, b.outfit, b.acc); if (r.error) return send(res, 400, { error: r.error });
+        const r = await createChar(b.name, b.pass, b.voc, b.outfit, b.acc, b.email); if (r.error) return send(res, 400, { error: r.error });
         rankCache.t = 0; return send(res, 201, { ok: true, name: r.save.name, voc: r.save.voc, acc: r.save.acc });
       }
       send(res, 404, 'não encontrado', 'text/plain; charset=utf-8');
@@ -268,12 +274,27 @@ function start(opts = {}) {
     onText(txt) {
       const now = Date.now(); if (now - this.rateT > 1000) { this.rateT = now; this.rate = 0; } if (++this.rate > 60) return; // limite de mensagens
       let m; try { m = JSON.parse(txt); } catch (e) { return; } if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+      if (m.t === 'email' || m.t === 'emailStatus') {
+        if (this.account) this.recoveryEmail(m).catch(() => this.send({ t: 'email', msg: 'Falha ao atualizar o e-mail. Tente novamente.' }));
+        return;
+      }
       if (!this.player) { if ((m.t === 'login' || m.t === 'play' || m.t === 'newchar') && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
       if (m.t === 'login') return;
       if (m.t === 'push') { if (!this.account) return; push.subscribe(this.account.acc, m).then((r) => this.send({ t: 'push', ...r })); return; }
-      if (m.t === 'email') { if (!this.account) return; conta.setEmail(this.account.acc, m.email).then((r) => this.send({ t: 'email', ok: !r.error, msg: r.error || (r.email ? 'E-mail salvo. Se esquecer a senha, use "Esqueci a senha" na tela de entrada.' : 'E-mail removido.'), email: conta.mask(r.email || ''), on: conta.enabled })); return; }
       world.handle(this.player, m);
       if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; if (!this.account) this.close(); }
+    }
+    async recoveryEmail(m) {
+      const acc = this.account.acc;
+      const change = m.t === 'email';
+      let r;
+      if (change) {
+        if (limited('verify-ip:' + this.ip, 15, 3600e3)) r = { error: 'Muitos pedidos. Tente mais tarde.' };
+        else if (m.resend !== true && typeof m.email !== 'string') r = { error: 'E-mail inválido.' };
+        else r = await conta.setEmail(acc, m.email, m.resend === true);
+      }
+      const a = await store.loadAccount(acc);
+      this.send({ t: 'email', ok: !r?.error, msg: r?.error || r?.msg, ...conta.emailStatus(a) });
     }
     async login(m) {
       if (m.t === 'play') return this.play(m);
@@ -283,7 +304,7 @@ function start(opts = {}) {
       if (m.acc != null) {
         let r;
         if (m.token) { const t = tokens.get(String(m.token)); if (!t || t.exp < Date.now() || t.acc.toLowerCase() !== cleanName(m.acc).toLowerCase()) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); const a = await store.loadAccount(t.acc); if (!tokens.has(String(m.token))) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); r = a ? { a } : { error: 'Conta não encontrada.' }; }
-        else if (m.newAcc) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); r = await createAccount(m.acc, m.pass); }
+        else if (m.newAcc) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); r = await createAccount(m.acc, m.pass, m.email); }
         else r = await authAccount(m.acc, m.pass);
         if (r.error) return this.send({ t: 'loginErr', msg: r.error });
         if (admin.isBanned('', r.a.acc)) return this.send({ t: 'loginErr', msg: 'Esta conta está banida deste servidor.' });
@@ -292,7 +313,7 @@ function start(opts = {}) {
       // jeito antigo: {name, pass} entra direto no personagem; {name, pass, create} cria conta + personagem
       const name = cleanName(m.name), pass = String(m.pass || '');
       let save;
-      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; this.account = await store.loadAccount(save.acc); }
+      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit, undefined, m.create.email ?? m.email); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; this.account = await store.loadAccount(save.acc); }
       else {
         if (!NAME_RE.test(name)) return this.send({ t: 'loginErr', msg: 'Nome inválido.' });
         save = await loadChar(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado. Crie um no site ou em "Criar conta".' });
@@ -301,7 +322,7 @@ function start(opts = {}) {
       }
       return this.enter(save);
     }
-    async sendChars() { const a = this.account; this.token = newToken(a.acc); this.send({ t: 'chars', acc: a.acc, token: this.token, max: MAX_CHARS(), list: await charInfo(a) }); }
+    async sendChars() { const a = this.account; this.token = newToken(a.acc); this.send({ t: 'chars', acc: a.acc, token: this.token, max: MAX_CHARS(), list: await charInfo(a), ...conta.emailStatus(a) }); }
     async play(m) {
       if (!this.account) return this.send({ t: 'loginErr', msg: 'Entre na conta primeiro.' });
       const a = (await store.loadAccount(this.account.acc)) || this.account; this.account = a;
@@ -324,7 +345,7 @@ function start(opts = {}) {
       if (on) { if (on.send) return this.send({ t: 'loginErr', msg: 'Este personagem já está online.' }); this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); return; }
       if ([...world.players.values()].filter((p) => p.send).length >= MAX_PLAYERS) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' });
       this.player = world.addPlayer(save, (o) => this.send(o)); log('entrou', save.name, 'nível', save.level);
-      if (this.account) this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc), email: conta.mask(this.account.email || ''), mailOn: conta.enabled, vapid: push.publicKey() });
+      if (this.account) this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc), ...conta.emailStatus(this.account), vapid: push.publicKey() });
       push.guildOnline(this.player).catch(() => {});
     }
     onClose() { if (this.closed) return; this.closed = true; conns.delete(this); if (this.player) { log('saiu', this.player.name); world.removePlayer(this.player); this.player = null; } }

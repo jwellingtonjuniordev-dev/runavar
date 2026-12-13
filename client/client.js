@@ -134,7 +134,7 @@ function onMsg(m) {
     case 'chars': if (S.onChars) S.onChars(m); break;
     case 'acct': if (S.onAcct) S.onAcct(m); break;
     case 'push': status(m.ok ? (m.on ? 'Notificações ligadas neste aparelho.' : 'Notificações desligadas neste aparelho.') : (m.msg || 'Não foi possível ligar as notificações.')); store.set('pushOn', m.ok && m.on ? 1 : 0); if ($('pushBtn')) $('pushBtn').textContent = m.ok && m.on ? 'Desligar notificações' : 'Ligar notificações'; break;
-    case 'email': status(m.msg); if (m.ok) S.acctEmail = m.email; if ($('acEm')) $('acEmCur').textContent = S.acctEmail ? 'Cadastrado: ' + S.acctEmail : 'Nenhum e-mail cadastrado.'; break;
+    case 'email': if (m.msg) status(m.msg); updateRecoveryEmail(m); break;
     case 'created': setTimeout(showLore, 600); break;
     case 'welcome': if (m.now) S.timeOff = m.now - Date.now(); if (m.season != null) S.season = m.season; SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto') || (S.st && S.st.lv > 5)) { guideDone(); return; } startTutorial(); }, 1500); break;
     case 'map': S.travelTeleportUntil = 0; showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
@@ -1652,10 +1652,38 @@ async function togglePush() {
   } catch (e) { status('Não foi possível ligar as notificações: ' + e.message); }
 }
 function confirmLang() { return true; } // trocar o idioma recarrega a página (o personagem volta pela sessão salva)
-function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div style="margin:6px 0"><b>Som</b> (sintetizado pelo próprio jogo)<br><label>Efeitos <input type="range" id="aS" min="0" max="1" step="0.05" value="${SFX.opts.sfx}"></label> <label>Música <input type="range" id="aM" min="0" max="1" step="0.05" value="${SFX.opts.music}"></label></div><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><label data-notr>Idioma · Language <select id="oLang" data-notr>${RV.LANGS.map(([k, n]) => `<option value="${k}" ${RV.LANG === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label> <button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>${pushOk() ? `<div style="margin-top:8px"><b>Notificações</b><div class="dim">Avisos quando o jogo está fechado: chefe de evento chegando, alguém da sua guilda entrou e vendas no Mercado.</div><button id="pushBtn">${store.get('pushOn', 0) ? 'Desligar notificações' : 'Ligar notificações'}</button></div>` : ''}${S.acctEmail != null ? `<div style="margin-top:8px"><b>E-mail para recuperar a senha</b><div class="dim" id="acEmCur">${S.acctEmail ? 'Cadastrado: ' + esc(S.acctEmail) : 'Nenhum e-mail cadastrado.'}${S.mailOn === false ? ' (a recuperação por e-mail ainda não foi ligada neste servidor)' : ''}</div><div style="display:flex;gap:4px"><input id="acEm" type="email" maxlength="120" placeholder="seu@email.com" style="flex:1"><button id="acEmOk">Salvar</button></div></div>` : ''}`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
+function recoveryEmailText() {
+  const values = [];
+  if (S.acctEmail?.verified) values.push('Confirmado · ' + S.acctEmail.email);
+  if (S.acctEmail?.pending) values.push('A confirmar · ' + S.acctEmail.pending);
+  if (!values.length) values.push('Nenhum e-mail cadastrado.');
+  if (S.acctEmail?.mailOn === false) values.push('Envio por e-mail indisponível neste servidor.');
+  return values.join(' · ');
+}
+function updateRecoveryEmail(m) {
+  if (m.email != null) S.acctEmail = { email: m.email, verified: m.verified, pending: m.pending, mailOn: m.mailOn };
+  for (const id of ['acEmCur', 'charsEmail']) if ($(id)) $(id).textContent = recoveryEmailText();
+  if ($('acEmFeedback') && m.msg) $('acEmFeedback').textContent = m.msg;
+  if ($('acEmResend')) $('acEmResend').disabled = !S.acctEmail?.pending || S.acctEmail.mailOn === false;
+}
+window.addEventListener('focus', () => {
+  if ($('acEmCur') && $('modalBg').classList.contains('on')) S.net?.send({ t: 'emailStatus' });
+});
+function showOptions() { const o = S.opts; showModal('Opções', `<label><input type="checkbox" id="o1" ${o.names ? 'checked' : ''}> Mostrar nomes</label><br><label><input type="checkbox" id="o2" ${o.bars ? 'checked' : ''}> Mostrar barras de vida</label><br><label><input type="checkbox" id="o3" ${o.light ? 'checked' : ''}> Iluminação dinâmica</label><br><div class="hint">Nas zonas de caça o ataque e a coleta do saque são automáticos. Clique em outro monstro para trocar de alvo; aperte Esc para parar de atacar por alguns segundos.</div><label><input type="checkbox" id="o7" ${o.tracker !== 0 ? 'checked' : ''}> Mostrar guia de missões (seta dourada)</label><div style="margin:6px 0"><b>Som</b> (sintetizado pelo próprio jogo)<br><label>Efeitos <input type="range" id="aS" min="0" max="1" step="0.05" value="${SFX.opts.sfx}"></label> <label>Música <input type="range" id="aM" min="0" max="1" step="0.05" value="${SFX.opts.music}"></label></div><div class="cmdrow"><button id="c5">Tela do jogo</button><button id="c1">Quem está online</button><button id="c2">Minhas mortes injustas</button><button id="c3">Guia rápido</button><button id="c4">Controles</button></div><label data-notr>Idioma · Language <select id="oLang" data-notr>${RV.LANGS.map(([k, n]) => `<option value="${k}" ${RV.LANG === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label> <button id="o4">Restaurar atalhos padrão</button> <button id="o5">Ver a Crônica</button>${pushOk() ? `<div style="margin-top:8px"><b>Notificações</b><div class="dim">Avisos quando o jogo está fechado: chefe de evento chegando, alguém da sua guilda entrou e vendas no Mercado.</div><button id="pushBtn">${store.get('pushOn', 0) ? 'Desligar notificações' : 'Ligar notificações'}</button></div>` : ''}${S.acctEmail != null ? `<div style="margin-top:8px"><b>E-mail para recuperar a senha</b><div class="dim" id="acEmCur">${esc(recoveryEmailText())}</div><div style="display:flex;gap:4px"><input id="acEm" type="email" maxlength="254" placeholder="seu@email.com" style="flex:1"><button id="acEmOk">Enviar confirmação</button></div><button id="acEmResend">Reenviar confirmação</button><div id="acEmFeedback" class="dim" role="status"></div></div>` : ''}`, [['Ok', () => { o.names = $('o1').checked; o.bars = $('o2').checked; o.light = $('o3').checked; o.tracker = $('o7').checked ? 1 : 0; store.set('opts', o); updateTracker(); closeModal(); }]]);
   $('c1').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/online' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c2').onclick = () => { S.net.send({ t: 'say', ch: 'local', text: '/frags' }); closeModal(); S.tab = 'log'; renderTabs(); renderLog(); }; $('c3').onclick = () => showGuide(0); $('c5').onclick = showScreen; $('c4').onclick = showHelp;
   $('aS').oninput = (ev) => { SFX.set('sfx', +ev.target.value); SFX.play('hit'); }; $('aM').oninput = (ev) => SFX.set('music', +ev.target.value);
-  $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot2_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; $('oLang').onchange = () => { if (confirmLang()) RV.setLang($('oLang').value); }; if ($('pushBtn')) $('pushBtn').onclick = togglePush; if ($('acEmOk')) $('acEmOk').onclick = () => S.net.send({ t: 'email', email: $('acEm').value }); }
+  $('o4').onclick = () => { S.hot = defaultHot(); store.set('hot2_' + S.voc, S.hot); initHotbar(); }; $('o5').onclick = showLore; $('oLang').onchange = () => { if (confirmLang()) RV.setLang($('oLang').value); }; if ($('pushBtn')) $('pushBtn').onclick = togglePush;
+  if ($('acEmOk')) {
+    updateRecoveryEmail({});
+    S.net.send({ t: 'emailStatus' });
+    $('acEmOk').onclick = () => {
+      const field = $('acEm');
+      if (!field.value.trim()) return status('Informe o endereço de e-mail.');
+      if (field.reportValidity()) S.net.send({ t: 'email', email: field.value });
+    };
+    $('acEmResend').onclick = () => S.net.send({ t: 'email', resend: true });
+  }
+}
 
 // ------------------------------------------------------------------ entrada
 function tileAt(ev) { const r = view.getBoundingClientRect(); const [cx, cy] = rpos(S.me, performance.now()); const nx = (ev.clientX - r.left) / scale, ny = (ev.clientY - r.top) / scale; return [Math.floor(nx / T + cx - HX), Math.floor(ny / T + cy - HY)]; }
@@ -1729,8 +1757,8 @@ function loginScreen() {
   const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' };
   const ss = { get(k) { try { return JSON.parse(sessionStorage.getItem('rv_' + k)); } catch (e) { return null; } }, set(k, v) { try { if (v == null) sessionStorage.removeItem('rv_' + k); else sessionStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };
   // lista de personagens da conta (vem do servidor depois de entrar na conta)
-  S.onChars = (m) => { S.acct = { acc: m.acc, max: m.max, list: m.list }; if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); store.set('lastAcc', m.acc); mode = m.list.length ? 'chars' : 'create'; draw(); };
-  S.onAcct = (m) => { if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); if (m.email != null) { S.acctEmail = m.email; S.mailOn = m.mailOn; } if (m.vapid) S.vapid = m.vapid; };
+  S.onChars = (m) => { updateRecoveryEmail(m); S.acct = { acc: m.acc, max: m.max, list: m.list }; if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); store.set('lastAcc', m.acc); mode = m.list.length ? 'chars' : 'create'; draw(); };
+  S.onAcct = (m) => { if (m.token) ss.set('sess', { acc: m.acc, token: m.token }); updateRecoveryEmail(m); if (m.vapid) S.vapid = m.vapid; };
   S.onLoginErr = (m) => { if (m.expired) { ss.set('sess', null); mode = 'login'; draw(); } };
   if (online && !S.worlds) fetch('/api/mundos').then((r) => r.json()).then((w) => { S.worlds = w; if (w.mundos.length > 1 && mode === 'login' && !$('lWorld')) { const n = $('lName') && $('lName').value, pw = $('lPass') && $('lPass').value; draw(); if ($('lName')) { $('lName').value = n || ''; $('lPass').value = pw || ''; } } }).catch(() => {});
   const portrait = (c, dir = 2, frame = 0) => {
@@ -1760,7 +1788,7 @@ function loginScreen() {
       else if (S.worlds && S.worlds.mundos.length > 1) { const cur = S.worlds.mundos.find((w) => w.url.replace(/^https?:\/\//, '') === location.host) || S.worlds.mundos.find((w) => w.name === S.worlds.atual); h += `<label>Mundo <select id="lWorld">${S.worlds.mundos.map((w) => `<option value="${esc(w.url)}" ${w === cur ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label><div class="dim" style="margin-bottom:4px">Cada mundo tem suas próprias contas e personagens.</div>`; }
       else h += `<div class="dim" style="margin-bottom:4px">Servidor online: ${esc(location.host)}</div>`;
       h += `<label>Conta <input id="lName" maxlength="18" autocomplete="username" value="${esc(keepN)}"></label><label>Senha <input id="lPass" type="password" maxlength="64" autocomplete="${mode === 'newacc' ? 'new-password' : 'current-password'}" value="${esc(keepP)}"></label>`;
-      if (mode === 'newacc') h += `<label>Repita a senha <input id="lPass2" type="password" maxlength="64" autocomplete="new-password"></label><div class="dim">Uma conta guarda até 5 personagens. Quem já tinha personagem: entre com o nome e a senha dele, que ele vira a sua conta.</div>`;
+      if (mode === 'newacc') h += `<label>Repita a senha <input id="lPass2" type="password" maxlength="64" autocomplete="new-password"></label>${online ? '<label>E-mail de recuperação <input id="lEmail" type="email" maxlength="254" autocomplete="email" required></label>' : ''}<div class="dim">Uma conta guarda até 5 personagens. Quem já tinha personagem: entre com o nome e a senha dele, que ele vira a sua conta.</div>`;
       else h += `<div class="dim">Na conta você escolhe ou cria personagens. Personagens antigos: use o nome do personagem como conta.</div>${online ? `<div style="margin-top:4px"><a href="/recuperar" target="_blank" rel="noopener" style="color:#e0b850">Esqueci a senha</a></div>` : ''}`;
     } else if (mode === 'chars') {
       const L = S.acct.list; h += `<div class="dim" style="margin-bottom:4px">Conta <b>${esc(S.acct.acc)}</b> · ${L.length} de ${S.acct.max} personagens. Clique num personagem para jogar.</div><div class="charList">${L.map(charCard).join('')}</div>`;
@@ -1769,6 +1797,9 @@ function loginScreen() {
       h += `<div style="margin-top:4px"><b>Vocação</b></div><div class="vocs">${Object.keys(RV.VOCATIONS).map((v) => `<div class="voc inset ${v === voc ? 'sel' : ''}" data-v="${v}"><canvas width="32" height="32"></canvas>${RV.VOCATIONS[v].name}</div>`).join('')}</div><div class="dim" id="vdesc">${esc(RV.VOCATIONS[voc].desc)}</div>
       <div style="margin-top:4px"><b>Personagem</b> <span class="parts"><button data-sx="m" class="${outfit.sex !== 'f' ? 'on' : ''}">Masculino</button><button data-sx="f" class="${outfit.sex === 'f' ? 'on' : ''}">Feminino</button></span></div>
       <canvas id="prev" width="120" height="108" style="width:96px;height:86px;object-fit:contain;image-rendering:pixelated" class="inset" aria-label="Prévia do personagem"></canvas>`; }
+    if (online && (mode === 'chars' || mode === 'create')) {
+      h += `<div class="dim" id="charsEmail">${esc(recoveryEmailText())}</div>`;
+    }
     b.innerHTML = h; f.innerHTML = ''; if ($('lWorld')) $('lWorld').onchange = () => { location.href = $('lWorld').value + '/jogar'; }; if ($('lLang')) $('lLang').onchange = () => RV.setLang($('lLang').value);
     const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; f.appendChild(x); };
     if (mode === 'login') { btn('Criar conta', () => { mode = 'newacc'; draw(); }); btn('Entrar', () => go()); }
@@ -1798,8 +1829,10 @@ function loginScreen() {
     const acc = $('lName').value.trim().replace(/\s+/g, ' '), pass = $('lPass').value; if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,17}$/.test(acc)) return err('Nome de conta inválido (3 a 18 letras).');
     if (online && newAcc && pass.length < 6) return err('A senha precisa de pelo menos 6 caracteres.'); if (online && !pass) return err('Digite a senha.');
     if (newAcc && $('lPass2') && $('lPass2').value !== pass) return err('As duas senhas são diferentes.');
+    const email = newAcc ? $('lEmail') : null;
+    if (online && email && !email.reportValidity()) return;
     store.set('lastAcc', acc);
-    try { await connect(); S.net.send({ t: 'login', acc, pass, newAcc: newAcc ? 1 : 0 }); } catch (e) { err(e.message); S.net = null; }
+    try { await connect(); S.net.send({ t: 'login', acc, pass, newAcc: newAcc ? 1 : 0, ...(email ? { email: email.value.trim() } : {}) }); } catch (e) { err(e.message); S.net = null; }
   };
   const play = async (name) => { store.set('lastName', name); try { await connect(); S.net.send({ t: 'play', name }); } catch (e) { err(e.message); S.net = null; } };
   const createChar = async () => {

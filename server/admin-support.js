@@ -35,11 +35,11 @@
     for (const account of data.accounts) {
       const row = rows.insertRow();
       row.insertCell().textContent = account.name;
-      row.insertCell().textContent = account.email || 'Sem e-mail cadastrado';
+      row.insertCell().textContent = [account.verified && account.email + ' confirmado', account.pending && account.pending + ' pendente'].filter(Boolean).join(' · ') || 'Sem e-mail cadastrado';
       const characters = row.insertCell();
       characters.className = 'row';
       for (const name of account.characters) characters.append(button(name, run(() => character(name))));
-      row.insertCell().append(recoveryButton(account.name, account.email), emailForm(account));
+      row.insertCell().append(recoveryButton(account.name, account.verified && account.email), emailForm(account));
     }
     byId('accountResults').replaceChildren(data.accounts.length ? table : el('p', 'Nenhuma conta nesta página.'));
     byId('accountPage').textContent = `${data.total} contas · Página ${page + 1} de ${Math.max(1, Math.ceil(data.total / 20))}`;
@@ -65,11 +65,11 @@
       ev.preventDefault();
       const address = email.value.trim();
       if (!confirm(`Definir ${address} como e-mail de recuperação da conta ${account.name}?`)) return;
-      const { changed } = await api('suporte/email', { account: account.name, email: address, reason: reason.value });
+      const { msg } = await api('suporte/email', { account: account.name, email: address, reason: reason.value });
       const opened = selectedCharacter;
       await accounts(page);
       if (opened && account.characters.includes(opened)) await character(opened);
-      report(changed ? 'E-mail guardado. Pode enviar um novo link de recuperação.' : 'O endereço já estava cadastrado.', true);
+      report(msg, true);
     });
     box.append(form);
     return box;
@@ -111,8 +111,8 @@
       el('p', `${s.vocation} · Nível ${s.level} · ${s.gold} moedas · ${s.map} · ${s.online ? 'Em jogo ou desconectando' : 'Fora do jogo'}`),
       button('Atualizar ficha', run(() => character(name))));
     if (s.account) section.append(
-      el('p', `Conta ${s.account} · ${s.recoveryEmail || 'Sem e-mail cadastrado'}`),
-      recoveryButton(s.account, s.recoveryEmail));
+      el('p', `Conta ${s.account} · ${[s.recoveryVerified && s.recoveryEmail + ' confirmado', s.recoveryPending && s.recoveryPending + ' pendente'].filter(Boolean).join(' · ') || 'Sem e-mail cadastrado'}`),
+      recoveryButton(s.account, s.recoveryVerified && s.recoveryEmail));
     if (s.online) section.append(el('p', 'Peça ao jogador para sair antes de alterar a ficha.'));
     const why = el('input');
     why.maxLength = 200;

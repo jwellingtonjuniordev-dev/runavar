@@ -81,7 +81,7 @@ Mudanças na configuração valem após reiniciar o servidor.
 
 - Abra `/admin` no endereço HTTPS do jogo. Configure `RUNAVAR_ADMIN_TOKEN` como segredo da hospedagem. O instalador de VPS também grava um token em `/etc/runavar/env`.
 - Para o suporte, configure `RUNAVAR_EMAIL_PROVIDER`, `RUNAVAR_EMAIL_KEY` e `RUNAVAR_EMAIL_FROM` conforme a seção de recuperação. Com o envio de e-mail ativo, o painel exige o token e um código enviado a **jwellingtonjuniordev@gmail.com**. O código vale 10 minutos e a sessão vale 30 minutos. Servidores sem envio de e-mail oferecem apenas as ferramentas de moderação do painel anterior.
-- Defina `RUNAVAR_PUBLIC_URL` com o endereço HTTPS público do jogo, por exemplo `https://runavar.example.com`. Na pesquisa de contas ou na ficha do personagem, **Enviar link de recuperação** envia um link de uso único ao e-mail cadastrado pelo jogador. Ao concluir a troca, o jogo encerra as sessões daquela conta neste servidor.
+- Defina `RUNAVAR_PUBLIC_URL` com o endereço HTTPS público do jogo, por exemplo `https://runavar.example.com`. Na pesquisa de contas ou na ficha do personagem, **Enviar link de recuperação** envia um link de uso único apenas ao e-mail confirmado pelo jogador. Ao concluir a troca, o jogo encerra as sessões daquela conta neste servidor.
 - Na ficha do personagem, consulte equipamento, mochila, depósito, itens pendentes e baús recolhidos. Para alterar a ficha, peça ao jogador para sair do jogo e informe o motivo da alteração. O painel permite adicionar ouro e aumentar o nível, concedendo os pontos de atributo correspondentes. Pode entregar itens à mochila ou ao depósito, remover itens de uma posição e reabrir um baú de exploração por mapa.
 - **Reiniciar personagem** volta ao nível 1 e repõe o progresso e os itens iniciais. Nome, conta, vocação e aparência são preservados. O histórico mostra o identificador da cópia anterior. **Restaurar cópia** usa esse identificador e guarda outra cópia da ficha que substituir.
 - O painel também mantém a lista de jogadores online, denúncias, avisos, expulsões, banimentos, ajuste de nível, ranking, métricas e backups.
@@ -136,7 +136,9 @@ RUNAVAR_EMAIL_FROM=o-remetente-confirmado@exemplo.com
 RUNAVAR_PUBLIC_URL=https://runavar.com
 ```
 
-Também funciona com a **Resend** (`RUNAVAR_EMAIL_PROVIDER=resend`), que exige um domínio próprio verificado. Os jogadores cadastram o e-mail em **Opções**; a página `/recuperar` manda um link que vale 1 hora e só funciona uma vez.
+Também funciona com a **Resend** (`RUNAVAR_EMAIL_PROVIDER=resend`), que exige um domínio próprio verificado. O cadastro no site e no jogo pede um e-mail de recuperação. O Runavar envia um link de confirmação de uso único válido por 24 horas. Quem já tinha um endereço cadastrado pode confirmá-lo em **Opções → E-mail para recuperar a senha → Reenviar confirmação**. O login e os personagens continuam disponíveis durante a confirmação.
+
+A página `/recuperar` envia um link de uso único, válido por uma hora, apenas para um endereço confirmado. Ao alterar o endereço, o anterior continua válido até o jogador confirmar o novo. Use o endereço HTTPS público em `RUNAVAR_PUBLIC_URL` para que os links de confirmação e recuperação apontem para o servidor certo.
 
 ## Notificações (Web Push)
 

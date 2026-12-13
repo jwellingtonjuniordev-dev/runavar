@@ -66,7 +66,7 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     const accounts = (await Promise.all(names.slice(page * 20, page * 20 + 20)
       .map((name) => store.loadAccount(name)))).filter(Boolean);
     return result({ total: names.length, page, accounts: accounts.map((a) => ({
-      name: a.acc, email: conta.mask(a.email), characters: a.chars || [], created: a.created,
+      name: a.acc, ...conta.emailStatus(a), characters: a.chars || [], created: a.created,
     })) });
   }
 
@@ -80,7 +80,7 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
       .map(([slot, item]) => itemView(slot, item));
     const account = s.acc && await store.loadAccount(s.acc);
     return result({
-      name: s.name, account: account?.acc, recoveryEmail: conta.mask(account?.email), level: s.level, vocation: RV.VOCATIONS[s.voc]?.name,
+      name: s.name, account: account?.acc, recoveryEmail: conta.mask(account?.email), recoveryVerified: !!account?.emailVerifiedAt, recoveryPending: conta.emailStatus(account).pending, level: s.level, vocation: RV.VOCATIONS[s.voc]?.name,
       online: !!online, gold: s.gold, map: RV.MAPS[s.map]?.name, revision: revision(s),
       inventory: contents(s.bp), equipment: contents(s.eq), depot: contents(s.depot), overflow: contents(s.overflow),
       chests: [...chestMaps].map(([key, name]) => ({ key, name, opened: !!s.quests?.chests?.[key] })),
@@ -102,10 +102,10 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     const saved = await conta.setEmail(name, email);
     if (saved.error) return fail(400, saved.error);
     if (saved.changed) await record({
-      action: 'E-mail de recuperação alterado', target: name, reason,
+      action: 'Confirmação de e-mail solicitada', target: name, reason,
       previous: conta.mask(saved.previous) || 'Sem e-mail cadastrado', current: conta.mask(saved.email),
     });
-    return result({ ok: true, changed: saved.changed });
+    return result({ ok: true, changed: saved.changed, sent: !!saved.sent, msg: saved.msg });
   }
 
   async function resetPassword(body) {
@@ -118,11 +118,11 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     if (limited('support-reset:' + name.toLowerCase(), 3, 3600e3)) return fail(429, 'Aguarde antes de reenviar.');
     let sent;
     try {
-      sent = await conta.requestReset(name, publicUrl.replace(/\/$/, ''));
+      sent = await conta.requestReset(name);
     } catch {
       return fail(502, 'Falha ao enviar o link de recuperação.');
     }
-    if (!sent) return fail(409, 'Conta sem e-mail cadastrado ou inexistente.');
+    if (!sent) return fail(409, 'Conta sem e-mail confirmado ou envio indisponível.');
     await record({ action: 'Recuperação enviada', target: name });
     return result({ ok: true });
   }
