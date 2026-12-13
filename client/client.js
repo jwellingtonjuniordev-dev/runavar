@@ -482,46 +482,93 @@ const DIAG = [['nw', -1, -1], ['ne', 1, -1], ['sw', -1, 1], ['se', 1, 1]], ORTO 
 // prioridade de cada chão nas transições; no modo Detalhado, terrenos naturais de mesma prioridade também se misturam
 const GP = (g) => { const d = RV.GROUNDS[g]; return d.p + (SP.HD && d.pat !== 'tiles' && d.pat !== 'planks' && d.pat !== 'cobble' ? g / 1000 : 0); };
 const SHORE_ANGLE = { n: 0, e: Math.PI / 2, s: Math.PI, w: -Math.PI / 2 };
-function shoreDetail(m, x, y, tile, px, py) {
-  const water = tile.pat === 'water', dock = tile.k === 'wood';
-  if (!water && !dock && tile.k !== 'sand') return;
+// Margens, cais e pontes no modo Detalhado.
+//  - água junto à terra: fica mais rasa (turquesa) perto da beira, com espuma;
+//  - terra junto à água: faixa molhada, mais escura;
+//  - água junto a madeira (cais/ponte): sem espuma de praia; a lateral de madeira aparece sobre a água
+//    com sombra, e estacas entram na água com uma marola que se move.
+// água rasa (turquesa) junto à terra: pintada ANTES das bordas, para ficar por baixo da margem ondulada
+function waterShallow(ctx, m, x, y, px, py) {
   for (const [side, dx, dy] of ORTO) {
     if (!m.inb(x + dx, y + dy)) continue;
-    const adjacent = RV.GROUNDS[m.g(x + dx, y + dy)];
-    if (water ? adjacent.k !== 'wood' : adjacent.pat !== 'water') continue;
-    nctx.save();
-    nctx.translate(px + 16, py + 16);
-    nctx.rotate(SHORE_ANGLE[side]);
-    nctx.translate(-16, -16);
+    const adj = RV.GROUNDS[m.g(x + dx, y + dy)]; if (adj.pat === 'water' || adj.block || adj.k === 'wood') continue;
+    ctx.save(); ctx.translate(px + 16, py + 16); ctx.rotate(SHORE_ANGLE[side]); ctx.translate(-16, -16);
+    const g = ctx.createLinearGradient(0, 0, 0, 18); g.addColorStop(0, 'rgba(120,200,190,0.42)'); g.addColorStop(1, 'rgba(120,200,190,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 18); ctx.restore();
+  }
+}
+// a parte da margem que avança sobre a água fica molhada (mais escura), seguindo a curva da beira
+const wetCache = new WeakMap();
+function wetBorder(bd) {
+  let w = wetCache.get(bd); if (w) return w;
+  w = SP.mkCanvas(bd.width, bd.height); const c = w.getContext('2d'); c.drawImage(bd, 0, 0);
+  c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(38,28,18,0.36)'; c.fillRect(0, 0, w.width, w.height);
+  w._q = bd._q; wetCache.set(bd, w); return w;
+}
+const NATURAL_SHORE = new Set(['sand', 'dirt', 'grass', 'swamp', 'mud', 'jungle', 'snow', 'ash']);
+function waterShore(ctx, m, x, y, px, py, tms) {
+  for (const [side, dx, dy] of ORTO) {
+    if (!m.inb(x + dx, y + dy)) continue;
+    const adj = RV.GROUNDS[m.g(x + dx, y + dy)]; if (adj.pat === 'water' || adj.block) continue;
+    if (adj.k === 'wood') { ctx.save(); ctx.translate(px, py); dockOverWater(ctx, side, x, y, tms); ctx.restore(); continue; }
+    ctx.save(); ctx.translate(px + 16, py + 16); ctx.rotate(SHORE_ANGLE[side]); ctx.translate(-16, -16);
+    SP.draw(ctx, SP.foam('n', Math.floor(tms / 200) % 8), 0, 0);
+    ctx.restore();
+  }
+}
+// casa de água ao lado de cais/ponte, desenhada sem girar (as estacas ficam sempre em pé)
+function dockOverWater(ctx, side, x, y, tms) {
+  const h = SP.hash2(x * 13 + (side === 'n' ? 1 : side === 'e' ? 2 : side === 's' ? 3 : 4), y * 7);
+  // sombra do cais na água, do lado em que ele está
+  const sh = side === 'n' ? ctx.createLinearGradient(0, 5, 0, 15) : side === 'w' ? ctx.createLinearGradient(0, 0, 8, 0) : side === 'e' ? ctx.createLinearGradient(32, 0, 24, 0) : ctx.createLinearGradient(0, 32, 0, 29);
+  sh.addColorStop(0, 'rgba(4,14,22,0.55)'); sh.addColorStop(1, 'rgba(4,14,22,0)'); ctx.fillStyle = sh;
+  if (side === 'n') ctx.fillRect(0, 5, 32, 10); else if (side === 'w') ctx.fillRect(0, 0, 8, 32); else if (side === 'e') ctx.fillRect(24, 0, 8, 32); else ctx.fillRect(0, 29, 32, 3);
+  if (side === 'n') {
+    // lateral de madeira vista de frente: tábua, frisos e a linha escura que encosta na água
+    ctx.fillStyle = '#5b3b25'; ctx.fillRect(0, 0, 32, 5);
+    ctx.fillStyle = '#8c6038'; ctx.fillRect(0, 1, 32, 1);
+    ctx.fillStyle = '#3a2416'; ctx.fillRect(0, 3, 32, 1); ctx.fillRect(0, 5, 32, 1);
+    for (const sx of [(h & 7) + 2, ((h >> 3) & 7) + 17]) { ctx.fillStyle = '#2e1c12'; ctx.fillRect(sx, 0, 1, 5); }
+  }
+  if (side === 's') return;
+  // estacas com marola animada
+  const posts = side === 'n' ? [[5 + ((h >> 4) & 3), 5, 7], [23 + ((h >> 7) & 3), 5, 7]] : (h & 1) ? [] : [[side === 'w' ? 1 : 27, 6 + ((h >> 5) & 15), 6]];
+  for (const [sx, top, len] of posts) {
+    ctx.fillStyle = '#2f1e14'; ctx.fillRect(sx, top, 4, len);
+    ctx.fillStyle = '#6e4a2c'; ctx.fillRect(sx, top, 1, len);
+    ctx.fillStyle = '#8a6040'; ctx.fillRect(sx, top, 4, 1);
+    const ph = (tms / 700 + (h & 15) / 4) % 1;
+    ctx.strokeStyle = `rgba(200,236,240,${(0.55 * (1 - ph)).toFixed(2)})`; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.ellipse(sx + 2, top + len, 3 + ph * 4, 1.2 + ph * 1.2, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+function shoreDetail(ctx, m, x, y, tile, px, py, tms) {
+  if (tile.pat === 'water') return waterShore(ctx, m, x, y, px, py, tms);
+  const dock = tile.k === 'wood';
+  if (!dock && !NATURAL_SHORE.has(tile.k)) return;
+  for (const [side, dx, dy] of ORTO) {
+    if (!m.inb(x + dx, y + dy)) continue;
+    if (RV.GROUNDS[m.g(x + dx, y + dy)].pat !== 'water') continue;
+    ctx.save(); ctx.translate(px + 16, py + 16); ctx.rotate(SHORE_ANGLE[side]); ctx.translate(-16, -16);
     if (dock) {
-      nctx.fillStyle = '#4d3023';
-      nctx.fillRect(0, 0, 32, 4);
-      nctx.fillStyle = '#a77a48';
-      nctx.fillRect(0, 1, 32, 1);
-      const post = (SP.hash2(x, y) & 1) ? 5 : 20;
-      nctx.fillStyle = '#32252a';
-      nctx.fillRect(post, 0, 6, 8);
-      nctx.fillStyle = '#ae8254';
-      nctx.fillRect(post + 1, 1, 4, 3);
-      nctx.fillStyle = '#e0bd88';
-      nctx.fillRect(post + 1, 1, 2, 1);
+      // borda do tabuleiro: viga com a luz batendo em cima
+      ctx.fillStyle = '#4d3023'; ctx.fillRect(0, 0, 32, 3);
+      ctx.fillStyle = '#b7895a'; ctx.fillRect(0, 2, 32, 1);
     } else {
-      nctx.fillStyle = water ? '#071d2c75' : '#79593453';
-      nctx.fillRect(0, 0, 32, 3);
-      nctx.fillStyle = water ? '#071d2c36' : '#79593429';
-      nctx.fillRect(0, 3, 32, 2);
+      // terra molhada junto à água
+      const g = ctx.createLinearGradient(0, 0, 0, 7); g.addColorStop(0, 'rgba(38,28,18,0.36)'); g.addColorStop(1, 'rgba(38,28,18,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 8);
     }
-    nctx.restore();
+    ctx.restore();
   }
 }
 function hdGroundExtras(ctx, m, x, y, g, p, px, py, tms) {
   if (SP.desgaste && !m.isPZ(x, y)) { const w = SP.desgaste(g, SP.hash2(x * 3 + 11, y * 5 + 7)); if (w) SP.draw(ctx, w, px, py); }
-  for (const [cn, dx, dy] of DIAG) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 === g || GP(g2) <= p) continue;
+  for (const [cn, dx, dy] of DIAG) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 === g || GP(g2) <= p) continue; if (RV.GROUNDS[g2].k === 'wood') continue; /* madeira construída: borda reta */
     const a = m.inb(x + dx, y) ? m.g(x + dx, y) : -1, b = m.inb(x, y + dy) ? m.g(x, y + dy) : -1;
     if (a !== g2 && b !== g2 && (a < 0 || GP(a) <= GP(g2)) && (b < 0 || GP(b) <= GP(g2))) SP.draw(ctx, SP.corner(g2, cn, false, x + dx, y + dy), px, py);
     else if (a === g2 && b === g2) SP.draw(ctx, SP.corner(g2, cn, true, x + dx, y + dy), px, py); }
-  if (RV.GROUNDS[g].pat === 'water') { const fr = Math.floor(tms / 200) % 8; for (const [sd, dx, dy] of ORTO) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (RV.GROUNDS[g2].pat !== 'water' && !RV.GROUNDS[g2].block) SP.draw(ctx, SP.foam(sd, fr), px, py); } }
-  shoreDetail(m, x, y, RV.GROUNDS[g], px, py);
+  shoreDetail(ctx, m, x, y, RV.GROUNDS[g], px, py, tms);
   const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; if (!od.w && (od.b || od.k === 'rock') && !NOSHADOW.has(od.k)) { const sw = od.big ? 34 : 22; ctx.drawImage(SP.shadow(sw), px + 16 - sw / 2 + (od.big ? 3 : 1), py + 24); } }
   const wn = m.inb(x, y - 1) && m.o(x, y - 1), ww = m.inb(x - 1, y) && m.o(x - 1, y);
   if (wn && RV.OBJECTS[wn].w) SP.draw(ctx, SP.wallShade('n'), px, py); if (ww && RV.OBJECTS[ww].w) SP.draw(ctx, SP.wallShade('w'), px, py);
@@ -551,13 +598,15 @@ function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
     }
     return;
   }
-  if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(outG, x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py);
+  if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(outG, x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py); if (SP.HD && RV.GROUNDS[g].pat === 'water') waterShallow(ctx, m, x, y, px, py);
     const p = GP(g); const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
-    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p) SP.draw(ctx, SP.border(g2, sd, x + dx, y + dy), px, py); }
+    for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p && !(SP.HD && RV.GROUNDS[g2].k === 'wood')) { const bd = SP.border(g2, sd, x + dx, y + dy); SP.draw(ctx, SP.HD && RV.GROUNDS[g].pat === 'water' && NATURAL_SHORE.has(RV.GROUNDS[g2].k) ? wetBorder(bd) : bd, px, py); } }
     if (SP.HD) hdGroundExtras(ctx, m, x, y, g, p, px, py, tms);
     if (m.isPZ(x, y) && m.def.pvp !== 'safe') { ctx.fillStyle = PZ_TINT; ctx.fillRect(px, py, T, T); }
 }
+const waterTiles = [];
 function terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG) {
+  waterTiles.length = 0;
   if (groundCache.map !== m || groundCache.quality !== SP.Q || groundCache.detailed !== SP.HD) {
     groundCache = { map: m, quality: SP.Q, detailed: SP.HD, chunks: new Map() };
   }
@@ -581,8 +630,10 @@ function terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG) {
         chunks.delete(key); chunks.set(key, chunk);
       }
       nctx.drawImage(chunk.canvas, bx * T - ox, by * T - oy, pixels, pixels);
-      for (const [x, y] of chunk.animated) if (x >= x0 && x <= x1 && y >= y0 && y <= y1)
+      for (const [x, y] of chunk.animated) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
         paintGroundTile(nctx, m, x, y, x * T - ox, y * T - oy, tms, outG);
+        if (RV.GROUNDS[m.inb(x, y) ? m.g(x, y) : outG].pat === 'water') waterTiles.push(x * T - ox, y * T - oy);
+      }
     }
   }
 }
@@ -593,6 +644,7 @@ function render(now) {
   const x0 = Math.floor(cx) - HX - 1, y0 = Math.floor(cy) - HY - 1, x1 = x0 + VW + 3, y1 = y0 + VH + 3; const tms = Date.now();
   const outG = RV.G[m.def.base] || 1, outO = m._outO || (m._outO = (() => { if (m.def.wall && m.def.kind !== 'town') return m.def.wall; const big = (m.def.deco || []).find((d) => RV.OBJECTS[RV.O[d]].big); return big || 'boulder'; })());
   terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG);
+  if (SP.HD && SP.waterGlint && waterTiles.length) SP.waterGlint(nctx, waterTiles, ox, oy, tms);
   if (SP.HD && SP.macro) SP.macro(nctx, ox, oy, nat.width / SP.Q, nat.height / SP.Q);
   // criaturas por tile
   const byTile = new Map(); const add = (k, e) => { const a = byTile.get(k); a ? a.push(e) : byTile.set(k, [e]); };
