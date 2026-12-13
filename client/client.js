@@ -272,7 +272,7 @@ function onEvents(ev, now) {
     }
     else if (e[0] === 'sw') { const en = S.ents.get(e[1]); { const wk = e[4] && RV.ITEMS[e[4]] ? RV.ITEMS[e[4]].wk : 'melee'; SFX.play(wk === 'dist' ? 'bow' : wk === 'wand' ? 'wand' : 'swing'); } if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
     else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
-    else if (e[0] === 'tx') { if (/^\d+$/.test(String(e[3])) && e[4] !== '#ffffff') SFX.play(e[1] === S.me.x && e[2] === S.me.y ? 'hurt' : 'hit'); }
+    else if (e[0] === 'tx') { if (/^\d+$/.test(String(e[3])) && e[4] !== '#ffffff') SFX.play(e[1] === S.me.x && e[2] === S.me.y ? 'hurt' : 'hit'); markHurt(e, now); }
     if (e[0] === 'tx') { const stack = S.texts.filter((q) => q.x === e[1] && q.y === e[2] && now - q.s < 300).length; S.texts.push({ x: e[1], y: e[2], txt: RV.tr(e[3]), c: e[4], s: now + stack * 120 }); }
   }
   for (const sound of sounds) SFX.play(sound);
@@ -562,6 +562,55 @@ function shoreDetail(ctx, m, x, y, tile, px, py, tms) {
     ctx.restore();
   }
 }
+// Dano: quem está na casa atingida pisca em vermelho e recua um pouco para longe de quem bateu.
+// O aviso é o número vermelho que o servidor manda sobre a casa (curas e ouro têm outras cores).
+function markHurt(ev, now) {
+  if (!/^\d+$/.test(String(ev[3])) || !/^#[0-9a-f]{6}$/i.test(ev[4] || '')) return;
+  const r = parseInt(ev[4].slice(1, 3), 16), g = parseInt(ev[4].slice(3, 5), 16); if (r < 0xc0 || g > 0x70) return;
+  for (const en of S.ents.values()) {
+    if (en.x !== ev[1] || en.y !== ev[2]) continue;
+    en.hurtAt = now; en.hurtDx = 0; en.hurtDy = 0;
+    // quem acabou de golpear esta casa define o lado do recuo
+    for (const a of S.ents.values()) if (a !== en && a.swing && now - a.swing < 600 && a.swTx === en.x && a.swTy === en.y) { en.hurtDx = Math.sign(en.x - a.x); en.hurtDy = Math.sign(en.y - a.y); break; }
+  }
+}
+// Barco de viagem no Detalhado: ancorado na água mais próxima (até 3 casas, em linha reta), balançando,
+// com prancha até a casa de embarque; sem água por perto, fica em terra.
+function boatSpot(m, x, y) {
+  if (m._boatSpots && m._boatSpots.has(x + ',' + y)) return m._boatSpots.get(x + ',' + y);
+  let best = null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 1; d <= 3; d++) {
+    if (!m.inb(x + dx * d, y + dy * d)) break; const gd = RV.GROUNDS[m.g(x + dx * d, y + dy * d)];
+    if (gd.pat === 'water') { if (!best || d < best.d) best = { dx, dy, d }; break; }
+    if (gd.block || m.o(x + dx * d, y + dy * d) && RV.OBJECTS[m.o(x + dx * d, y + dy * d)].b) break;
+  }
+  (m._boatSpots || (m._boatSpots = new Map())).set(x + ',' + y, best); return best;
+}
+function drawBoat(m, x, y, px, py, tms) {
+  const spot = boatSpot(m, x, y), q = SP.Q;
+  if (!spot) { const img = SP.boatHD(0, true); nctx.drawImage(SP.shadow(40), px - 4, py + 22); nctx.drawImage(img, px + 16 - 28, py + 32 - 46, 56, 52); return; }
+  const off = spot.d * 32 + (spot.dx ? 10 : spot.dy < 0 ? 2 : 14), cx = px + 16 + spot.dx * off, cy = py + 16 + spot.dy * off;
+  // prancha de embarque: tábuas atravessadas, com borda escura
+  const slats = (x0, y0, w, h, across) => {
+    nctx.fillStyle = '#8a5e38'; nctx.fillRect(x0, y0, w, h); nctx.fillStyle = '#3a2414';
+    if (across) for (let i = 0; i < w; i += 4) nctx.fillRect(x0 + i, y0, 1, h); else for (let i = 0; i < h; i += 4) nctx.fillRect(x0, y0 + i, w, 1);
+    nctx.strokeStyle = '#2c1a0e'; nctx.lineWidth = 1; nctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
+  };
+  if (spot.dx) { const x0 = Math.min(px + 20, cx - spot.dx * 20), x1 = Math.max(px + 12, cx - spot.dx * 20); slats(x0, py + 17, x1 - x0, 8, true); }
+  else { const y0 = Math.min(py + 20, cy + (spot.dy < 0 ? 6 : -14)), y1 = Math.max(py + 12, cy + (spot.dy < 0 ? 6 : -14)); slats(px + 11, y0, 10, y1 - y0, false); }
+  // marola em volta do casco
+  const ph = (tms / 1100) % 1; nctx.save(); nctx.strokeStyle = `rgba(210,240,245,${(0.5 * (1 - ph)).toFixed(2)})`; nctx.lineWidth = 1;
+  nctx.beginPath(); nctx.ellipse(cx, cy + 8, 24 + ph * 6, 5 + ph * 2, 0, 0, Math.PI * 2); nctx.stroke();
+  nctx.fillStyle = 'rgba(4,14,22,0.35)'; nctx.beginPath(); nctx.ellipse(cx + 2, cy + 9, 24, 5, 0, 0, Math.PI * 2); nctx.fill(); nctx.restore();
+  const img = SP.boatHD(Math.floor(tms / 420 + x) % 4); nctx.drawImage(img, cx - 28, cy + 8 - 40, 56, 52);
+}
+const HURT_MS = 260, hurtCache = new WeakMap();
+function hurtTint(img) {
+  let c = hurtCache.get(img); if (c) return c;
+  c = SP.mkCanvas(img.width, img.height); const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#ff2a1c'; x.fillRect(0, 0, c.width, c.height);
+  hurtCache.set(img, c); return c;
+}
 function hdGroundExtras(ctx, m, x, y, g, p, px, py, tms) {
   if (SP.desgaste && !m.isPZ(x, y)) { const w = SP.desgaste(g, SP.hash2(x * 3 + 11, y * 5 + 7)); if (w) SP.draw(ctx, w, px, py); }
   for (const [cn, dx, dy] of DIAG) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 === g || GP(g2) <= p) continue; if (RV.GROUNDS[g2].k === 'wood') continue; /* madeira construída: borda reta */
@@ -598,7 +647,7 @@ function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
     }
     return;
   }
-  if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(outG, x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py); if (SP.HD && RV.GROUNDS[g].pat === 'water') waterShallow(ctx, m, x, y, px, py);
+  if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(outG, x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py); if (SP.HD && RV.GROUNDS[g].pat === 'water') { const sub = SP.subaqua && SP.subaqua(RV.GROUNDS[g].k === 'deepwater', SP.hash2(x * 5 + 2, y * 11 + 9)); if (sub) SP.draw(ctx, sub, px, py); waterShallow(ctx, m, x, y, px, py); }
     const p = GP(g); const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
     for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p && !(SP.HD && RV.GROUNDS[g2].k === 'wood')) { const bd = SP.border(g2, sd, x + dx, y + dy); SP.draw(ctx, SP.HD && RV.GROUNDS[g].pat === 'water' && NATURAL_SHORE.has(RV.GROUNDS[g2].k) ? wetBorder(bd) : bd, px, py); } }
     if (SP.HD) hdGroundExtras(ctx, m, x, y, g, p, px, py, tms);
@@ -662,6 +711,7 @@ function render(now) {
       else if (ironMine && SP.HD && od.k === 'w_cave') SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py);
       else if (crystalCave && SP.HD && od.k === 'w_crystal') SP.draw(nctx, SP.crystalCaveArt('wall', x, y), px, py);
       else if (crystalCave && SP.HD && od.k === 'crystal') SP.draw(nctx, SP.crystalCaveArt('crystal', x, y), px, py);
+      else if (SP.HD && SP.boatHD && od.k === 'boat') drawBoat(m, x, y, px, py, tms);
       else {
       let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
         m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
@@ -719,7 +769,13 @@ function render(now) {
         shiftY = Math.sign((e.swTy ?? e.y) - e.y) * lunge;
         swings.push([e, progress, px, py]);
       }
+      const hurtT = e.hurtAt ? now - e.hurtAt : Infinity;
+      if (hurtT < HURT_MS) {
+        const kick = Math.sin((hurtT / HURT_MS) * Math.PI) * 2.5;
+        if (e.hurtDx || e.hurtDy) { shiftX += e.hurtDx * kick; shiftY += e.hurtDy * kick; } else shiftX += Math.sin(hurtT / 18) * 1.2;
+      }
       nctx.drawImage(sprite.img, px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h);
+      if (hurtT < HURT_MS) { nctx.save(); nctx.globalAlpha = 0.62 * (1 - hurtT / HURT_MS); nctx.drawImage(hurtTint(sprite.img), px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h); nctx.restore(); }
       labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });
     } }
   for (const sw of swings) drawSwing(...sw);
