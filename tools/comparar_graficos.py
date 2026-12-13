@@ -16,6 +16,9 @@ SCENES = [
     ('bosque', 'Bosque Sussurrante', 'bosque_sussurrante', 8, 23),
     ('porto', 'Porto Salgado', 'porto_salgado', 41, 14),
     ('pantano', 'Pântano de Morvena', 'pantano_morvena', 30, 20),
+    ('cais', 'Cais do Pântano', 'pantano_morvena', 35, 17),
+    ('recife', 'Recifes de Coral Partido', 'recifes_coral', 38, 16),
+    ('costa', 'Costa dos Naufrágios', 'costa_naufragios', 54, 50),
     ('deserto', "Deserto de Kahr’Sun", 'deserto_kahrsun', 54, 22),
     ('gelo', 'Picos de Gelo Eterno', 'picos_gelo', 10, 32),
     ('cripta', 'Cripta da Chama Velha', 'cripta_brasa', 8, 9),
@@ -274,6 +277,9 @@ async def capture(browser, base, mode, output, mobile=False):
     await page.fill('#lName', account)
     await page.fill('#lPass', password)
     await page.fill('#lPass2', password)
+    # desde a 1.53 o cadastro pede um e-mail de recuperação; nos testes locais usa-se um domínio reservado
+    if await page.locator('#lEmail').count():
+        await page.fill('#lEmail', 'teste@exemplo.test')
     await buttons.get_by_text('Criar conta', exact=True).click()
     await page.fill('#lChar', character)
     version = await page.evaluate('RV.VERSION')

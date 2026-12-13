@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.59**
+
+- **Cais e pontes de verdade:** no Detalhado, a madeira termina em linha reta sobre a água, com a viga de borda iluminada. Do lado de quem olha, aparece a lateral de tábuas, com sombra na água. Estacas em pé entram na água com uma marola que se move. A espuma de praia deixou de contornar a madeira.
+- **Água que cintila:** reflexos do céu em duas camadas deslizam devagar e pulsam fora de fase, só sobre a água.
+- **Margens naturais:** a água fica mais rasa e turquesa junto à terra. A terra molhada acompanha a curva da margem, em vez de formar uma moldura reta em volta de lagos e rios.
+- Correção: os detalhes de margem eram desenhados na tela errada quando o chão vinha da memória, o que podia deixá-los fora do lugar.
+- A versão mostrada no jogo, que tinha ficado em 1.41, volta a acompanhar as notas.
+- Veja a [comparação visual](comparacao-1.59/index.html), com cenas novas de cais, recife e costa. A ferramenta de comparação agora preenche o e-mail de recuperação pedido no cadastro.
+
 **Novidades da 1.41**
 
 - A caça automática deixa de perseguir monstros que ficam atrás de uma parede. Procura o mais próximo com linha de visão e ao alcance ou com um caminho disponível. Quando a passagem volta a permitir visão, o alvo volta a ser considerado.

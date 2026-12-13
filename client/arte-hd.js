@@ -189,6 +189,35 @@ SP.macro = (ctx, ox, oy, w, h) => {
   ctx.restore();
 };
 
+// ---------------------------------------------------------------- BRILHO DO CÉU NA ÁGUA
+// Duas camadas de reflexos (riscos curtos e claros) deslizam devagar em direções diferentes e
+// pulsam fora de fase: a água cintila sem repetir o mesmo desenho em cada quadrado. Só nas casas de água.
+let glintTex = null;
+function glintTexture() {
+  const S = 192, c = mk(S, S), x = c.getContext('2d'), r = RV.rng(4242);
+  for (let i = 0; i < 70; i++) {
+    const gx = r() * S, gy = r() * S, len = 2 + r() * 6, a = 0.25 + r() * 0.55;
+    x.fillStyle = `rgba(214,240,255,${a.toFixed(2)})`;
+    for (const ox of [0, -S, S]) for (const oy of [0, -S, S]) { x.fillRect(Math.round(gx + ox), Math.round(gy + oy), Math.round(len), 1); if (len > 5) x.fillRect(Math.round(gx + ox + 1), Math.round(gy + oy) - 1, Math.round(len - 3), 1); }
+  }
+  return c;
+}
+SP.waterGlint = (ctx, tiles, ox, oy, tms) => {
+  if (!glintTex) glintTex = glintTexture(); const S = 192;
+  ctx.save(); ctx.beginPath(); for (let i = 0; i < tiles.length; i += 2) ctx.rect(tiles[i], tiles[i + 1], 32, 32); ctx.clip();
+  ctx.globalCompositeOperation = 'screen';
+  const layers = [[0.011, 0.004, 0], [-0.007, 0.006, 2.1]];
+  for (const [vx, vy, ph] of layers) {
+    ctx.globalAlpha = 0.28 + 0.22 * Math.sin(tms / 1300 + ph);
+    const sx = -((((ox + tms * vx) % S) + S) % S), sy = -((((oy + tms * vy) % S) + S) % S);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < tiles.length; i += 2) { minX = Math.min(minX, tiles[i]); minY = Math.min(minY, tiles[i + 1]); maxX = Math.max(maxX, tiles[i] + 32); maxY = Math.max(maxY, tiles[i + 1] + 32); }
+    const startX = sx + Math.floor((minX - sx) / S) * S, startY = sy + Math.floor((minY - sy) / S) * S;
+    for (let y = startY; y < maxY; y += S) for (let x = startX; x < maxX; x += S) ctx.drawImage(glintTex, Math.round(x), Math.round(y));
+  }
+  ctx.restore();
+};
+
 // ---------------------------------------------------------------- DESGASTE DOS PISOS CONSTRUÍDOS
 // Em lajotas, mármore e arenito: rachaduras, cantos lascados, laje mais escura e (no arenito) areia
 // acumulada, sorteados por casa. Quebra a monotonia de pátios e salões grandes.

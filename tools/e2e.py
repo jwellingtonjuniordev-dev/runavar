@@ -11,7 +11,7 @@ async def main():
         b = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
         site = await b.new_page(viewport={'width': 1280, 'height': 900}, locale='pt-BR'); site.on('pageerror', lambda e: errs.append('site: ' + str(e)))
         await site.goto(BASE + '/'); await site.wait_for_timeout(1500); await site.screenshot(path=f'{OUT}/site.png', full_page=True)
-        await site.fill('#rName', 'Testador Final'); await site.fill('#rPass', 'segredo123'); await site.fill('#rPass2', 'segredo123')
+        await site.fill('#rName', 'Testador Final'); await site.fill('#rPass', 'segredo123'); await site.fill('#rPass2', 'segredo123'); await site.fill('#rEmail', 'teste@exemplo.test')
         await site.click('#vocs button >> nth=2'); await site.click('#regBtn'); await site.wait_for_selector('#regMsg.ok', timeout=5000)
         g = await b.new_page(viewport={'width': 1280, 'height': 800}, locale='pt-BR'); g.on('pageerror', lambda e: errs.append('jogo: ' + str(e)))
         g.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
