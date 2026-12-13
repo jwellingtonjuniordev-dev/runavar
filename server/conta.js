@@ -5,7 +5,7 @@
 //   RUNAVAR_EMAIL_PROVIDER = brevo | resend   (sem isso, a recuperação fica desligada)
 //   RUNAVAR_EMAIL_KEY      = chave da API
 //   RUNAVAR_EMAIL_FROM     = remetente verificado no provedor (ex.: jogo@runavar.com)
-//   RUNAVAR_PUBLIC_URL     = endereço do site (ex.: https://runavar.com); sem isso usa o Host do pedido
+//   RUNAVAR_PUBLIC_URL     = endereço do site (ex.: https://runavar.com); obrigatório para links de confirmação e recuperação
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -13,11 +13,19 @@ const path = require('path');
 
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 
+function normalizeEmail(value) {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return email.length <= 254 && EMAIL_RE.test(email) ? email : '';
+}
+
 function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf, root, sendMail: sendMailOpt, withAcc = (_acc, fn) => fn(), revokeSessions = () => {} }) {
   const PROVIDER = (process.env.RUNAVAR_EMAIL_PROVIDER || RV.CONFIG.emailProvider || '').toLowerCase();
   const KEY = process.env.RUNAVAR_EMAIL_KEY || RV.CONFIG.emailKey || '';
   const FROM = process.env.RUNAVAR_EMAIL_FROM || RV.CONFIG.emailFrom || '';
-  const enabled = !!(sendMailOpt || (PROVIDER && KEY && FROM));
+  const publicUrl = process.env.RUNAVAR_PUBLIC_URL || RV.CONFIG.publicUrl || '';
+  const base = /^https:\/\/[a-z\d.-]+(?::\d+)?\/?$/i.test(publicUrl) ? publicUrl.replace(/\/$/, '') : '';
+  const enabled = !!(sendMailOpt || (['brevo', 'resend'].includes(PROVIDER) && KEY && FROM));
+  const recoveryEnabled = !!(enabled && base);
   const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
   async function sendMail(to, subject, html, text) {
@@ -31,29 +39,64 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
     } else throw new Error('provedor de e-mail não configurado');
   }
 
-  // e-mail da conta (pedido pelo jogo, com a conta já autenticada)
-  async function setEmail(acc, email) {
-    email = String(email || '').trim().toLowerCase();
-    if (email && !EMAIL_RE.test(email)) return { error: 'E-mail inválido.' };
-    return withAcc(acc, async () => {
-      const a = await store.loadAccount(acc); if (!a) return { error: 'Conta não encontrada.' };
-      const previous = a.email || '';
-      if (previous === email) return { ok: true, email, previous, changed: false };
-      if (email) a.email = email; else delete a.email;
-      delete a.reset;
-      await store.writeAccount(a);
-      log('e-mail da conta', acc, email ? 'definido' : 'removido');
-      return { ok: true, email: a.email || '', previous, changed: true };
-    });
-  }
   const mask = (e) => (e ? e.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) : '');
+  const emailStatus = (a) => ({
+    email: mask(a?.email), verified: !!a?.emailVerifiedAt,
+    pending: mask(a?.emailConfirm?.email || (!a?.emailVerifiedAt && a?.email) || ''),
+    mailOn: recoveryEnabled,
+  });
+  const matchesToken = (record, token) => record?.exp > Date.now() &&
+    /^[\w-]{32}$/.test(token) && /^[a-f0-9]{64}$/.test(record.h) &&
+    crypto.timingSafeEqual(Buffer.from(sha(token)), Buffer.from(record.h));
 
-  const baseUrl = (req) => (process.env.RUNAVAR_PUBLIC_URL || RV.CONFIG.publicUrl || `https://${String(req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`).replace(/\/$/, '');
+  // Um endereço já confirmado continua válido até a confirmação do substituto.
+  async function setEmail(acc, input, resend = false) {
+    const email = normalizeEmail(input);
+    if (!resend && input && !email) return { error: 'E-mail inválido.' };
+    const prepared = await withAcc(acc, async () => {
+      const a = await store.loadAccount(acc);
+      if (!a) return { error: 'Conta não encontrada.' };
+      const previous = a.emailConfirm?.email || a.email || '';
+      const next = resend ? (a.emailConfirm?.email || (!a.emailVerifiedAt && a.email)) : email;
+      if (resend && !next) return { error: 'Não há e-mail pendente para confirmar.' };
+      if (!next) {
+        delete a.email; delete a.emailVerifiedAt; delete a.emailConfirm; delete a.reset;
+        await store.writeAccount(a);
+        return { changed: !!previous, previous, email: '', msg: 'E-mail removido.' };
+      }
+      if (a.emailVerifiedAt && a.email === next) return { changed: false, email: next, msg: 'Este e-mail já está confirmado.' };
+      const canSend = recoveryEnabled && !limited('verify-acc:' + a.acc.toLowerCase(), 5, 3600e3) &&
+        !limited('verify-address:' + sha(next), 5, 3600e3);
+      if (!canSend && a.emailConfirm?.email === next && a.emailConfirm.exp > Date.now()) {
+        return { changed: false, email: next, msg: 'Já existe um link válido. Confira a caixa de entrada ou tente reenviar mais tarde.' };
+      }
+      const token = canSend ? crypto.randomBytes(24).toString('base64url') : '';
+      a.emailConfirm = { email: next, ...(token ? { h: sha(token), exp: Date.now() + 24 * 3600e3 } : {}) };
+      await store.writeAccount(a);
+      return { changed: previous !== next, previous, email: next, ...(token ? { token, acc: a.acc } : {
+        msg: recoveryEnabled ? 'E-mail pendente. Limite de envio atingido. Reenvie mais tarde.' : 'E-mail pendente. O envio de confirmação está indisponível neste servidor.',
+      }) };
+    });
+    if (!prepared.token) return prepared;
+    const { token, acc: account, ...result } = prepared;
+    const link = `${base}/confirmar-email#c=${encodeURIComponent(account)}&t=${token}`;
+    const validity = 'O link vale por 24 horas e só pode ser usado uma vez.';
+    try {
+      await sendMail(result.email, 'Runavar — confirmar e-mail de recuperação',
+        `<p><a href="${link}">Confirmar e-mail de recuperação</a></p><p>${validity}</p>`,
+        `Confirme o seu e-mail de recuperação em ${link}\n${validity}`);
+      return { ...result, sent: true, msg: 'Link de confirmação enviado. Confira também o spam.' };
+    } catch {
+      log('erro ao enviar confirmação de e-mail', account);
+      return { ...result, sent: false, msg: 'E-mail pendente. Falha no envio. Tente reenviar mais tarde.' };
+    }
+  }
 
-  async function requestReset(acc, base) {
+  async function requestReset(acc) {
+    if (!recoveryEnabled) return false;
     return withAcc(acc, async () => {
       const account = await store.loadAccount(acc);
-      if (!account?.email || !EMAIL_RE.test(account.email)) return false;
+      if (!account?.emailVerifiedAt || !normalizeEmail(account.email)) return false;
       const token = crypto.randomBytes(24).toString('base64url');
       account.reset = { h: sha(token), exp: Date.now() + 3600e3 };
       await store.writeAccount(account);
@@ -69,14 +112,38 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
 
   async function handle(req, res, url) {
     const p = url.pathname;
-    if (req.method === 'GET' && p === '/recuperar') { send(res, 200, fs.readFileSync(path.join(root, 'site', 'recuperar.html'), 'utf8').replace('__LIGADO__', enabled ? '1' : '0'), 'text/html; charset=utf-8', { 'cache-control': 'no-store' }); return true; }
+    if (req.method === 'GET' && p === '/confirmar-email') {
+      send(res, 200, fs.readFileSync(path.join(root, 'site', 'confirmar-email.html'), 'utf8'),
+        'text/html; charset=utf-8', { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/confirmar-email') {
+      if (limited('confirm-email:' + ipOf(req), 15, 3600e3)) { send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); return true; }
+      let body;
+      try { body = JSON.parse(await readBody(req)); } catch { send(res, 400, { error: 'Pedido inválido.' }); return true; }
+      const acc = cleanName(body?.acc), token = String(body?.t || '');
+      const confirmed = acc && acc.length <= 18 && await withAcc(acc, async () => {
+        const a = await store.loadAccount(acc);
+        if (!matchesToken(a?.emailConfirm, token) || !normalizeEmail(a.emailConfirm.email)) return false;
+        a.email = a.emailConfirm.email;
+        a.emailVerifiedAt = Date.now();
+        delete a.emailConfirm;
+        delete a.reset;
+        await store.writeAccount(a);
+        return true;
+      });
+      if (!confirmed) { send(res, 400, { error: 'Link inválido, vencido ou já usado. Peça outro nas Opções do jogo.' }); return true; }
+      send(res, 200, { ok: true, msg: 'E-mail confirmado. Já pode usá-lo para recuperar a senha.' });
+      return true;
+    }
+    if (req.method === 'GET' && p === '/recuperar') { send(res, 200, fs.readFileSync(path.join(root, 'site', 'recuperar.html'), 'utf8').replace('__LIGADO__', recoveryEnabled ? '1' : '0'), 'text/html; charset=utf-8', { 'cache-control': 'no-store' }); return true; }
     if (req.method === 'POST' && p === '/api/recuperar') {
-      if (!enabled) { send(res, 503, { error: 'A recuperação por e-mail não está ligada neste servidor. Fale com a administração.' }); return true; }
+      if (!recoveryEnabled) { send(res, 503, { error: 'A recuperação por e-mail não está ligada neste servidor. Fale com a administração.' }); return true; }
       if (limited('rec:' + ipOf(req), 5, 3600e3)) { send(res, 429, { error: 'Muitos pedidos. Tente de novo mais tarde.' }); return true; }
       let b; try { b = JSON.parse(await readBody(req)); } catch (e) { send(res, 400, { error: 'Pedido inválido.' }); return true; }
-      const acc = cleanName(b && b.acc); const ok = { ok: true, msg: 'Se a conta existir e tiver um e-mail cadastrado, o link chega em alguns minutos. Confira também o spam.' };
+      const acc = cleanName(b && b.acc); const ok = { ok: true, msg: 'Se a conta existir e tiver um e-mail confirmado, o link chega em alguns minutos. Confira também o spam.' };
       if (!acc || limited('rec-acc:' + acc.toLowerCase(), 3, 3600e3)) { send(res, 200, ok); return true; }
-      requestReset(acc, baseUrl(req)).catch(() => log('erro ao enviar e-mail de recuperação', acc));
+      requestReset(acc).catch(() => log('erro ao enviar e-mail de recuperação', acc));
       send(res, 200, ok); return true;
     }
     if (req.method === 'POST' && p === '/api/redefinir') {
@@ -87,8 +154,7 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
       const changed = acc && await withAcc(acc, async () => {
         const a = await store.loadAccount(acc);
         const r = a?.reset;
-        if (!r || r.exp <= Date.now() || token.length <= 20 || !/^[a-f0-9]{64}$/.test(r.h) ||
-            !crypto.timingSafeEqual(Buffer.from(sha(token)), Buffer.from(r.h))) return false;
+        if (!a?.emailVerifiedAt || !matchesToken(r, token)) return false;
         a.salt = crypto.randomBytes(12).toString('hex');
         a.pass = hashPass(pass, a.salt);
         delete a.reset;
@@ -102,6 +168,6 @@ function setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, se
     }
     return false;
   }
-  return { handle, setEmail, mask, enabled, sendMail, requestReset };
+  return { handle, setEmail, emailStatus, mask, enabled, sendMail, requestReset };
 }
-module.exports = { setupConta, EMAIL_RE };
+module.exports = { setupConta, normalizeEmail };
