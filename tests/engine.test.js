@@ -1197,7 +1197,7 @@ test('1.18: ofícios — minerar, pescar e forjar na bigorna', () => {
   assert.ok(p.bp.some((s) => /^minerio_/.test(s.k)), 'minerou'); assert.ok(p.craft.mine.xp > 0);
   // água
   const vi = 1; let water = null; for (const [i, mm] of w.maps.entries()) { if (water) break; for (let y = 1; y < mm.h - 1 && !water; y++) for (let x = 1; x < mm.w - 1; x++) { const g = RV.GROUNDS[mm.g(x, y)]; if (g.k === 'water') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => w.free(i, x + a, y + b) && !mm.exitAt(x + a, y + b)); if (nb) { water = [i, x, y, x + nb[0], y + nb[1]]; break; } } } }
-  assert.ok(water, 'achou água'); w.changeMap(p, water[0], water[3], water[4]); for (let i = 0; i < 30; i++) { w.run(2100); w.handle(p, { t: 'use', x: water[1], y: water[2] }); }
+  assert.ok(water, 'achou água'); w.changeMap(p, water[0], water[3], water[4]); for (let i = 0; i < 30; i++) { w.run(2100); if (p.map !== water[0] || p.x !== water[3] || p.y !== water[4]) { p.hp = p.maxHp; w.changeMap(p, water[0], water[3], water[4]); } w.handle(p, { t: 'use', x: water[1], y: water[2] }); } // volta à beira se um monstro o afastou
   assert.ok(p.bp.some((s) => ['peixe', 'peixe_dourado', 'enguia_brilhante', 'perola'].includes(s.k)), 'pescou');
   // forja
   const v = w.maps[0]; const [ax, ay] = v.anvil; const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [ax + a, ay + b]).find(([x, y]) => w.free(0, x, y)); w.changeMap(p, 0, ...spot);
