@@ -368,6 +368,7 @@ RV.generateMap = function (idx) {
   // bigorna da forja nas cidades, perto da praça (posição fixa, não muda o resto do mapa)
   if (def.kind === 'town' && m._townCenter) { const [cx, cy] = m._townCenter; const npcAt = (x, y) => (m.npcs || []).some((n) => n.x === x && n.y === y);
     for (const [dx, dy] of [[6, -2], [6, -1], [-6, -2], [-6, 2], [5, 2], [-5, -2], [0, 4], [2, 4], [-2, 4]]) { const x = cx + dx, y = cy + dy; if (m.inb(x, y) && m.walkable(x, y) && !m.o(x, y) && !m.exitAt(x, y) && !npcAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => m.walkable(x + a, y + b)).length >= 3) { m.setO(x, y, O().anvil); m.anvil = [x, y]; break; } } }
+  if (RV.SOFT_WATER !== false) softenWater(m);
   // zona segura no mapa inteiro, se for o caso
   if (def.pvp === 'safe') for (let i = 0; i < m.flags.length; i++) m.flags[i] |= 2;
   // fontes de luz
@@ -375,6 +376,41 @@ RV.generateMap = function (idx) {
   delete m._dist;
   return m;
 };
+
+// Margens orgânicas: no fim da geração (saídas, NPCs, baús e monstros já no lugar), algumas casas de água
+// rasa da beira viram terra: os cantos de lagos e rios (água com terra em dois lados vizinhos e na diagonal)
+// e pequenas pontas sorteadas nas beiras retas. Só água vira terra, nunca o contrário: nenhum caminho fecha.
+// Ficam de fora: casas perto de barcos, saídas e pontes (madeira), com objeto, junto a água funda e nas bordas.
+const SOFT_LAND = ['sand', 'dirt', 'grass', 'swamp', 'mud', 'jungle', 'snow', 'ash'];
+function softenWater(m) {
+  const Gd = RV.GROUNDS, W = G().water, DW = G().deepwater, land = new Set(SOFT_LAND.map((k) => G()[k]).filter((v) => v !== undefined));
+  const near = (x, y, d, test) => { for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) if (m.inb(x + i, y + j) && test(x + i, y + j)) return true; return false; };
+  const h = (x, y) => { let v = Math.imul(x + 1, 0x27d4eb2d) ^ Math.imul(y + 7, 0x165667b1) ^ Math.imul(m.idx + 3, 0x9e3779b1); v = Math.imul(v ^ v >>> 15, 0x85ebca6b); return (v ^ v >>> 13) >>> 0; };
+  const nearPort = (x, y) => near(x, y, 2, (a, b) => m.exitAt(a, b) || (m.o(a, b) && RV.OBJECTS[m.o(a, b)].k === 'boat') || Gd[m.g(a, b)].k === 'wood');
+  // uma passada: casas `from` na beira de `outside` viram o vizinho (cantos sempre; pontas nas beiras retas por sorteio)
+  const pass = (from, outside, extraKeep, salt) => {
+    const snap = m.ground.slice(), at = (x, y) => snap[m.i(x, y)], changes = [];
+    for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) {
+      if (at(x, y) !== from || m.o(x, y) || nearPort(x, y) || extraKeep(x, y)) continue;
+      const n = at(x, y - 1), s = at(x, y + 1), w = at(x - 1, y), e = at(x + 1, y);
+      let pick = null;
+      for (const [a, b, d, oa, ob] of [[n, w, at(x - 1, y - 1), s, e], [n, e, at(x + 1, y - 1), s, w], [s, w, at(x - 1, y + 1), n, e], [s, e, at(x + 1, y + 1), n, w]])
+        if (outside.has(a) && outside.has(b) && outside.has(d) && oa === from && ob === from) { pick = a; break; }
+      if (pick === null && (h(x + salt, y) % 100) < 16) {
+        const sides = [[n, s, w, e], [s, n, w, e], [w, e, n, s], [e, w, n, s]].filter(([l, o, a2, b2]) => outside.has(l) && o === from && a2 === from && b2 === from);
+        if (sides.length === 1) pick = sides[0][0];
+      }
+      if (pick !== null) changes.push([x, y, pick]);
+    }
+    for (const [x, y, g] of changes) m.ground[m.i(x, y)] = g;
+    return changes.length;
+  };
+  // água rasa → terra (não encosta em água funda, para a funda nunca tocar a terra)
+  let n = pass(W, land, (x, y) => near(x, y, 1, (a, b) => m.g(a, b) === DW), 0);
+  // água funda → rasa (as duas bloqueiam a passagem; só muda o desenho)
+  if (DW !== undefined) n += pass(DW, new Set([W]), () => false, 977);
+  m._softened = n;
+}
 
 function arrivalTile(m, x, y) {
   const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [2, 0], [-2, 0], [0, -2]];

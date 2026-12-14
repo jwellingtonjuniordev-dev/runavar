@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.62**
+
+- **Lagos e rios com forma natural:** a geração dos mapas arredonda os cantos e cria pontas e reentrâncias nas beiras retas da água. A água funda também perdeu a forma de blocos. Vale nos modos Clássico e Detalhado.
+- **Nada fica bloqueado:** só casas de água viram terra (a funda vira rasa), nunca o contrário. Saídas, NPCs, baús, templos e pontos de monstros continuam exatamente no mesmo lugar. Barcos, cais e pontes ficam de fora. Um teste automático confere isso em todos os mapas.
+- O teste de pescaria ficou mais robusto: se um monstro afastar o personagem, ele volta à beira da água.
+- Veja a [comparação visual](comparacao-1.62/index.html).
+
 **Novidades da 1.61**
 
 - **Lagos e rios sem cantos retos:** no Detalhado, os cantos de água cercados de terra viram curvas de areia ou de grama. É só desenho: as casas continuam as mesmas para andar e colidir.
