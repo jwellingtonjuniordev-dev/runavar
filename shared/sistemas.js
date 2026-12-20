@@ -261,7 +261,8 @@ W.atWar = function (a, b) { if (!a.guild || !b.guild || a.guild === b.guild) ret
 W.warKill = function (killer, dead) { const w = this.atWar(killer, dead); if (!w) return false; if (w.a === killer.guild) w.ka++; else w.kb++; touch(this); const M = metaInit(this); for (const id of [w.a, w.b]) if (M.guilds[id]) this.guildNote(M.guilds[id], `Guerra: ${killer.name} derrubou ${dead.name}. Placar ${w.ka} × ${w.kb}.`); return true; };
 
 // ---------------------------------------------------------------- chefes de evento (aparecem de tempos em tempos)
-const EVENT_MAPS = ['campos_aurora', 'bosque_sussurrante', 'pantano_morvena', 'vale_ventos', 'deserto_ammar', 'picos_gelo'];
+// chefe de evento só em regiões de caça de verdade (não nos mapas de iniciante) e com ids que existem
+const EVENT_MAPS = ['pantano_morvena', 'vale_ventos', 'deserto_kahrsun', 'picos_gelo'];
 W.eventTick = function () {
   const M = metaInit(this), now = Date.now(); const every = (RV.CONFIG.eventEveryHours ?? 6) * 3600e3; if (!every) return;
   if (!M.event.next) { M.event.next = now + every; touch(this); }

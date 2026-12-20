@@ -204,3 +204,9 @@ body.mobile .hk .spellIcon + span{display:none}
 .setStage { margin-top: 7px; padding-left: 6px; border-left: 1px solid #625446; }
 .setStage ul { margin: 3px 0; padding-left: 14px; }
 .win .body:has(.questSets[open]) { max-height: min(440px, 55vh); }
+/* 1.63 — auditoria de interface */
+#sideWins input,#sideWins select,#floatWins input,#floatWins select{min-width:0;max-width:100%;box-sizing:border-box} /* campos de Guilda e Amigos não vazam do painel */
+.dim{color:#a3a3a3} /* contraste 4,5:1 sobre o fundo escuro (era 3,3:1) */
+body.mobile #btnRow button,body.mobile .modal button,body.mobile #npcBox button,body.mobile #tracker button{min-height:40px} /* alvo de toque no celular, nos dois modos de gráfico */
+body.mobile input,body.mobile select,body.mobile textarea{font-size:16px} /* abaixo de 16 px o iPhone aproxima a tela sozinho ao tocar no campo */
+:focus-visible{outline:2px solid #f0c060;outline-offset:1px} /* foco visível para quem usa teclado */

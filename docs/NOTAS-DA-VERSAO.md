@@ -13,6 +13,35 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.63 (auditoria completa)**
+
+Três auditores (jogabilidade, código e segurança, interface e celular) jogaram e analisaram o projeto com contas de teste iniciante, casual e pró. Os relatórios estão em `docs/auditoria-1.63/`.
+
+- **Segurança e estabilidade:**
+  - O limite de cadastros por endereço passou a valer também na criação de conta e de personagem dentro do jogo, e o endereço do jogador é lido de forma confiável atrás de um proxy.
+  - O servidor não cai mais com um erro na inscrição de avisos.
+  - O chat ganhou canais válidos e proteção contra rajadas; o canal Comércio pede nível 2; mensagens grandes demais fecham a conexão.
+  - O saque respeita corpos reservados mesmo embaixo da pilha, e morrer fecha o depósito.
+  - Guerras de guilda terminam no prazo.
+  - Mercado e Correio gravam na hora, e o salvamento deixou de acumular memória.
+- **Jogabilidade:**
+  - Fragmentos de chefes caem também com a caça automática, e ao ligá-la o jogo explica o que conta e o que não conta.
+  - Missões extras ativas não impedem mais o ataque automático.
+  - A "Caça recomendada" só indica mapas que o nível já permite.
+  - O tutorial continua de onde parou e reconhece quem já falou com o Teodric.
+  - O chat não mostra mais `{coroa}`, `{missão}`.
+  - O chefe de evento não nasce mais nos mapas de iniciante.
+  - A janela de Evolução de classe aparece no máximo uma vez por dia.
+- **Celular e interface:**
+  - Celular em pé usa a tela inteira (vista 11×15).
+  - A qualidade é automática: se o aparelho não sustenta 30 quadros por segundo, os efeitos caros saem e depois a resolução baixa.
+  - Botões com 40 px e campos com letra de 16 px no celular.
+  - Esc fecha a última janela aberta.
+  - Os campos de Guilda e Amigos não vazam do painel.
+  - Texto apagado com mais contraste e foco visível para quem usa o teclado.
+- **Carregamento:** a página do jogo vai comprimida (2,2 MB → 1,26 MB) e, numa nova visita, o navegador reaproveita o que já tem.
+- **Ferramenta nova:** `tools/contas-teste.js` cria as contas de teste num servidor local.
+
 **Novidades da 1.62**
 
 - **Lagos e rios com forma natural:** a geração dos mapas arredonda os cantos e cria pontas e reentrâncias nas beiras retas da água. A água funda também perdeu a forma de blocos. Vale nos modos Clássico e Detalhado.

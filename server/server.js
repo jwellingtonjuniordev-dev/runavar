@@ -153,6 +153,16 @@ function start(opts = {}) {
     res.writeHead(code, Object.assign({ 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'cache-control': 'no-cache' }, extra));
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
+  // páginas grandes: etiqueta de versão (ETag) para o navegador reaproveitar o que já tem (resposta 304)
+  // e compressão gzip guardada em memória (o jogo cai de ~2,2 MB para bem menos a cada visita)
+  const zlib = require('zlib');
+  const sendPage = (req, res, key, body, type) => {
+    const z = readCached(key + ':gz', () => { const raw = Buffer.from(body); return { raw, gz: zlib.gzipSync(raw, { level: 9 }), tag: '"' + crypto.createHash('sha1').update(raw).digest('base64').slice(0, 20) + '"' }; });
+    const extra = { etag: z.tag, vary: 'accept-encoding' };
+    if (req.headers['if-none-match'] === z.tag) { res.writeHead(304, Object.assign({ 'cache-control': 'no-cache' }, extra)); return res.end(); }
+    if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return send(res, 200, z.gz, type, Object.assign({ 'content-encoding': 'gzip' }, extra));
+    return send(res, 200, z.raw, type, extra);
+  };
   const readBody = (req, max = 4096) => new Promise((resolve, reject) => { let n = 0; const chunks = []; req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject); });
   // mundos: config "worlds": [{ "name": "Brasa", "url": "https://runavar.com" }, ...] e "worldName" (nome deste mundo)
   const worlds = () => { const own = RV.CONFIG.worldName || process.env.RUNAVAR_WORLD || 'Principal'; const list = (Array.isArray(RV.CONFIG.worlds) ? RV.CONFIG.worlds : []).filter((w) => w && w.name && /^https?:\/\//.test(w.url || '')).map((w) => ({ name: String(w.name).slice(0, 30), url: String(w.url).replace(/\/$/, '') })); return { atual: own, mundos: list }; };
@@ -211,7 +221,7 @@ function start(opts = {}) {
       if (await admin.handle(req, res, url)) return;
       if (await conta.handle(req, res, url)) return;
       if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, sitePage(), 'text/html; charset=utf-8');
-      if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return send(res, 200, gamePage(), 'text/html; charset=utf-8');
+      if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return sendPage(req, res, 'game', gamePage(), 'text/html; charset=utf-8');
       if (req.method === 'GET' && p === '/core.js') return send(res, 200, coreJs(), 'text/javascript; charset=utf-8', { 'cache-control': url.searchParams.get('v') === coreTag() ? 'public, max-age=31536000, immutable' : 'no-cache' });
       if (req.method === 'GET' && (p === '/status' || p === '/api/status')) return send(res, 200, status(), undefined, { 'access-control-allow-origin': '*' });
       if (req.method === 'GET' && p === '/api/downloads') return send(res, 200, await downloads(), undefined, { 'access-control-allow-origin': '*' });

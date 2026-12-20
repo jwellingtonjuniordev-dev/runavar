@@ -2,7 +2,7 @@
 // Cria três contas de TESTE num servidor LOCAL com comandos de teste ligados ({"testCommands": true}):
 //   iniciante (nível 1, Guardião, só o equipamento inicial)
 //   casual    (nível 35, Batedor, ouro e poções de quem joga de vez em quando)
-//   pro       (nível 200, Arcanista, equipamento de ponta, fragmentos e muito ouro)
+//   pro       (nível 200, Arcanista, equipamento da faixa t4 (nível 200), fragmentos e muito ouro)
 // Uso:   node tools/contas-teste.js [http://localhost:7199]
 // As senhas são geradas na hora e gravadas em contas-teste.json, na pasta atual (fora do Git).
 // Recusa servidores que não sejam localhost: nunca rode isto contra o servidor dos jogadores.
@@ -14,7 +14,7 @@ if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) { console.error('Só pa
 const PERFIS = [
   { tipo: 'iniciante', nome: 'Teste Iniciante', voc: 'guardiao', cmds: [] },
   { tipo: 'casual', nome: 'Teste Casual', voc: 'batedor', cmds: ['/nivel 35', '/ouro 20000', '/item pocao_vida 30', '/item pocao_mana 20', '/item arco_longo 1', '/item gibao_rastreador 1', '/item botas_rastreador 1'] },
-  { tipo: 'pro', nome: 'Teste Pro', voc: 'arcanista', cmds: ['/nivel 200', '/ouro 500000', '/fragmentos', '/item t8_varinha 1', '/item t8_manto 1', '/item t8_capuz 1', '/item t8_grevas 1', '/item t8_botas 1', '/item pocao_vida_suprema 100', '/item pocao_mana_suprema 100'] },
+  { tipo: 'pro', nome: 'Teste Pro', voc: 'arcanista', cmds: ['/nivel 200', '/ouro 500000', '/fragmentos', '/item t4_varinha 1', '/item t4_manto 1', '/item t4_capuz 1', '/item t4_grevas 1', '/item t4_botas 1', '/item pocao_vida_suprema 100', '/item pocao_mana_suprema 100'] },
 ];
 
 function sessao(p, pass) {
@@ -29,6 +29,7 @@ function sessao(p, pass) {
       if (!dentro && (m.t === 'init' || m.t === 'welcome' || m.t === 'enter' || m.t === 'map' || m.t === 'state')) {
         dentro = true;
         for (const c of p.cmds) { ws.send(JSON.stringify({ t: 'say', ch: 'local', text: c })); await new Promise((r) => setTimeout(r, 250)); }
+        ws.send(JSON.stringify({ t: 'autopts', v: true })); // distribui os pontos de atributo do nível ganho
         setTimeout(() => { clearTimeout(t); ws.send(JSON.stringify({ t: 'logout' })); setTimeout(() => { ws.close(); resolve(); }, 500); }, 800);
       }
     };

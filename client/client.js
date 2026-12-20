@@ -386,7 +386,8 @@ function objectives() {
   if (tk && tk.p < tk.n) out.push(spawnGoal('task', tk.m, `Tarefa: ${RV.MONSTERS[tk.m].name} ${tk.p}/${tk.n}`, 'Cace nesta região e depois volte a quem te contratou.'));
   else if (tk) out.push(npcGoal('task', ['caçadora', 'ermitao'], 'Entregue sua tarefa', 'Clique em Kaia ou no Ermitão Hollis e escolha Entregar tarefa para receber a recompensa.'));
   else if (st.lv >= 2) out.push(npcGoal('task', ['caçadora', 'ermitao'], 'Pegue uma tarefa de caça', 'Clique em Kaia ou no Ermitão Hollis e escolha Tarefa. Recompensa em experiência, ouro e pergaminhos.'));
-  const h = HUNT.filter(([l]) => l <= st.lv).pop(); const hm = RV.MAP_INDEX[h[1]]; out.push({ id: 'hunt', title: 'Caça recomendada: ' + RV.MAPS[hm].name, desc: 'Região adequada ao seu nível ' + st.lv + '.', map: hm, x: -1, y: -1 });
+  // só recomenda mapas que o nível já permite entrar (a tabela indicava regiões ainda trancadas)
+  const h = HUNT.filter(([l, id]) => l <= st.lv && ((RV.MAP_LEVEL || {})[id] || 0) <= st.lv).pop() || HUNT[0]; const hm = RV.MAP_INDEX[h[1]]; out.push({ id: 'hunt', title: 'Caça recomendada: ' + RV.MAPS[hm].name, desc: 'Região adequada ao seu nível ' + st.lv + '.', map: hm, x: -1, y: -1 });
   return out.filter(Boolean);
 }
 const SIDE_TXT = (e) => (e.sealed ? 'Portal Selado' : e.side === 'down' ? 'escada para baixo' : e.side === 'up' ? 'escada para cima' : e.side.startsWith('boat') ? 'barco no cais' : e.side.startsWith('portal') ? 'portal' : 'trilha ' + { n: 'ao norte', s: 'ao sul', e: 'a leste', w: 'a oeste' }[e.side]);
@@ -455,11 +456,12 @@ let nat = SP.mkCanvas(VW * T, VH * T), nctx = nat.getContext('2d');
 let light = SP.mkCanvas(VW * T, VH * T), lctx = light.getContext('2d');
 let scale = 2;
 // ---------------------------------------------------------------- tela: área visível, qualidade e tamanho
-const VIEWS = { normal: [15, 11], ampla: [17, 13], maxima: [19, 13] };
+// retrato: celular em pé (11×15 cabe no alcance que o servidor envia, 9 casas para os lados e 7 para cima/baixo)
+const VIEWS = { normal: [15, 11], ampla: [17, 13], maxima: [19, 13], retrato: [11, 15] };
 function screenOpts() { return Object.assign({ view: 'auto', q: 'auto', chat: 'm', side: 1, int: 'auto' }, S.opts.screen || {}); }
 function applyScreen() {
   const o = screenOpts(); document.body.dataset.chat = o.chat; document.body.classList.toggle('sideOff', !o.side);
-  let key = o.view; if (!VIEWS[key]) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : 'normal'; }
+  let key = o.view; if (!VIEWS[key]) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : r < 0.95 ? 'retrato' : 'normal'; }
   const [vw, vh] = VIEWS[key]; VW = vw; VH = vh; HX = (VW - 1) / 2; HY = (VH - 1) / 2; S.viewKey = key; resize();
 }
 function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(0.05, Math.min(aw / (VW * T), ah / (VH * T)));
@@ -470,7 +472,7 @@ function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = 
     if (ok && si >= 1) { if (o0.q !== 'auto') { const qq = +o0.q; if (si >= qq) si -= si % qq; qForce = si % qq === 0 ? qq : 1; } else { if (si >= 4 && si % 2 && si % 3) si -= 1; qForce = si % 3 === 0 ? 3 : si % 2 === 0 ? 2 : 1; } scale = si / dpr; S.intScale = si; } }
   view.style.width = Math.floor(VW * T * scale) + 'px'; view.style.height = Math.floor(VH * T * scale) + 'px'; view.width = Math.floor(VW * T * scale * dpr); view.height = Math.floor(VH * T * scale * dpr);
   // qualidade automática: quanto maior a tela (e a densidade de pixels), mais detalhados os desenhos
-  const o = screenOpts(); const q = qForce || (o.q === 'auto' ? Math.max(1, Math.min(3, Math.round(scale * dpr * 0.85))) : +o.q); SP.setQuality(q); S.Q = SP.Q;
+  const o = screenOpts(); const q = Math.min(S.qCap || 3, qForce || (o.q === 'auto' ? Math.max(1, Math.min(3, Math.round(scale * dpr * 0.85))) : +o.q)); SP.setQuality(q); S.Q = SP.Q;
   if (nat.width !== VW * T * SP.Q || nat.height !== VH * T * SP.Q) { nat = SP.mkCanvas(VW * T * SP.Q, VH * T * SP.Q); nctx = nat.getContext('2d'); light = SP.mkCanvas(VW * T, VH * T); lctx = light.getContext('2d'); } }
 window.addEventListener('resize', () => (S.myId ? applyScreen() : resize()));
 const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
@@ -716,8 +718,8 @@ function render(now) {
   const x0 = Math.floor(cx) - HX - 1, y0 = Math.floor(cy) - HY - 1, x1 = x0 + VW + 3, y1 = y0 + VH + 3; const tms = Date.now();
   const outG = RV.G[m.def.base] || 1, outO = m._outO || (m._outO = (() => { if (m.def.wall && m.def.kind !== 'town') return m.def.wall; const big = (m.def.deco || []).find((d) => RV.OBJECTS[RV.O[d]].big); return big || 'boulder'; })());
   terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG);
-  if (SP.HD && SP.waterGlint && waterTiles.length) SP.waterGlint(nctx, waterTiles, ox, oy, tms);
-  if (SP.HD && SP.macro) SP.macro(nctx, ox, oy, nat.width / SP.Q, nat.height / SP.Q);
+  if (SP.HD && !S.lowFx && SP.waterGlint && waterTiles.length) SP.waterGlint(nctx, waterTiles, ox, oy, tms);
+  if (SP.HD && !S.lowFx && SP.macro) SP.macro(nctx, ox, oy, nat.width / SP.Q, nat.height / SP.Q);
   // criaturas por tile
   const byTile = new Map(); const add = (k, e) => { const a = byTile.get(k); a ? a.push(e) : byTile.set(k, [e]); };
   for (const e of S.ents.values()) if (e.id !== S.myId) add(e.x + ',' + e.y, e);
@@ -939,13 +941,27 @@ function wrap(t, n) { const out = []; let line = ''; for (const w of t.split(' '
 
 // ------------------------------------------------------------------ laço do jogo
 const KEYDIR = { KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3, KeyE: 4, KeyC: 5, KeyZ: 6, KeyQ: 7, ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, Numpad8: 0, Numpad6: 1, Numpad2: 2, Numpad4: 3, Numpad9: 4, Numpad3: 5, Numpad1: 6, Numpad7: 7 };
+// qualidade automática: se o aparelho não sustenta ~30 quadros por segundo por 4 s seguidos, desliga os
+// efeitos mais caros do modo Detalhado (manchas de luz no chão e brilho da água) até recarregar a página
+function watchFps(now) {
+  const f = (S.fpsW ||= { t: now, n: 0, slow: 0 });
+  f.n++; if (now - f.t < 2000) return;
+  const fps = f.n * 1000 / (now - f.t); f.t = now; f.n = 0;
+  f.slow = fps < 30 ? f.slow + 1 : 0;
+  if (f.slow < 2 || document.hidden) return; f.slow = 0;
+  // 1º degrau: tira os efeitos caros do Detalhado; 2º em diante: baixa a resolução dos desenhos (até 1 pixel por pixel)
+  if (SP.HD && !S.lowFx) { S.lowFx = 1; console.info('[runavar] efeitos leves: ' + fps.toFixed(0) + ' FPS'); return; }
+  if (SP.Q > 1) { S.qCap = SP.Q - 1; console.info('[runavar] qualidade ' + S.qCap + ': ' + fps.toFixed(0) + ' FPS'); resize(); }
+}
 function loop(now) {
   requestAnimationFrame(loop);
   if (!S.map || !S.st) return;
+  watchFps(now);
   let dir = -1; for (const k in S.keys) if (S.keys[k] && KEYDIR[k] != null) dir = KEYDIR[k]; if (S.touchDir >= 0) dir = S.touchDir;
   const promotionKey = S.name + ':' + S.myId;
-  if (S.st.lv >= 30 && !S.st.promotion && S.promotionOffered !== promotionKey && !$('modalBg').classList.contains('on')) {
-    S.promotionOffered = promotionKey;
+  const promoDay = 'promoVista_' + String(S.name || '').toLowerCase(), today = new Date().toISOString().slice(0, 10);
+  if (S.st.lv >= 30 && !S.st.promotion && S.promotionOffered !== promotionKey && store.get(promoDay) !== today && !$('modalBg').classList.contains('on')) {
+    S.promotionOffered = promotionKey; store.set(promoDay, today); // no máximo uma vez por dia por personagem
     const path = RV.PROMOTIONS[S.voc];
     if (path) showModal('Evolução de classe', `<p>Deseja iniciar a missão para se tornar <b>${esc(path.title)}</b>?</p><p>${path.items.map(([key, n]) => n + ' × ' + esc(RV.ITEMS[key].name)).join(' · ')}</p>`,
       [['Sim', () => { closeModal(); S.net.send({ t: 'promotion', action: 'start' }); }],
@@ -1497,20 +1513,22 @@ function showNpc(m) {
 // tutorial jogável: passos curtos que avançam sozinhos quando o jogador faz a ação
 const TUT = [
   { t: 'Ande pelo mundo', d: () => IS_MOBILE ? 'Toque no mapa onde quer ir (ou use o direcional).' : 'Use W A S D ou as setas. Também dá para clicar no chão.', ok: (s) => s.moved >= 4 },
-  { t: 'Fale com o Ancião Teodric', d: () => 'Ele está no templo. ' + (IS_MOBILE ? 'Toque nele.' : 'Clique nele') + ' e escolha Missão.', ok: (s) => s.talked },
+  { t: 'Fale com o Ancião Teodric', d: () => 'Ele está no templo. ' + (IS_MOBILE ? 'Toque nele.' : 'Clique nele') + ' e escolha Missão.', ok: (s) => s.talked || !!(S.st && S.st.q && S.st.q.main > 0) },
   { t: 'Abra a mochila', d: () => 'Aperte o botão Mochila. Passe o mouse (ou toque) num item para ver o que ele dá.', ok: () => !!S.wins.bp },
   { t: 'Vá aos Campos de Aurora', d: () => 'Saia da vila pelo oeste. A seta dourada do guia mostra o caminho; o botão Viajar até lá anda sozinho.', ok: () => S.map && S.map.id === 'campos_aurora' },
   { t: 'Derrote uma criatura', d: () => 'Chegue perto de um rato ou lobo: o ataque começa sozinho. Clique nele para escolher o alvo.', ok: (s) => s.kills >= 1 },
   { t: 'Ligue a caça automática', d: () => 'Aperte Caça auto' + (IS_MOBILE ? ' (botão Auto)' : '') + ': o herói procura monstros, cura e usa poções por você.', ok: () => !!(S.st && S.st.ah) },
 ];
-function startTutorial() { S.tut = { i: 0, moved: 0, talked: 0, kills: 0, x: S.me.x, y: S.me.y, xp: S.st ? S.st.xp : 0 }; renderTut(); }
+// o passo do tutorial fica guardado por personagem: ao entrar de novo, continua de onde parou
+const tutKey = () => 'tut_' + String(S.name || '').toLowerCase();
+function startTutorial() { const i = Math.min(TUT.length - 1, Math.max(0, Number(store.get(tutKey(), 0)) || 0)); S.tut = { i, moved: 0, talked: 0, kills: 0, x: S.me.x, y: S.me.y, xp: S.st ? S.st.xp : 0 }; renderTut(); }
 function renderTut() { let el = $('tutBox'); const T0 = S.tut; if (!T0) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'tutBox'; el.className = 'tw'; $('viewWrap').appendChild(el); }
   const st = TUT[T0.i]; el.innerHTML = `<div class="dim" style="font-size:10px">Tutorial · passo ${T0.i + 1} de ${TUT.length}</div><b>${esc(st.t)}</b><div style="font-size:11px">${esc(st.d())}</div><div style="text-align:right;margin-top:3px"><button id="tutSkip">Pular tutorial</button></div>`;
   $('tutSkip').onclick = endTutorial; }
 function endTutorial(done) { S.tut = null; renderTut(); guideDone(); if (S.net) S.net.send({ t: 'flag', k: 'tut' }); if (done) { showCenter('Tutorial concluído!', 'Abra o Guia quando quiser rever as dicas.'); SFX.play('quest'); } }
 function tickTutorial() { const T0 = S.tut; if (!T0 || !S.st) return; if (S.me.x !== T0.x || S.me.y !== T0.y) { T0.moved++; T0.x = S.me.x; T0.y = S.me.y; } if (S.st.xp > T0.xp && S.map && S.map.def.kind !== 'town') T0.kills++; T0.xp = S.st.xp;
-  if (TUT[T0.i].ok(T0)) { T0.i++; SFX.play('loot'); if (T0.i >= TUT.length) return endTutorial(true); renderTut(); } }
+  if (TUT[T0.i].ok(T0)) { T0.i++; store.set(tutKey(), T0.i); SFX.play('loot'); if (T0.i >= TUT.length) return endTutorial(true); renderTut(); } }
 setInterval(tickTutorial, 400);
 function guideSeen() { return !!(store.get('guiaVisto') || (S.st && S.st.fl && S.st.fl.guia)); }
 function guideDone() { store.set('guiaVisto', 1); if (S.net && S.myId) S.net.send({ t: 'flag', k: 'guia' }); }
@@ -1759,7 +1777,7 @@ function showScreen() {
   const o = screenOpts(); const mob = document.body.classList.contains('mobile');
   const row = (k, label, list) => `<div>${label}</div><div class="parts">${list.map(([v, n]) => `<button data-sk="${k}" data-sv="${v}" class="${String(o[k]) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   showModal('Tela do jogo', `<div class="scr">
-    ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13']])}
+    ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ['retrato', 'Em pé 11×15']])}
     <div>Gráficos</div><div class="parts"><button data-gfx="1" class="${SP.HD ? 'on' : ''}">Detalhados</button><button data-gfx="0" class="${SP.HD ? '' : 'on'}">Clássicos</button></div>
     ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
     ${row('int', 'Escala inteira', [['auto', 'Automática'], ['1', 'Sempre'], ['0', 'Desligada']])}
@@ -1850,6 +1868,11 @@ view.addEventListener('drop', (ev) => { ev.preventDefault(); const v = ev.dataTr
 document.addEventListener('keydown', (ev) => {
   if (!S.myId) return; const inModal = $('modalBg').classList.contains('on');
   if (ev.key === 'Escape' && document.activeElement === $('chatInput')) { ev.preventDefault(); chatMode(false); return; }
+  if (ev.key === 'Escape' && !inModal) { // Esc fecha a última janela aberta antes de soltar o alvo
+    const open = WIN_ORDER.filter((k) => k !== 'cont' && S.wins[k]).pop();
+    if (S.cont) { S.cont = null; S.net.send({ t: 'closeCont' }); renderSide(); $('ctx').style.display = 'none'; return; }
+    if (open) { S.wins[open] = 0; store.set('wins', S.wins); renderSide(); $('ctx').style.display = 'none'; return; }
+  }
   if (ev.key === 'Escape') { if (S.travel) toggleTravel(false); if (inModal) { closeModal(); if (S.shop) S.shop = null; } else { S.target = 0; S.net.send({ t: 'attack', id: 0 }); S.path = null; } $('ctx').style.display = 'none'; return; }
   if (inModal && ev.target.tagName === 'INPUT') return;
   // modo conversa: as teclas vão para o chat; Enter envia e volta ao modo de jogo; Esc só fecha
