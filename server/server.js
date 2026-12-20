@@ -100,13 +100,29 @@ function start(opts = {}) {
   const tokens = new Map(); const TOKEN_MS = 30 * 60e3;
   const newToken = (acc) => { const t = crypto.randomBytes(18).toString('hex'); tokens.set(t, { acc, exp: Date.now() + TOKEN_MS }); if (tokens.size > 5000) { const now = Date.now(); for (const [k, v] of tokens) if (v.exp < now) tokens.delete(k); } return t; };
 
+  // rede de segurança: uma promessa rejeitada e esquecida não pode derrubar o servidor inteiro (Node 22 encerra o processo)
+  process.on('unhandledRejection', (e) => { try { console.error('[runavar] promessa rejeitada sem tratamento:', e && (e.stack || e.message || e)); } catch (x) {} });
   const world = new RV.World({ onSave: (s) => store.save(s) });
+  // Mercado e Correio mexem no personagem e nos dados do mundo ao mesmo tempo: grava os dois logo em seguida,
+  // para que uma queda do servidor não deixe item duplicado ou perdido entre uma gravação e outra.
+  for (const fn of ['marketSell', 'marketBuy', 'marketCancel', 'mailSend', 'mailTake', 'mailDel']) {
+    const orig = world[fn]; if (typeof orig !== 'function') continue;
+    world[fn] = function (p, ...a) { const r = orig.call(this, p, ...a); try { if (p && p.name) store.save(world.serialize(p)); if (world.metaDirty && store.writeMeta) { world.metaDirty = 0; store.writeMeta('mundo', world.meta).catch(() => { world.metaDirty = 1; }); } } catch (e) {} return r; };
+  }
 
   // ------------------------------------------------------------ limites por IP
   const buckets = new Map();
   const limited = (key, max, windowMs) => { const now = Date.now(); const b = buckets.get(key) || { n: 0, t: now }; if (now - b.t > windowMs) { b.n = 0; b.t = now; } b.n++; buckets.set(key, b); return b.n > max; };
   setInterval(() => { const now = Date.now(); for (const [k, b] of buckets) if (now - b.t > 3600e3) buckets.delete(k); }, 600e3).unref();
-  const ipOf = (req) => (RV.CONFIG.trustProxy && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) ? String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress) || '?';
+  // atrás de um proxy de confiança: o Cloudflare grava cf-connecting-ip; nos outros, vale o ÚLTIMO endereço do
+  // X-Forwarded-For (o que o proxy acrescentou). O primeiro pode ter sido inventado pelo próprio cliente.
+  const ipOf = (req) => {
+    if (RV.CONFIG.trustProxy) {
+      if (req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
+      if (req.headers['x-forwarded-for']) { const hops = String(req.headers['x-forwarded-for']).split(',').map((x) => x.trim()).filter(Boolean); if (hops.length) return hops[hops.length - 1]; }
+    }
+    return req.socket.remoteAddress || '?';
+  };
 
   // ------------------------------------------------------------ páginas
   const cache = {};
@@ -136,6 +152,16 @@ function start(opts = {}) {
   const send = (res, code, body, type = 'application/json; charset=utf-8', extra = {}) => {
     res.writeHead(code, Object.assign({ 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'cache-control': 'no-cache' }, extra));
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  };
+  // páginas grandes: etiqueta de versão (ETag) para o navegador reaproveitar o que já tem (resposta 304)
+  // e compressão gzip guardada em memória (o jogo cai de ~2,2 MB para bem menos a cada visita)
+  const zlib = require('zlib');
+  const sendPage = (req, res, key, body, type) => {
+    const z = readCached(key + ':gz', () => { const raw = Buffer.from(body); return { raw, gz: zlib.gzipSync(raw, { level: 9 }), tag: '"' + crypto.createHash('sha1').update(raw).digest('base64').slice(0, 20) + '"' }; });
+    const extra = { etag: z.tag, vary: 'accept-encoding' };
+    if (req.headers['if-none-match'] === z.tag) { res.writeHead(304, Object.assign({ 'cache-control': 'no-cache' }, extra)); return res.end(); }
+    if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return send(res, 200, z.gz, type, Object.assign({ 'content-encoding': 'gzip' }, extra));
+    return send(res, 200, z.raw, type, extra);
   };
   const readBody = (req, max = 4096) => new Promise((resolve, reject) => { let n = 0; const chunks = []; req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject); });
   // mundos: config "worlds": [{ "name": "Brasa", "url": "https://runavar.com" }, ...] e "worldName" (nome deste mundo)
@@ -195,7 +221,7 @@ function start(opts = {}) {
       if (await admin.handle(req, res, url)) return;
       if (await conta.handle(req, res, url)) return;
       if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, sitePage(), 'text/html; charset=utf-8');
-      if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return send(res, 200, gamePage(), 'text/html; charset=utf-8');
+      if (req.method === 'GET' && (p === '/jogar' || p === '/jogar/')) return sendPage(req, res, 'game', gamePage(), 'text/html; charset=utf-8');
       if (req.method === 'GET' && p === '/core.js') return send(res, 200, coreJs(), 'text/javascript; charset=utf-8', { 'cache-control': url.searchParams.get('v') === coreTag() ? 'public, max-age=31536000, immutable' : 'no-cache' });
       if (req.method === 'GET' && (p === '/status' || p === '/api/status')) return send(res, 200, status(), undefined, { 'access-control-allow-origin': '*' });
       if (req.method === 'GET' && p === '/api/downloads') return send(res, 200, await downloads(), undefined, { 'access-control-allow-origin': '*' });
@@ -265,7 +291,7 @@ function start(opts = {}) {
         if (op === 8) return this.close();
         if (op === 9) { this.sock.write(frame(payload, 10)); continue; }
         if (op === 10) continue;
-        if (op === 0 || op === 1) { this.frag.push(payload); if (this.frag.length > 64) return this.close(); if (b0 & 128) { const txt = Buffer.concat(this.frag).toString('utf8'); this.frag = []; this.onText(txt); } }
+        if (op === 0 || op === 1) { this.frag.push(payload); this.fragLen = (this.fragLen || 0) + payload.length; if (this.frag.length > 64 || this.fragLen > 65536) return this.close(); if (b0 & 128) { const txt = Buffer.concat(this.frag).toString('utf8'); this.frag = []; this.fragLen = 0; this.onText(txt); } }
       }
     }
     send(o) { if (!this.sock.destroyed && this.sock.writable) this.sock.write(frame(JSON.stringify(o))); }
@@ -280,7 +306,7 @@ function start(opts = {}) {
       }
       if (!this.player) { if ((m.t === 'login' || m.t === 'play' || m.t === 'newchar') && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
       if (m.t === 'login') return;
-      if (m.t === 'push') { if (!this.account) return; push.subscribe(this.account.acc, m).then((r) => this.send({ t: 'push', ...r })); return; }
+      if (m.t === 'push') { if (!this.account) return; push.subscribe(this.account.acc, m).then((r) => this.send({ t: 'push', ...r })).catch((e) => { log('erro na inscrição de avisos', e && e.message); this.send({ t: 'push', ok: false, msg: 'Inscrição inválida.' }); }); return; }
       world.handle(this.player, m);
       if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; if (!this.account) this.close(); }
     }
@@ -304,7 +330,7 @@ function start(opts = {}) {
       if (m.acc != null) {
         let r;
         if (m.token) { const t = tokens.get(String(m.token)); if (!t || t.exp < Date.now() || t.acc.toLowerCase() !== cleanName(m.acc).toLowerCase()) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); const a = await store.loadAccount(t.acc); if (!tokens.has(String(m.token))) return this.send({ t: 'loginErr', msg: 'Sessão expirada. Digite a senha de novo.', expired: 1 }); r = a ? { a } : { error: 'Conta não encontrada.' }; }
-        else if (m.newAcc) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); r = await createAccount(m.acc, m.pass, m.email); }
+        else if (m.newAcc) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); if (limited('reg:' + this.ip, RV.CONFIG.registerPerHour || 5, 3600e3)) return this.send({ t: 'loginErr', msg: 'Muitos cadastros deste endereço. Tente de novo mais tarde.' }); r = await createAccount(m.acc, m.pass, m.email); }
         else r = await authAccount(m.acc, m.pass);
         if (r.error) return this.send({ t: 'loginErr', msg: r.error });
         if (admin.isBanned('', r.a.acc)) return this.send({ t: 'loginErr', msg: 'Esta conta está banida deste servidor.' });
@@ -313,7 +339,7 @@ function start(opts = {}) {
       // jeito antigo: {name, pass} entra direto no personagem; {name, pass, create} cria conta + personagem
       const name = cleanName(m.name), pass = String(m.pass || '');
       let save;
-      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit, undefined, m.create.email ?? m.email); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; this.account = await store.loadAccount(save.acc); }
+      if (m.create) { if (RV.CONFIG.registrations === false) return this.send({ t: 'loginErr', msg: 'Cadastros fechados.' }); if (limited('reg:' + this.ip, RV.CONFIG.registerPerHour || 5, 3600e3)) return this.send({ t: 'loginErr', msg: 'Muitos cadastros deste endereço. Tente de novo mais tarde.' }); const r = await createChar(name, pass, m.create.voc, m.create.outfit, undefined, m.create.email ?? m.email); if (r.error) return this.send({ t: 'loginErr', msg: r.error }); save = r.save; this.account = await store.loadAccount(save.acc); }
       else {
         if (!NAME_RE.test(name)) return this.send({ t: 'loginErr', msg: 'Nome inválido.' });
         save = await loadChar(name); if (!save) return this.send({ t: 'loginErr', msg: 'Personagem não encontrado. Crie um no site ou em "Criar conta".' });

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 // Onde os personagens ficam guardados.
 //  - Arquivos (padrão): uma pasta com um JSON por personagem. Ideal para VPS e para o app desktop.
 //  - Upstash Redis (REST): usado quando UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN existem.
@@ -73,8 +74,8 @@ function withQueue(store, log) {
     busy = (async () => {
       while (pending.size) {
         const [k, s] = pending.entries().next().value; pending.delete(k);
-        const str = JSON.stringify(s); if (written.get(k) === str) continue;
-        try { await store.write(s); written.set(k, str); failures = 0; }
+        const str = JSON.stringify(s), sum = crypto.createHash('sha1').update(str).digest('base64'); if (written.get(k) === sum) continue;
+        try { await store.write(s); written.set(k, sum); failures = 0; }
         catch (e) { if (!pending.has(k)) pending.set(k, s); failures++; log('erro ao salvar', s.name, e.message); await new Promise((r) => setTimeout(r, Math.min(30000, 1000 * failures))); if (failures > 5) break; }
       }
     })().finally(() => { busy = null; });
@@ -84,7 +85,7 @@ function withQueue(store, log) {
   return Object.assign(Object.create(store), {
     save(s) { pending.set(key(s.name), JSON.parse(JSON.stringify(s))); },
     async load(name) { const k = key(name); if (pending.has(k)) return JSON.parse(JSON.stringify(pending.get(k))); return store.load(name); },
-    async writeNow(s) { pending.delete(key(s.name)); await store.write(s); written.set(key(s.name), JSON.stringify(s)); },
+    async writeNow(s) { pending.delete(key(s.name)); await store.write(s); written.set(key(s.name), crypto.createHash('sha1').update(JSON.stringify(s)).digest('base64')); },
     flush, async close() { clearInterval(timer); await flush(); },
   });
 }

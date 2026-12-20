@@ -157,7 +157,7 @@ W.doUpgrade = function (p, where, s) {
   if (!inst || !inst.k || !RV.canRarity(inst.k)) { this.msg(p, 'log', 'Escolha uma arma, escudo ou peça de armadura.'); return; }
   if (!this.nearAnvil(p)) { this.msg(p, 'log', 'Fique ao lado de uma bigorna para aprimorar.'); return; }
   const u = RV.upOf(inst); if (u >= RV.UP_MAX) { this.msg(p, 'log', `${RV.itemName(inst)} já está no máximo (+${RV.UP_MAX}).`); return; }
-  const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Eles caem abaixo do andar 40 do Abismo.`); return; }
+  const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Eles caem a partir do andar 20 do Abismo.`); return; }
   if (p.gold < c.gold) { this.msg(p, 'log', `Faltam moedas: ${c.gold}.`); return; }
   const nextRarity = RV.rarIdx(inst.r) + 10 * (u + 1);
   const split = where === 'bp' && inst.n > 1;
@@ -257,11 +257,12 @@ W.guildWar = function (p, tag) { const M = metaInit(this); const g = this.guildO
   const w = { id: M.nextId++, a: g.id, b: o.id, on: false, ka: 0, kb: 0, ends: 0 }; M.wars.push(w); touch(this); this.guildNote(g, `Declaração de guerra enviada a ${o.name} [${o.tag}].`); this.guildNote(o, `${g.name} [${g.tag}] declarou guerra! O líder pode aceitar na janela da Guilda.`); };
 W.guildWarAccept = function (p, id) { const M = metaInit(this); const g = this.guildOf(p); const w = M.wars.find((x) => x.id === id); if (!g || !w || w.b !== g.id || g.members[p.name] !== 2 || w.on) return; w.on = true; w.ends = Date.now() + 24 * 3600e3; touch(this); const a = M.guilds[w.a];
   this.broadcast({ t: 'msg', ch: 'world', text: `Guerra! ${a.name} [${a.tag}] contra ${g.name} [${g.tag}] por 24 horas.`, sys: 1 }); this.guildNote(a, 'A guerra começou.'); this.guildNote(g, 'A guerra começou.'); };
-W.atWar = function (a, b) { if (!a.guild || !b.guild || a.guild === b.guild) return null; return metaInit(this).wars.find((w) => w.on && ((w.a === a.guild && w.b === b.guild) || (w.a === b.guild && w.b === a.guild))) || null; };
+W.atWar = function (a, b) { if (!a.guild || !b.guild || a.guild === b.guild) return null; return metaInit(this).wars.find((w) => w.on && (!w.ends || w.ends > Date.now()) && ((w.a === a.guild && w.b === b.guild) || (w.a === b.guild && w.b === a.guild))) || null; };
 W.warKill = function (killer, dead) { const w = this.atWar(killer, dead); if (!w) return false; if (w.a === killer.guild) w.ka++; else w.kb++; touch(this); const M = metaInit(this); for (const id of [w.a, w.b]) if (M.guilds[id]) this.guildNote(M.guilds[id], `Guerra: ${killer.name} derrubou ${dead.name}. Placar ${w.ka} × ${w.kb}.`); return true; };
 
 // ---------------------------------------------------------------- chefes de evento (aparecem de tempos em tempos)
-const EVENT_MAPS = ['campos_aurora', 'bosque_sussurrante', 'pantano_morvena', 'vale_ventos', 'deserto_ammar', 'picos_gelo'];
+// chefe de evento só em regiões de caça de verdade (não nos mapas de iniciante) e com ids que existem
+const EVENT_MAPS = ['pantano_morvena', 'vale_ventos', 'deserto_kahrsun', 'picos_gelo'];
 W.eventTick = function () {
   const M = metaInit(this), now = Date.now(); const every = (RV.CONFIG.eventEveryHours ?? 6) * 3600e3; if (!every) return;
   if (!M.event.next) { M.event.next = now + every; touch(this); }

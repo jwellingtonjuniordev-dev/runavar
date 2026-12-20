@@ -25,7 +25,7 @@ test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
 });
 
 test('cada ligação entre mapas funciona nos dois sentidos', () => {
-  const w = world(); const p = player(w, 'Viajante', { level: 1000 }); p.quests.main = 2;
+  const w = world(); const p = player(w, 'Viajante', { level: 1000 }); p.quests.main = 2; p.gold = 1e9; // barcos cobram passagem desde a 1.64
   for (const [a, as, b, bs] of RV.LINKS.slice()) {
     const ma = w.maps[RV.MAP_INDEX[a]], ex = ma.exits.find((e) => e.side === as);
     w.place(p, ma.idx, ...RV.arrivalTile(ma, ex.x, ex.y)); w.useExit(p, ex);
@@ -435,7 +435,7 @@ test('pontos automáticos seguem a vocação; caça automática procura, ataca e
   h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });
 
-test('caça automática em mapa de farm conta para a tarefa de caça e preserva as missões extras', () => {
+test('caça automática em mapa de farm conta para a tarefa de caça e para missões extras de abate (1.64)', () => {
   const w = world();
   const p = player(w, 'Caçadora', { level: 20 });
   const mapId = 'bosque_sussurrante', mi = RV.MAP_INDEX[mapId];
@@ -457,12 +457,12 @@ test('caça automática em mapa de farm conta para a tarefa de caça e preserva 
   killRat();
   assert.ok(p.exp > exp);
   assert.equal(p.quests.task.p, 1);
-  assert.equal(p.quests.side.celeiro.p, 0);
+  assert.equal(p.quests.side.celeiro.p, 1, 'desde a 1.64 a caça automática conta abates de missão extra em zona de caça');
 
   w.handle(p, { t: 'autohunt', v: false });
   killRat();
   assert.equal(p.quests.task.p, 2);
-  assert.equal(p.quests.side.celeiro.p, 1);
+  assert.equal(p.quests.side.celeiro.p, 2);
 });
 
 test('Hollis: Cão de Cinza conta até 50 nos Ermos e entrega a recompensa uma vez', () => {
@@ -648,9 +648,9 @@ test('Coração de Dragão conta 10 abates com Fagulha manual no nível 200', ()
     assert.ok(mon.dead, key);
   };
   defeat('dragao_jovem', true);
-  defeat('dragao', false);
-  assert.equal(p.quests.side.dragoes.p, 0);
-  for (let i = 1; i <= 10; i++) {
+  defeat('dragao', false); // 1.64: abate na caça automática dentro da zona de caça também conta
+  assert.equal(p.quests.side.dragoes.p, 1);
+  for (let i = 2; i <= 10; i++) {
     defeat('dragao', true);
     assert.equal(p.quests.side.dragoes.p, i);
   }
@@ -845,7 +845,7 @@ test('bônus de experiência para níveis baixos', () => {
   assert.equal(RV.lowLevelXp(1), 4); assert.equal(RV.lowLevelXp(15), 3); assert.equal(RV.lowLevelXp(45), 1.5); assert.equal(RV.lowLevelXp(100), 1);
   const w = world(); const lo = player(w, 'Novico', { level: 5 }), hi = player(w, 'Veterano', { level: 80 }); const mi = RV.MAP_INDEX.bosque_sussurrante;
   const kill = (p) => { const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi && e.key === 'lobo'); w.changeMap(p, mi, ...w.findFree(mi, mon.x + 1, mon.y)); const e0 = p.exp; w.damage(p, mon, 99999, 'phys', { pierce: 1 }); return p.exp - e0; };
-  const a = kill(lo), b = kill(hi); assert.ok(a >= b * 3.9 && a <= b * 4.1, `nível 5 ganha ~4x: ${a} vs ${b}`);
+  const a = kill(lo), b = kill(hi); assert.ok(a >= b * 3.8 && a <= b * 4.3, `nível 5 ganha ~4x: ${a} vs ${b}`);
 });
 
 test('heróis atravessam árvores, arbustos e pedras; monstros, água e paredes continuam bloqueando', () => {

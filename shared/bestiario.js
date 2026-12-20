@@ -8,7 +8,7 @@
 // Para mudar a quantidade: ANDARES, TIPOS_POR_ANDAR. Para criar famílias ou características, edite as tabelas.
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
-const ANDARES = 40, TIPOS_POR_ANDAR = 11;
+const ANDARES = 40, TIPOS_POR_ANDAR = 11, FRAG_ANDAR = 20;
 let seed = 0x5eed1234; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const nivelDoAndar = (k) => 15 + Math.round((k - 1) * 12.5);
@@ -110,7 +110,7 @@ RV.ITEMS.pocao_vida_suprema = { name: 'Poção de Vida Suprema', stack: 1, use: 
 RV.ITEMS.pocao_mana_suprema = { name: 'Poção de Mana Suprema', stack: 1, use: 'mana', val: [260, 420], lvl: 80, buy: 380, spr: { k: 'potion', c: '#2a6aff' } };
 RV.ITEMS.flecha_runica = { name: 'Flecha Rúnica', slot: 'ammo', stack: 1, atk: 40, lvl: 80, buy: 9, voc: ['batedor'], spr: { k: 'arrow', c: '#3a5a8a', c2: '#80e0ff' } };
 
-RV.ITEMS.fragmento_abissal = { name: 'Fragmento Abissal', stack: 1, sell: 400, desc: 'Cai abaixo do andar 40 do Abismo. Na bigorna, aprimora equipamentos (+1 a +20).', spr: { k: 'gem', c: '#60ffc0' } };
+RV.ITEMS.fragmento_abissal = { name: 'Fragmento Abissal', stack: 1, sell: 400, desc: 'Cai a partir do andar 20 do Abismo (mais quanto mais fundo). Na bigorna, aprimora equipamentos (+1 a +20).', spr: { k: 'gem', c: '#60ffc0' } };
 
 // ---------------------------------------------------------------- criaturas do Abismo
 // substantivos femininos (para concordar os adjetivos)
@@ -136,7 +136,7 @@ function criar(k, i, L, tema, boss) {
   const fams = FAM.filter((f) => !f.min || k >= f.min); const fam = fams[(k * 7 + i * 3 + Math.floor(rnd() * fams.length)) % fams.length];
   const el = i % 3 === 0 ? 'phys' : pick(tema.el); const pal = EL[el].cor.slice(); if (rnd() < 0.5) pal.reverse();
   const base = pick(fam.nomes); let nm; if (boss) { do { const t = Math.floor(rnd() * TIT.length), q = Math.floor(rnd() * EL[el].q.length); nm = `${base} ${TIT[t]} ${conc(EL[el].q[q], base)}`; nomeEn = `${TIT_EN[t]} ${Q_EN[el][q]} ${BASE_EN[base] || base}`; } while (usados.has(nm)); usados.add(nm); } else nm = nomeUnico(base, el, k);
-  const hp = Math.round(5 * Math.pow(L, 1.15) * (boss ? 10 : 0.8 + rnd() * 0.4)); const atk = Math.round((0.45 * L + 10) * (boss ? 1.5 : 0.85 + rnd() * 0.3));
+  const hp = Math.round(5 * Math.pow(L, 1.15) * (boss ? 10 : 0.8 + rnd() * 0.4)); const atk = Math.round((0.45 * L + 10) * (boss ? 1.5 : 0.85 + rnd() * 0.3) * (1 + Math.min(0.6, Math.max(0, k - 10) * 0.02))); // 1.64: abaixo do andar 10 batem até 60% mais forte
   const m = { name: nm, hp, xp: Math.round(hp * (boss ? 1.5 : 1)), atk, arm: Math.round(2 + L * 0.12), speed: 170 + Math.round(rnd() * 40), look: 7, spells: [], lvl: L, fam: fam.id, el, traits: [], tier: k,
     spr: fam.spr(pal, el), loot: [['$', 1, Math.round(L * (boss ? 25 : 2.2))], [potion(L), boss ? 1 : 0.12, boss ? 5 : 1], [L >= 80 ? 'pocao_mana_suprema' : 'pocao_mana_forte', boss ? 1 : 0.08, boss ? 4 : 1]] };
   if (boss) { m.boss = 1; m.spr.big = 1; m.look = 8; }
@@ -170,11 +170,11 @@ function defAndar(k) {
   if (k % 5 === 0) mons.push([criar(k, 0, L + 6, tema, true), 1]);
   // invocações chamam a criatura mais fraca do andar
   for (const [key] of mons) for (const sp of RV.MONSTERS[key].spells) if (sp.k === 'summon' && !sp.m) sp.m = mons[0][0] === key ? mons[1][0] : mons[0][0];
-  // abaixo do andar 40: fragmentos abissais (aprimoram equipamentos na bigorna)
-  if (fundo) for (const [key] of mons) { const md = RV.MONSTERS[key]; md.loot.push(['fragmento_abissal', md.boss ? 1 : 0.06 + Math.min(0.06, (k - ANDARES) * 0.002), md.boss ? 3 + Math.floor((k - ANDARES) / 10) : 1]); }
-  RV.MAP_LEVEL[`abismo_${k}`] = Math.max(1, L - 10);
+  // 1.64: a partir do andar 20 caem fragmentos abissais (poucos no início, mais quanto mais fundo)
+  const frag = k >= FRAG_ANDAR; if (frag) for (const [key] of mons) { const md = RV.MONSTERS[key]; md.loot.push(['fragmento_abissal', md.boss ? 1 : 0.02 + Math.min(0.10, (k - FRAG_ANDAR) * 0.003), md.boss ? 1 + Math.floor((k - FRAG_ANDAR) / 10) : 1]); }
+  RV.MAP_LEVEL[`abismo_${k}`] = Math.max(k === 1 ? 15 : 1, L - 10); // 1.64: o portal do andar 1 abre no nível 15
   return { id: `abismo_${k}`, name: `Abismo das Eras, Andar ${k}: ${tema.nome}`, kind: tema.kind, abyss: k, z: -(k + 2), w: 48, h: 48, base: tema.base, wall: tema.wall, light: tema.light, deco: tema.deco, density: 0.05, mons, pvp: 'normal',
-    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}${fundo ? ' Aqui caem Fragmentos Abissais.' : ''}` };
+    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}${frag ? ' Aqui caem Fragmentos Abissais.' : ''}` };
 }
 const mapas = [];
 for (let k = 1; k <= ANDARES; k++) mapas.push(defAndar(k));

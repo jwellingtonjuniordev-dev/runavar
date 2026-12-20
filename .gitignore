@@ -8,3 +8,6 @@ cloudflared
 cloudflared.exe
 e2e-capturas/
 .DS_Store
+
+# senhas das contas de teste locais (tools/contas-teste.js)
+contas-teste.json
