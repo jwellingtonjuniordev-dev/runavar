@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.63.0';
+RV.VERSION = '1.64.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -338,7 +338,7 @@ RV.MONSTERS = {
   boss_selenyth:M({ name: 'Selenyth, a Rainha Pálida', boss: 1, hp: 7000, xp: 7000, atk: 90, keep: 2, ranged: { r: 5, d: [100, 180], el: 'ice', p: 'ice', ch: 0.5 }, spells: [{ k: 'heal', ch: 0.1, d: [200, 400] }, { k: 'summon', ch: 0.06, m: 'fada_sombria' }], ghost: 1, spr: { t: 'ghost', c: '#e0ecff', glow: '#80c0ff', big: 1, crown: 1 }, loot: [['frag_lua', 1, 1], ['$', 1, 2500], ['amuleto_lua', 0.4, 1], ['arco_lunar', 0.2, 1]] }),
   boss_velthar: M({ name: "Lorde Vel'Thar", boss: 1, hp: 4000, xp: 4000, atk: 60, keep: 3, ranged: { r: 5, d: [80, 150], el: 'death', p: 'death', ch: 0.5 }, spells: [{ k: 'summon', ch: 0.1, m: 'esqueleto' }], spr: { t: 'skel', c: '#d8d0c0', crown: 1, robe: '#3a1a4a', big: 1 }, loot: [['$', 1, 1500], ['chapeu_mago', 0.4, 1], ['manto_cinza', 0.4, 1]] }),
   boss_vigia:   M({ name: 'O Vigia Cristalino', boss: 1, hp: 6000, xp: 5500, atk: 120, arm: 40, spells: [{ k: 'aoe', ch: 0.15, d: [100, 180], el: 'energy', r: 2 }], spr: { t: 'golem', c: '#b0a0ff', d: '#5040a0', ice: 1, big: 1 }, loot: [['$', 1, 2500], ['ametista', 1, 5], ['anel_mana', 0.4, 1]] }),
-  boss_nhalzur: M({ name: "Nhal'Zur, o Devorador do Eclipse", boss: 1, final: 1, hp: 30000, xp: 40000, atk: 220, arm: 45, speed: 170, ranged: { r: 5, d: [150, 300], el: 'death', p: 'death', ch: 0.35 }, spells: [{ k: 'wave', ch: 0.15, d: [200, 400], el: 'fire' }, { k: 'aoe', ch: 0.1, d: [150, 300], el: 'death', r: 3 }, { k: 'summon', ch: 0.05, m: 'arauto' }], spr: { t: 'dragon', c: '#2a1a3a', w: '#4a1a6a', b: '#ff8a30', big: 1, eclipse: 1 }, loot: [['$', 1, 20000], ['lamina_eclipse', 0.5, 1], ['essencia', 1, 5]] }),
+  boss_nhalzur: M({ name: "Nhal'Zur, o Devorador do Eclipse", boss: 1, final: 1, hp: 60000, xp: 40000, atk: 260, arm: 55, speed: 170, ranged: { r: 5, d: [150, 300], el: 'death', p: 'death', ch: 0.35 }, spells: [{ k: 'wave', ch: 0.15, d: [200, 400], el: 'fire' }, { k: 'aoe', ch: 0.1, d: [150, 300], el: 'death', r: 3 }, { k: 'summon', ch: 0.05, m: 'arauto' }], spr: { t: 'dragon', c: '#2a1a3a', w: '#4a1a6a', b: '#ff8a30', big: 1, eclipse: 1 }, loot: [['$', 1, 20000], ['lamina_eclipse', 0.5, 1], ['essencia', 1, 5]] }),
 };
 // pergaminhos de caça: chefes deixam o do Mestre; monstros comuns, raramente, o da Caça
 for (const k in RV.MONSTERS) { const md = RV.MONSTERS[k]; if (md.boss) md.loot.push(['pergaminho_mestre', 0.35, 1]); else if (md.xp >= 30) md.loot.push(['pergaminho_caca', 0.008, 1]); }
@@ -480,7 +480,8 @@ RV.itemStat = (inst, f) => { const it = inst && RV.ITEMS[inst.k]; const v = it &
 RV.rollRarity = (luck = 1) => { const x = Math.random() / luck; return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
 RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = RV.rarIdx(inst.r), u = RV.upOf(inst); if (!it) return inst.k; if (RV.LANG === 'en' && RV.tr) return (r ? RV.tr(RV.RARITY[r].name) + ' ' : '') + RV.tr(it.name) + (u ? ` +${u}` : ''); return (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) + (u ? ` +${u}` : ''); };
 // custo e chance de aprimorar de +u para +u+1
-RV.upCost = (inst) => { const u = RV.upOf(inst), it = RV.ITEMS[inst.k] || {}; return { frag: 1 + u, gold: Math.round((u + 1) * Math.max(20, it.lvl || 20) * 40), chance: u < 5 ? 1 : Math.max(0.3, 1 - (u - 4) * 0.08) }; };
+RV.boatFare = (lv) => (lv >= 20 ? lv * 3 : 0); // 1.64: ralo de ouro leve, grátis para novatos
+RV.upCost = (inst) => { const u = RV.upOf(inst), it = RV.ITEMS[inst.k] || {}; return { frag: 1 + u, gold: Math.round((u + 1) * (u + 1) * Math.max(20, it.lvl || 20) * 60), /* 1.64: cresce ao quadrado, para drenar ouro no fim de jogo */ chance: u < 5 ? 1 : Math.max(0.3, 1 - (u - 4) * 0.08) }; };
 
 // bônus de experiência dos monstros para níveis baixos (sobe mais rápido no começo)
 RV.LOW_LEVEL_XP = [[10, 4], [20, 3], [30, 2.5], [40, 2], [50, 1.5], [70, 1.25]]; // [até o nível (exclusivo), multiplicador]
@@ -498,7 +499,9 @@ RV.isNight = (now) => RV.dayLight(now) < 140;
 RV.mapLevel = (mi) => { const d = RV.MAPS[mi]; return (d && RV.MAP_LEVEL[d.id]) || 0; };
 
 // bônus de experiência de cada mapa: regiões mais distantes rendem mais
-RV.mapXpBonus = (mi) => 1 + Math.min(0.75, mi * 0.03);
+// (até a 1.63 contava a posição do mapa na lista, o que dava +75% a todo o Abismo, até ao andar 1)
+// o Abismo rende RV.CONFIG.abyssXp (3/4) disso: vale pelo saque e pelos fragmentos, não como atalho de nível
+RV.mapXpBonus = (mi) => { const d = RV.MAPS[mi]; const b = 1 + Math.min(0.75, RV.mapLevel(mi) * 0.01); return d && d.abyss ? b * ((RV.CONFIG && RV.CONFIG.abyssXp) ?? 1) : b; };
 
 // pontos automáticos por vocação: proporção entre os atributos
 RV.AUTO_BUILD = {
@@ -527,7 +530,7 @@ RV.SIDEQUESTS = [
 RV.SPAWN_MULT = 1.7; // quantidade de monstros em cada mapa (1 = original)
 const MAP = (o) => Object.assign({ w: 64, h: 64, pvp: 'normal', light: 255, mons: [], npcs: [] }, o);
 RV.MAPS = [
-  MAP({ id: 'vila_brasa', name: 'Vila de Brasa', kind: 'town', w: 56, h: 52, temple: 1, pvp: 'normal',
+  MAP({ id: 'vila_brasa', name: 'Vila de Brasa', kind: 'town', w: 56, h: 52, temple: 1, pvp: 'safe',
         base: 'grass', alt: ['dirt'], wall: 'w_wood', floor: 'wood', deco: ['tree', 'flowers', 'tuft', 'bush'],
         npcs: [['teodric', 'temple'], ['mirela', 'shop'], ['borin', 'shop'], ['yara', 'shop'], ['lucena', 'plaza']],
         desc: 'A última vila onde a Chama do templo ainda arde. Todo Marcado desperta aqui.' }),
@@ -539,7 +542,7 @@ RV.MAPS = [
         mons: [['morcego', 8], ['gnoll_mineiro', 12], ['gnoll_guerreiro', 6], ['golem_pedra', 3], ['boss_grakk', 1]], desc: 'Túneis cavados pelos gnolls atrás do brilho do Fragmento do Ferro.' }),
   MAP({ id: 'pantano_morvena', name: 'Pântano de Morvena', kind: 'outdoor', base: 'swamp', alt: ['mud', 'grass'], water: 0.22, deco: ['deadtree', 'reed', 'mushroom', 'tuft', 'bones'], density: 0.14, light: 170,
         mons: [['sapo', 10], ['lodo', 8], ['crocodilo', 5], ['bruxa_pantano', 5], ['cobra', 6]], desc: 'Névoa verde e água parada. As bruxas servem à Mãe do Lodo.' }),
-  MAP({ id: 'porto_salgado', name: 'Porto Salgado', kind: 'town', w: 56, h: 52, temple: 1, coast: 'e', base: 'sand', alt: ['grass'], wall: 'w_brick', floor: 'wood', deco: ['palm', 'barrel', 'crate', 'tuft'],
+  MAP({ id: 'porto_salgado', name: 'Porto Salgado', kind: 'town', pvp: 'safe', w: 56, h: 52, temple: 1, coast: 'e', base: 'sand', alt: ['grass'], wall: 'w_brick', floor: 'wood', deco: ['palm', 'barrel', 'crate', 'tuft'],
         npcs: [['capitao', 'dock'], ['mirela', 'shop'], ['borin', 'shop'], ['teodric', 'temple']], desc: 'Cidade portuária de contrabandistas e marinheiros.' }),
   MAP({ id: 'costa_naufragios', name: 'Costa dos Naufrágios', kind: 'outdoor', coast: 's', base: 'sand', alt: ['grass'], water: 0.06, deco: ['palm', 'rock', 'barrel', 'crate', 'bones'], density: 0.08,
         mons: [['caranguejo', 12], ['pirata', 8], ['pirata_atirador', 6]], desc: 'Cascos de navios apodrecem na areia. Piratas guardam o que sobrou.' }),
@@ -547,7 +550,7 @@ RV.MAPS = [
         mons: [['caranguejo_gigante', 6], ['tritao', 10], ['serpente_marinha', 4]], desc: 'Ilhas de coral onde os tritões cantam para afogar marinheiros.' }),
   MAP({ id: 'deserto_kahrsun', name: "Deserto de Kahr'Sun", kind: 'outdoor', base: 'sand', alt: ['dirt', 'sandstone'], water: 0.0, deco: ['cactus', 'rock', 'bones', 'deadtree', 'palm'], density: 0.05, ruins: 1, ruinWall: 'w_sand',
         mons: [['escorpiao', 12], ['hiena', 8], ['nomade', 8], ['verme_areia', 3]], desc: 'Dunas infinitas sob um sol que nunca perdoa.' }),
-  MAP({ id: 'oasis_ammar', name: 'Oásis de Ammar', kind: 'town', w: 52, h: 48, temple: 1, base: 'sand', alt: ['grass'], wall: 'w_sand', floor: 'sandstone', deco: ['palm', 'cactus', 'tent'], pond: 1,
+  MAP({ id: 'oasis_ammar', name: 'Oásis de Ammar', kind: 'town', pvp: 'safe', w: 52, h: 48, temple: 1, base: 'sand', alt: ['grass'], wall: 'w_sand', floor: 'sandstone', deco: ['palm', 'cactus', 'tent'], pond: 1,
         npcs: [['teodric', 'temple'], ['mirela', 'shop'], ['yara', 'shop'], ['caçadora', 'shop']], desc: 'Cidade de tendas ao redor da única água limpa do deserto.' }),
   MAP({ id: 'tumbas_sal', name: 'Tumbas de Sal', kind: 'dungeon', base: 'sandstone', wall: 'w_sand', light: 60, deco: ['column', 'tomb', 'bones', 'torch', 'statue'], density: 0.04,
         mons: [['mumia', 12], ['escaravelho', 10], ['guardiao_tumba', 4], ['boss_akhet', 1]], desc: 'Câmaras seladas onde o Rei Salgado guarda o Fragmento do Sal.' }),
@@ -557,7 +560,7 @@ RV.MAPS = [
         mons: [['guerreiro_gelo', 12], ['elemental_gelo', 6], ['lobo_gelido', 6], ['boss_hjalmor', 1]], desc: 'O salão do Jarl, congelado no instante da quebra da Coroa.' }),
   MAP({ id: 'vale_ventos', name: 'Vale dos Ventos', kind: 'outdoor', base: 'grass', alt: ['dirt', 'stone'], water: 0.1, deco: ['rock', 'boulder', 'tree', 'tuft', 'flowers'], density: 0.1,
         mons: [['harpia', 8], ['grifo', 3], ['cavaleiro_errante', 6], ['javali', 8], ['bandido', 6]], desc: 'Planaltos varridos por ventos que carregam vozes antigas.' }),
-  MAP({ id: 'cidadela_pedra', name: 'Cidadela de Pedra Negra', kind: 'town', w: 60, h: 56, temple: 1, base: 'darkstone', alt: ['stone'], wall: 'w_obsidian', floor: 'stone', deco: ['banner', 'lamp', 'statue'],
+  MAP({ id: 'cidadela_pedra', name: 'Cidadela de Pedra Negra', kind: 'town', pvp: 'safe', w: 60, h: 56, temple: 1, base: 'darkstone', alt: ['stone'], wall: 'w_obsidian', floor: 'stone', deco: ['banner', 'lamp', 'statue'],
         npcs: [['sentinela', 'plaza'], ['teodric', 'temple'], ['borin', 'shop'], ['yara', 'shop'], ['mirela', 'shop'], ['caçadora', 'shop']], desc: 'Fortaleza dos Marcados veteranos e porta para a arena.' }),
   MAP({ id: 'arena_marcados', name: 'Arena dos Marcados', kind: 'arena', w: 36, h: 32, pvp: 'arena', base: 'sand', wall: 'w_stone', desc: 'Lutas de honra. Quem morre aqui renasce na entrada, sem perdas.' }),
   MAP({ id: 'catacumbas', name: "Catacumbas de Vel'Thar", kind: 'dungeon', base: 'darkstone', wall: 'w_ruin', light: 30, deco: ['tomb', 'bones', 'skullpile', 'torch', 'web'], density: 0.05,

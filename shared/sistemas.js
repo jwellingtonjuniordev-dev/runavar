@@ -157,7 +157,7 @@ W.doUpgrade = function (p, where, s) {
   if (!inst || !inst.k || !RV.canRarity(inst.k)) { this.msg(p, 'log', 'Escolha uma arma, escudo ou peça de armadura.'); return; }
   if (!this.nearAnvil(p)) { this.msg(p, 'log', 'Fique ao lado de uma bigorna para aprimorar.'); return; }
   const u = RV.upOf(inst); if (u >= RV.UP_MAX) { this.msg(p, 'log', `${RV.itemName(inst)} já está no máximo (+${RV.UP_MAX}).`); return; }
-  const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Eles caem abaixo do andar 40 do Abismo.`); return; }
+  const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Eles caem a partir do andar 20 do Abismo.`); return; }
   if (p.gold < c.gold) { this.msg(p, 'log', `Faltam moedas: ${c.gold}.`); return; }
   const nextRarity = RV.rarIdx(inst.r) + 10 * (u + 1);
   const split = where === 'bp' && inst.n > 1;

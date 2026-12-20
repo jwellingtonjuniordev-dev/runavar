@@ -13,6 +13,18 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.64 (balanço)**
+
+Ajustes de equilíbrio aprovados a partir da auditoria da 1.63. Os níveis dos jogadores atuais não mudam: a curva de experiência é a mesma.
+
+- **Ritmo:** o começo rende 4x (antes 12x) e o multiplicador geral de caça saiu. A caça automática se libera no nível 8.
+- **Abismo:** o bônus de experiência de cada mapa agora segue o nível da região (antes, todo o Abismo ganhava +75%, até no andar 1). O Abismo rende 3/4 da experiência normal e vale pelo saque e pelos fragmentos. O portal do andar 1 abre no nível 15.
+- **Fim de jogo:** Fragmentos Abissais caem a partir do andar 20 (antes, só depois do 40), poucos no início e mais quanto mais fundo. Abaixo do andar 10 as criaturas batem até 60% mais forte. Nhal'Zur, o chefe final, tem o dobro de vida e bate mais forte: pede grupo ou bom equipamento.
+- **Morte:** morrer para monstro nunca tira equipamento; perde-se 1 ou 2 itens da mochila (antes havia 10% de chance de perder a mochila inteira). O corpo fica guardado só para você por 10 minutos, e o aviso de morte diz o mapa e a posição.
+- **PvP:** as quatro cidades viraram zonas sem combate entre jogadores. Matar, sem justificativa, alguém 50 ou mais níveis abaixo deixa a Marca rubra na hora.
+- **Ouro:** o aprimoramento na bigorna fica mais caro a cada nível (+10 custa 100x o +1). A passagem de barco custa 3 moedas por nível a partir do nível 20. O Pergaminho da Caça acumula no máximo 3 horas.
+- **Missões extras:** abates de missões do tipo "derrote X" contam na caça automática dentro das áreas de caça. Itens de missão e o chefe final continuam pedindo você no comando.
+
 **Novidades da 1.63 (auditoria completa)**
 
 Três auditores (jogabilidade, código e segurança, interface e celular) jogaram e analisaram o projeto com contas de teste iniciante, casual e pró. Os relatórios estão em `docs/auditoria-1.63/`.

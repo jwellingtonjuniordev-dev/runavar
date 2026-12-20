@@ -11,13 +11,15 @@ RV.CONFIG = {
   pzLockMs: 60e3,            // bloqueio de zona de proteção após combate PvP
   logoutBlockMs: 60e3,
   respawnMs: 60e3, bossRespawnMs: 5 * 60e3,
-  lootLockMs: 10e3, corpseMs: 3 * 60e3,
+  lootLockMs: 10e3, corpseMs: 3 * 60e3, playerCorpseMs: 10 * 60e3, // corpo de herói morto por monstro: 10 min, reservado ao dono
   expRate: 1, lootRate: 1,
   nearRange: 3, // distância para pedir grupo ou negociação (botão ao se aproximar)
   partyMax: 8, partyInviteMs: 60e3, partyRange: 20, partyLootRange: 12, // grupo: membros, validade do convite, distância para dividir XP
   partyVocBonus: 0.1,        // +10% de XP por vocação diferente no grupo (além da primeira)
   attackMs: 2000,
-  farmXp: 3,                 // multiplicador da experiência dos monstros (caça)
+  farmXp: 1,                 // multiplicador da experiência dos monstros (caça); era 3 até a 1.63 (nível 200 em ~18 h)
+  abyssXp: 0.75,
+  huntMinLevel: 8,           // a caça automática só se libera a partir deste nível             // o Abismo rende 3/4: vale pelo saque e pelos fragmentos, não como atalho de nível
   farmRespawnMs: 25e3,       // tempo médio para um monstro comum renascer
   autoAttack: true,          // nas zonas de caça o personagem escolhe sozinho o monstro mais próximo
   autoAttackRange: 5,
@@ -224,6 +226,7 @@ class World {
     return p.quests.routeMap === p.map || p.quests.promotion === 'active' || !!p.quests.task;
   }
   setHunt(p, on) {
+    if (on && p.level < (RV.CONFIG.huntMinLevel || 1)) { p.autoHunt = false; this.msg(p, 'log', `A caça automática se libera no nível ${RV.CONFIG.huntMinLevel}. Até lá, aprenda a lutar no comando.`); return; }
     if (on && !this.isFarmZone(p.map)) {
       p.autoHunt = false;
       this.msg(p, 'log', 'Caça automática disponível apenas em áreas de caça.');
@@ -235,7 +238,7 @@ class World {
     }
     p.autoHunt = on;
     p.dirty.stats = 1;
-    if (on && !p.huntTip) { p.huntTip = 1; this.msg(p, 'log', 'Caça automática ligada: XP, saque, tarefas de caça e fragmentos de chefes contam. Missões extras, itens de missão comuns e o chefe final só contam com você no comando.'); }
+    if (on && !p.huntTip) { p.huntTip = 1; this.msg(p, 'log', 'Caça automática ligada: XP, saque, tarefas de caça, abates de missões extras e fragmentos de chefes contam. Itens de missão comuns e o chefe final só contam com você no comando.'); }
   }
   setTravel(p, message) {
     if (message.v) {
@@ -322,6 +325,10 @@ class World {
     if (e.kind !== 'player') return;
     if (!this.ensureMap(ex.to)) return;
     const need = RV.mapLevel(ex.to); if (e.level < need) { const [bx, by] = this.findFree(e.map, ...RV.arrivalTile(this.maps[e.map], ex.x, ex.y)); this.place(e, e.map, bx, by); e.nextMove = this.now + 300; this.sendTo(e, { t: 'map', map: e.map, x: bx, y: by }); this.msg(e, 'log', `${RV.MAPS[ex.to].name} exige nível ${need} para entrar e caçar. Você está no nível ${e.level}.`); this.sendTo(e, { t: 'gate', name: RV.MAPS[ex.to].name, need, lv: e.level }); return; }
+    // 1.64: passagem de barco paga a partir do nível 20 (3 moedas por nível); novatos viajam de graça
+    const fare = /^boat/.test(ex.side || '') ? RV.boatFare(e.level) : 0;
+    if (fare && e.gold < fare) { const [bx, by] = this.findFree(e.map, ...RV.arrivalTile(this.maps[e.map], ex.x, ex.y)); this.place(e, e.map, bx, by); e.nextMove = this.now + 300; this.sendTo(e, { t: 'map', map: e.map, x: bx, y: by }); this.msg(e, 'log', `A passagem de barco custa ${fare} moedas.`); return; }
+    if (fare) { e.gold -= fare; e.dirty.inv = 1; this.msg(e, 'log', `Passagem de barco paga: ${fare} moedas.`); }
     const tm = this.maps[ex.to]; const te = tm.exits.find((x) => x.side === ex.toSide) || tm.exits[0];
     let [ax, ay] = RV.arrivalTile(tm, te.x, te.y); [ax, ay] = this.findFree(ex.to, ax, ay);
     this.fx(e.map, e.x, e.y, 'teleport');
@@ -531,17 +538,22 @@ class World {
     const dropped = [];
     if (red) { for (const s in p.eq) { dropped.push(p.eq[s]); } p.eq = {}; dropped.push(...p.bp); p.bp = []; }
     else if (!blessed && p.level >= 8) {
-      for (const s of Object.keys(p.eq)) if (s !== 'back' && Math.random() < 0.05) { dropped.push(p.eq[s]); delete p.eq[s]; }
-      if (Math.random() < 0.1 && p.bp.length) { dropped.push(...p.bp); p.bp = []; }
+      // equipamento só cai em morte para outro jogador; da mochila caem 1 ou 2 itens (antes: 10% de chance de perder tudo)
+      if (pkillers.length) for (const s of Object.keys(p.eq)) if (s !== 'back' && Math.random() < 0.05) { dropped.push(p.eq[s]); delete p.eq[s]; }
+      const n = Math.min(p.bp.length, 1 + (Math.random() < 0.5 ? 1 : 0));
+      for (let i = 0; i < n; i++) dropped.push(...p.bp.splice(Math.floor(Math.random() * p.bp.length), 1));
     }
     p.blessed = false;
     const goldDrop = red ? p.gold : 0; p.gold -= goldDrop;
-    this.addCorpse(p.map, p.x, p.y, { corpse: 'player', items: dropped, gold: goldDrop, owner: killer && killer.kind === 'player' ? killer.id : 0, ownerUntil: now + RV.CONFIG.lootLockMs, name: p.name });
+    const pvpDeath = !!(killer && killer.kind === 'player') || pkillers.length > 0;
+    this.addCorpse(p.map, p.x, p.y, pvpDeath ? { corpse: 'player', items: dropped, gold: goldDrop, owner: killer && killer.kind === 'player' ? killer.id : pkillers[0].id, ownerUntil: now + RV.CONFIG.lootLockMs, name: p.name }
+      : { corpse: 'player', items: dropped, gold: goldDrop, owner: p.id, ownerUntil: now + RV.CONFIG.playerCorpseMs, name: p.name, life: RV.CONFIG.playerCorpseMs });
     // frags injustificados / XP PvP
     if (pkillers.length) {
       const unjust = pvp === 'normal' && !this.skullOf(p);
       pkillers.forEach((k) => {
         const victimAttackedKiller = this.wasAggressor(p, k);
+        if (unjust && !victimAttackedKiller && k.level - p.level >= 50) { k.redUntil = now + RV.CONFIG.redSkullMs; this.broadcast({ t: 'msg', ch: 'world', text: `${k.name} matou alguém 50 níveis abaixo: a Marca ficou RUBRA. Qualquer um pode caçá-lo(a).`, sys: 1 }); }
         if (unjust && !victimAttackedKiller) { k.frags.push(now); k.frags = k.frags.filter((f) => now - f < RV.CONFIG.fragWindowMs);
           this.msg(k, 'log', `Morte injustificada registrada (${k.frags.length}/${RV.CONFIG.fragsForRed} em 24h).`);
           if (k.frags.length >= RV.CONFIG.fragsForRed) { k.redUntil = now + RV.CONFIG.redSkullMs; this.broadcast({ t: 'msg', ch: 'world', text: `A Marca de ${k.name} ficou RUBRA. Qualquer um pode caçá-lo(a).`, sys: 1 }); } }
@@ -553,11 +565,12 @@ class World {
     p.deaths++; this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; p.dmgBy.clear(); p.aggr.clear(); p.target = 0; p.autoHunt = false; this.setTravel(p, { v: 0 }); p.cond = {}; p.pzLock = 0; p.whiteUntil = 0;
     const home = this.maps[p.home] ? p.home : RV.MAP_INDEX.vila_brasa; const [tx, ty] = this.findFree(home, ...this.maps[home].temple);
     this.place(p, home, tx, ty); p.dirty.inv = 1; p.dirty.stats = 1;
-    this.sendTo(p, { t: 'death', text: `Você morreu${killer ? ' para ' + (killer.name || '?') : ''}. Perdeu ${lost} de experiência${lvDown ? ' e caiu de nível' : ''}${dropped.length ? ` e ${dropped.length} item(ns) ficaram no corpo` : ''}. ${blessed ? 'A bênção protegeu seus itens.' : ''}` });
+    const corpseInfo = dropped.length ? (pvpDeath ? ` ${dropped.length} item(ns) ficaram no corpo, em ${m.name} (${p.x}, ${p.y}).` : ` ${dropped.length} item(ns) ficaram no seu corpo em ${m.name} (${p.x}, ${p.y}), guardado só para você por ${Math.round(RV.CONFIG.playerCorpseMs / 60e3)} minutos.`) : ' Nenhum item foi perdido.';
+    this.sendTo(p, { t: 'death', text: `Você morreu${killer ? ' para ' + (killer.name || '?') : ''}. Perdeu ${lost} de experiência${lvDown ? ' e caiu de nível' : ''}.${corpseInfo} ${blessed ? 'A bênção protegeu seus itens.' : ''}`, lost: dropped.length, map: m.id, x: p.x, y: p.y });
     this.resetView(p); this.sendTo(p, { t: 'map', map: home, x: tx, y: ty }); this.sendTo(p, { t: 'cont', close: 1 });
     this.onSave(this.serialize(p));
   }
-  addCorpse(mi, x, y, c) { c.expire = this.now + RV.CONFIG.corpseMs; c.id = this.nextId++; const key = x + ',' + y; const g = this.ground[mi]; const arr = g.get(key) || []; arr.push(c); if (arr.length > 8) arr.shift(); g.set(key, arr); }
+  addCorpse(mi, x, y, c) { c.expire = this.now + (c.life || RV.CONFIG.corpseMs); c.id = this.nextId++; const key = x + ',' + y; const g = this.ground[mi]; const arr = g.get(key) || []; arr.push(c); if (arr.length > 8) arr.shift(); g.set(key, arr); }
   // ------------------------------------------------------------ magias
   castSpell(p, words, manual = false) {
     const sp = own(RV.SPELLS, words); if (!sp) return false;
@@ -843,7 +856,7 @@ class World {
       if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Requer nível ${it.lvl}.`); return; }
       if (it.use === 'heal') this.heal(p, rnd(it.val[0], it.val[1]));
       else if (it.use === 'mana') { const v = rnd(it.val[0], it.val[1]); p.mp = Math.min(p.maxMp, p.mp + v); this.text(p.map, p.x, p.y, '+' + v, '#5a8aff'); this.fx(p.map, p.x, p.y, 'mana'); }
-      else if (it.use === 'xpboost') { p.xpBoostUntil = Math.max(p.xpBoostUntil || 0, this.now) + it.val * 60e3; this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `${it.name}: +50% de experiência dos monstros por mais ${it.val} minutos (total: ${Math.ceil((p.xpBoostUntil - this.now) / 60e3)} min).`); p.dirty.stats = 1; }
+      else if (it.use === 'xpboost') { p.xpBoostUntil = Math.min(this.now + 180 * 60e3, Math.max(p.xpBoostUntil || 0, this.now) + it.val * 60e3); /* acumula no máximo 3 h */ this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `${it.name}: +50% de experiência dos monstros por mais ${it.val} minutos (total: ${Math.ceil((p.xpBoostUntil - this.now) / 60e3)} min).`); p.dirty.stats = 1; }
       else if (it.use === 'food') { if (p.food > this.now + 600e3) { this.msg(p, 'log', 'Você está satisfeito.'); return; } p.food = Math.max(p.food, this.now) + it.val * 1000; this.say(p, 'Munch.'); }
       p.potCd = this.now + 1000;
       this.sendTo(p, { t: 'cooldown', item: true, duration: 1000 });
@@ -1150,7 +1163,7 @@ class World {
   sideStep(p, q, s) { s.step = (s.step | 0) + 1; s.p = 0; p.dirty.stats = 1; const nx = q.steps[s.step]; this.msg(p, 'log', `${q.name}: ${nx ? nx.d : 'concluída'}`); this.fx(p.map, p.x, p.y, 'holy'); this.skipReach(p, q, s); }
   skipReach(p, q, s) { const c = q.steps[s.step | 0]; if (c && c.t === 'reach' && RV.MAP_INDEX[c.map] === p.map) this.sideStep(p, q, s); }
   sideReach(p, mi) { const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type !== 'steps' || !s || s.s !== 1) continue; const c = q.steps[s.step | 0]; if (c && c.t === 'reach' && RV.MAP_INDEX[c.map] === mi) this.sideStep(p, q, s); } }
-  sideKill(p, key, manualSpell = false) { if (p.autoHunt && !manualSpell) return; const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type === 'steps') { const c = s && s.s === 1 && q.steps[s.step | 0]; if (c && c.t === 'kill' && c.m === key && (!c.map || RV.MAP_INDEX[c.map] === p.map)) { s.p = (s.p | 0) + 1; p.dirty.stats = 1; if (s.p >= c.n) this.sideStep(p, q, s); else if (c.n > 1) this.msg(p, 'log', `${q.name}: ${s.p}/${c.n} ${RV.MONSTERS[c.m].name}`); } continue; } if (q.type === 'kill' && q.m === key && s && s.s === 1 && s.p < q.n) { s.p++; p.dirty.stats = 1; if (s.p === q.n) this.msg(p, 'log', `Missão extra concluída: ${q.name}. Volte para receber a recompensa.`); } } }
+  sideKill(p, key, manualSpell = false) { const autoOnly = p.autoHunt && !manualSpell; if (autoOnly && !this.isFarmZone(p.map)) return; /* na zona de caça, a caça automática conta só para missões do tipo matar X */ const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type === 'steps') { const c = s && s.s === 1 && q.steps[s.step | 0]; if (c && c.t === 'kill' && c.m === key && (!c.map || RV.MAP_INDEX[c.map] === p.map)) { s.p = (s.p | 0) + 1; p.dirty.stats = 1; if (s.p >= c.n) this.sideStep(p, q, s); else if (c.n > 1) this.msg(p, 'log', `${q.name}: ${s.p}/${c.n} ${RV.MONSTERS[c.m].name}`); } continue; } if (q.type === 'kill' && q.m === key && s && s.s === 1 && s.p < q.n) { s.p++; p.dirty.stats = 1; if (s.p === q.n) this.msg(p, 'log', `Missão extra concluída: ${q.name}. Volte para receber a recompensa.`); } } }
   sideTalk(p, npc, low) {
     const st = this.sideState(p); const list = RV.SIDEQUESTS.filter((q) => q.npc === npc.key);
     const prog = (q) => q.type === 'steps' ? (() => { const s = st[q.id] || {}; const c = q.steps[s.step | 0] || {}; return c.t === 'kill' ? `${c.d} (${s.p | 0}/${c.n})` : c.d || ''; })() : q.type === 'kill' ? `${(st[q.id] || {}).p || 0}/${q.n} ${RV.MONSTERS[q.m].name}` : `${Math.min(this.count(p, q.k), q.n)}/${q.n} ${RV.ITEMS[q.k].name}`;
