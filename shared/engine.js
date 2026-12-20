@@ -503,7 +503,10 @@ class World {
     }
     if (t.kind === 'player') this.playerDeath(t, killer);
   }
+  // corpo ainda reservado a quem matou (e ao grupo dele)
+  lootLocked(p, c) { return !!(c.owner && c.owner !== p.id && this.now < c.ownerUntil && !this.sameParty(p, this.ents.get(c.owner) || {})); }
   playerDeath(p, killer) {
+    p.open = null; // morreu: fecha depósito, corpo ou loja que estivesse aberto
     const m = this.maps[p.map], pvp = m.def.pvp, now = this.now;
     this.fx(p.map, p.x, p.y, 'death');
     const pkillers = []; p.dmgBy.forEach((v, id) => { const k = this.ents.get(id); if (k && k.kind === 'player' && now - v.t < 60e3) pkillers.push(k); });
@@ -655,6 +658,9 @@ class World {
   // ------------------------------------------------------------ fala, NPCs
   onSay(p, text, ch, to) {
     text = text.trim(); if (!text) return;
+    if (!['local', 'world', 'trade', 'guild', 'party', 'pm'].includes(ch)) ch = 'local'; // canal desconhecido vira local
+    // anti-flood: no máximo 6 falas a cada 5 s (feitiços e comandos não contam)
+    if (!text.startsWith('/') && !own(RV.SPELLS, text.toLowerCase())) { const fl = (p._flood = p._flood || []); while (fl.length && this.now - fl[0] > 5000) fl.shift(); if (fl.length >= 6) { this.msg(p, 'log', 'Calma! Você está mandando mensagens rápido demais.'); return; } fl.push(this.now); }
     const low = text.toLowerCase();
     if (low.startsWith('/')) return this.command(p, low);
     if (!own(RV.SPELLS, low)) {
@@ -662,7 +668,7 @@ class World {
       if (RV.CONFIG.chatFilter !== false && RV.filtraChat) text = RV.filtraChat(text);
       (p.chatLog = p.chatLog || []).push([this.now, ch || 'local', text.slice(0, 200)]); if (p.chatLog.length > 20) p.chatLog.shift();
     }
-    if (ch === 'world' || ch === 'trade') { if (p.level < 2 && ch === 'world') { this.msg(p, 'log', 'Alcance o nível 2 para falar no canal Mundo.'); return; } this.broadcast({ t: 'msg', ch, from: p.name, text, lvl: p.level }); return; }
+    if (ch === 'world' || ch === 'trade') { if (p.level < 2) { this.msg(p, 'log', 'Alcance o nível 2 para falar no canal Mundo.'); return; } this.broadcast({ t: 'msg', ch, from: p.name, text, lvl: p.level }); return; }
     if (ch === 'guild') { if (this.guildChat) this.guildChat(p, text); return; }
     if (ch === 'party') { const pt = this.partyOf(p); if (!pt) { this.msg(p, 'log', 'Você não está em um grupo. Convide alguém: botão direito no jogador → Convidar para o grupo.'); return; } this.partySend(pt, { t: 'msg', ch: 'party', from: p.name, text, lvl: p.level }); return; }
     if (ch === 'pm' && to) { const o = [...this.players.values()].find((x) => x.name.toLowerCase() === String(to).toLowerCase()); if (!o) { this.msg(p, 'log', 'Jogador não está online.'); return; } this.sendTo(o, { t: 'msg', ch: 'pm', from: p.name, text, peer: p.name }); this.sendTo(p, { t: 'msg', ch: 'pm', from: p.name, text, peer: o.name }); return; }
@@ -895,7 +901,7 @@ class World {
   // ------------------------------------------------------------ chão / contêineres
   openView(p) {
     const o = p.open; if (!o) return null;
-    if (o.type === 'tile') { const arr = this.ground[p.map].get(o.x + ',' + o.y) || []; const list = []; arr.slice().reverse().forEach((c) => c.items.forEach((it, j) => list.push({ c, j, it }))); return { list, arr, gold: arr.reduce((a, c) => a + (c.gold || 0), 0) }; }
+    if (o.type === 'tile') { const arr = (this.ground[p.map].get(o.x + ',' + o.y) || []).filter((c) => !this.lootLocked(p, c)); const list = []; arr.slice().reverse().forEach((c) => c.items.forEach((it, j) => list.push({ c, j, it }))); return { list, arr, gold: arr.reduce((a, c) => a + (c.gold || 0), 0) }; }
     if (o.type === 'depot') return { list: p.depot.map((it, j) => ({ it, j })) };
     return null;
   }
@@ -911,7 +917,7 @@ class World {
     if (arr && arr.length) {
       const top = arr[arr.length - 1];
       if (top.owner && top.owner !== p.id && this.now < top.ownerUntil && !this.sameParty(p, this.ents.get(top.owner) || {})) { this.msg(p, 'log', 'Você ainda não pode saquear este corpo.'); return; }
-      if (top.gold) { arr.forEach((c) => { p.gold += c.gold || 0; if (c.gold) this.msg(p, 'log', `Você pegou ${c.gold} moedas de ouro.`); c.gold = 0; }); p.dirty.inv = 1; }
+      if (arr.some((c) => c.gold && !this.lootLocked(p, c))) { arr.forEach((c) => { if (this.lootLocked(p, c)) return; p.gold += c.gold || 0; if (c.gold) this.msg(p, 'log', `Você pegou ${c.gold} moedas de ouro.`); c.gold = 0; }); p.dirty.inv = 1; }
       p.open = { type: 'tile', x, y, title: top.corpse ? (top.corpse === 'player' ? `Corpo de ${top.name}` : 'Corpo de ' + RV.MONSTERS[top.corpse.slice(2)].name) : 'Chão' };
       this.sendOpen(p); return;
     }
