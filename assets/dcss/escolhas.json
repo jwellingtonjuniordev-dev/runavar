@@ -1077,6 +1077,38 @@
   "sealed_portal": [
    "dngn/gateways/expired_portal"
   ],
+  "bush": [
+   "lpc/bush0",
+   "lpc/bush1",
+   "lpc/bush2"
+  ],
+  "tuft": [
+   "lpc/tuft0",
+   "lpc/tuft1",
+   "lpc/tuft2"
+  ],
+  "mushroom": [
+   "lpc/mushroom0",
+   "lpc/mushroom1",
+   "lpc/mushroom2",
+   "lpc/mushroom3",
+   "lpc/mushroom4"
+  ],
+  "barrel": [
+   "lpc/barrel0",
+   "lpc/barrel1"
+  ],
+  "crate": [
+   "lpc/crate0",
+   "lpc/crate1"
+  ],
+  "anvil": [
+   "lpc/anvil0"
+  ],
+  "chest": [
+   "lpc/chest0",
+   "lpc/chest1"
+  ],
   "icicle": [
    "dngn/traps/ice_thorn0",
    "dngn/traps/ice_thorn1",

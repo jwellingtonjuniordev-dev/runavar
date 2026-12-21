@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.66 (objetos de cidade com arte livre)**
+
+- No modo Detalhado, barril, caixote, bigorna, baú, arbustos, tufos de capim e cogumelos ganharam desenhos do pacote livre LPC Revised (OGA-BY 3.0). Os créditos dos artistas estão no README e em `assets/lpc/CREDITOS.txt`.
+- Testados e deixados de fora: o junco (tem água azul na base, estranho no pântano) e a fogueira como braseiro de templo.
+- A lista de artes que ainda faltam, em forma de prompts para desenhar ou encomendar, está no documento "Runavar: artes que faltam (prompts)".
+
 **Novidades da 1.65 (gráficos detalhados)**
 
 Quatro auditorias (heróis, itens, monstros e mapas) e duas rodadas de implementação. A arte de referência dos heróis não mudou.

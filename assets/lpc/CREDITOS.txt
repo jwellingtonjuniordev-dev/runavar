@@ -1,0 +1,21 @@
+Desenhos do LPC Revised usados no modo Gráficos Detalhados do Runavar
+=====================================================================
+
+Fonte: https://github.com/ElizaWy/LPC (revisão f07f7f5892e67c932c68f70bb04472f2c64e46bc)
+Licença: OGA-BY 3.0 (https://opengameart.org/content/oga-by-30-faq), baseada na CC-BY 3.0:
+uso livre, inclusive comercial, com crédito aos artistas.
+
+Recortes em células de 32x32 feitos por tools/lpc/recortes.py, sem outras alterações.
+
+  Arbustos e tufos de capim (Terrain/plants_summer.png)
+    Lanea Zimmerman (Sharm), Eliza Wyatt (DeathsDarling), Hyptosis
+  Cogumelos (Terrain/mushrooms.png)
+    Eliza Wyatt (DeathsDarling), Hyptosis
+  Barril (Objects/Furniture/Barrel.png) e baú (Objects/Furniture/Chest.png)
+    Lanea Zimmerman (Sharm), Eliza Wyatt (DeathsDarling)
+  Caixote (Objects/Furniture/Crate.png)
+    Eliza Wyatt (DeathsDarling)
+  Bigorna (Objects/Furniture/Smithing/Anvils.png)
+    BlueCarrot16
+
+Obrigado a todos os artistas do LPC e ao OpenGameArt.org.
