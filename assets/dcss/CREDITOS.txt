@@ -23,3 +23,5 @@ Como refazer o atlas:
   3. python3 tools/dcss/atlas.py <pasta rltiles>
   4. node build.js
 Para trocar um desenho, edite tools/dcss/escolhas.js e repita os passos 2 a 4.
+
+Algumas células do atlas são variantes de cor (matiz, saturação e brilho) dos mesmos desenhos CC0, geradas por tools/dcss/atlas.py.

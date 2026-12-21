@@ -134,7 +134,9 @@ const potion = (L) => (L >= 80 ? 'pocao_vida_suprema' : L >= 40 ? 'pocao_vida_fo
 RV.BESTIARIO = []; // chaves geradas, em ordem de nível
 function criar(k, i, L, tema, boss) {
   const fams = FAM.filter((f) => !f.min || k >= f.min); const fam = fams[(k * 7 + i * 3 + Math.floor(rnd() * fams.length)) % fams.length];
-  const el = i % 3 === 0 ? 'phys' : pick(tema.el); const pal = EL[el].cor.slice(); if (rnd() < 0.5) pal.reverse();
+  // chefe: elemento do tema sem sortear (mantém a sequência aleatória das criaturas comuns); alterna entre os não-físicos por andar
+  const elChefe = () => { const nf = tema.el.filter((e) => e !== 'phys'); return nf.length ? nf[(k / 5 | 0) % nf.length] : 'phys'; };
+  const el = boss ? elChefe() : i % 3 === 0 ? 'phys' : pick(tema.el); const pal = EL[el].cor.slice(); if (rnd() < 0.5) pal.reverse();
   const base = pick(fam.nomes); let nm; if (boss) { do { const t = Math.floor(rnd() * TIT.length), q = Math.floor(rnd() * EL[el].q.length); nm = `${base} ${TIT[t]} ${conc(EL[el].q[q], base)}`; nomeEn = `${TIT_EN[t]} ${Q_EN[el][q]} ${BASE_EN[base] || base}`; } while (usados.has(nm)); usados.add(nm); } else nm = nomeUnico(base, el, k);
   const hp = Math.round(5 * Math.pow(L, 1.15) * (boss ? 10 : 0.8 + rnd() * 0.4)); const atk = Math.round((0.45 * L + 10) * (boss ? 1.5 : 0.85 + rnd() * 0.3) * (1 + Math.min(0.6, Math.max(0, k - 10) * 0.02))); // 1.64: abaixo do andar 10 batem até 60% mais forte
   const m = { name: nm, hp, xp: Math.round(hp * (boss ? 1.5 : 1)), atk, arm: Math.round(2 + L * 0.12), speed: 170 + Math.round(rnd() * 40), look: 7, spells: [], lvl: L, fam: fam.id, el, traits: [], tier: k,
@@ -145,7 +147,7 @@ function criar(k, i, L, tema, boss) {
   const nTr = boss ? 3 : rnd() < 0.3 ? 2 : 1; const pool = fam.tr.concat(rnd() < 0.4 ? Object.keys(RV.TRAITS) : []).filter((t) => !boss || !['covarde', 'furtivo', 'veloz', 'bando', 'arqueiro', 'divide'].includes(t)); if (boss && pool.length < 4) pool.push('enfurece', 'aura', 'regenera', 'invoca', 'mago');
   while (m.traits.length < nTr) { const t = pick(pool); if (m.traits.includes(t) || m.traits.some((x) => (BAD[x] || []).includes(t) || (BAD[t] || []).includes(x))) { if (rnd() < 0.05) break; continue; } m.traits.push(t); }
   m.traits.forEach((t) => RV.TRAITS[t].set(m, L, el));
-  if (el !== 'phys' && !m.ranged && !m.spells.length && rnd() < 0.5) m.spells.push({ k: 'blast', ch: 0.1, d: [Math.round(L * 0.4), Math.round(L * 0.75)], el, r: 1 });
+  if (!boss && el !== 'phys' && !m.ranged && !m.spells.length && rnd() < 0.5) m.spells.push({ k: 'blast', ch: 0.1, d: [Math.round(L * 0.4), Math.round(L * 0.75)], el, r: 1 });
   if (boss) m.spells.push({ k: 'wave', ch: 0.14, d: [Math.round(L * 0.8), Math.round(L * 1.4)], el: el === 'phys' ? 'fire' : el, cast: 'Prostre-se!' }, { k: 'summon', ch: 0.05 });
   if (m.summonSelf) m.spells.push({ k: 'summon', ch: 0.06 });
   const t = tierFor(L); if (t) { const its = RV.TIER_ITEMS.filter((x) => RV.ITEMS[x].tier === t); its.forEach((x) => m.loot.push([x, boss ? 0.12 : 0.004, 1])); if (boss && t < TIERS.length) RV.TIER_ITEMS.filter((x) => RV.ITEMS[x].tier === t + 1).forEach((x) => m.loot.push([x, 0.03, 1])); }
