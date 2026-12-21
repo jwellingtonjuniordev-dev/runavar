@@ -33,56 +33,157 @@ const combatPoses = {
   8: [-2, -1, .33], 11: [2, 0, -.19], 12: [0, 0, -.05], // arco
   9: [-1, -3, .46], 10: [3, -4, -.57], 13: [0, -1, -.12], // magia
 };
+// Margem (px) que a arma e o escudo precisam deixar até a borda do quadro 120x108 do herói.
+const FRAME_W = 120, FRAME_H = 108, FRAME_PAD = 2, WEAPON_SCALE = 2.35, SHIELD_SCALE = 2.1, MIN_WEAPON_SCALE = 1.6;
+const pixelsOf = (img) => img.getContext('2d').getImageData(0, 0, 32, 32).data;
+const rowOf = (data, y) => Array.from({ length: 32 }, (_, x) => x).filter((x) => data[(y * 32 + x) * 4 + 3] > 128);
+// Pontos opacos do recorte (relativos ao ponto de empunhadura), usados para saber até onde a ponta chega.
+function opaquePoints(tile, gx, gy) {
+  const data = pixelsOf(tile), points = [];
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (data[(y * 32 + x) * 4 + 3] > 128) points.push([x - gx, y - gy]);
+  return points;
+}
+// Procura o recorte e o ponto de empunhadura da arma (cacheado por chave).
+function weaponGrip(weapon, kind) {
+  let grip = weaponGrips.get(weapon);
+  if (grip) return grip;
+  const held = D.boneco?.item?.[weapon];
+  let tile = held && cut('player/' + held);
+  // Algumas peças do atlas só têm a metade inferior do cajado.
+  const heldGripRow = 17;
+  const heldPixels = tile && pixelsOf(tile);
+  const upperRow = heldPixels && rowOf(heldPixels, 15);
+  if (!upperRow?.length) {
+    tile = cut(D.itens[weapon]);
+    if (!tile && RV.ITEMS[weapon]?.set) {
+      const icon = SP.item(weapon);
+      tile = SP.mkCanvas(32, 32);
+      const context = tile.getContext('2d');
+      context.imageSmoothingEnabled = false;
+      context.drawImage(icon, 0, 0, 32, 32);
+    }
+    if (!tile) return null;
+    const data = pixelsOf(tile);
+    const curved = kind === 'bow' || kind === 'xbow';
+    const rows = Array.from({ length: 32 }, (_, y) => rowOf(data, y));
+    const first = rows.findIndex((r) => r.length);
+    const last = rows.findLastIndex((r) => r.length);
+    if (first < 0) return null;
+    const y = Math.round(first + (last - first) * (curved || kind === 'rod' ? .55 : .8));
+    const pivot = rows[y].length ? rows[y] : rows.find((r, i) => i >= y && r.length);
+    grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y, angle: curved ? 0 : -Math.PI / 4 };
+  } else {
+    const gripRow = rowOf(heldPixels, heldGripRow);
+    const pivot = gripRow.length ? gripRow : upperRow;
+    grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y: heldGripRow + .5, angle: 0 };
+  }
+  grip.points = opaquePoints(grip.tile, grip.x, grip.y);
+  weaponGrips.set(weapon, grip);
+  return grip;
+}
+// Maior escala (até WEAPON_SCALE) em que a ponta da lâmina ainda cabe no quadro, para não cortar armas longas.
+function fittingScale(grip, x, y, mirror, angle) {
+  const cos = Math.cos(angle), sin = Math.sin(angle), sign = mirror ? -1 : 1;
+  let scale = WEAPON_SCALE;
+  for (const [px, py] of grip.points) {
+    const dx = sign * (px * cos - py * sin), dy = px * sin + py * cos;
+    for (const [d, origin, limit] of [[dx, x, FRAME_W], [dy, y, FRAME_H]]) {
+      if (!d) continue;
+      const room = d > 0 ? limit - FRAME_PAD - origin : origin - FRAME_PAD;
+      scale = Math.min(scale, Math.max(0, room) / Math.abs(d));
+    }
+  }
+  return Math.max(MIN_WEAPON_SCALE, scale);
+}
 function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
   if (!atlas) return;
   const kind = RV.ITEMS[weapon].spr.k;
-  let grip = weaponGrips.get(weapon);
-  if (!grip) {
-    const held = D.boneco?.item?.[weapon];
-    let tile = held && cut('player/' + held);
-    // Algumas peças do atlas só têm a metade inferior do cajado.
-    const pixels = (img) => img.getContext('2d').getImageData(0, 0, 32, 32).data;
-    const row = (data, y) => Array.from({ length: 32 }, (_, x) => x).filter((x) => data[(y * 32 + x) * 4 + 3] > 128);
-    const heldGripRow = 17;
-    const heldPixels = tile && pixels(tile);
-    const upperRow = heldPixels && row(heldPixels, 15);
-    let pivot;
-    if (!upperRow?.length) {
-      tile = cut(D.itens[weapon]);
-      if (!tile && RV.ITEMS[weapon]?.set) {
-        const icon = SP.item(weapon);
-        tile = SP.mkCanvas(32, 32);
-        const context = tile.getContext('2d');
-        context.imageSmoothingEnabled = false;
-        context.drawImage(icon, 0, 0, 32, 32);
-      }
-      if (!tile) return;
-      const data = pixels(tile);
-      const curved = kind === 'bow' || kind === 'xbow';
-      const rows = Array.from({ length: 32 }, (_, y) => row(data, y));
-      const first = rows.findIndex((r) => r.length);
-      const last = rows.findLastIndex((r) => r.length);
-      if (first < 0) return;
-      const y = Math.round(first + (last - first) * (curved || kind === 'rod' ? .55 : .8));
-      pivot = rows[y];
-      if (!pivot.length) pivot = rows.find((r, i) => i >= y && r.length);
-      grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y, angle: curved ? 0 : -Math.PI / 4 };
-    } else {
-      const gripRow = row(heldPixels, heldGripRow);
-      pivot = gripRow.length ? gripRow : upperRow;
-      grip = { tile, x: pivot[Math.floor(pivot.length / 2)], y: heldGripRow + .5, angle: 0 };
-    }
-    weaponGrips.set(weapon, grip);
-  }
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(x > 60 ? -2.35 : 2.35, 2.35);
+  const grip = weaponGrip(weapon, kind);
+  if (!grip) return;
+  const mirror = x > 60;
   const tilt = dir === 2 ? 0 : dir === 0 ? -.23 : -.32;
   const swing = combatPoses[frame]?.[2] || 0;
-  const angle = kind === 'rod' ? swing * .45 : tilt + swing;
-  ctx.rotate(grip.angle + angle);
+  const rotation = grip.angle + (kind === 'rod' ? swing * .45 : tilt + swing);
+  const scale = fittingScale(grip, x, y, mirror, rotation);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(mirror ? -scale : scale, scale);
+  ctx.rotate(rotation);
   ctx.drawImage(grip.tile, -grip.x, -grip.y);
   ctx.restore();
+}
+
+// ---- escudo (mão esquerda): preso ao braço oposto ao da arma
+const shieldGrips = new Map();
+// Recorte do escudo do boneco, com o centro do desenho opaco como ponto de apoio.
+function shieldGrip(shield) {
+  if (!atlas) return null;
+  if (shieldGrips.has(shield)) return shieldGrips.get(shield);
+  const held = D.boneco?.item?.[shield];
+  const tile = held && cut('player/' + held);
+  let grip = null;
+  if (tile) {
+    const data = pixelsOf(tile);
+    let x0 = 32, x1 = -1, y0 = 32, y1 = -1;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (data[(y * 32 + x) * 4 + 3] > 128) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (x1 >= 0) grip = { tile, cx: (x0 + x1 + 1) / 2, cy: (y0 + y1 + 1) / 2 };
+  }
+  shieldGrips.set(shield, grip);
+  return grip;
+}
+// Posição do escudo por direção: lado oposto ao da arma, um pouco para fora do corpo.
+function shieldAnchor(hx, hy, dir) {
+  const out = [[-9, -1], [-8, 1], [9, 0], [8, 1]][dir];
+  return [FRAME_W - hx + out[0], hy + out[1]];
+}
+function drawHeroShield(ctx, shield, hx, hy, dir) {
+  const grip = shieldGrip(shield);
+  if (!grip) return;
+  const [x, y] = shieldAnchor(hx, hy, dir);
+  const tile = dir === 0 ? darkened(grip.tile) : grip.tile;
+  const mirror = dir === 3;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(dir === 0 ? .1 : dir === 2 ? -.06 : 0);
+  ctx.scale(mirror ? -SHIELD_SCALE : SHIELD_SCALE, SHIELD_SCALE);
+  ctx.drawImage(tile, -grip.cx, -grip.cy);
+  ctx.restore();
+}
+// Versão escurecida do recorte, para o lado de trás do escudo (visto de costas).
+const darkTiles = new WeakMap();
+function darkened(tile) {
+  let dark = darkTiles.get(tile);
+  if (dark) return dark;
+  dark = SP.mkCanvas(32, 32);
+  const ctx = dark.getContext('2d');
+  ctx.drawImage(tile, 0, 0);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = 'rgba(18,12,28,0.38)';
+  ctx.fillRect(0, 0, 32, 32);
+  darkTiles.set(tile, dark);
+  return dark;
+}
+
+// Arma (rhand) e escudo (lhand) vindos do equipamento "head.body.legs.feet.rhand.lhand".
+function heroGear(equipment) {
+  const slots = equipment ? equipment.split('.') : [];
+  const pick = (index, slot) => (RV.ITEMS[slots[index]]?.slot === slot ? slots[index] : '');
+  return { weapon: pick(4, 'rhand'), shield: pick(5, 'lhand') };
+}
+// Corpo da referência; ao andar as pernas se alternam, sem deixar buraco na costura.
+function drawHeroBody(ctx, source, top, stride, dir) {
+  if (!stride) { ctx.drawImage(source, 0, top, 120, 108, 0, 0, 120, 108); return; }
+  const seam = 83, side = dir === 1 || dir === 3;
+  const legs = [[0, stride], [60, -stride]];
+  // as pernas primeiro, estendidas para cima onde descem, para cobrir a costura
+  for (const [leg, offset] of legs) {
+    const extra = Math.max(0, offset);
+    ctx.drawImage(source, leg, top + seam - extra, 60, 108 - seam + extra,
+      leg + (side ? offset : 0), seam - 3 + offset - extra, 60, 108 - seam + extra);
+  }
+  ctx.drawImage(source, 0, top, 120, seam, 0, -3, 120, seam);
 }
 
 SP.creature = (look, dir, frame, q) => {
@@ -96,10 +197,9 @@ SP.creature = (look, dir, frame, q) => {
   if (!source) return fallbackCreature(base, dir, frame, q);
   dir &= 3;
 
-  const item = equipment?.split('.')[4];
-  const weapon = RV.ITEMS[item]?.slot === 'rhand' ? item : '';
+  const { weapon, shield } = heroGear(equipment);
   const top = dir * 108;
-  const key = [costume, inWorld, dir, frame, weapon].join(':');
+  const key = [costume, inWorld, dir, frame, weapon, shield].join(':');
   if (heroFrames.has(key)) return heroFrames.get(key);
   const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -113,24 +213,19 @@ SP.creature = (look, dir, frame, q) => {
     ctx.transform(1, 0, -offset / 72, 1 - lift / 96, 0, 0);
     ctx.translate(-60, -99);
   }
-  const wield = () => drawHeroWeapon(ctx, weapon, hx, hy - (stride ? 3 : 0), dir, frame);
+  const handY = hy - (stride ? 3 : 0);
+  const wield = () => drawHeroWeapon(ctx, weapon, hx, handY, dir, frame);
+  const carry = () => drawHeroShield(ctx, shield, hx, handY, dir);
+  // camadas atrás do corpo: arma e escudo de costas, escudo de perfil (braço mais afastado)
+  if (shield && dir !== 2) carry();
   if (weapon && dir === 0) wield();
-  if (stride) {
-    const seam = 83;
-    const side = dir === 1 || dir === 3;
-    ctx.drawImage(source, 0, top, 120, seam, 0, -3, 120, seam);
-    for (const [leg, offset] of [[0, stride], [60, -stride]]) {
-      ctx.drawImage(source, leg, top + seam, 60, 108 - seam,
-        leg + (side ? offset : 0), seam - 3 + offset, 60, 108 - seam);
-    }
-  } else {
-    ctx.drawImage(source, 0, top, 120, 108, 0, 0, 120, 108);
-  }
+  drawHeroBody(ctx, source, top, stride, dir);
+  if (shield && dir === 2) carry();
   if (weapon && dir !== 0) {
     wield();
     // Recoloca os dedos originais à frente do cabo, com a mesma transformação da pose.
-    const handX = hx - 2, handY = hy - 2;
-    ctx.drawImage(source, handX, top + handY, 5, 5, handX, handY - (stride ? 3 : 0), 5, 5);
+    const fx = hx - 2, fy = hy - 2;
+    ctx.drawImage(source, fx, top + fy, 5, 5, fx, fy - (stride ? 3 : 0), 5, 5);
   }
   c._q = 3; c._off = [-4, -7];
   if (heroFrames.size >= 640) heroFrames.delete(heroFrames.keys().next().value);
@@ -204,7 +299,17 @@ SP.groundArt = (k, variant, frame) => {
   // chão natural: metade das casas usa o desenho espelhado, para não repetir a mesma flor ou pedra no mesmo ponto
   const pat = RV.GROUNDS[RV.G[k]].pat; return normTile(k, tiles[index % tiles.length], !pat && variant >= 4 && tiles.length < 8);
 };
-SP.wallArt = (k) => cut(D.paredes[k]);
+// Paredes: escolhas.paredes[k] pode ser um desenho (texto) ou uma lista de variações.
+const wallFiles = (k) => [].concat(D.paredes[k] || []);
+// Índice da variação para uma casa: sorteio estável pela posição (0 se há só um desenho).
+SP.wallArtIndex = (k, x = 0, y = 0) => {
+  const count = wallFiles(k).length;
+  return count > 1 ? SP.hash2(x * 5 + 9, y * 11 + 3) % count : 0;
+};
+SP.wallArt = (k, x = 0, y = 0) => {
+  const files = wallFiles(k);
+  return files.length ? cut(files[SP.wallArtIndex(k, x, y)]) : null;
+};
 
 const originalObj = SP.obj, originalOffset = SP.objOffset, objectCache = {};
 function biomeTree(kind, variant) {
@@ -281,7 +386,32 @@ SP.fx = (type, frame) => {
 
 // ------------------------------------------------------------------ itens
 const _item = SP.item; const iCache = {};
-SP.item = (k) => { if (!atlas || !D.itens[k]) return _item(k); if (iCache[k]) return iCache[k]; const c = cut(D.itens[k]); return (iCache[k] = c || _item(k)); };
+const OUTLINE_COLOR = [14, 10, 20, 215];
+// Contorno escuro de 1 px em volta do desenho (os ícones procedurais já têm), só onde falta:
+// se a maior parte da borda já é escura, o desenho original traz o próprio contorno.
+function outlinedIcon(src) {
+  const ctx = src.getContext('2d'), data = ctx.getImageData(0, 0, 32, 32).data;
+  const solid = (x, y) => x >= 0 && y >= 0 && x < 32 && y < 32 && data[(y * 32 + x) * 4 + 3] > 128;
+  const near = (x, y) => solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1);
+  const edge = [], ring = [];
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    if (solid(x, y)) { if (!(solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1))) edge.push((y * 32 + x) * 4); }
+    else if (near(x, y)) ring.push((y * 32 + x) * 4);
+  }
+  const dark = edge.filter((i) => data[i] + data[i + 1] + data[i + 2] < 150).length;
+  if (!ring.length || dark > edge.length * .6) return src;
+  const out = mk(32, 32), octx = out.getContext('2d'), image = octx.createImageData(32, 32);
+  image.data.set(data);
+  for (const i of ring) image.data.set(OUTLINE_COLOR, i);
+  octx.putImageData(image, 0, 0);
+  return out;
+}
+SP.item = (k) => {
+  if (!atlas || !D.itens[k]) return _item(k);
+  if (iCache[k]) return iCache[k];
+  const sprite = cut(D.itens[k]);
+  return (iCache[k] = sprite ? outlinedIcon(sprite) : _item(k));
+};
 
 // ------------------------------------------------------------------ criaturas e heróis
 const _creature = SP.creature, _size = SP.creatureSize, _off = SP.creatureOffset;
@@ -327,27 +457,95 @@ function passo(x, img, dir, frame, biped, size, ox = 0, oy = 0) {
 }
 const elementColors = {
   fire: [223, 88, 42], ice: [111, 204, 245], energy: [179, 132, 243],
-  earth: [111, 171, 83], death: [194, 104, 170], holy: [243, 220, 137],
+  earth: [111, 171, 83], death: [194, 104, 170], holy: [255, 205, 80],
 };
-const variants = {};
-function monsterColor(sprite, element, file) {
-  const color = elementColors[element];
-  if (!color) return sprite;
-  const key = file + ':' + element;
-  if (variants[key]) return variants[key];
-  const canvas = mk(32, 32), ctx = canvas.getContext('2d');
-  ctx.drawImage(sprite, 0, 0);
-  const image = ctx.getImageData(0, 0, 32, 32), pixels = image.data;
+// Força da tintura por elemento: 0 = desenho original, 1 = só a cor do elemento (o brilho do desenho sempre é mantido).
+const TINT_STRENGTH = 0.62, TINT_MIN_LIGHT = 25, HUE_SPREAD = 24, LIGHT_SPREAD = .07;
+const luma = (r, g, b) => .299 * r + .587 * g + .114 * b;
+// Quantas criaturas usam cada desenho (só as que compartilham ganham variação de matiz).
+const drawingUses = {};
+for (const key in D.criaturas) drawingUses[D.criaturas[key]] = (drawingUses[D.criaturas[key]] || 0) + 1;
+// Matiz e brilho estáveis por chave (hash), em graus e fator.
+function variationOf(key) {
+  const h = RV.hashStr(key) >>> 0;
+  return { hue: ((h % 1000) / 999 * 2 - 1) * HUE_SPREAD, light: 1 + (((h >>> 10) % 100) / 99 * 2 - 1) * LIGHT_SPREAD };
+}
+// Gira o matiz no espaço YIQ, mantendo o brilho aproximado.
+function rotateHue(pixels, degrees, light) {
+  const angle = degrees * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
   for (let i = 0; i < pixels.length; i += 4) {
-    const light = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
-    if (!pixels[i + 3] || light < 25) continue;
+    if (!pixels[i + 3]) continue;
+    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+    const y = luma(r, g, b), iq = .596 * r - .274 * g - .322 * b, qq = .211 * r - .523 * g + .312 * b;
+    const ni = iq * cos - qq * sin, nq = iq * sin + qq * cos;
+    pixels[i] = Math.max(0, Math.min(255, (y + .956 * ni + .621 * nq) * light));
+    pixels[i + 1] = Math.max(0, Math.min(255, (y - .272 * ni - .647 * nq) * light));
+    pixels[i + 2] = Math.max(0, Math.min(255, (y - 1.106 * ni + 1.703 * nq) * light));
+  }
+}
+// Tintura por elemento que preserva a luz do desenho: troca o tom pelo do elemento, sem apagar os detalhes.
+function tintElement(pixels, color) {
+  const scale = 1 / luma(...color);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const light = luma(pixels[i], pixels[i + 1], pixels[i + 2]);
+    if (!pixels[i + 3] || light < TINT_MIN_LIGHT) continue;
     for (let c = 0; c < 3; c++) {
-      pixels[i + c] = pixels[i + c] * 0.68 + color[c] * (light / 180) * 0.32;
+      const target = Math.min(255, color[c] * scale * light * 1.05);
+      pixels[i + c] = pixels[i + c] * (1 - TINT_STRENGTH) + target * TINT_STRENGTH;
     }
   }
-  ctx.putImageData(image, 0, 0);
-  return (variants[key] = canvas);
 }
+const variants = {};
+// Cor final do monstro: variação por criatura (se o desenho é compartilhado) e tintura do elemento.
+function monsterColor(sprite, element, file, key) {
+  const color = elementColors[element], shared = drawingUses[file] > 1;
+  if (!color && !shared) return sprite;
+  const id = key + ':' + element;
+  if (variants[id]) return variants[id];
+  const canvas = mk(32, 32), ctx = canvas.getContext('2d');
+  ctx.drawImage(sprite, 0, 0);
+  const image = ctx.getImageData(0, 0, 32, 32);
+  if (shared) { const v = variationOf(key); rotateHue(image.data, v.hue, v.light); }
+  if (color) tintElement(image.data, color);
+  ctx.putImageData(image, 0, 0);
+  return (variants[id] = canvas);
+}
+
+// ---- halo de chefe (modo Detalhado): silhueta dilatada na cor do elemento, atrás do desenho
+const auraCache = new WeakMap();
+const AURA_COLORS = { ...elementColors, phys: [255, 214, 120] };
+const AURA_RADIUS = 3.5;
+function bossAuraCanvas(img, element) {
+  const color = AURA_COLORS[element] || AURA_COLORS.phys, w = img.width, h = img.height;
+  const scale = w / 32, reach = Math.ceil(AURA_RADIUS * scale);
+  const src = img.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = mk(w, h), ctx = out.getContext('2d'), image = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (src[(y * w + x) * 4 + 3] > 40) continue;
+    let nearest = reach + 1;
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      const sx = x + dx, sy = y + dy;
+      if (sx < 0 || sy < 0 || sx >= w || sy >= h || src[(sy * w + sx) * 4 + 3] < 150) continue;
+      nearest = Math.min(nearest, Math.hypot(dx, dy));
+    }
+    if (nearest > reach) continue;
+    const i = (y * w + x) * 4, fade = 1 - (nearest - 1) / (reach + 1);
+    image.data[i] = color[0]; image.data[i + 1] = color[1]; image.data[i + 2] = color[2];
+    image.data[i + 3] = Math.round(255 * Math.pow(fade, 1.4));
+  }
+  ctx.putImageData(image, 0, 0);
+  return out;
+}
+// Respiração: sobe 1 px (2 em sprites grandes) por um instante, a cada ~2,5 s, com fase própria por criatura.
+SP.breath = (height, seed, now) => (Math.sin(now / 400 + seed * 1.7) > .55 ? (height > 40 ? 2 : 1) : 0);
+// Halo de um chefe a partir do sprite já pronto (cacheado por sprite); nulo para quem não é chefe.
+SP.bossAura = (look, img) => {
+  const monster = look.startsWith('m:') && RV.MONSTERS[look.slice(2)];
+  if (!monster?.boss || !img?.getContext) return null;
+  let aura = auraCache.get(img);
+  if (!aura) auraCache.set(img, (aura = bossAuraCanvas(img, monster.el)));
+  return aura;
+};
 const bossPalettes = {
   'm:boss_oco': ['#9d756e', '#f3a55e', '#ffe4a0'],
   'm:boss_akhet': ['#8e77b7', '#c4a4ec', '#f0d7ff'],
@@ -472,7 +670,7 @@ SP.creature = (look, dir, frame, q, element) => {
   if (file) {
     src = cut(file); esq = olhaEsq(file);
     const monster = lk.startsWith('m:') && RV.MONSTERS[lk.slice(2)];
-    if (src && monster?.tier) src = monsterColor(src, monster.el, file);
+    if (src && monster?.tier) src = monsterColor(src, monster.el, file, lk); // só as geradas do Abismo
   }
   if (!src) return (cCache[key] = _creature(lk, dir, frame === 11 ? 0 : frame, q));
   const big = !lk.startsWith('n:') && _size(lk) >= 64;
@@ -521,4 +719,6 @@ SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
   let m = mirCache.get(img); if (m) return m;
   m = mk(img.width, img.height); const c = m.getContext('2d'); c.translate(img.width, 0); c.scale(-1, 1); c.drawImage(img, 0, 0); m._q = img._q; mirCache.set(img, m); return m;
 };
+// Funções puras expostas só para os testes em Node (tests/arte-dcss.test.js).
+SP._test = { heroGear, rotateHue, tintElement, variationOf, luma, fittingScale, elementColors };
 })();

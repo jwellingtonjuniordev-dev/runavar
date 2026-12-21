@@ -645,6 +645,7 @@ function hdGroundExtras(ctx, m, x, y, g, p, px, py, tms) {
   const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; if (!od.w && (od.b || od.k === 'rock') && !NOSHADOW.has(od.k)) { const sw = od.big ? 34 : 22; ctx.drawImage(SP.shadow(sw), px + 16 - sw / 2 + (od.big ? 3 : 1), py + 24); } }
   const wn = m.inb(x, y - 1) && m.o(x, y - 1), ww = m.inb(x - 1, y) && m.o(x - 1, y);
   if (wn && RV.OBJECTS[wn].w) SP.draw(ctx, SP.wallShade('n'), px, py); if (ww && RV.OBJECTS[ww].w) SP.draw(ctx, SP.wallShade('w'), px, py);
+  const wnw = m.inb(x - 1, y - 1) && m.o(x - 1, y - 1); if (wnw && RV.OBJECTS[wnw].w && !(wn && RV.OBJECTS[wn].w) && !(ww && RV.OBJECTS[ww].w)) SP.draw(ctx, SP.wallShade('nw'), px, py); // canto
 }
 function winterScene(m, ox, oy, tms) {
   if (m.def.kind === 'town' && m.temple) {
@@ -799,7 +800,12 @@ function render(now) {
         const kick = Math.sin((hurtT / HURT_MS) * Math.PI) * 2.5;
         if (e.hurtDx || e.hurtDy) { shiftX += e.hurtDx * kick; shiftY += e.hurtDy * kick; } else shiftX += Math.sin(hurtT / 18) * 1.2;
       }
-      nctx.drawImage(sprite.img, px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h);
+      const drawX = px + sprite.dx + Math.round(shiftX), drawY = py + sprite.dy + Math.round(shiftY);
+      // Detalhado: respiração leve de quem está parado e halo de chefe (pulsa suave)
+      const lift = SP.HD && !S.lowFx && e.kind !== 0 && pose === 0 && SP.breath ? SP.breath(sprite.h, e.id, now) : 0;
+      const aura = SP.HD && !S.lowFx && e.kind === 1 && SP.bossAura ? SP.bossAura(e.look, sprite.img) : null;
+      if (aura) { nctx.save(); nctx.globalAlpha = 0.62 + 0.3 * Math.sin(now / 340 + e.id); nctx.drawImage(aura, drawX, drawY - lift, sprite.w, sprite.h + lift); nctx.restore(); }
+      nctx.drawImage(sprite.img, drawX, drawY - lift, sprite.w, sprite.h + lift);
       if (hurtT < HURT_MS) { nctx.save(); nctx.globalAlpha = 0.62 * (1 - hurtT / HURT_MS); nctx.drawImage(hurtTint(sprite.img), px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h); nctx.restore(); }
       labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });
     } }
@@ -1028,7 +1034,7 @@ function sendChat() {
 // ------------------------------------------------------------------ painéis
 const SLOTS = [['neck', 'Amuleto'], ['head', 'Cabeça'], ['back', 'Mochila'], ['rhand', 'Arma'], ['body', 'Armadura'], ['lhand', 'Escudo'], ['ring', 'Anel'], ['legs', 'Pernas'], ['ammo', 'Munição'], [null], ['feet', 'Pés'], [null]];
 const SLOT_PH = { neck: 'amuleto_brasa', head: 'elmo_ferro', back: 'mochila', rhand: 'espada_curta', body: 'cota_malha', lhand: 'escudo_madeira', ring: 'anel_vigor', legs: 'calca_malha', ammo: 'flecha', feet: 'botas_couro' };
-function itemEl(k, n, ph, r) { const c = document.createElement('canvas'); c.width = SP.HD ? 64 : 32; c.height = c.width; c.style.width = '32px'; c.style.height = '32px'; c.className = 'it' + (ph ? ' ph' : ''); if (r) { c.style.boxShadow = `inset 0 0 0 2px ${RV.RARITY[RV.rarIdx(r)].c}, 0 0 6px ${RV.RARITY[RV.rarIdx(r)].c}`; c.style.borderRadius = '3px'; } (SP.drawIcon ? SP.drawIcon(c.getContext('2d'), k) : c.getContext('2d').drawImage(SP.item(k), 0, 0)); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } return f; }
+function itemEl(k, n, ph, r) { const c = document.createElement('canvas'); c.width = SP.HD ? 64 : 32; c.height = c.width; c.style.width = '32px'; c.style.height = '32px'; c.className = 'it' + (ph ? ' ph' : ''); if (r) { c.style.boxShadow = `inset 0 0 0 2px ${RV.RARITY[RV.rarIdx(r)].c}, 0 0 6px ${RV.RARITY[RV.rarIdx(r)].c}`; c.style.borderRadius = '3px'; } (SP.drawIcon ? SP.drawIcon(c.getContext('2d'), k) : c.getContext('2d').drawImage(SP.item(k), 0, 0)); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } const up = RV.upOf({ r }); if (up > 0) { const b = document.createElement('b'); b.className = 'up'; b.textContent = '+' + up; f.appendChild(b); } return f; }
 function renderInv() {
   const g = $('eqGrid'); g.innerHTML = '';
   for (const [s, label] of SLOTS) { const d = document.createElement('div'); if (!s) { g.appendChild(d); continue; } d.className = 'slot inset'; d.title = label; const it = S.inv.eq[s];
