@@ -198,7 +198,7 @@ out.objetos = {
   altar: tiles('altars', 'ashenzari'), door: tiles('doors', 'open_door'),
   web: tiles('traps', 'cobweb_none_0', 'cobweb_none_1', 'cobweb_none_2'),
   portal: tiles('gateways', 'portal'), sealed_portal: tiles('gateways', 'expired_portal'),
-  stairs_down: tiles('gateways', 'stone_stairs_down'), stairs_up: tiles('gateways', 'stone_stairs_up'), hole: tiles('traps', 'shaft'),
+  // escadas e buraco ficam com o desenho do jogo: os do DCSS viram uma caixa escura no chão aberto (testado na 1.65)
   icicle: serie('traps', 'ice_thorn', 0, 2), stalagmite: tiles('statues', 'depths_crumbled_column'), tomb: tiles('vaults', 'gravestone_blank'),
 };
 out.chao = {
@@ -210,12 +210,10 @@ out.chao = {
   jungle: tiles('floor/grass', 'grass-dark0', 'grass-dark1', 'grass-dark2', 'grass-dark3'),
   water: tiles('water', 'shallow_water', 'shallow_water2'),
   deepwater: tiles('water', 'deep_water', 'deep_water2'),
-  // temas dos andares do Abismo e dos mapas de gelo, lama, pântano, cinza, cripta, cristal e arenito.
+  // temas do Abismo: só a cinza usa desenho DCSS. Gelo, lama, pântano, cripta, cristal e arenito ficam no chão do jogo,
+  // que tem bordas arredondadas e cores mais limpas (testado na 1.65: os DCSS desses ficaram saturados ou quadriculados).
   // Os desenhos originais são bem escuros; o ajuste '~...' (ver atlas.py) leva o brilho perto do chão que o jogo já tinha.
-  ice: ajusta(serie('floor', 'icy_floor', 0, 3), 'v200s120'), mud: ajusta(serie('floor', 'mud', 0, 3), 'v280s75'),
-  swamp: ajusta(serie('floor', 'swamp', 0, 3), 'h50v140'), ash: ajusta(tiles('floor', 'grey_dirt4', 'grey_dirt5', 'grey_dirt7'), 's40v400'),
-  darkstone: ajusta(serie('floor', 'crypt', 0, 3), 's40v330'), crystal: ajusta(serie('floor', 'crystal_floor', 0, 3), 'h100s65v450'),
-  sandstone: ajusta(serie('floor', 'sandstone_floor', 0, 4), 's60v360'),
+  ash: ajusta(tiles('floor', 'grey_dirt4', 'grey_dirt5', 'grey_dirt7'), 's40v400'),
 };
 // paredes: lista de variações por tipo (o cliente escolhe uma por casa); uma string também vale
 const parede = (nome, de, ate) => serie('wall', nome, de, ate);

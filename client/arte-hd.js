@@ -316,15 +316,11 @@ function edgeMask(seed) {
   // borda mais funda e irregular: o terreno vizinho avança até ~11 px, em ondas de tamanhos diferentes
   return (i) => 5.5 + Math.sin(i * Math.PI / 32) * (Math.sin(i * 0.21 + phase) * 4.2 + Math.sin(i * 0.57 + phase * 1.7) * 1.6 + Math.sin(i * 1.3 + phase) * 0.6);
 }
-const FEATHER = 1.5;
 function maskedFrom(gi, variant, test) {
   const q = SP.Q, N = 32 * q; const tex = groundHD(gi, variant, 0); const ctx = tex.getContext('2d'); const src = new Uint32Array(ctx.getImageData(0, 0, N, N).data.buffer);
   const d = new Uint32Array(N * N);
-  // terrenos secos ganham uma pena translúcida além da borda: a mistura entre calçamento e grama fica menos dura
-  const soft = !['water', 'lava'].includes(RV.GROUNDS[gi].pat);
   for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const m = test(X / q + 0.5 / q, Y / q + 0.5 / q);
-    if (m > 0) d[Y * N + X] = m > 1.2 ? src[Y * N + X] : m > 0.6 ? mul(src[Y * N + X], 0.82) : pack(0, 0, 0, 60);
-    else if (soft && m > -FEATHER) { const a = Math.round(((m + FEATHER) / FEATHER) * 120); d[Y * N + X] = ((src[Y * N + X] & 0x00ffffff) | (a << 24)) >>> 0; } }
+    if (m > 0) d[Y * N + X] = m > 1.2 ? src[Y * N + X] : m > 0.6 ? mul(src[Y * N + X], 0.82) : pack(0, 0, 0, 60); }
   return toCanvas(d, N, N, q);
 }
 SP.border = (gi, side, tx = 0, ty = 0) => {

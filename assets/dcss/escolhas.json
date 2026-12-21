@@ -1077,15 +1077,6 @@
   "sealed_portal": [
    "dngn/gateways/expired_portal"
   ],
-  "stairs_down": [
-   "dngn/gateways/stone_stairs_down"
-  ],
-  "stairs_up": [
-   "dngn/gateways/stone_stairs_up"
-  ],
-  "hole": [
-   "dngn/traps/shaft"
-  ],
   "icicle": [
    "dngn/traps/ice_thorn0",
    "dngn/traps/ice_thorn1",
@@ -1145,47 +1136,10 @@
    "dngn/water/deep_water",
    "dngn/water/deep_water2"
   ],
-  "ice": [
-   "dngn/floor/icy_floor0~v200s120",
-   "dngn/floor/icy_floor1~v200s120",
-   "dngn/floor/icy_floor2~v200s120",
-   "dngn/floor/icy_floor3~v200s120"
-  ],
-  "mud": [
-   "dngn/floor/mud0~v280s75",
-   "dngn/floor/mud1~v280s75",
-   "dngn/floor/mud2~v280s75",
-   "dngn/floor/mud3~v280s75"
-  ],
-  "swamp": [
-   "dngn/floor/swamp0~h50v140",
-   "dngn/floor/swamp1~h50v140",
-   "dngn/floor/swamp2~h50v140",
-   "dngn/floor/swamp3~h50v140"
-  ],
   "ash": [
    "dngn/floor/grey_dirt4~s40v400",
    "dngn/floor/grey_dirt5~s40v400",
    "dngn/floor/grey_dirt7~s40v400"
-  ],
-  "darkstone": [
-   "dngn/floor/crypt0~s40v330",
-   "dngn/floor/crypt1~s40v330",
-   "dngn/floor/crypt2~s40v330",
-   "dngn/floor/crypt3~s40v330"
-  ],
-  "crystal": [
-   "dngn/floor/crystal_floor0~h100s65v450",
-   "dngn/floor/crystal_floor1~h100s65v450",
-   "dngn/floor/crystal_floor2~h100s65v450",
-   "dngn/floor/crystal_floor3~h100s65v450"
-  ],
-  "sandstone": [
-   "dngn/floor/sandstone_floor0~s60v360",
-   "dngn/floor/sandstone_floor1~s60v360",
-   "dngn/floor/sandstone_floor2~s60v360",
-   "dngn/floor/sandstone_floor3~s60v360",
-   "dngn/floor/sandstone_floor4~s60v360"
   ]
  },
  "paredes": {
