@@ -98,11 +98,14 @@ function groundHD(gi, v, fr) {
       else { if (w > 2.1) c = C('#ffe680'); else if (w > 1.7) c = c3; else if (w < -1.4) c = mix(c1, C('#3a0a00'), 0.5); }
       d[Y * N + X] = c; }
   } else if (pat === 'cobble') {
-    // pedras irregulares (Voronoi que se repete a cada 32 px) com rejunte e relevo
-    const pts = []; for (let i = 0; i < 13; i++) pts.push([r() * 32, r() * 32, r()]);
+    // pedras irregulares (Voronoi que se repete a cada 32 px) com rejunte e relevo.
+    // O traçado é o mesmo em todas as variações (as juntas casam entre casas vizinhas, sem grade);
+    // cada variação sorteia tom e brilho de cada pedra, o que esconde a repetição.
+    const layout = RV.rng(gi * 7919 + 7), tones = RV.rng(gi * 131 + v * 977 + 3);
+    const pts = []; for (let i = 0; i < 13; i++) pts.push([layout() * 32, layout() * 32, tones(), 0.9 + tones() * 0.22]);
     for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; let b1 = 1e9, b2 = 1e9, bp = null;
       for (const p of pts) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const dx = x - (p[0] + a * 32), dy = y - (p[1] + b * 32), dd = dx * dx + dy * dy; if (dd < b1) { b2 = b1; b1 = dd; bp = [p, dx, dy]; } else if (dd < b2) b2 = dd; }
-      const edge = Math.sqrt(b2) - Math.sqrt(b1); const [p, dx, dy] = bp; const tone = p[2] < 0.33 ? c0 : p[2] < 0.66 ? c1 : c2;
+      const edge = Math.sqrt(b2) - Math.sqrt(b1); const [p, dx, dy] = bp; const tone = mul(p[2] < 0.33 ? c0 : p[2] < 0.66 ? c1 : c2, p[3]);
       let c = edge < 1.1 ? c3 : tone; if (edge >= 1.1 && edge < 2.2) c = (dx + dy) < 0 ? mul(tone, 1.18) : mul(tone, 0.8); if (edge >= 1.1 && (n3(x / 1.5, y / 1.5) > 0.82)) c = mul(c, 0.9); d[Y * N + X] = c; }
   } else if (pat === 'planks') {
     for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const row = Math.floor(y / 8), ly = y - row * 8; const shift = (row * 13 + v * 5) % 32; const seam = ((x + shift) % 32) < 1;
@@ -112,11 +115,19 @@ function groundHD(gi, v, fr) {
     if (r() < 0.6) { const kx = 4 + r() * 24, ky = Math.floor(r() * 4) * 8 + 4; for (let a = 0; a < 6.3; a += 0.5) put(kx + Math.cos(a) * 1.6, ky + Math.sin(a), c3); }
   } else if (pat === 'tiles') {
     const marble = k === 'marble', glow = k === 'crystal' || k === 'void';
-    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const lx = x % 16, ly = y % 16; const slab = (Math.floor(x / 16) + Math.floor(y / 16) * 2 + v) % 4;
-      const tone = [c0, mul(c0, 0.95), mul(c0, 1.04), mul(c0, 0.98)][slab]; let c = tone; const t = fbm(x, y);
-      if (t < 0.36) c = mix(tone, c1, 0.6); else if (t > 0.68) c = mix(tone, c2, 0.5);
+    const slabTone = RV.rng(gi * 211 + v * 53 + 5), slabs = Array.from({ length: 4 }, () => 0.9 + slabTone() * 0.2);
+    const wrap = (n) => ((n % 32) + 32) % 32;
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q;
+      // coordenadas levemente onduladas (ruído que se repete a cada 32 px): as juntas deixam de ser retas perfeitas
+      const wx = x + (n2(x / 4, y / 4) - 0.5) * 2.6, wy = y + (n2(y / 4 + 3, x / 4 + 5) - 0.5) * 2.6;
+      const row = wrap(wy) >= 16 ? 1 : 0, sx = wrap(wx + row * 8);
+      const lx = sx % 16, ly = wrap(wy) % 16, slab = (sx >= 16 ? 1 : 0) + row * 2;
+      let c = mul(c0, slabs[slab]); const t = fbm(x, y);
+      if (t < 0.36) c = mix(c, c1, 0.6); else if (t > 0.68) c = mix(c, c2, 0.5);
       if (marble) { const vein = Math.abs(Math.sin((x * 0.35 + y * 0.18) + n2(x / 3, y / 3) * 4)); if (vein < 0.06) c = mul(c3, 0.95); }
-      if (lx < 1 || ly < 1) c = mul(c2, 1.05); else if (lx >= 15 || ly >= 15) c = c3; else if (lx < 2 || ly < 2) c = mix(c, c2, 0.4); else if (lx >= 14 || ly >= 14) c = mix(c, c3, 0.45);
+      // a junta some em alguns trechos (lascada ou apagada), o que quebra o ritmo da malha
+      if (n3(x / 3, y / 3) < 0.78) { if (lx < 1 || ly < 1) c = mul(c2, 1.05); else if (lx >= 15 || ly >= 15) c = c3; else if (lx < 2 || ly < 2) c = mix(c, c2, 0.4); else if (lx >= 14 || ly >= 14) c = mix(c, c3, 0.45); }
+      else if (lx < 1 || ly < 1 || lx >= 15 || ly >= 15) c = mix(c, c3, 0.3);
       if (glow && n3(x / 2, y / 2) > 0.86) c = C(gd.c[3]); d[Y * N + X] = c; }
     if (r() < 0.35) { let x = 3 + r() * 26, y = 3 + r() * 26; for (let i = 0; i < 7; i++) { put(x, y, c3); x += r() < 0.5 ? 1 : 0; y += 1; if (r() < 0.3) x -= 1; } }
   } else if (pat === 'ice') {
@@ -308,7 +319,8 @@ function edgeMask(seed) {
 function maskedFrom(gi, variant, test) {
   const q = SP.Q, N = 32 * q; const tex = groundHD(gi, variant, 0); const ctx = tex.getContext('2d'); const src = new Uint32Array(ctx.getImageData(0, 0, N, N).data.buffer);
   const d = new Uint32Array(N * N);
-  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const m = test(X / q + 0.5 / q, Y / q + 0.5 / q); if (m > 0) d[Y * N + X] = m > 1.2 ? src[Y * N + X] : m > 0.6 ? mul(src[Y * N + X], 0.82) : pack(0, 0, 0, 60); }
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const m = test(X / q + 0.5 / q, Y / q + 0.5 / q);
+    if (m > 0) d[Y * N + X] = m > 1.2 ? src[Y * N + X] : m > 0.6 ? mul(src[Y * N + X], 0.82) : pack(0, 0, 0, 60); }
   return toCanvas(d, N, N, q);
 }
 SP.border = (gi, side, tx = 0, ty = 0) => {
@@ -351,9 +363,12 @@ SP.foam = (side, fr) => { const q = SP.Q, key = side + ':' + fr + ':' + q; if (f
   for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const x = X / q, y = Y / q; const [i, dd] = side === 'n' ? [x, y] : side === 's' ? [x, 32 - y] : side === 'w' ? [y, x] : [y, 32 - x];
     const edge = 5.2 + Math.sin(i * 0.5 + t) * 1.2; const w = dd - edge; if (w > -0.6 && w < 1.6 && Math.sin(i * 1.3 - t * 2) > -0.2) d[Y * N + X] = pack(235, 245, 255, w < 0.6 ? 210 : 110); else if (w >= 1.6 && w < 3 && Math.sin(i * 0.8 + t) > 0.6) d[Y * N + X] = pack(220, 235, 255, 70); }
   return (fCache[key] = toCanvas(d, N, N, q)); };
-// sombra no chão ao pé de uma parede (norte) ou ao lado dela (oeste)
+// sombra no chão ao pé de uma parede (norte) ou ao lado dela (oeste): oclusão que cai suavemente; 'nw' é o canto
+const WALL_SHADE_REACH = 12, WALL_SHADE_ALPHA = 125;
 SP.wallShade = (side) => { const q = SP.Q, key = 'ws:' + side + ':' + q; if (fCache[key]) return fCache[key]; const N = 32 * q; const d = new Uint32Array(N * N);
-  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const dd = (side === 'n' ? Y : X) / q; const a = dd < 10 ? (1 - dd / 10) * 95 : 0; if (a > 0) d[Y * N + X] = pack(10, 8, 18, a | 0); }
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) {
+    const x = X / q, y = Y / q; const dd = side === 'nw' ? Math.hypot(x, y) : (side === 'n' ? y : x);
+    const a = dd < WALL_SHADE_REACH ? Math.pow(1 - dd / WALL_SHADE_REACH, 1.7) * WALL_SHADE_ALPHA : 0; if (a > 0) d[Y * N + X] = pack(10, 8, 18, a | 0); }
   return (fCache[key] = toCanvas(d, N, N, q)); };
 // sombra oval sob criaturas e objetos
 SP.shadow = (w) => { const key = 'sh:' + w; if (fCache[key]) return fCache[key]; const W = Math.round(w), H = Math.max(4, Math.round(w * 0.38)); const c = mk(W, H); const ctx = c.getContext('2d');
@@ -373,7 +388,7 @@ function rim(c, strength = 1) {
 
 // ---------------------------------------------------------------- PAREDES EM RELEVO
 const wCache = {};
-function wallHD(k, od, variant, facade) {
+function wallHD(k, od, variant, facade, tx = 0, ty = 0) {
   const q = SP.Q; const W = 40 * q; const d = new Uint32Array(W * W); const [base, dark, light] = od.c.map((h) => C(h)); const r = RV.rng(RV.hashStr(k) + 5 + variant * 17);
   const n2 = noise(RV.hashStr(k) + 1 + variant * 31, 8), n3 = noise(RV.hashStr(k) + 2 + variant * 43, 16);
   const rocky = k === 'w_cave' || k === 'w_obsidian', leafy = k === 'w_hedge' || k === 'w_jungle', icy = k === 'w_ice' || k === 'w_crystal', wood = k === 'w_wood';
@@ -381,7 +396,11 @@ function wallHD(k, od, variant, facade) {
   const topCol = (x, y) => {
     if (wood) { const ring = Math.sin(Math.hypot(x - 16, y - 16) * 1.1 + n2(x / 3, y / 3) * 3); const plank = (y % 8) < 1; return plank ? mul(dark, 0.85) : ring > 0.7 ? mul(light, 0.9) : mix(light, base, 0.3 + n3(x / 2, y / 2) * 0.3); }
     if (leafy) { const t = n2(x / 2.2, y / 2.2) + n3(x, y) * 0.5; return t > 1.0 ? mul(light, 1.15) : t > 0.75 ? light : t > 0.55 ? base : mul(base, 0.75); }
-    if (icy) { const g = Math.abs(((x - y * 0.7) % 11)); return g < 0.8 ? pack(255, 255, 255, 255) : mix(light, base, n2(x / 4, y / 4) * 0.6); }
+    if (icy) { // facetas de cristal: cada uma com tom próprio e aresta clara (antes eram riscos diagonais)
+      let b1 = 1e9, b2 = 1e9, bp = null; for (const p of pts) { const dd = (x - p[0]) ** 2 + (y - p[1]) ** 2; if (dd < b1) { b2 = b1; b1 = dd; bp = p; } else if (dd < b2) b2 = dd; }
+      const e = Math.sqrt(b2) - Math.sqrt(b1), facet = bp[2] < 0.35 ? base : bp[2] < 0.7 ? mix(light, base, 0.4) : mix(light, pack(255, 255, 255, 255), 0.25);
+      return e < 0.8 ? mix(light, pack(255, 255, 255, 255), 0.7) : e < 1.8 ? mix(facet, light, 0.35) : mix(facet, dark, n2(x / 4, y / 4) * 0.25);
+    }
     if (rocky) { let b1 = 1e9, b2 = 1e9, bp = null; for (const p of pts) { const dd = (x - p[0]) ** 2 + (y - p[1]) ** 2; if (dd < b1) { b2 = b1; b1 = dd; bp = p; } else if (dd < b2) b2 = dd; } const e = Math.sqrt(b2) - Math.sqrt(b1); const tone = bp[2] < 0.4 ? base : bp[2] < 0.75 ? light : mix(base, dark, 0.4); return e < 0.9 ? mul(dark, 0.7) : e < 2 ? mul(tone, 1.15) : tone; }
     // tijolos com rejunte e relevo
     const row = Math.floor(y / 6), off = row % 2 ? 7 : 0, lx = (x + off) % 14, ly = y % 6; const tone = [light, mix(light, base, 0.35), mix(light, base, 0.15)][(Math.floor((x + off) / 14) + row) % 3];
@@ -395,7 +414,7 @@ function wallHD(k, od, variant, facade) {
   // contorno escuro
   const o = new Uint32Array(d); for (let Y = 0; Y < W; Y++) for (let X = 0; X < W; X++) { if (d[Y * W + X] >>> 24) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = X + dx, yy = Y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= W) continue; const c = d[yy * W + xx]; if ((c >>> 24) > 120) { o[Y * W + X] = mul(c, 0.32); break; } } }
   const canvas = toCanvas(o, W, W, q);
-  const texture = SP.wallArt && SP.wallArt(k);
+  const texture = SP.wallArt && SP.wallArt(k, tx, ty);
   if (texture) {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
@@ -442,9 +461,10 @@ const _obj = SP.obj;
 SP.obj = (k, x = 0, y = 0, _t = 0, facade = false) => {
   const od = RV.OBJECTS[RV.O[k]];
   const variant = od?.w ? groundVariant(x, y) % 3 : 0;
-  const key = [k, SP.Q, variant, facade].join('|');
+  const art = od?.w && SP.wallArtIndex ? SP.wallArtIndex(k, x, y) : 0;
+  const key = [k, SP.Q, variant, facade, art].join('|');
   if (wCache[key]) return wCache[key];
-  if (od?.w) return (wCache[key] = wallHD(k, od, variant, facade));
+  if (od?.w) return (wCache[key] = wallHD(k, od, variant, facade, x, y));
   const c = _obj(k);
   const flat = ['web', 'door', 'stairs_down', 'ladder', 'hole', 'pathway'].includes(k);
   return (wCache[key] = flat ? c : rim(c, od?.big ? 0.9 : 1));

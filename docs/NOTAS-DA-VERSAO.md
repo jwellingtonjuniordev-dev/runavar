@@ -13,6 +13,30 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.65 (gráficos detalhados)**
+
+Quatro auditorias (heróis, itens, monstros e mapas) e duas rodadas de implementação. A arte de referência dos heróis não mudou.
+
+- **Heróis:**
+  - O escudo aparece no herói nas quatro direções.
+  - Lâminas longas não são mais cortadas no ataque.
+  - Foi corrigido um buraco de 3 px nas pernas ao andar.
+- **Itens:**
+  - 31 ícones trocados: duplicados desfeitos, montarias com o próprio animal, arcos e cetros de gelo com cara de gelo.
+  - Os ícones ganharam contorno escuro, e o equipamento aprimorado mostra "+N".
+- **Monstros:**
+  - As criaturas do Abismo passam de 113 para 191 desenhos, com tom próprio quando dividem desenho.
+  - A cor de cada elemento ficou mais forte.
+  - Os chefes ganharam um halo na cor do elemento e uma respiração leve quando parados.
+  - O chefe de cada andar agora segue o elemento do andar; antes era sempre físico.
+  - Foi corrigido o "Draco" desenhado como corvo.
+- **Mapas:**
+  - As paredes têm 4 variações sorteadas pela posição.
+  - Cristal e arenito ganharam paredes com relevo.
+  - A base das paredes tem sombra mais funda.
+  - O chão de cinza do Abismo é novo, e saiu a grade dos pisos de ladrilho.
+  - O portal, as estalactites e os túmulos têm desenhos novos.
+
 **Novidades da 1.64 (balanço)**
 
 Ajustes de equilíbrio aprovados a partir da auditoria da 1.63. Os níveis dos jogadores atuais não mudam: a curva de experiência é a mesma.
