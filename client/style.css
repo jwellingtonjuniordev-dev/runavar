@@ -36,6 +36,7 @@ input,select{font:11px Verdana,Tahoma,sans-serif;background:#111;color:#e0e0e0;b
 .slot canvas.it{width:32px;height:32px;image-rendering:pixelated}
 .slot .ph{opacity:.18;filter:grayscale(1)}
 .slot i{position:absolute;right:1px;bottom:0;font-style:normal;font-size:9px;font-weight:bold;color:#fff;text-shadow:1px 1px 0 #000}
+.slot b.up{position:absolute;left:2px;top:0;font-size:9px;font-weight:bold;color:#ffe48a;text-shadow:1px 1px 0 #000,-1px 0 0 #000;pointer-events:none}
 .slot:hover{outline:1px solid #b0b0b0}
 #combat{display:flex;flex-direction:column;gap:2px}
 #combat button{width:44px;padding:2px 0;font-size:9px}
