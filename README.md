@@ -78,6 +78,13 @@ tools/        teste de carga, teste no navegador, demonstração com duas sessõ
 .github/      CI, geração de instaladores e publicação no VPS
 ```
 
+## Créditos da arte
+
+O modo Gráficos Detalhados usa arte livre de terceiros, que não está sob a reserva de direitos abaixo:
+
+- Dungeon Crawl Stone Soup tiles (CC0), por muitos artistas da equipe de Crawl: `assets/dcss/CREDITOS.txt`.
+- LPC Revised (OGA-BY 3.0): arbustos, tufos de capim e cogumelos por Lanea Zimmerman (Sharm), Eliza Wyatt (DeathsDarling) e Hyptosis; barril e baú por Lanea Zimmerman e Eliza Wyatt; caixote por Eliza Wyatt; bigorna por BlueCarrot16. Detalhes em `assets/lpc/CREDITOS.txt`.
+
 ## Licença
 
-Todos os direitos reservados ao dono do repositório.
+Todos os direitos reservados ao dono do repositório, exceto a arte de terceiros listada em "Créditos da arte".

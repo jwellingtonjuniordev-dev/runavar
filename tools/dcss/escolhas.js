@@ -187,6 +187,8 @@ for (const [k, m] of Object.entries(RV.MONSTERS)) { const f = monFile(k, m); if 
 const tiles = (dir, ...names) => names.map((name) => 'dngn/' + dir + '/' + name);
 const serie = (dir, nome, de, ate) => Array.from({ length: ate - de + 1 }, (_, i) => 'dngn/' + dir + '/' + nome + (de + i)); // nome0..nomeN
 const ajusta = (lista, ajuste) => lista.map((f) => f + '~' + ajuste); // variante de cor (ver atlas.py)
+// recortes do LPC Revised em assets/lpc/<nome><n>.png (tools/lpc/recortes.py)
+const lpc = (nome, n) => Array.from({ length: n }, (_, i) => 'lpc/' + nome + i);
 out.objetos = {
   tree: tiles('trees', 'tree1', 'tree2', 'tree3', 'tree4', 'tree5'),
   pine: tiles('trees', 'tree9', 'tree10'), palm: tiles('trees', 'mangrove1', 'mangrove2'),
@@ -199,6 +201,9 @@ out.objetos = {
   web: tiles('traps', 'cobweb_none_0', 'cobweb_none_1', 'cobweb_none_2'),
   portal: tiles('gateways', 'portal'), sealed_portal: tiles('gateways', 'expired_portal'),
   // escadas e buraco ficam com o desenho do jogo: os do DCSS viram uma caixa escura no chão aberto (testado na 1.65)
+  // LPC Revised (OGA-BY 3.0, assets/lpc/CREDITOS.txt): objetos de cidade e plantas que o DCSS não tem
+  bush: lpc('bush', 3), tuft: lpc('tuft', 3), mushroom: lpc('mushroom', 5), // junco LPC tem água azul na base: não serve no pântano
+  barrel: lpc('barrel', 2), crate: lpc('crate', 2), anvil: lpc('anvil', 1), chest: lpc('chest', 2), // a fogueira LPC não serve de braseiro de templo
   icicle: serie('traps', 'ice_thorn', 0, 2), stalagmite: tiles('statues', 'depths_crumbled_column'), tomb: tiles('vaults', 'gravestone_blank'),
 };
 out.chao = {
@@ -241,7 +246,8 @@ out.semDesenho = out.semDesenho.filter((k) => !out.itens[k.slice(5)] || !k.start
 const rltiles = process.env.RLTILES || '/tmp/rltiles';
 if (fs.existsSync(rltiles)) {
   const todos = new Set(); (function colhe(v) { if (typeof v === 'string') todos.add(v); else if (v && typeof v === 'object') Object.values(v).forEach(colhe); })([out.itens, out.criaturas, out.npcs, out.montarias, out.objetos, out.chao, out.paredes, out.efeitos]);
-  const faltam = [...todos].filter((f) => /^(item|mon|dngn|effect)\//.test(f) && !fs.existsSync(path.join(rltiles, f.split('~')[0] + '.png')));
+  const faltam = [...todos].filter((f) => /^(item|mon|dngn|effect)\//.test(f) && !fs.existsSync(path.join(rltiles, f.split('~')[0] + '.png')))
+    .concat([...todos].filter((f) => f.startsWith('lpc/') && !fs.existsSync(path.join(__dirname, '..', '..', 'assets', f + '.png'))));
   if (faltam.length) { console.error('desenhos que não existem no rltiles:\n  ' + faltam.join('\n  ')); process.exit(1); }
 }
 const dst = path.join(__dirname, '..', '..', 'assets', 'dcss'); fs.mkdirSync(dst, { recursive: true });

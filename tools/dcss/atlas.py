@@ -30,7 +30,8 @@ def variante(im, ajuste):
 
 def abre(src, f):
     caminho, _, ajuste = f.partition('~')
-    im = Image.open(os.path.join(src, caminho + '.png')).convert('RGBA')
+    base = os.path.join(RAIZ, 'assets') if caminho.startswith('lpc/') else src  # recortes do LPC Revised ficam no repositório
+    im = Image.open(os.path.join(base, caminho + '.png')).convert('RGBA')
     return variante(im, ajuste) if ajuste else im
 
 
