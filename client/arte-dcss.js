@@ -12,6 +12,14 @@ const referenceReady = Object.entries(D.heroes || {}).map(([key, url]) => new Pr
   img.onerror = resolve;
   img.src = url;
 }));
+// Arte própria fora do atlas: a folha de elmos (assets/arte/elmos.png) e objetos de 64x64 (D.grandes).
+const loose = {};
+const looseReady = Object.entries(Object.assign({}, D.grandes, D.elmos ? { elmos: D.elmos } : {})).map(([key, url]) => new Promise((resolve) => {
+  const img = new Image();
+  img.onload = () => { loose[key] = img; resolve(); };
+  img.onerror = resolve;
+  img.src = url;
+}));
 const idx = {}; D.files.forEach((f, i) => { idx[f] = i; });
 let atlas = null; const cell = {};
 const fallbackCreature = SP.creature;
@@ -35,6 +43,8 @@ const combatPoses = {
 };
 // Margem (px) que a arma e o escudo precisam deixar até a borda do quadro 120x108 do herói.
 const FRAME_W = 120, FRAME_H = 108, FRAME_PAD = 2, WEAPON_SCALE = 2.35, SHIELD_SCALE = 2.1, MIN_WEAPON_SCALE = 1.6;
+// A arte própria ocupa a célula inteira e se inclina para a direita (o DCSS é menor e inclina para a esquerda).
+const OWN_WEAPON_SCALE = 1.55, OWN_MIN_WEAPON_SCALE = 1.2;
 const pixelsOf = (img) => img.getContext('2d').getImageData(0, 0, 32, 32).data;
 const rowOf = (data, y) => Array.from({ length: 32 }, (_, x) => x).filter((x) => data[(y * 32 + x) * 4 + 3] > 128);
 // Pontos opacos do recorte (relativos ao ponto de empunhadura), usados para saber até onde a ponta chega.
@@ -48,6 +58,15 @@ function weaponGrip(weapon, kind) {
   let grip = weaponGrips.get(weapon);
   if (grip) return grip;
   const held = D.boneco?.item?.[weapon];
+  if (held?.startsWith('arte/')) { // arte própria: desenhada na vertical, com a mão em (16, 22)
+    const own = cut(held);
+    if (own) {
+      grip = { tile: own, x: 16, y: 22, angle: 0, own: true };
+      grip.points = opaquePoints(own, grip.x, grip.y);
+      weaponGrips.set(weapon, grip);
+      return grip;
+    }
+  }
   let tile = held && cut('player/' + held);
   // Algumas peças do atlas só têm a metade inferior do cajado.
   const heldGripRow = 17;
@@ -84,7 +103,7 @@ function weaponGrip(weapon, kind) {
 // Maior escala (até WEAPON_SCALE) em que a ponta da lâmina ainda cabe no quadro, para não cortar armas longas.
 function fittingScale(grip, x, y, mirror, angle) {
   const cos = Math.cos(angle), sin = Math.sin(angle), sign = mirror ? -1 : 1;
-  let scale = WEAPON_SCALE;
+  let scale = grip.own ? OWN_WEAPON_SCALE : WEAPON_SCALE;
   for (const [px, py] of grip.points) {
     const dx = sign * (px * cos - py * sin), dy = px * sin + py * cos;
     for (const [d, origin, limit] of [[dx, x, FRAME_W], [dy, y, FRAME_H]]) {
@@ -93,14 +112,14 @@ function fittingScale(grip, x, y, mirror, angle) {
       scale = Math.min(scale, Math.max(0, room) / Math.abs(d));
     }
   }
-  return Math.max(MIN_WEAPON_SCALE, scale);
+  return Math.max(grip.own ? OWN_MIN_WEAPON_SCALE : MIN_WEAPON_SCALE, scale);
 }
 function drawHeroWeapon(ctx, weapon, x, y, dir, frame) {
   if (!atlas) return;
   const kind = RV.ITEMS[weapon].spr.k;
   const grip = weaponGrip(weapon, kind);
   if (!grip) return;
-  const mirror = x > 60;
+  const mirror = grip.own ? x <= 60 : x > 60; // a ponta sempre se afasta do rosto
   const tilt = dir === 2 ? 0 : dir === 0 ? -.23 : -.32;
   const swing = combatPoses[frame]?.[2] || 0;
   const rotation = grip.angle + (kind === 'rod' ? swing * .45 : tilt + swing);
@@ -166,11 +185,36 @@ function darkened(tile) {
   return dark;
 }
 
-// Arma (rhand) e escudo (lhand) vindos do equipamento "head.body.legs.feet.rhand.lhand".
+// Estilo de elmo desenhado sobre a cabeça do herói, por item (assets/arte/elmos, ver CREDITOS.txt).
+// Peças de cabeça fora desta lista (tiara, coroa, mitra da ritualista) ficam sem camada.
+const HELMET_STYLES = ['couro', 'ferro', 'guerra', 'mago'];
+const HELMET_HEROES = ['guardiao_m', 'guardiao_f', 'batedor_m', 'batedor_f', 'arcanista_m', 'arcanista_f', 'ritualista_m', 'ritualista_f'];
+const HELMET_OF = {};
+for (const [style, items] of Object.entries({
+  couro: 'elmo_couro capuz_cacador t1_capuz t2_capuz quest_batedor_38_head quest_batedor_72_head',
+  ferro: 'elmo_ferro t1_elmo t2_elmo t3_elmo',
+  guerra: 'elmo_guerreiro t4_elmo t5_elmo t6_elmo t7_elmo t8_elmo quest_guardiao_38_head quest_guardiao_72_head',
+  mago: 'chapeu_mago chapeu_arcano t3_capuz t4_capuz t5_capuz t6_capuz t7_capuz t8_capuz quest_arcanista_38_head quest_arcanista_72_head',
+})) for (const item of items.split(' ')) HELMET_OF[item] = style;
+// Arma (rhand), escudo (lhand) e estilo do elmo (head) vindos do equipamento "head.body.legs.feet.rhand.lhand".
 function heroGear(equipment) {
   const slots = equipment ? equipment.split('.') : [];
   const pick = (index, slot) => (RV.ITEMS[slots[index]]?.slot === slot ? slots[index] : '');
-  return { weapon: pick(4, 'rhand'), shield: pick(5, 'lhand') };
+  return { weapon: pick(4, 'rhand'), shield: pick(5, 'lhand'), helmet: HELMET_OF[pick(0, 'head')] || '' };
+}
+// Camada do elmo (120x432, as 4 direções) recortada da folha, por herói e estilo.
+const helmetSheets = new Map();
+function helmetSheet(costume, style) {
+  const key = costume + ':' + style;
+  if (helmetSheets.has(key)) return helmetSheets.get(key);
+  const row = HELMET_HEROES.indexOf(costume), col = HELMET_STYLES.indexOf(style), sheet = loose.elmos;
+  let layer = null;
+  if (sheet && row >= 0 && col >= 0) {
+    layer = SP.mkCanvas(120, 432);
+    layer.getContext('2d').drawImage(sheet, col * 120, row * 432, 120, 432, 0, 0, 120, 432);
+  }
+  helmetSheets.set(key, layer);
+  return layer;
 }
 // Corpo da referência; ao andar as pernas se alternam, sem deixar buraco na costura.
 function drawHeroBody(ctx, source, top, stride, dir) {
@@ -197,9 +241,9 @@ SP.creature = (look, dir, frame, q) => {
   if (!source) return fallbackCreature(base, dir, frame, q);
   dir &= 3;
 
-  const { weapon, shield } = heroGear(equipment);
+  const { weapon, shield, helmet } = heroGear(equipment);
   const top = dir * 108;
-  const key = [costume, inWorld, dir, frame, weapon, shield].join(':');
+  const key = [costume, inWorld, dir, frame, weapon, shield, helmet].join(':');
   if (heroFrames.has(key)) return heroFrames.get(key);
   const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -220,6 +264,8 @@ SP.creature = (look, dir, frame, q) => {
   if (shield && dir !== 2) carry();
   if (weapon && dir === 0) wield();
   drawHeroBody(ctx, source, top, stride, dir);
+  const helmetLayer = helmet && helmetSheet(costume, helmet);
+  if (helmetLayer) drawHeroBody(ctx, helmetLayer, top, stride, dir); // mesmo recorte e passo do corpo
   if (shield && dir === 2) carry();
   if (weapon && dir !== 0) {
     wield();
@@ -246,7 +292,7 @@ function cut(f) {
 }
 const im = new Image();
 im.onload = async () => {
-  await Promise.all(referenceReady);
+  await Promise.all(referenceReady.concat(looseReady));
   atlas = mk(im.naturalWidth, im.naturalHeight);
   atlas.getContext('2d').drawImage(im, 0, 0);
   heroFrames.clear();
@@ -343,6 +389,8 @@ function biomeTree(kind, variant) {
   }
   return b.outline(0.35).canvas();
 }
+// objetos cujos desenhos são quadros de animação (ms por quadro); os demais escolhem uma variação por casa
+const ANIMATED = { fountain: 300, torch: 140, brazier: 140 };
 SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
   if (k === 'pine' || k === 'palm') {
     const variant = ((x * 13 + y * 31) & 3) % 3, key = k + ':' + variant;
@@ -351,8 +399,10 @@ SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
   }
   const tiles = D.objetos[k];
   if (!atlas || !tiles) return originalObj(k, x, y, time, facade);
-  const index = k === 'fountain' ? Math.floor(time / 300) : SP.hash2(x, y);
-  const file = tiles[index % tiles.length], sprite = cut(file);
+  const index = ANIMATED[k] ? Math.floor(time / ANIMATED[k]) + SP.hash2(x, y) : SP.hash2(x, y);
+  const file = tiles[index % tiles.length];
+  if (loose[file]) return loose[file]; // arte própria de 64x64 (tenda)
+  const sprite = cut(file);
   if (!sprite) return originalObj(k, x, y, time, facade);
   if (!RV.OBJECTS[RV.O[k]].big) return sprite;
   if (!objectCache[file]) {
@@ -497,10 +547,10 @@ function tintElement(pixels, color) {
 }
 const variants = {};
 // Cor final do monstro: variação por criatura (se o desenho é compartilhado) e tintura do elemento.
-function monsterColor(sprite, element, file, key) {
+function monsterColor(sprite, element, file, key, frameTag = '') {
   const color = elementColors[element], shared = drawingUses[file] > 1;
   if (!color && !shared) return sprite;
-  const id = key + ':' + element;
+  const id = key + ':' + element + frameTag; // frameTag: quadro da tira (passo e golpe da arte própria)
   if (variants[id]) return variants[id];
   const canvas = mk(32, 32), ctx = canvas.getContext('2d');
   ctx.drawImage(sprite, 0, 0);
@@ -667,10 +717,13 @@ SP.creature = (look, dir, frame, q, element) => {
   if (cCache[key]) return cCache[key];
   let src = null, esq = false;
   const file = fonte(lk);
+  const frames = file && D.criaturasQuadros[file];
   if (file) {
-    src = cut(file); esq = olhaEsq(file);
+    // arte própria em tira: passo nos quadros 1 e 3, golpe nos ataques; o desenho já anda, sem o truque das pernas
+    const pose = frames ? (frame === 1 || frame === 3 ? 1 : frame >= 5 ? 2 : 0) : 0;
+    src = cut(frames ? frames[pose] : file); esq = olhaEsq(file);
     const monster = lk.startsWith('m:') && RV.MONSTERS[lk.slice(2)];
-    if (src && monster?.tier) src = monsterColor(src, monster.el, file, lk); // só as geradas do Abismo
+    if (src && monster?.tier) src = monsterColor(src, monster.el, file, lk, pose ? ':' + pose : ''); // só as geradas do Abismo
   }
   if (!src) return (cCache[key] = _creature(lk, dir, frame === 11 ? 0 : frame, q));
   const big = !lk.startsWith('n:') && _size(lk) >= 64;
@@ -679,7 +732,7 @@ SP.creature = (look, dir, frame, q, element) => {
   // virado para onde anda: para a esquerda quando vai para oeste, para a direita quando vai para leste
   const flip = (dir === 3 && !esq) || (dir === 1 && esq);
   const type = lk.startsWith('m:') ? RV.MONSTERS[lk.slice(2)]?.spr.t : null;
-  const stride = [0, -1, 0, 1, 0][frame] || 0;
+  const stride = frames ? 0 : [0, -1, 0, 1, 0][frame] || 0;
   const scale = width / 32;
   const biped = lk.startsWith('n:') || ['hum', 'skel', 'golem', 'ent'].includes(type);
   if (frame <= 4 && !['rat', 'quad', 'spider', 'crab'].includes(type)) {

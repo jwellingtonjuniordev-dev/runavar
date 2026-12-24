@@ -1,0 +1,5879 @@
+{
+  "counts": {
+    "armas": 32,
+    "cenario": 29,
+    "criaturas": 6,
+    "elmos": 32,
+    "materiais": 21,
+    "missoes": 40
+  },
+  "directions": [
+    "N",
+    "E",
+    "S",
+    "W"
+  ],
+  "poses": [
+    "parado",
+    "passo",
+    "ataque"
+  ],
+  "animations": {
+    "torch": [
+      "torch0",
+      "torch1",
+      "torch2"
+    ],
+    "brazier": [
+      "brazier0",
+      "brazier1",
+      "brazier2"
+    ]
+  },
+  "records": [
+    {
+      "key": "t5_arco",
+      "cat": "armas",
+      "file": "assets/armas/t5_arco.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "26f02d045d2c759d542eeff950afe2fb56cdffd6e8330f1ddd579b3785aa9230"
+        }
+      ],
+      "sha256": "82634790f9ba9df35cdb7b7f48b1b75182db5ebdeabb8c49a6bcbde1e6f6731c"
+    },
+    {
+      "key": "t5_arco_mao",
+      "cat": "armas",
+      "file": "assets/armas/t5_arco_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            11,
+            3,
+            25,
+            31
+          ],
+          "hash": "5d496666795cd0779f5cf097fa00133a443ef823f100c2fe6486f58f831ec161"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "164cc4f7d32954cd3c714492b43cf8b531ac4dea4dbbac0ca00f089c88286c46"
+    },
+    {
+      "key": "t5_cetro",
+      "cat": "armas",
+      "file": "assets/armas/t5_cetro.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "d127448d78c309e768ee354bf75ad00ce977734028bb8eaf038a295829ff2cb9"
+        }
+      ],
+      "sha256": "ab0bce956db8521de4a482bf086a72b2fa7bb18794eaa23844bd986264e964e5"
+    },
+    {
+      "key": "t5_cetro_mao",
+      "cat": "armas",
+      "file": "assets/armas/t5_cetro_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            11,
+            1,
+            26,
+            26
+          ],
+          "hash": "6e47e454dfe797f965299f1ac02d0592c28793202417dce4845ef56a747c5e1a"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "535cb7e041cf18ae08d7488edc0770a09b98834c5b5e7bf5bfa354b586e7d29e"
+    },
+    {
+      "key": "t5_espada",
+      "cat": "armas",
+      "file": "assets/armas/t5_espada.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "513e5cf7abb062d0f5b09c8debdf5a0d58c30a81a6abab8327986b8e37770338"
+        }
+      ],
+      "sha256": "3937fef08c2652afd8f797bb2cb766e2627a2aa12f9c55369d3554150335314a"
+    },
+    {
+      "key": "t5_espada_mao",
+      "cat": "armas",
+      "file": "assets/armas/t5_espada_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            12,
+            1,
+            23,
+            26
+          ],
+          "hash": "f79ab0450d4573650c9e8fba60bec5dfb5c1258152c3735de88b63bd7424abf6"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "445a99d4eed0e6541847b4da73e8c57ab50d1d38761bc0d148e22f10023b4c9e"
+    },
+    {
+      "key": "t5_varinha",
+      "cat": "armas",
+      "file": "assets/armas/t5_varinha.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            5,
+            3,
+            25,
+            29
+          ],
+          "hash": "43ac40d7ba132e3ffbb802ae24c13cc6648a513205ac77544603a7e849025885"
+        }
+      ],
+      "sha256": "310100695cdfc6b1af55bbf4e7996d6ac6a149d704f7c6c1870f776dfa6add2c"
+    },
+    {
+      "key": "t5_varinha_mao",
+      "cat": "armas",
+      "file": "assets/armas/t5_varinha_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            13,
+            3,
+            23,
+            26
+          ],
+          "hash": "d9f5d9001533785752ebe3526ea78c99ab3b3693b31b734ab5339945751d0a0b"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "84fe5a2b7505bbf31daf8eefa5a241463d3b140ae5f61e73ab7597b129c86e29"
+    },
+    {
+      "key": "t6_arco",
+      "cat": "armas",
+      "file": "assets/armas/t6_arco.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "7eb1f90ea54d15cc0563cfd1f8a16a2b7636e2cf71fb33c397e7217da78d60f1"
+        }
+      ],
+      "sha256": "65b9991cc5771c542df3a5e313e1de67a54f94b0a2d65dff7b8bc5c788894a9c"
+    },
+    {
+      "key": "t6_arco_mao",
+      "cat": "armas",
+      "file": "assets/armas/t6_arco_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            11,
+            3,
+            25,
+            31
+          ],
+          "hash": "d1c6ae05b0d400bcb9a9080110998082a0e74bc196d570b9f6b0b8dddcb6b599"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "899896057c79d422c82b08968985f9169527fe578ef368dca9c70540286dfb17"
+    },
+    {
+      "key": "t6_cetro",
+      "cat": "armas",
+      "file": "assets/armas/t6_cetro.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "bf3476fa6fa0b0f0979a4a484e2ee3deccda0a85bf1c001e73c5cc77f357a9bb"
+        }
+      ],
+      "sha256": "ffe175ed24de92a3b519fa0c585e62f2689102abd97b2519e550535b25b5b7b2"
+    },
+    {
+      "key": "t6_cetro_mao",
+      "cat": "armas",
+      "file": "assets/armas/t6_cetro_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            11,
+            0,
+            25,
+            26
+          ],
+          "hash": "1d3f2a54ade6d0367c4e116b28250bbc4838657b232e63c0a2603a592ef3c8f0"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "17e5db7d65d7791a9a9b85e0683761e62af0f45d6298fe9149014414560eecb6"
+    },
+    {
+      "key": "t6_espada",
+      "cat": "armas",
+      "file": "assets/armas/t6_espada.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "b54ec1f236ffea3e29b6453f2ea85413fee230d65ab0b966af8298b56569cd9d"
+        }
+      ],
+      "sha256": "c8df7c45f483138437fea01746f8b140c514d8b1d817b9f80e128f6d5b49d2b8"
+    },
+    {
+      "key": "t6_espada_mao",
+      "cat": "armas",
+      "file": "assets/armas/t6_espada_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            11,
+            0,
+            23,
+            26
+          ],
+          "hash": "743f8e94cb1dcf7bc187c6b61c5d8db798c1ad1472c6af3b008552765b59221f"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "61ccc600c2226284d23b5071ba0237e8a4ffae8855763744e9cb0ea3232c121a"
+    },
+    {
+      "key": "t6_varinha",
+      "cat": "armas",
+      "file": "assets/armas/t6_varinha.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            6,
+            3,
+            25,
+            29
+          ],
+          "hash": "73961c53cc93f275ebe887f608835f0ba318d7f8d4efca80b78754aaccabcd1d"
+        }
+      ],
+      "sha256": "6decb1cdf0eb03e45619c53bef989cebea01295e20b3be60829d5a8b26996bf8"
+    },
+    {
+      "key": "t6_varinha_mao",
+      "cat": "armas",
+      "file": "assets/armas/t6_varinha_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            14,
+            3,
+            22,
+            26
+          ],
+          "hash": "87cd767b047ae15b8fcd9b37d18c6848b6755a9f0a914d432fecfa1e94272313"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "9834e6967cba3cfa4dc3388096012a335384bb758fc81b068d787f690cc8556e"
+    },
+    {
+      "key": "t7_arco",
+      "cat": "armas",
+      "file": "assets/armas/t7_arco.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "02052f2de3b4f6a7eb37452dc980db8ab2b99893c8705bbca170cb20191ee0c8"
+        }
+      ],
+      "sha256": "e52cd94f7e58416b43fac58a24602e3ca521656518760f8d15151e8f3465a86c"
+    },
+    {
+      "key": "t7_arco_mao",
+      "cat": "armas",
+      "file": "assets/armas/t7_arco_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            10,
+            3,
+            25,
+            31
+          ],
+          "hash": "5b949832c6b1e350446894034c35b6e43f3839d939b2c9d6a15e6872c529d930"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "ebd53127e6c55c96692855abbd364594b278168d8ac8a1d8cd93d2bbb99b6026"
+    },
+    {
+      "key": "t7_cetro",
+      "cat": "armas",
+      "file": "assets/armas/t7_cetro.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "fc0ca7f56958278928294d44a2ab31b34eae10df53638c0b1e9b6e4a4bb1e44b"
+        }
+      ],
+      "sha256": "deb001fae4e21bfd3ff7783c8b3e3c7bd6a324c6864d79a9bbc0de950839ed2e"
+    },
+    {
+      "key": "t7_cetro_mao",
+      "cat": "armas",
+      "file": "assets/armas/t7_cetro_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            11,
+            1,
+            25,
+            26
+          ],
+          "hash": "0f362c99f1c63d60878aba0283dbcb166c9f6528586f995e5d26a1c16af12902"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "b97494cf63fb4ae7f03960cd242a05026a6fdb5bdbc398b48d10b1924e576a62"
+    },
+    {
+      "key": "t7_espada",
+      "cat": "armas",
+      "file": "assets/armas/t7_espada.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "cd87d3d7984abae364f7e9e87e3e276a0d39642801914c4536f2ab18b735d3c4"
+        }
+      ],
+      "sha256": "9719a5ae15271ab944f7ee80e56b942b804e112ff05506c27e5b68187e53ef15"
+    },
+    {
+      "key": "t7_espada_mao",
+      "cat": "armas",
+      "file": "assets/armas/t7_espada_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            11,
+            0,
+            23,
+            27
+          ],
+          "hash": "775d8d6b7fad90a3797d2f185e820a6e4bef9175a8262b1347d157752bc00b5e"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "00b8db59099e79db62b1a5f753befb9a002fc262ce0c882f30a5062c78358f53"
+    },
+    {
+      "key": "t7_varinha",
+      "cat": "armas",
+      "file": "assets/armas/t7_varinha.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            6,
+            3,
+            25,
+            28
+          ],
+          "hash": "d0e58b7322946b747d5ed36b5f697dc51d2e11c9a32e9eb710e4682090b744a1"
+        }
+      ],
+      "sha256": "d4dad32cf8584adb663f93aef52785bf1fe0c8f020d5cd2cf0a0a1e2ba9c2a71"
+    },
+    {
+      "key": "t7_varinha_mao",
+      "cat": "armas",
+      "file": "assets/armas/t7_varinha_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            13,
+            3,
+            23,
+            26
+          ],
+          "hash": "8585224a47da97aadfabb0a8f907ef768186a9a5c1ce550f54e90c64a4a9262f"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "2f9df358e328d35c428470dbe5e88c452b46b14280472aafc04648b1bb76cf7d"
+    },
+    {
+      "key": "t8_arco",
+      "cat": "armas",
+      "file": "assets/armas/t8_arco.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "0478f59c3942402a21e2a4fdb7692b518b2461bfb79a71cbebd921091ea5dd37"
+        }
+      ],
+      "sha256": "514ec2382eed28f1d824f2700b1e8d9617581de1750c99f3d0105bd39e9547e6"
+    },
+    {
+      "key": "t8_arco_mao",
+      "cat": "armas",
+      "file": "assets/armas/t8_arco_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            10,
+            0,
+            27,
+            31
+          ],
+          "hash": "d934e83d09c5ac85e811c70b31c666ee7f6f87b386eb79741bac26bcdbb0f528"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "bae04e33e21adf161c4adaf202dbbc374a3942a598c7fc1c434173dbecceb619"
+    },
+    {
+      "key": "t8_cetro",
+      "cat": "armas",
+      "file": "assets/armas/t8_cetro.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "8c863e127ce4c2582a2ca8730a54b1e412864299443165cfa013c9cca758a946"
+        }
+      ],
+      "sha256": "46d59fc148aa177f00538ff6178a6473423eceba926bcf653fff77584d9f4e04"
+    },
+    {
+      "key": "t8_cetro_mao",
+      "cat": "armas",
+      "file": "assets/armas/t8_cetro_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            8,
+            1,
+            26,
+            26
+          ],
+          "hash": "ae9d71ba1dc1dbf497ce53973ee7bdd97840151f6a6f5c18d6b7cff751f7dbba"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "f32966e7b9a5eea70a17a09a6b6cd557c96eb45cd493a49a696a8f190be56262"
+    },
+    {
+      "key": "t8_espada",
+      "cat": "armas",
+      "file": "assets/armas/t8_espada.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "2f893fb82288867f8162453e3e9909ff555c7276d37cd5d6cec1329bf2f80f76"
+        }
+      ],
+      "sha256": "e92da33539eedbd774dae9b56b7de132b9cd726b0fcb19c640821e38978d62f6"
+    },
+    {
+      "key": "t8_espada_mao",
+      "cat": "armas",
+      "file": "assets/armas/t8_espada_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            10,
+            1,
+            25,
+            26
+          ],
+          "hash": "e4d29b953cbad8a3dd9fd85db1f3a051e5cc5c116955df4088ec8f654dfadbef"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "bb3f2ee90e4d442c7fe94347b9e9fed2bfaab6455bbf35981b749b43aa874a11"
+    },
+    {
+      "key": "t8_varinha",
+      "cat": "armas",
+      "file": "assets/armas/t8_varinha.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            5,
+            3,
+            26,
+            28
+          ],
+          "hash": "1a0884c8bb10973d0c931e900fed12999fae751a446b71c9f4fa411c65e3b240"
+        }
+      ],
+      "sha256": "ca8ff99f2eab8fcdb1ed38c8c46ead4e93b48389c80cab3ceb8728b62a1b27af"
+    },
+    {
+      "key": "t8_varinha_mao",
+      "cat": "armas",
+      "file": "assets/armas/t8_varinha_mao.png",
+      "w": 32,
+      "h": 32,
+      "colors": 27,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            13,
+            3,
+            23,
+            26
+          ],
+          "hash": "660745fadc3c04bf25c34ad290dffaf4ec7218223b1697f6dae938610a8addbc"
+        }
+      ],
+      "pivot": [
+        16,
+        22
+      ],
+      "sha256": "d43071778849053a772e960d54cc33e1b6b13de1af1f146d3a2cb1d3b382541c"
+    },
+    {
+      "key": "banner",
+      "cat": "cenario",
+      "file": "assets/cenario/banner.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            5,
+            1,
+            26,
+            31
+          ],
+          "hash": "8de9990ded256d18787c2bf71852d2a463538847aeb9d967e6fee9a883ff3126"
+        }
+      ],
+      "sha256": "8f58a2d9fb8deb471e221764aea23d5ebca229a00237cc8671802a087a28a94d"
+    },
+    {
+      "key": "bed",
+      "cat": "cenario",
+      "file": "assets/cenario/bed.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            30,
+            31
+          ],
+          "hash": "2373ed808fd3abc512e6d6484f49f70c072fd6102f617948176db7127e9dd4f6"
+        }
+      ],
+      "sha256": "f2f799418d5fcfb824deaa8ec31ee3df8f43e81348562364c8e612bf006f2d8e"
+    },
+    {
+      "key": "boat",
+      "cat": "cenario",
+      "file": "assets/cenario/boat.png",
+      "w": 64,
+      "h": 64,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "bounds": [
+            0,
+            3,
+            63,
+            63
+          ],
+          "hash": "e740fd0ec85fe0aec90a28b0493fa6d3afca5d10d8f82a0dc3bb931e9e1de276"
+        }
+      ],
+      "sha256": "3b95b84f69d2578c6eddb700087fb6769897ac83e7eb1a8064cd6a256eb3f6f8"
+    },
+    {
+      "key": "bones",
+      "cat": "cenario",
+      "file": "assets/cenario/bones.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            11,
+            30,
+            31
+          ],
+          "hash": "3238b8c528068e01df4ddefa44da5621859d9f395592a11596c4620444cd42d8"
+        }
+      ],
+      "sha256": "85c7620dd470e893eb96e4a47ac72d556000cb8f682f4a92e07d41e539f9d987"
+    },
+    {
+      "key": "bookshelf",
+      "cat": "cenario",
+      "file": "assets/cenario/bookshelf.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            31,
+            31
+          ],
+          "hash": "565aa62623ed2a3c8de5f6c3b346ccb3676d27773e8b4377e90cba25045d86b9"
+        }
+      ],
+      "sha256": "a2f80f26154916784330f487e98b29f82d65539fd7ed368b7b39d0342f46f723"
+    },
+    {
+      "key": "brazier0",
+      "cat": "cenario",
+      "file": "assets/cenario/brazier0.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            3,
+            29,
+            31
+          ],
+          "hash": "0ec7937f1559e8c3e8e7cfd0b91828280bf9f88eb96a0f1032fdcee0c2bd78f9"
+        }
+      ],
+      "sha256": "dc522fc2cf7ffa51e0b6d2e3ff812221fac50a65a27a23cb922c633167ca136b"
+    },
+    {
+      "key": "brazier1",
+      "cat": "cenario",
+      "file": "assets/cenario/brazier1.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            29,
+            31
+          ],
+          "hash": "eeb3301fc4cbc5d0f1060f104d7a2bc48108c03dd474f58926253aafdd8f0bba"
+        }
+      ],
+      "sha256": "4ee44e33cfdb727b0f1e64dcc2748b16c30c5265571808454a8057d6fb42e764"
+    },
+    {
+      "key": "brazier2",
+      "cat": "cenario",
+      "file": "assets/cenario/brazier2.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            4,
+            29,
+            31
+          ],
+          "hash": "d934fa0a014f7a9693202598d274bbb20bbcc1a2b3e67cc9e860fde91044ae8f"
+        }
+      ],
+      "sha256": "bcbdd4b2fb7d7b3d80b1ee9629d94a94f2ca8d381c933713517d5678abc72f54"
+    },
+    {
+      "key": "cactus",
+      "cat": "cenario",
+      "file": "assets/cenario/cactus.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            31
+          ],
+          "hash": "50286fa0025730ba6853e602f65d6354783d90e947fa5b26265346d5e2b9fcaa"
+        }
+      ],
+      "sha256": "53ee5c4c3a2003b2030b58808fb535a8e99cd6c5d6f670413f700bf9503112ce"
+    },
+    {
+      "key": "coral",
+      "cat": "cenario",
+      "file": "assets/cenario/coral.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            31
+          ],
+          "hash": "3d0100a22ae54df7c414daa904b0475e01dbe399ed39baed0069f09c0c72dd53"
+        }
+      ],
+      "sha256": "25999c6f0a7fd269160c027192b9169f4393fae443939e8297019d1817259ba6"
+    },
+    {
+      "key": "coral1",
+      "cat": "cenario",
+      "file": "assets/cenario/coral1.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            31
+          ],
+          "hash": "9e5b65fbf1a9a87f7555fb17f2df8119372bac853d8c481c8a516a3838977a07"
+        }
+      ],
+      "sha256": "3643576560a5697b7836cf959f1ea3c9faf9b34ecaf77614bd4bd4593ec52ff2"
+    },
+    {
+      "key": "crystal",
+      "cat": "cenario",
+      "file": "assets/cenario/crystal.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            31,
+            31
+          ],
+          "hash": "1e731aef1497393852a5d1870347337fbec61e743fa50b8366199ef8bac72511"
+        }
+      ],
+      "sha256": "82b316baa90f1f25e391992e1d19b93f6303f58e6923f54d96cba89fc2d6b89b"
+    },
+    {
+      "key": "crystal1",
+      "cat": "cenario",
+      "file": "assets/cenario/crystal1.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            1,
+            31,
+            31
+          ],
+          "hash": "0a223b6fa8ecd99e33828d490c676988fc78c35cf651f730f61c817bd7067671"
+        }
+      ],
+      "sha256": "efbebca2a0b4e34d617e3d86e161a9db767d37e7d51994adab92dd38a63b5e0f"
+    },
+    {
+      "key": "depot",
+      "cat": "cenario",
+      "file": "assets/cenario/depot.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            5,
+            31,
+            31
+          ],
+          "hash": "c22f6e9b8787a4025a121018bbe51e0126dcf339d370a636e588959ba35a8195"
+        }
+      ],
+      "sha256": "b54d4611fb3d424dbd8cff8eeb249ec9abf2e05e0ead2a07aefa951fedb5822f"
+    },
+    {
+      "key": "hole",
+      "cat": "cenario",
+      "file": "assets/cenario/hole.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            8,
+            31,
+            31
+          ],
+          "hash": "52e4ddbfcd2e4761079dcd97dd37e35d33a5898fa40131740a0032bd7707a69d"
+        }
+      ],
+      "sha256": "0f012fd48d25c51d49ffc1c42ac934327f8ac45095a85f5be9fcc673f824273c"
+    },
+    {
+      "key": "ladder",
+      "cat": "cenario",
+      "file": "assets/cenario/ladder.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            31,
+            31
+          ],
+          "hash": "93eb13e4321fc497ae87a38dc7ee89990542402dd0e4cb979622fb5276955047"
+        }
+      ],
+      "sha256": "7edf3f8cd82fac00e36bd4ce3821e239f13df7e2e05cb9d1efc4abfbc383d0cd"
+    },
+    {
+      "key": "lamp",
+      "cat": "cenario",
+      "file": "assets/cenario/lamp.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            8,
+            1,
+            24,
+            31
+          ],
+          "hash": "feeb41dc172515d201ac99aad225ed849779e8faf7ea28434563f7d3f90e6d56"
+        }
+      ],
+      "sha256": "787d8361d822bc8edefa083481e36a403b921950b68ee6c1993903714b547a86"
+    },
+    {
+      "key": "lavarock",
+      "cat": "cenario",
+      "file": "assets/cenario/lavarock.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            5,
+            31,
+            31
+          ],
+          "hash": "e9d96daa725523613d6f0bff4c51acc724d61fb6e74717d839d0f0e165940059"
+        }
+      ],
+      "sha256": "637f4d709cb785441519561bc9bc01a18aecbdf080722786dcffde6a1a6d5840"
+    },
+    {
+      "key": "moonflower",
+      "cat": "cenario",
+      "file": "assets/cenario/moonflower.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            31
+          ],
+          "hash": "eb87d391beb3a969e21c4b5f2e7ca337e8b173398ee0eb14289c999adf4efd48"
+        }
+      ],
+      "sha256": "e0caca683df3f8eec278e43f56a15dd2de54b7d68669bcf19a6cab2e89d96917"
+    },
+    {
+      "key": "reed",
+      "cat": "cenario",
+      "file": "assets/cenario/reed.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            31
+          ],
+          "hash": "fb937c6ac1a2e7c70179b71e02ee12a42481850602922f8afc650c357233dfb8"
+        }
+      ],
+      "sha256": "97e0a4affea9e783124d7f2d45b74b1378f8213e0de92e864450d7aa5c6ac594"
+    },
+    {
+      "key": "sign",
+      "cat": "cenario",
+      "file": "assets/cenario/sign.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            31
+          ],
+          "hash": "259cf8680487a956dc462a2202ceabdc32da9d1af707b28a66f1f383c4108068"
+        }
+      ],
+      "sha256": "4418f116ad18031a82eb6fe6e96f6bc12cbf1160938f3340f827a1bce4e7f0d5"
+    },
+    {
+      "key": "skullpile",
+      "cat": "cenario",
+      "file": "assets/cenario/skullpile.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            5,
+            31,
+            31
+          ],
+          "hash": "9164c63d64e8a0f14427afb93e8c3cd137d5fda26c2d989d7f52ade33f22bb2e"
+        }
+      ],
+      "sha256": "973891ed0fdcacb1189ae91dcea635ae1f95d335322d9316b7b1b9863fda096d"
+    },
+    {
+      "key": "stairs_down",
+      "cat": "cenario",
+      "file": "assets/cenario/stairs_down.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            4,
+            31,
+            31
+          ],
+          "hash": "130fa402c76f91cebe8a2cd979d31cc3f5c7cd9cd20e7ee27e3f0ec7ba642305"
+        }
+      ],
+      "sha256": "dc9f39f5f4ecb2211ad609e63440a0f765d23b9abdfd4a3fcf5b6a549117f474"
+    },
+    {
+      "key": "stairs_up",
+      "cat": "cenario",
+      "file": "assets/cenario/stairs_up.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            2,
+            31,
+            31
+          ],
+          "hash": "158492aa8ea903502e9470164886463e9e6d440ab7e7340c8bfe1b6e021496e6"
+        }
+      ],
+      "sha256": "fe7106ed08bc17f4dc75e2a9a899eed676f21e26fc18902860f3023ad24d1474"
+    },
+    {
+      "key": "table",
+      "cat": "cenario",
+      "file": "assets/cenario/table.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            6,
+            31,
+            31
+          ],
+          "hash": "249885ab6cdd7afc331f6c9a588500893b76e02f35c6661903b0afc4209fd123"
+        }
+      ],
+      "sha256": "b20ebfde9089a5d43d13a5b4fb606ef3cb7b55c3877545b0a46c4be42cf971bb"
+    },
+    {
+      "key": "tent",
+      "cat": "cenario",
+      "file": "assets/cenario/tent.png",
+      "w": 64,
+      "h": 64,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "bounds": [
+            0,
+            1,
+            63,
+            63
+          ],
+          "hash": "8e2b1a44b250e09a869a936d20944a178ab1c12b13ef23b60b71d1a033e34b7c"
+        }
+      ],
+      "sha256": "a1d9f35cc3392746aa5cbad745e90faeb088c08b8de888cbf4de36400a5c4f54"
+    },
+    {
+      "key": "torch0",
+      "cat": "cenario",
+      "file": "assets/cenario/torch0.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            6,
+            3,
+            25,
+            31
+          ],
+          "hash": "5ade5cc183f90c63d7ca1dd3b1854f338d03d42f5fbb42e006b01d49c1f49dcd"
+        }
+      ],
+      "sha256": "09ad714518bec524eb9cb06a108d121213d3333203520bcd328c9c2e62ab2bb8"
+    },
+    {
+      "key": "torch1",
+      "cat": "cenario",
+      "file": "assets/cenario/torch1.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            6,
+            4,
+            25,
+            31
+          ],
+          "hash": "9a5f2e0f96845166631875939acf4e638b634001c88610710d00b6331bbd346d"
+        }
+      ],
+      "sha256": "09d9fe7c9e5919f4084261c57adf18e6c7f87836eb8ed7b89e16558ebb3b5c86"
+    },
+    {
+      "key": "torch2",
+      "cat": "cenario",
+      "file": "assets/cenario/torch2.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            6,
+            2,
+            25,
+            31
+          ],
+          "hash": "b662bcfd9fefcf44013d1ac2ede10a921c344b4c3118f74c40f16f1bd992be26"
+        }
+      ],
+      "sha256": "4e5f2555c060bb4d2636d399916bec897937212f82f3c91ba68f9b75600195d4"
+    },
+    {
+      "key": "escaravelho",
+      "cat": "criaturas",
+      "file": "assets/criaturas/escaravelho.png",
+      "w": 96,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            6,
+            29,
+            31
+          ],
+          "hash": "e139327adbd5b99fe9030a4420c034605b01b1e32d85184a4fc50c9231c8e28f"
+        },
+        {
+          "rect": [
+            32,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            4,
+            30,
+            31
+          ],
+          "hash": "32801b4eae17d1472984bd89bbf448e2a19d7be6459c5e289dca0afd3232af9f"
+        },
+        {
+          "rect": [
+            64,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            4,
+            31,
+            31
+          ],
+          "hash": "c1c8309a455d587a274daaffa0955c2218af5b2dd740e075cdba5238193a6524"
+        }
+      ],
+      "sha256": "e496959e76385bede468f6fd534d46d3913be8390eac4aef50af1576102c44b6"
+    },
+    {
+      "key": "fada_abismo",
+      "cat": "criaturas",
+      "file": "assets/criaturas/fada_abismo.png",
+      "w": 96,
+      "h": 32,
+      "colors": 25,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            4,
+            28,
+            31
+          ],
+          "hash": "2fbeb9b050e806ad55d9c11db1d103f25b69792589a98d669a713db6fdbbcc62"
+        },
+        {
+          "rect": [
+            32,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            2,
+            28,
+            31
+          ],
+          "hash": "ed04a78f74b2890f9fe828cd434ac3ea8a2aa4ec98340b21cba3332cd6f40acb"
+        },
+        {
+          "rect": [
+            64,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            31
+          ],
+          "hash": "5984de35186131ba233de76661384cc010d71330664a3f6077c237c7bdd29bbe"
+        }
+      ],
+      "sha256": "6b8e5e6cacf1c27b26b4d679c0fe156f9da7934b02ddd1099d7d91356900fce2"
+    },
+    {
+      "key": "fada_sombria",
+      "cat": "criaturas",
+      "file": "assets/criaturas/fada_sombria.png",
+      "w": 96,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            4,
+            28,
+            31
+          ],
+          "hash": "6a35fe3cbad1faf4dc0077cf5122ce7c16024a182916b1ac915b6bd2f985487f"
+        },
+        {
+          "rect": [
+            32,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            31
+          ],
+          "hash": "f5b4c182464fe951a384da667ca43492ae880c022c85160e67d4903b03b8dd78"
+        },
+        {
+          "rect": [
+            64,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            31
+          ],
+          "hash": "79bd1e08878e663aa4854f961928fca912b997eb1a1494461f8c88e970021ff5"
+        }
+      ],
+      "sha256": "d166c3d30fb75da9297739d211eb403e658493039fa41678ecdb2db3a9624a73"
+    },
+    {
+      "key": "felino_abismo",
+      "cat": "criaturas",
+      "file": "assets/criaturas/felino_abismo.png",
+      "w": 96,
+      "h": 32,
+      "colors": 27,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            3,
+            29,
+            31
+          ],
+          "hash": "806c074d9493ec5cf6c7133487e3743fcd20a29bd1bad38411738677413dca68"
+        },
+        {
+          "rect": [
+            32,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            3,
+            29,
+            31
+          ],
+          "hash": "54a996070fb01ad3dd3c966d0ab097da885de80c17d667d5a35961f55be8765f"
+        },
+        {
+          "rect": [
+            64,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            3,
+            31,
+            31
+          ],
+          "hash": "2f9afd51c95156dcd921b952fa5d613d8a6e530c007abce2ed916f84ea4f87e1"
+        }
+      ],
+      "sha256": "99be43e10db31a33bea053b7ddc721a2631e1954779c14a68edec9cb0432e296"
+    },
+    {
+      "key": "jaguar",
+      "cat": "criaturas",
+      "file": "assets/criaturas/jaguar.png",
+      "w": 96,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            3,
+            30,
+            31
+          ],
+          "hash": "e6dd6b1a562307e545815c6374a1a5b7e56474da8e5b1422f6952b1940cc27e9"
+        },
+        {
+          "rect": [
+            32,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            4,
+            30,
+            31
+          ],
+          "hash": "2c3e4107962f7b588515529a2c190c260ae0b3e3e7652fe8475cc007a05e59e2"
+        },
+        {
+          "rect": [
+            64,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            3,
+            31,
+            31
+          ],
+          "hash": "2bc6c84c785a8a2657c6c37c3f5129f821caae0947a411f1c16aaef96b2f1162"
+        }
+      ],
+      "sha256": "9230ad2f0efef2327303894649b35df809a530ef9f0e5e95929ae2cd7cb269ef"
+    },
+    {
+      "key": "urso",
+      "cat": "criaturas",
+      "file": "assets/criaturas/urso.png",
+      "w": 96,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            6,
+            28,
+            31
+          ],
+          "hash": "1ca21c504d4726373c96cea1ee99ebf28bfdba93e7d1968a62be48c3ce81d14e"
+        },
+        {
+          "rect": [
+            32,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            5,
+            28,
+            31
+          ],
+          "hash": "e46ef82d7a2351855337e57f122b2822a69e854b3aa3d3f7a5d56245201f0c29"
+        },
+        {
+          "rect": [
+            64,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            0,
+            6,
+            31,
+            31
+          ],
+          "hash": "5519ac2862bafdd17368ee4cbdde2a5396beeafb53021f27575053e532fdb445"
+        }
+      ],
+      "sha256": "4d30872c1c3adc8c087446d739860552903fb7a7671be4cf881913ffa982e5cb"
+    },
+    {
+      "key": "arcanista_f_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_f_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            10,
+            76,
+            46
+          ],
+          "hash": "bca86dc41e286d632838812ac49adb9795a90b14a75e8c94eb16267ce294f306"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            40,
+            10,
+            75,
+            46
+          ],
+          "hash": "3c49040effe7b4e4e837743f6c069b3a58d25b9651863cd5cebba44cbf9e3209"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            10,
+            78,
+            46
+          ],
+          "hash": "83e1e16e31d65fd212929c04cff725c170b553c06dc95493dbbba2ad45f22ef1"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            10,
+            77,
+            46
+          ],
+          "hash": "b3c1d05bb2631e41c426494050819f23182b89173505906f9f9decb29f1028b4"
+        }
+      ],
+      "sha256": "45c4a81b7d50ea3665ad9070f78fa7fded3c834b72475fe96cf3ba4673e3467c"
+    },
+    {
+      "key": "arcanista_f_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_f_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            7,
+            75,
+            38
+          ],
+          "hash": "01cec444285626e98ec05150745b3c041fd7b9a9d0c3062e8d265649489e594e"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            7,
+            77,
+            38
+          ],
+          "hash": "e8037ceef01ff5170abfce8044e47474e1a9bc39c483a593e03a4e45794bf7b7"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            7,
+            77,
+            38
+          ],
+          "hash": "c55cf219ae1ddf136c57258d6b99c62a5c6229ec5fe91010304af494500cfae2"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            40,
+            7,
+            74,
+            38
+          ],
+          "hash": "4513a03a6ce062451fbd35c463b7d318ac7d5be72a1db5aa7a0931bbdf3aa37f"
+        }
+      ],
+      "sha256": "84715d41f70f6a92098264b972149cc348c7eb54afb237bfcea63c66f39be46c"
+    },
+    {
+      "key": "arcanista_f_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_f_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            1,
+            76,
+            45
+          ],
+          "hash": "9c5fd6f8f8e5d1f8a6840943968ef864a5690fc3e58aa54133bf10abe8709b5f"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            37,
+            1,
+            78,
+            45
+          ],
+          "hash": "a259e7c06582f2f83469c6c21c2a4fb33e53e2262fd7ba4c8e75b29089d242fd"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            1,
+            78,
+            45
+          ],
+          "hash": "8705e49b6b4bebd6e3de6e024d8127f93bb6a2b81afe92527d7e331a089a6277"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            40,
+            1,
+            81,
+            45
+          ],
+          "hash": "4b3d66eb092987bcfde007581a8f4c76bd3352e3f72d0865603dcb3b071b394f"
+        }
+      ],
+      "sha256": "871d3b8b908fc01fbcd3435b785e7dc9f715a1cee6d2c9c7d12f272a4e7b5726"
+    },
+    {
+      "key": "arcanista_f_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_f_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            34,
+            1,
+            83,
+            31
+          ],
+          "hash": "670b65d08ff2d6ecd1841defd4525f6fc935a7e5927df7e168087f21fdb68aa3"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            83,
+            30
+          ],
+          "hash": "280a7e8ba57e9d4ea4d0a594cdbe5b30d51342a8abb36dcdbc5c3edf04cd079c"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            37,
+            1,
+            84,
+            29
+          ],
+          "hash": "05d3a5f8c7b8ae0623786be9894ed99bbe314dcf6bd9fcadb078ad8a454725da"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            83,
+            29
+          ],
+          "hash": "1ea30c05f67a16a5e937e47dc4ef23658c4f39049ccb39adf7f039da7eb34a90"
+        }
+      ],
+      "sha256": "bdc0364ad7655c69e660e224c75a4e7b0c8a5e7443426bcce085c11f10a3da02"
+    },
+    {
+      "key": "arcanista_m_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_m_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            77,
+            46
+          ],
+          "hash": "aea7363a382fcf61bd66a1092a7bf075fdac612f4d175b980813980157ff0a1b"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            77,
+            46
+          ],
+          "hash": "71318989d3cf30e86a38ee857c11916670a49554af90e0c23479c6cd25f0ea35"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            10,
+            78,
+            46
+          ],
+          "hash": "539b2fab22e778971c51c11341dfb95ceac44e4db89c958108dea36d00cb90bf"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            10,
+            76,
+            46
+          ],
+          "hash": "c058c85c12a0e25e542504456f84c4421d2111442fb72671c4b7b11e8675bb89"
+        }
+      ],
+      "sha256": "168b020135affa8242025f512ed0e2de3ea5b5d451a646d0bd6c28e89905db2d"
+    },
+    {
+      "key": "arcanista_m_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_m_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "7eefba12207e0f69f689b8a77db18721459cf70e8370d32f590b6d34e974111f"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "127010e2ad67017d19649f152453a2ee044211352bd36cf95fb049e63c337139"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            7,
+            77,
+            38
+          ],
+          "hash": "2922166526adae3fd0a6de95c3a0054ab119728d7db6810656493fd1a22f4a27"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            7,
+            75,
+            38
+          ],
+          "hash": "8a1b0f08ba5ab18347b4256fa860fa34ffe414a29fc0d266123beeca23db588f"
+        }
+      ],
+      "sha256": "025f7f457a3e4499a65c73024ce01089b777b0529bc8bad74487f61b73429f9d"
+    },
+    {
+      "key": "arcanista_m_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_m_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            1,
+            77,
+            45
+          ],
+          "hash": "45198a4b0d291f96ec3e237689e9f8eb4e203e5808eb5bd88badc82fded2ca8c"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            1,
+            77,
+            45
+          ],
+          "hash": "94feabeee86ca14a9b9eec3e3267553e4d5c3f7d05561e468e83f914666ce877"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            1,
+            78,
+            45
+          ],
+          "hash": "bcf870ecffbe06336c1b93e56ab9917dba08391c8bbcff88869cc0f7155f91be"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            1,
+            76,
+            45
+          ],
+          "hash": "2b69747407d503b33b113ca4f0542179c7cc54da1caced487ed6de3bc81886e8"
+        }
+      ],
+      "sha256": "6a8dc0d192c7ca3faea81ff9e9b20a347c95c5c120f3a409b62e47d227f355bb"
+    },
+    {
+      "key": "arcanista_m_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/arcanista_m_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            84,
+            31
+          ],
+          "hash": "c95817a829e78028921b9d984148f4c6ffe15ef804294e3e2d3a4917d1d4ab99"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            1,
+            83,
+            29
+          ],
+          "hash": "d12087e5791f6a29e05156c37014e48e5c892fda0246db8a98c57488c050f079"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            37,
+            1,
+            84,
+            29
+          ],
+          "hash": "7e8c4a0f07613b115c3bd0ad52142d9417e9eee4098121d007a3d878c48b602f"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            82,
+            29
+          ],
+          "hash": "8befa96d65c8ff246c1e03ec01c9606bf89f165d8e4389cfc6a02322c76c3e99"
+        }
+      ],
+      "sha256": "16e76e3f4a952377a703f7d48c86059460e05f338070dc828504986d2e64c551"
+    },
+    {
+      "key": "batedor_f_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_f_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            77,
+            46
+          ],
+          "hash": "e3a0172ae566093045b1353cedafc7d21f815ee3f4a576e17f6ad2a17cb7d70b"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            77,
+            46
+          ],
+          "hash": "445fa8cfb97cca44da471b60e5a4548c8475e6fbf350c166838f67b0862d3bd9"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            10,
+            78,
+            46
+          ],
+          "hash": "83e1e16e31d65fd212929c04cff725c170b553c06dc95493dbbba2ad45f22ef1"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            76,
+            46
+          ],
+          "hash": "c63b560a9768b1cf64eb33aeebfc016f69b94669fa827ad3f739878119c2a88e"
+        }
+      ],
+      "sha256": "c8844f71ab642eacfdfcc511e2327ee78ef7858dcd6b7e2841064b7499edb71a"
+    },
+    {
+      "key": "batedor_f_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_f_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "3dc2eea00086512c2cd1ceda38723f9fd770f19376e0ee4847576f626f0e66d9"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            45,
+            7,
+            79,
+            38
+          ],
+          "hash": "709af5bf389ce7980bcc80136021f34c11e8182bce2bde52e9e5f383dd21079f"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            7,
+            77,
+            38
+          ],
+          "hash": "c55cf219ae1ddf136c57258d6b99c62a5c6229ec5fe91010304af494500cfae2"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            39,
+            7,
+            73,
+            38
+          ],
+          "hash": "ef88b1c64805163ee3fa8f8e9a749dca110cbd19b6f754da25d3a0e10cde8c99"
+        }
+      ],
+      "sha256": "454ba70af16f9b63b6cec97880d301e059686d3ed51a6b8b4d1fcac9f6f1287e"
+    },
+    {
+      "key": "batedor_f_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_f_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            1,
+            77,
+            45
+          ],
+          "hash": "c2dd684e58719ff27ba440cc52756c7aedd1c5148f61ecc38aa21073d5651c02"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            39,
+            1,
+            80,
+            45
+          ],
+          "hash": "ee90984d06e072c29d23aa95720e66ca6f58e3c2238e96f66ebf837eb034de4e"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            1,
+            78,
+            45
+          ],
+          "hash": "8705e49b6b4bebd6e3de6e024d8127f93bb6a2b81afe92527d7e331a089a6277"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            39,
+            1,
+            80,
+            45
+          ],
+          "hash": "837288f5d71689ff8bb456d5d85da91ec5533c9c5823f6057cc690bbffdf4c91"
+        }
+      ],
+      "sha256": "fc90718a2a18f8a639d70fafdae0eb084cb5bca2364abded9ac0019753848521"
+    },
+    {
+      "key": "batedor_f_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_f_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            84,
+            31
+          ],
+          "hash": "d75f937f521a916e8d5975ac69ae4ef33f86b5c32deb8d0ebc97f09b5971cafc"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            37,
+            1,
+            85,
+            30
+          ],
+          "hash": "b6bb90e3a890b88b16e4ea8d7cd133c3059484bf9da604b9bfd5a0380e4a68b0"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            37,
+            1,
+            84,
+            29
+          ],
+          "hash": "05d3a5f8c7b8ae0623786be9894ed99bbe314dcf6bd9fcadb078ad8a454725da"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            34,
+            1,
+            82,
+            29
+          ],
+          "hash": "634db90a0c13a3d8fdfefedb7511a1d7747528ac7e16ce0bf73f8e66825a9b82"
+        }
+      ],
+      "sha256": "67ea3597354c79222c6f4259a9dd1277915eeb78a08362965733330b730f3e01"
+    },
+    {
+      "key": "batedor_m_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_m_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            10,
+            76,
+            46
+          ],
+          "hash": "bca86dc41e286d632838812ac49adb9795a90b14a75e8c94eb16267ce294f306"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            10,
+            78,
+            46
+          ],
+          "hash": "1788cfb57cd489b55e24e16bb54d5b70e4712c8aa45ce178659e51c08bd62396"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            44,
+            10,
+            79,
+            46
+          ],
+          "hash": "f5956f707c224bbf39babd897fda388332a2b80fe589dd9131f94f565aee0d69"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            76,
+            46
+          ],
+          "hash": "c63b560a9768b1cf64eb33aeebfc016f69b94669fa827ad3f739878119c2a88e"
+        }
+      ],
+      "sha256": "718669f7baf5584c6c4d34cf1e612840dcf04ae4650f079d8e06705ff9870757"
+    },
+    {
+      "key": "batedor_m_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_m_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            7,
+            75,
+            38
+          ],
+          "hash": "01cec444285626e98ec05150745b3c041fd7b9a9d0c3062e8d265649489e594e"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            46,
+            7,
+            80,
+            38
+          ],
+          "hash": "8bfb36493bfe5b506d794a9242072ad3e9fd865339e43893aedfaba58c30280e"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            44,
+            7,
+            78,
+            38
+          ],
+          "hash": "e4d603c8d4056cb95c2b9c9dcb1eb8f16717c829d69d2701d83aa664f0e87e77"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            39,
+            7,
+            73,
+            38
+          ],
+          "hash": "ef88b1c64805163ee3fa8f8e9a749dca110cbd19b6f754da25d3a0e10cde8c99"
+        }
+      ],
+      "sha256": "b614a680490d967bdf407e69a0ccda4559b12702a8a214f7f7b8ba7af412db85"
+    },
+    {
+      "key": "batedor_m_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_m_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            1,
+            76,
+            45
+          ],
+          "hash": "9c5fd6f8f8e5d1f8a6840943968ef864a5690fc3e58aa54133bf10abe8709b5f"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            40,
+            1,
+            81,
+            45
+          ],
+          "hash": "dc15b446edcf43cabaef4929f9b4c3243ace093d4ed5f8da71429332131922c4"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            44,
+            1,
+            79,
+            45
+          ],
+          "hash": "aa12a4c987bc95d08e540c2f9efde789f5bb798a19a3ffcb3c248e807d265aa3"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            39,
+            1,
+            80,
+            45
+          ],
+          "hash": "837288f5d71689ff8bb456d5d85da91ec5533c9c5823f6057cc690bbffdf4c91"
+        }
+      ],
+      "sha256": "60e279185f72212d764225fdaf224984150c7de48701d04d6082d9bef47fea47"
+    },
+    {
+      "key": "batedor_m_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/batedor_m_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            34,
+            1,
+            83,
+            31
+          ],
+          "hash": "670b65d08ff2d6ecd1841defd4525f6fc935a7e5927df7e168087f21fdb68aa3"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            38,
+            1,
+            86,
+            30
+          ],
+          "hash": "130d013d7ca3012579e95f2c85c21628ba328ee48a7e9242d63cc5e6f287f524"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            38,
+            1,
+            85,
+            29
+          ],
+          "hash": "1ced6c5638730d93f5142be4aaa19f07e73b82cba276eb6f30444e8c73ddaa28"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            34,
+            1,
+            82,
+            29
+          ],
+          "hash": "634db90a0c13a3d8fdfefedb7511a1d7747528ac7e16ce0bf73f8e66825a9b82"
+        }
+      ],
+      "sha256": "f380639334426f8cefbaee21e565dad45b565d6e796b5f685703a7d3c3892260"
+    },
+    {
+      "key": "guardiao_f_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_f_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            77,
+            46
+          ],
+          "hash": "e3a0172ae566093045b1353cedafc7d21f815ee3f4a576e17f6ad2a17cb7d70b"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            40,
+            10,
+            75,
+            46
+          ],
+          "hash": "3c49040effe7b4e4e837743f6c069b3a58d25b9651863cd5cebba44cbf9e3209"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            77,
+            46
+          ],
+          "hash": "dd48a96d22cb602691457a447acbb86dd9022a14823ec9e7b05d5ae7b50607f7"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            44,
+            10,
+            78,
+            46
+          ],
+          "hash": "3c146c83f3159544583bec58f5b905d99ebf2b724a6e2fdb6982adebde155ce0"
+        }
+      ],
+      "sha256": "e2e738655cd074ec6848da1d2500cf4e184a50e1d14766b73aa5e49d8782846c"
+    },
+    {
+      "key": "guardiao_f_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_f_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "3dc2eea00086512c2cd1ceda38723f9fd770f19376e0ee4847576f626f0e66d9"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            7,
+            77,
+            38
+          ],
+          "hash": "e8037ceef01ff5170abfce8044e47474e1a9bc39c483a593e03a4e45794bf7b7"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "1f692164e802686672780b3c6f0ac486635c95e840c653ac7a50dbb8b253d13e"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            7,
+            75,
+            38
+          ],
+          "hash": "37605cf7803d62ad3ddbb58ca1b92fd48faa57df0d911e90cd3617ac4294cafe"
+        }
+      ],
+      "sha256": "cacfeca722991ede7a4750afa254de60aefe8a873db27b198f6bfe40619579fb"
+    },
+    {
+      "key": "guardiao_f_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_f_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            1,
+            77,
+            45
+          ],
+          "hash": "c2dd684e58719ff27ba440cc52756c7aedd1c5148f61ecc38aa21073d5651c02"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            37,
+            1,
+            78,
+            45
+          ],
+          "hash": "a259e7c06582f2f83469c6c21c2a4fb33e53e2262fd7ba4c8e75b29089d242fd"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            1,
+            77,
+            45
+          ],
+          "hash": "6d26dd5b6c59b70728c29526857de31cb82846c04df00ea9bb710345c6bc23bd"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            1,
+            82,
+            45
+          ],
+          "hash": "3856e227b780b59b9a341e7208b96c92ec59cffa3968c12cda3a06888dfa41fe"
+        }
+      ],
+      "sha256": "0487544f390a2338a3ee8bc53e88dacd3e6408f057c4562a4de037f4ce34c628"
+    },
+    {
+      "key": "guardiao_f_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_f_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            84,
+            31
+          ],
+          "hash": "d75f937f521a916e8d5975ac69ae4ef33f86b5c32deb8d0ebc97f09b5971cafc"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            83,
+            30
+          ],
+          "hash": "280a7e8ba57e9d4ea4d0a594cdbe5b30d51342a8abb36dcdbc5c3edf04cd079c"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            1,
+            83,
+            29
+          ],
+          "hash": "b0fa6f9215152a184c62a2262083da3e7c6bd1ff9af93a386f4a415c67de59c7"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            1,
+            84,
+            29
+          ],
+          "hash": "06be0a3d39ba99fcc7077dac9a4f684a0d82df44ca85cf317384a827f7866ce3"
+        }
+      ],
+      "sha256": "838d51dd5e8a88b968de73d8ea2a923aec7b075b08835db8f16c008db22122aa"
+    },
+    {
+      "key": "guardiao_m_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_m_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            10,
+            77,
+            46
+          ],
+          "hash": "e3a0172ae566093045b1353cedafc7d21f815ee3f4a576e17f6ad2a17cb7d70b"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            39,
+            10,
+            74,
+            46
+          ],
+          "hash": "99ffc4392518c851f3b75effeaedefb0d1a737c6d2eb62d1226213b0e72157e1"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            10,
+            76,
+            46
+          ],
+          "hash": "227b863e84db5dcb3010bdf1ad84720ce32f10f9ad2b26829338d70f3bb7cb04"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            44,
+            10,
+            78,
+            46
+          ],
+          "hash": "3c146c83f3159544583bec58f5b905d99ebf2b724a6e2fdb6982adebde155ce0"
+        }
+      ],
+      "sha256": "5408d6cc6e6288f9ac7a43e90a19cfe47bc85ae9e2e2e54bf8698bbef7a16edc"
+    },
+    {
+      "key": "guardiao_m_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_m_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "3dc2eea00086512c2cd1ceda38723f9fd770f19376e0ee4847576f626f0e66d9"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "86fcdc4e06e0d36a7a5339fbfcc45431f61d3d6cbb6a1636689b61bee95f29c8"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            7,
+            75,
+            38
+          ],
+          "hash": "aefe898bedd36ea5b05fcbfefd5c1f9a33b55f6d699f1345608ca4f8ad49438b"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            7,
+            75,
+            38
+          ],
+          "hash": "37605cf7803d62ad3ddbb58ca1b92fd48faa57df0d911e90cd3617ac4294cafe"
+        }
+      ],
+      "sha256": "af99391499a34aedc00f43c52fcc59a8f63f44491b00835e80607a8e4c421f2f"
+    },
+    {
+      "key": "guardiao_m_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_m_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            1,
+            77,
+            45
+          ],
+          "hash": "c2dd684e58719ff27ba440cc52756c7aedd1c5148f61ecc38aa21073d5651c02"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            1,
+            77,
+            45
+          ],
+          "hash": "63e7d0a13085a361e40541be36800751f701bd0dc3dbbb0ce355980a43b085b5"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            1,
+            76,
+            45
+          ],
+          "hash": "d508b9e4ab03d0691fa4cff557a92ee9e01d4563d3438e85b878cf8112075a62"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            1,
+            82,
+            45
+          ],
+          "hash": "3856e227b780b59b9a341e7208b96c92ec59cffa3968c12cda3a06888dfa41fe"
+        }
+      ],
+      "sha256": "93fc9ef63918d411b17f8a3467729faeebd7cbe29663d228c819891177296b0e"
+    },
+    {
+      "key": "guardiao_m_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/guardiao_m_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            84,
+            31
+          ],
+          "hash": "d75f937f521a916e8d5975ac69ae4ef33f86b5c32deb8d0ebc97f09b5971cafc"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            34,
+            1,
+            82,
+            30
+          ],
+          "hash": "8c9e23570db594981c699637929288adc6bb28d87344a105a6634b00c2d60bfb"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            1,
+            82,
+            29
+          ],
+          "hash": "f3b94b592903699112d36f7621b009b4d170234b834bdc1033b0e76f9916506f"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            1,
+            84,
+            29
+          ],
+          "hash": "06be0a3d39ba99fcc7077dac9a4f684a0d82df44ca85cf317384a827f7866ce3"
+        }
+      ],
+      "sha256": "8b1c1fbf6961e0f8eee0fa820305d537fe7fb0b2ec51dccc1d26c181c63066ea"
+    },
+    {
+      "key": "ritualista_f_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_f_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            12,
+            76,
+            48
+          ],
+          "hash": "c1188f2ba4837eeb3659af6045479ce60c8ea44e53a838bd863218c128587bd3"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            12,
+            77,
+            48
+          ],
+          "hash": "b2e2555c948d4afbf2e9ac35d0265c7c88e7473a7e81a586f9dd8267c4a470f2"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            12,
+            76,
+            48
+          ],
+          "hash": "4b52a0b86ac1d7df80ac8167fbbe46b56a76d73b4b075396d7314d2cf2bdd8ca"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            12,
+            77,
+            48
+          ],
+          "hash": "4de0910456d363bdd5d90a0fe401901afbf8f982eeab7923dcd9b19fe57565ea"
+        }
+      ],
+      "sha256": "0ee641c01e9e4c141d7081cbbe1690e4fffeb6f780428cf6edc0ab1cc34e0d77"
+    },
+    {
+      "key": "ritualista_f_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_f_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            9,
+            75,
+            40
+          ],
+          "hash": "572f4c080e6e6735f45f67eb83138ea9235f492752e85e2f3bfea473fecd05e0"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            9,
+            76,
+            40
+          ],
+          "hash": "185462587d3984b8824a97cda0e4c5deb744dd1cdd7e2fc5190754400086728a"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            9,
+            75,
+            40
+          ],
+          "hash": "39c283db09fabd0d03cee73cca7a451d090d29a68650f7452fe4bb99991f1b2a"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            9,
+            76,
+            40
+          ],
+          "hash": "31b238f307b02bc72c5d71bca3d811ce06771a8da99d8e48b6e0dcb5b99c2698"
+        }
+      ],
+      "sha256": "3dd7679067f277322aa573b9e1f6412aa28fb844e20fbf5adaa32c5ace20185a"
+    },
+    {
+      "key": "ritualista_f_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_f_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            3,
+            76,
+            47
+          ],
+          "hash": "6ec685e78fdce83ad1aaa74c993f5a36e76664fb2594a62f790bf37fa00e2fed"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            3,
+            77,
+            47
+          ],
+          "hash": "63b16928aac5904e90bd379e88b4ba3ac8e62074f49c524a2158e4cfbef526aa"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            3,
+            76,
+            47
+          ],
+          "hash": "e0e4b880ebc595e2426b05b95bd75c3adbf35459b7b27d25ec285e683d18a1ec"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            3,
+            77,
+            47
+          ],
+          "hash": "7e9e30198cd3946a0f2a98f2e387d7c246ec7909955235414aa73b56ea76c63d"
+        }
+      ],
+      "sha256": "e44a45a36f0e919370d89095f579b19bf4b6240f60dabb2721aa5647a14bb558"
+    },
+    {
+      "key": "ritualista_f_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_f_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            34,
+            3,
+            83,
+            33
+          ],
+          "hash": "50557b4693ed5d81802c2ab88bac6bb0509383cb0b3677b11f0b71f9468151d2"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            3,
+            83,
+            31
+          ],
+          "hash": "44a4fbac7978fe0eafae6c390dc3dc40dd0b77f388d75adc6e03a9bfcf73feb1"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            3,
+            82,
+            31
+          ],
+          "hash": "a0a44c6b7e68cd75160d2f2c880d7946aff341a447654ab2a6cc2ac92d2a55a1"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            3,
+            83,
+            31
+          ],
+          "hash": "a2b5f36860effce99d168b10d13d366cdd910fbb354072e6be39e5aa198839cc"
+        }
+      ],
+      "sha256": "6d01be1c42ebdbf4143ba122970ad3638925befa54060d979fefde1172b2b5a4"
+    },
+    {
+      "key": "ritualista_m_couro",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_m_couro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            18,
+            72,
+            51
+          ],
+          "hash": "26d4c2cda59470b2d850a7f7403d37ff10941a4e44029b943052b96af9e91a9b"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            39,
+            10,
+            74,
+            46
+          ],
+          "hash": "1ce3c0f54b4aceaab81d5ba8debafc4d19cc1210485df482dd8e05e30a5c8216"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            16,
+            73,
+            49
+          ],
+          "hash": "f0a19d7bd4119922392550fb256b3440f69ee138ef63b2d49b47dc605dd3d4d6"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            44,
+            10,
+            78,
+            46
+          ],
+          "hash": "0c0d8da53edd846811110015d0cb2f59fb144aec055fba49c4f8cd6168373c0f"
+        }
+      ],
+      "sha256": "1e0f3aed6a394a0f8da5a09286367db088f202c3afddc8fa3972b45f7a5a5b95"
+    },
+    {
+      "key": "ritualista_m_ferro",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_m_ferro.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            15,
+            72,
+            43
+          ],
+          "hash": "e52b403b1cd8b0816e50cbf8cfa7317cb8d6bffda1942d13faaf41b4f4f48e83"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            7,
+            76,
+            38
+          ],
+          "hash": "e90e33fcae6dae35b52639b5ac7ddd0bc2061ea6709fd3efd302128a25e00ecc"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            44,
+            13,
+            73,
+            41
+          ],
+          "hash": "90607843fb91168f82595b882affd353197f3e72b79aca0a71eddf9870c76030"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            7,
+            75,
+            38
+          ],
+          "hash": "f01fccc4decfee2c5f95d6edd30396bec0db8375391f0fadea3ee797543c1ff5"
+        }
+      ],
+      "sha256": "5643bfa619ca08854ce9c3a6472f17c78a4703e8409e994499c41fdd11e53917"
+    },
+    {
+      "key": "ritualista_m_guerra",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_m_guerra.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            42,
+            9,
+            72,
+            50
+          ],
+          "hash": "f08546d908be2ebe625ad0a81778261b5e6ab5169d18cd56fe8a3a3b81d48ff2"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            1,
+            77,
+            45
+          ],
+          "hash": "3199836c52e14969e0458ede79bef448f2cd2b99cb23110fb23ac419775af26e"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            43,
+            7,
+            73,
+            48
+          ],
+          "hash": "bd43644637f8564d214f9004666fa6b6c7444ff9bb724cb064ed6b0b554812c9"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            41,
+            1,
+            82,
+            45
+          ],
+          "hash": "ed305385167b7a303aa4d6326bb0011f810799a5fb8477365dc39f9396804996"
+        }
+      ],
+      "sha256": "c6db24c48fdc4408e496721dfefa7ef1faf41d92e4fb3a7cc3718a0f8ca3dc14"
+    },
+    {
+      "key": "ritualista_m_mago",
+      "cat": "elmos",
+      "file": "assets/elmos/ritualista_m_mago.png",
+      "w": 120,
+      "h": 432,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            108
+          ],
+          "bounds": [
+            35,
+            9,
+            79,
+            36
+          ],
+          "hash": "7e44ef539f74c9c92defdf18b3c13e6b0b3feb59d4510e0b9bee79b51f24f0cb"
+        },
+        {
+          "rect": [
+            0,
+            108,
+            120,
+            108
+          ],
+          "bounds": [
+            34,
+            1,
+            82,
+            30
+          ],
+          "hash": "547f6b10067cafd6af3f48e9bd0fdd00d1b26d91c4695c420144e3ac2181f0b6"
+        },
+        {
+          "rect": [
+            0,
+            216,
+            120,
+            108
+          ],
+          "bounds": [
+            37,
+            7,
+            79,
+            31
+          ],
+          "hash": "b0bea37eaecf0cfe8af51421d57bfc72e5dd04039233e768605c352b1e45a379"
+        },
+        {
+          "rect": [
+            0,
+            324,
+            120,
+            108
+          ],
+          "bounds": [
+            36,
+            1,
+            84,
+            29
+          ],
+          "hash": "73dffcc45c510738fe9ea765a3419a9dd9302261807fc0090c52945a8c6ec6b3"
+        }
+      ],
+      "sha256": "b68863624e2fbafa007fc381adbeb93d9700eaa49ae596d3711b513902d48175"
+    },
+    {
+      "key": "barra_cobre",
+      "cat": "materiais",
+      "file": "assets/materiais/barra_cobre.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            4,
+            30,
+            27
+          ],
+          "hash": "fd421f608b7e16c08a2c2764d88a5e54546cd416cd8db07c7fd678aadc2b362b"
+        }
+      ],
+      "sha256": "3bfc1b01008e51f7bf9707100049a1213aece609647485f5830ff9eff67f2223"
+    },
+    {
+      "key": "barra_ferro",
+      "cat": "materiais",
+      "file": "assets/materiais/barra_ferro.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            4,
+            30,
+            27
+          ],
+          "hash": "1e276ccbf207370908b152f953205f7008cc77adc194ed93a448b323d0296a66"
+        }
+      ],
+      "sha256": "bb9bef9d03288a42a29e902df3986ebb8072075aecb24c9801b52fc06b84ab6e"
+    },
+    {
+      "key": "barra_mithril",
+      "cat": "materiais",
+      "file": "assets/materiais/barra_mithril.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            4,
+            30,
+            27
+          ],
+          "hash": "aa63d839beec1717638547d235ff719731a492b54f9113c6caf407b1a3b441df"
+        }
+      ],
+      "sha256": "091c21a55eaca80f023e40967f6241effbf87b502d6d5a9093c20c2143dc04b7"
+    },
+    {
+      "key": "barra_obsidiana",
+      "cat": "materiais",
+      "file": "assets/materiais/barra_obsidiana.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            4,
+            30,
+            27
+          ],
+          "hash": "abc7d04fbc12a995b9f8d47a54064f75b1e7924714aae44501a2d046d0d6783a"
+        }
+      ],
+      "sha256": "30d85097652e1d8434decad9bad383c4903d28b7d4672c9597df181309bb3376"
+    },
+    {
+      "key": "barra_prata",
+      "cat": "materiais",
+      "file": "assets/materiais/barra_prata.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            4,
+            30,
+            27
+          ],
+          "hash": "7b9a37c05315fe9032c50d64c0a2d67744f3e3427b5afb15f736cfe846a4edd0"
+        }
+      ],
+      "sha256": "c8db9dfbd58f04a4c1d08b50f8ac1678e740e3fab6ab8693179da1621ccc3e2d"
+    },
+    {
+      "key": "biscoito_gengibre",
+      "cat": "materiais",
+      "file": "assets/materiais/biscoito_gengibre.png",
+      "w": 32,
+      "h": 32,
+      "colors": 27,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "7e14a38aa2015c6db0bbc48f1334c50d9e22715cde72fb0cc6fe405e3012eab8"
+        }
+      ],
+      "sha256": "11c55edff7d9cdfaeb0283b993a46be60194259888a20f42faf99e2942648b1e"
+    },
+    {
+      "key": "enguia_brilhante",
+      "cat": "materiais",
+      "file": "assets/materiais/enguia_brilhante.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            29
+          ],
+          "hash": "c3b62dab039a5ef0ad12243c9600235ce7536fe69ea012125721ac2fc9d4fa3f"
+        }
+      ],
+      "sha256": "a3c77bda6433e6c117dbd391f765281e116afe145a7b6cdabe7d75626b8eec57"
+    },
+    {
+      "key": "flecha",
+      "cat": "materiais",
+      "file": "assets/materiais/flecha.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "e19df45b583807aa750567e64fb363bc6e6145f3d577b7b17ac40217148ec381"
+        }
+      ],
+      "sha256": "2ead93c327c2a417f75d7a6caf6fea5f2419945e1211a50882025711f6364b39"
+    },
+    {
+      "key": "flecha_flamejante",
+      "cat": "materiais",
+      "file": "assets/materiais/flecha_flamejante.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "c9d0b5f4eaa035b0a2764fba803273da5f2a2bd5bc2e82d04cab2e54c27b990c"
+        }
+      ],
+      "sha256": "b4b6afccb5fcd625a5216c449c2dc24c6d2c8a149f6cee1e0f02cd2854881a70"
+    },
+    {
+      "key": "flecha_perfurante",
+      "cat": "materiais",
+      "file": "assets/materiais/flecha_perfurante.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            2,
+            29,
+            29
+          ],
+          "hash": "70980534a7cc05ef300d287f4552e24e9ca4420dbb3c99de2eb60427211d0e1f"
+        }
+      ],
+      "sha256": "b98c4b204c22aff95f366bcdfdb237c5158bb4119f12ad03461831da98146cfb"
+    },
+    {
+      "key": "flecha_runica",
+      "cat": "materiais",
+      "file": "assets/materiais/flecha_runica.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            30
+          ],
+          "hash": "19d0b64535f90b86b9874ebd34b5f4465522a65aa35cd4bec27fec6b709b927b"
+        }
+      ],
+      "sha256": "09c48a24da75549c1e431e852ceb1b834b1a79a1faed94fc6378b2d075ad6108"
+    },
+    {
+      "key": "minerio",
+      "cat": "materiais",
+      "file": "assets/materiais/minerio.png",
+      "w": 32,
+      "h": 32,
+      "colors": 29,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "647952f6bde6bc31fc64ae663f3a880b4bc5f5cb22edb1dda79a2abc9bd47fce"
+        }
+      ],
+      "sha256": "bc5df7af67e8e913e0afd3590846eff9cff2131c99c0a25b4cc114bddaed79a9"
+    },
+    {
+      "key": "minerio_cobre",
+      "cat": "materiais",
+      "file": "assets/materiais/minerio_cobre.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "c5ab9b1e0f2c8cd2d67e8ecac395d8090087095b343b325e6a04510c5bb45692"
+        }
+      ],
+      "sha256": "21c6f98f1e11d4022bff3fa3940e1f9442092ea077ff4728525fda0225702e94"
+    },
+    {
+      "key": "minerio_ferro",
+      "cat": "materiais",
+      "file": "assets/materiais/minerio_ferro.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "f4826b369f4c1bcab20a6976d956d7477beb68d9ef4babab4330ad0957d25250"
+        }
+      ],
+      "sha256": "ee27d7b9b2a01a19667aa16c7cf392d9b1c336f8faf1d7eb79c45d5f9824e59a"
+    },
+    {
+      "key": "minerio_mithril",
+      "cat": "materiais",
+      "file": "assets/materiais/minerio_mithril.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "63988801c80d3a16c06260d6a08817f2872c0cd01a0c26d446753029ac1dea11"
+        }
+      ],
+      "sha256": "1c9ce76e3ca2668bea5eb33c815494e48d56956215ad4eff89bf01abfc21964d"
+    },
+    {
+      "key": "minerio_obsidiana",
+      "cat": "materiais",
+      "file": "assets/materiais/minerio_obsidiana.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "b235ec1dee07a446572cde34798ed81ba4433ad2e17926c58025a616bae4ff5f"
+        }
+      ],
+      "sha256": "0ad4f9999f48bfa25c56fc230122672a9ad9c4c25dfbfefaf6f811b6826db4ec"
+    },
+    {
+      "key": "minerio_prata",
+      "cat": "materiais",
+      "file": "assets/materiais/minerio_prata.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "0f3437175b1b1defa6d553326e0e8c7d8d106bf23b51d6b9cd5d5aee5c985280"
+        }
+      ],
+      "sha256": "baf9041cd483865bf360c3c3d0349b55a95457b9fa60fd528d13a0e33cf1d9c6"
+    },
+    {
+      "key": "peixe",
+      "cat": "materiais",
+      "file": "assets/materiais/peixe.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            3,
+            30,
+            28
+          ],
+          "hash": "5ebd773208f1fdc746d211afd405ea308f1d7ad13ea4eae1abb5902ffda84c87"
+        }
+      ],
+      "sha256": "d2e0a6af6906a9b58610f4c233efa953797fa977446dbba1a3cdfdb416e4abb9"
+    },
+    {
+      "key": "peixe_assado",
+      "cat": "materiais",
+      "file": "assets/materiais/peixe_assado.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            29,
+            29
+          ],
+          "hash": "7e1d840c4077f7b901d12a90fa81f943c5de422b770e6b338292ca0cee0191c4"
+        }
+      ],
+      "sha256": "f8cd84d3207e85e0a86aa1696d7b841cef8014edca38f460eb14cc4191b9dc23"
+    },
+    {
+      "key": "peixe_dourado",
+      "cat": "materiais",
+      "file": "assets/materiais/peixe_dourado.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            3,
+            30,
+            28
+          ],
+          "hash": "029ac43af96fc1c85a0937317882ef3b1bbaa6f21f18f8aa10d289d8e4aed8fb"
+        }
+      ],
+      "sha256": "0e2d738f8b8a8ea569a0de3a52761dfc7070822685b6a28e8cc099acb10d0374"
+    },
+    {
+      "key": "picareta",
+      "cat": "materiais",
+      "file": "assets/materiais/picareta.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "6ea0f9310a182e75f83a94dc9f0c50ba78f86b984aa1b5048a8cba51c638f964"
+        }
+      ],
+      "sha256": "c50032c6c33e0b274c0caa0d5d6ecb7bdf95d5127475f31e8757ecee3e8ddb04"
+    },
+    {
+      "key": "quest_arcanista_38_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_38_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "c671130a079ba3da2431360e84212a8946c7c9cd7b46121a3fc7a9d8ee2d076b"
+        }
+      ],
+      "sha256": "c0b7bc381147d1fdc3c4d7afbb4f3399edffd4ee906e336d8eb06a3a69e8181b"
+    },
+    {
+      "key": "quest_arcanista_38_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_38_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "5981044412543999e03bf0a8023262d3fc0fe7e6ea86aeec3724d415977d6356"
+        }
+      ],
+      "sha256": "436d8ecf0db0e827c220260fde1552ec8a8c4d5a7b8760624c7cb7d60bbd16c4"
+    },
+    {
+      "key": "quest_arcanista_38_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_38_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "3271eddc64c21811c29356b9575b21770ba4f4ba882f4a7ccf156f97fb4645e2"
+        }
+      ],
+      "sha256": "9890555c28cd5d7651501bca943631d02e04b247b02481edd3f81cace82e09d8"
+    },
+    {
+      "key": "quest_arcanista_38_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_38_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "88723f66dae6459f3bb16f7da5b900c6834fa0b972c57a8b798d42980d7a1c85"
+        }
+      ],
+      "sha256": "8360749874eafc89a4edafc75e561bf851174075e3a33d2be262cb836bc74a21"
+    },
+    {
+      "key": "quest_arcanista_38_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_38_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "3d71ed5ec494958948f13caf8a32a5288e60692e984323a4456b72485c47c435"
+        }
+      ],
+      "sha256": "6ea0cfbdf41d8f42bbd2a73fe6eb1336031ffba7a16072b7352707a86412fe88"
+    },
+    {
+      "key": "quest_arcanista_72_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_72_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            3,
+            30,
+            28
+          ],
+          "hash": "1999c79e8fa040a05dde637f3eadde8b006e433451519375102443030c945e1f"
+        }
+      ],
+      "sha256": "ff21f9289c8ad94ae94aee3ae3d7ee21e1ebe9acb3e1c6df865d43794c027c45"
+    },
+    {
+      "key": "quest_arcanista_72_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_72_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "49461e25b988f4b51df8f612fe1989194631c5907fa9d2c327a29775d04b3049"
+        }
+      ],
+      "sha256": "99135c851c9ab9333e17f9248983f9abb477b542907d733ea70f0fde12d2965a"
+    },
+    {
+      "key": "quest_arcanista_72_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_72_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "eb82fe929fdc3dc20d01485524f4bcac588756459ce14c1a97b69dd8684ae384"
+        }
+      ],
+      "sha256": "95148567459eda20edd0ea85b396d3ffd1121173e120b599d6dc5e98aa852be0"
+    },
+    {
+      "key": "quest_arcanista_72_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_72_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "0a6f47f670623c00fe74e17ffbcb952391d66aec5e0ce26160143f0dcc3f46eb"
+        }
+      ],
+      "sha256": "77309ae4ec84e0a51b93e52b3e1f682dea1008c35cb65012e55c15df9d411669"
+    },
+    {
+      "key": "quest_arcanista_72_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_arcanista_72_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "8626f1afe404143e51fa69e13c9f8f822e8cd0ad569af0b03f82103e969a73ba"
+        }
+      ],
+      "sha256": "d91bfdc812be6389cd3c6225d29228d613a212df982d34a9b41ad8084e76ff6a"
+    },
+    {
+      "key": "quest_batedor_38_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_38_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "cf172fad3d33d83e50c2ae3d12204b9091c76cc6a2739a27b2c64e9e5b2bea3b"
+        }
+      ],
+      "sha256": "a16aff68be59db6041e414b397324d617650586d4e57c2b3ddcfcd0636d128e7"
+    },
+    {
+      "key": "quest_batedor_38_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_38_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "0c9ead110f3d9a2b6b605f2f9a7e0ecafc393695eefad898d6d36581c0aaa023"
+        }
+      ],
+      "sha256": "9d841b6181ac493f3e98d558f3674e33fd9fe30c35df470033488f4c7f8757ab"
+    },
+    {
+      "key": "quest_batedor_38_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_38_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "685bc3cf80435098daaf32b218c494dbb622ea51bde77683ba760427343b293b"
+        }
+      ],
+      "sha256": "7599f181838ebdbf4edb8a2a46a4625bac664694050c1cead56c51cdc0866a71"
+    },
+    {
+      "key": "quest_batedor_38_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_38_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "79aaffcb925d0d36ec0ad88b6bdbbc3477fc9ac291ab9f4ee561fb2fa05dd280"
+        }
+      ],
+      "sha256": "126249251dffd9333d402109a53ee55c4e64fe0f729cffb5b6b61b76b17bb133"
+    },
+    {
+      "key": "quest_batedor_38_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_38_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 28,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "3366057531c857767705c722ed6e16a8723dbf78c7e611b8dc2b1b97a0827e2c"
+        }
+      ],
+      "sha256": "3b4660e656b8bf7c9598237915248da2ff3340abdc9b37249066f40bd9a1ca9c"
+    },
+    {
+      "key": "quest_batedor_72_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_72_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "f2dd83602e063b2e61358791a95eb3917ceaad229406ecc5936fba06c50c600e"
+        }
+      ],
+      "sha256": "d7ca1818891e28edfe2f3c70873c5cfa40a46ac71996b6157e119879792db3a6"
+    },
+    {
+      "key": "quest_batedor_72_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_72_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "fe0bef331a14566039e5e0a2c7924e2d0d186dbac96554c48c8c8f8becd3afea"
+        }
+      ],
+      "sha256": "78c87e4e3bd08b0bf8e23e670df019e007eaf37fa8a7b060b6955c4f47157537"
+    },
+    {
+      "key": "quest_batedor_72_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_72_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "63623c94bf2a4d888f43561a8fe2abbcfb470ac7c8dd3204bb5fb69b60907f4a"
+        }
+      ],
+      "sha256": "ecce44d6f2821ba40df0adc8fa559b632be26181e5c2b0f389fab2dffb8131a5"
+    },
+    {
+      "key": "quest_batedor_72_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_72_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            3,
+            1,
+            28,
+            30
+          ],
+          "hash": "edaa045fa57bd1222bb4a5470479a4bc2a15acf1bfcc5d47a00da252f08a164f"
+        }
+      ],
+      "sha256": "178a758e45cae059e2e71a8f998a9c5f0822d05721657f6f363fd456f1226d0b"
+    },
+    {
+      "key": "quest_batedor_72_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_batedor_72_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "cead96091f2daeb04e13218515d1c3e795148d7c24a527d91293f7c1eac0a71e"
+        }
+      ],
+      "sha256": "4e973eca332055f8b318e24e6a3c1375bfce1318515ebff18ed895f1f7a61ce0"
+    },
+    {
+      "key": "quest_guardiao_38_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_38_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            3,
+            30,
+            28
+          ],
+          "hash": "0f15a2237ba8ab5292fcef24c096bd5ffede7af78e2d41856f54afb50109d540"
+        }
+      ],
+      "sha256": "35249b7571a06e875518f13b16e0da96fca66f659568601bb245e94c80808935"
+    },
+    {
+      "key": "quest_guardiao_38_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_38_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "ba9c9e9ccead3cba5da8fdd5595eccd8c2a281199c5fc6d2a4ec90aa9773bf5b"
+        }
+      ],
+      "sha256": "4a5d1f4d110ac38be2751549cbf0036f50e7a67c56fe74f5813938ef4aa2d310"
+    },
+    {
+      "key": "quest_guardiao_38_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_38_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "a733e26aa8ef23e5a308c27736f7192f51b10a5afebde29c1982a3b980dc42e9"
+        }
+      ],
+      "sha256": "89a3b7cbd5ea11941522c95e715c2655d791b4154acb685ad8916d6f9a870250"
+    },
+    {
+      "key": "quest_guardiao_38_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_38_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            4,
+            1,
+            27,
+            30
+          ],
+          "hash": "9735225601a3c178f2f2c1e4d8195148cf558247431924b768f536a85544dc16"
+        }
+      ],
+      "sha256": "1f8dbd92b99808ab4bf9dad52e3a2fd05038f9218b3a05795c797fa4baa04452"
+    },
+    {
+      "key": "quest_guardiao_38_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_38_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "38eae02281115bf8d98548a0d8d214dd97fd7bd18ffa788fec549abb0319bdea"
+        }
+      ],
+      "sha256": "f0fa4cbd5c36a9a81395f4a3a5849386e636c4af1bfdb02124e9ae3086cbfe63"
+    },
+    {
+      "key": "quest_guardiao_72_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_72_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "e4a218adbe1f8e810060682ea564ec74d4e5d85f9c4f53e40c3c90af41b7809b"
+        }
+      ],
+      "sha256": "ab298ee62f31672ed3976eeb27a97b09ced00d8daa1d573c25a0bdb7f494ea35"
+    },
+    {
+      "key": "quest_guardiao_72_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_72_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "2cdfd3159debe884b8705f91e4695d9ffd8f02071a50943ed49ac52970cb8f97"
+        }
+      ],
+      "sha256": "9544106f2effd0e4a7675380db188c993e6a9f89accb747aea7ec1e66954c4f4"
+    },
+    {
+      "key": "quest_guardiao_72_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_72_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "f2e8aac36866632e808c4258c430263bc8e7ee307aa1c5b848a66d92b9b562a5"
+        }
+      ],
+      "sha256": "aeb3382dce7578059187648745e3ae2a4f90f8605c04aa2829da4f33929e1a8a"
+    },
+    {
+      "key": "quest_guardiao_72_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_72_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            4,
+            1,
+            27,
+            30
+          ],
+          "hash": "e8540b9e1ebe63966b42df30038032a231fb99aca79ef17bb4f508aca208f136"
+        }
+      ],
+      "sha256": "14f08468c6930556caa02384d312ebfb434b322d8d8afe07cad757ca6a04e03b"
+    },
+    {
+      "key": "quest_guardiao_72_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_guardiao_72_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "45fc1c8e78b886d9a351b2ebc7f48106566648a480506d671649a9de1c0bb9bd"
+        }
+      ],
+      "sha256": "e8b22290e1b6a6a7d2f3309da8a74cf9e4dba29e933c59da954f80b68d5e4146"
+    },
+    {
+      "key": "quest_ritualista_38_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_38_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "2892cb46d5021c0ccf9c6f7614e093bea88ca3bc7c1b9ed735644d12593f7d2c"
+        }
+      ],
+      "sha256": "6ff3a8a37841eeacf28ad74db8a9f6b1d8fd6adb3b772ff8c2ffc36042a2c606"
+    },
+    {
+      "key": "quest_ritualista_38_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_38_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "49c0dca81550156d6d6e137c967a249d7cf022551b9b638e6a575a478378f25b"
+        }
+      ],
+      "sha256": "180d2ab2ed92e311098dbaee21a3c7f6555aff4dfa060e9dab069b4565dee064"
+    },
+    {
+      "key": "quest_ritualista_38_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_38_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            4,
+            1,
+            27,
+            30
+          ],
+          "hash": "5d33eb5a53826301e5bd6f351afa301032f6978c3f947388bcb415d1268c605d"
+        }
+      ],
+      "sha256": "d414b8bc2e4c2037043f3daaceb39b8f9d8cc5c2efac8010acc780573e7ea682"
+    },
+    {
+      "key": "quest_ritualista_38_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_38_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "f344911dc7adda4f37d166852cb93b1b89175d8ac0975e8ebf3df20ce4176360"
+        }
+      ],
+      "sha256": "3035849abbc9475c7c49e00ec5ca983c3c02ec9cdd7f63a4d8b6fda17a07ba12"
+    },
+    {
+      "key": "quest_ritualista_38_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_38_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "d4ca0a8c2a14f98404edddd2e4348f8dc24f06da9c8ea36f5646d9276fe78505"
+        }
+      ],
+      "sha256": "580c548d9edd618609bbee9983c8e28d799bc57ce06242e1184764ed5887076c"
+    },
+    {
+      "key": "quest_ritualista_72_body",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_72_body.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "5fd9a9e1d180e2a60f63382d974f0ace94d8fcbb918de6f205c5049cafa6f9f0"
+        }
+      ],
+      "sha256": "ef1838d12efdb93d7dd0c14184802dd2a0bf509d9d153da40b33fe921e63aaa3"
+    },
+    {
+      "key": "quest_ritualista_72_feet",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_72_feet.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            2,
+            30,
+            29
+          ],
+          "hash": "d57300c35af327ed63782133b20b1f3a8a641a04814d6d2c448110e3c04e7004"
+        }
+      ],
+      "sha256": "b43a3aa64710142863562b6f2a0b752ffe0de2bfdb2f321b31e463dc6e93445c"
+    },
+    {
+      "key": "quest_ritualista_72_head",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_72_head.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "72ec1f434821bcfb3dc1f24bfe378ac64baa5c6b73a4fe97d9b70ed6747e76f6"
+        }
+      ],
+      "sha256": "5d81c83a73e490e3ab2d7a9bfcb692cdbca9a3bc7afd0655ccad52088a3125ee"
+    },
+    {
+      "key": "quest_ritualista_72_legs",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_72_legs.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            2,
+            1,
+            29,
+            30
+          ],
+          "hash": "66fbb0c419147fa8e699acd82db926be9c6a4cfd4763763b37697cfc95e978bf"
+        }
+      ],
+      "sha256": "d700aa15f242bcf3ebbe4967634b63d7cdd8a93c28ac2e254788179654e02d3e"
+    },
+    {
+      "key": "quest_ritualista_72_weapon",
+      "cat": "missoes",
+      "file": "assets/missoes/quest_ritualista_72_weapon.png",
+      "w": 32,
+      "h": 32,
+      "colors": 30,
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "bounds": [
+            1,
+            1,
+            30,
+            30
+          ],
+          "hash": "a9b6b7b0d60dc831db5a9b51bc87c62033f6e02f5b58753bc6fa1b4c961278d3"
+        }
+      ],
+      "sha256": "7d3a4e813439df9dd6b1ad26c3c6badbe160d14966c63391eba76c5981576792"
+    }
+  ]
+}
