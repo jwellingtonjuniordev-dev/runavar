@@ -32,11 +32,13 @@ test('SP.wallArtIndex aceita texto ou lista, é estável e usa todas as variaç�
   assert.equal(seen.size, 3);
 });
 
-test('heroGear só devolve arma na mão direita e escudo na esquerda', () => {
+test('heroGear devolve arma, escudo e o estilo do elmo, cada um só no seu lugar', () => {
   const { heroGear } = loadArt({})._test;
-  assert.deepEqual(plain(heroGear('elmo_ferro....t8_espada.escudo_ferro')), { weapon: 't8_espada', shield: 'escudo_ferro' });
-  assert.deepEqual(plain(heroGear('....escudo_ferro.t8_espada')), { weapon: '', shield: '' }); // slots trocados não valem
-  assert.deepEqual(plain(heroGear(undefined)), { weapon: '', shield: '' });
+  assert.deepEqual(plain(heroGear('elmo_ferro....t8_espada.escudo_ferro')), { weapon: 't8_espada', shield: 'escudo_ferro', helmet: 'ferro' });
+  assert.deepEqual(plain(heroGear('t8_capuz.....')), { weapon: '', shield: '', helmet: 'mago' });
+  assert.deepEqual(plain(heroGear('tiara_aurora.....')), { weapon: '', shield: '', helmet: '' }); // sem camada de elmo
+  assert.deepEqual(plain(heroGear('....escudo_ferro.t8_espada')), { weapon: '', shield: '', helmet: '' }); // slots trocados não valem
+  assert.deepEqual(plain(heroGear(undefined)), { weapon: '', shield: '', helmet: '' });
 });
 
 test('todo escudo e elmo do jogo tem desenho de boneco no pacote', () => {

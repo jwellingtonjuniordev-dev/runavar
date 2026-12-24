@@ -13,6 +13,17 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.67 (arte própria do Runavar)**
+
+As 154 peças do pacote de arte do dono entraram no modo Gráficos Detalhados. Agora todo item e toda criatura do jogo têm desenho.
+
+- **Elmos nos heróis:** quatro estilos (couro, ferro, guerra e mago) desenhados por cima da arte de referência, que não mudou, nas quatro direções, andando e atacando. Cobrem 28 peças de cabeça, incluindo as de missão do guardião, do batedor e do arcanista.
+- **Armas dos tiers 5 a 8:** Eclipse, Aurora, Abismo e Eternidade ganharam ícone e desenho próprio na mão.
+- **Criaturas:** jaguar, urso pardo, fada sombria e escaravelho sagrado têm desenho com quadros de passo e de golpe. Os felinos e as fadas do Abismo usam bases neutras, tingidas pelo elemento.
+- **Cenário:** tocha e braseiro animados; poste, placa, estandarte, mesa, cama, estante, depósito, escadas, alçapão, buraco, juncos, coral, cacto, cristal, flor da lua, rocha de lava, ossos, caveiras e tenda com desenho novo.
+- **Ícones:** os 40 equipamentos de missão das classes e 21 materiais, flechas, peixes e comidas.
+- O barco a remo do pacote ficou de fora: o barco atual balança na água e encosta no cais.
+
 **Novidades da 1.66 (objetos de cidade com arte livre)**
 
 - No modo Detalhado, barril, caixote, bigorna, baú, arbustos, tufos de capim e cogumelos ganharam desenhos do pacote livre LPC Revised (OGA-BY 3.0). Os créditos dos artistas estão no README e em `assets/lpc/CREDITOS.txt`.

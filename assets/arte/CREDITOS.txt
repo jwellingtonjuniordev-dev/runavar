@@ -1,0 +1,17 @@
+Arte própria do Runavar (pacote "Runavar_Arte_154")
+====================================================
+
+Autoria: arte nova encomendada e gerada pelo dono do Runavar com o gerador de imagens do ChatGPT (OpenAI),
+em dezembro de 2026, a partir dos prompts em prompts.json. As folhas geradas foram separadas, reduzidas,
+contornadas e quantizadas antes da entrega (detalhes em LEIA-ME-pacote.txt; somas SHA-256 em manifest.json).
+
+Direitos: do dono do Runavar, como o resto do jogo (veja "Licença" no README). Não é arte de terceiros
+nem de outros jogos.
+
+Conteúdo usado no modo Gráficos Detalhados:
+  elmos/       32 camadas de elmo sobre as folhas de referência dos heróis (juntas em elmos.png por tools/arte/folha_elmos.py)
+  armas/       16 armas dos tiers 5 a 8 (ícone) e 16 versões na mão (_mao)
+  criaturas/   jaguar, urso, fada sombria, escaravelho e as bases neutras felino_abismo e fada_abismo (parado, passo, ataque)
+  cenario/     26 objetos de cidade e cenário, com tocha e braseiro animados (3 quadros) e barco e tenda em 64x64
+  missoes/     40 ícones dos conjuntos de missão das classes (níveis 38 e 72)
+  materiais/   21 ícones de minérios, barras, flechas, peixes, picareta e biscoito

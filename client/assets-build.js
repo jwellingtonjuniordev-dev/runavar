@@ -27,7 +27,16 @@ function dcssScript(root) {
   if (fs.existsSync(referenceDir)) for (const name of fs.readdirSync(referenceDir).sort()) {
     if (name.endsWith('.png')) heroes[name.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(path.join(referenceDir, name)).toString('base64');
   }
-  const D = { cols: a.cols, files: a.files, heroes, itens: e.itens, criaturas: e.criaturas, npcs: e.npcs, montarias: e.montarias, boneco: e.boneco, objetos: e.objetos, chao: e.chao, paredes: e.paredes, efeitos: e.efeitos, img: 'data:image/png;base64,' + fs.readFileSync(fp).toString('base64') };
+  // arte própria (assets/arte): folha de elmos e objetos maiores que uma célula do atlas (barco, tenda: 64x64)
+  const arte = path.join(root, 'assets');
+  const dataUrl = (rel) => 'data:image/png;base64,' + fs.readFileSync(path.join(arte, rel)).toString('base64');
+  const pngWidth = (rel) => fs.readFileSync(path.join(arte, rel)).readUInt32BE(16);
+  const grandes = {};
+  for (const frames of Object.values(e.objetos || {})) for (const f of frames) {
+    if (f.startsWith('arte/') && !grandes[f] && fs.existsSync(path.join(arte, f + '.png')) && pngWidth(f + '.png') > 32) grandes[f] = dataUrl(f + '.png');
+  }
+  const elmos = fs.existsSync(path.join(arte, 'arte', 'elmos.png')) ? dataUrl('arte/elmos.png') : null;
+  const D = { cols: a.cols, files: a.files, heroes, elmos, grandes, criaturasQuadros: e.criaturasQuadros || {}, itens: e.itens, criaturas: e.criaturas, npcs: e.npcs, montarias: e.montarias, boneco: e.boneco, objetos: e.objetos, chao: e.chao, paredes: e.paredes, efeitos: e.efeitos, img: 'data:image/png;base64,' + fs.readFileSync(fp).toString('base64') };
   return `/* ilustrações: Dungeon Crawl Stone Soup tiles, domínio público (CC0) */\nglobalThis.RV = globalThis.RV || {}; RV.DCSS = ${JSON.stringify(D)};\n`;
 }
 module.exports = { artScript, dcssScript };

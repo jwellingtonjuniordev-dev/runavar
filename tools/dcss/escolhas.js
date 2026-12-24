@@ -179,15 +179,32 @@ set(['t1_grevas', 't2_grevas', 't3_grevas', 't4_grevas', 't5_grevas', 't6_grevas
 set(['botas_couro', 'botas_vento', 'botas_rastreador'], 'boots', ['middle_brown', 'mesh_white', 'middle_green']);
 set(['t1_botas', 't2_botas', 't3_botas', 't4_botas', 't5_botas', 't6_botas', 't7_botas', 't8_botas'], 'boots', ['middle_brown2', 'middle_gray', 'short_red', 'mesh_black', 'long_white', 'middle_gold', 'blue_gold', 'seven_league_boots']);
 
+// ------------------------------------------------------------------ arte própria do Runavar
+// assets/arte (ver assets/arte/CREDITOS.txt): tem prioridade sobre o DCSS onde existe.
+// Criaturas vêm em tiras de 96x32 (parado, passo, ataque): '#0' é o quadro parado; o cliente acha '#1' e '#2'.
+const ARTE = path.join(__dirname, '..', '..', 'assets', 'arte');
+const arteDe = (pasta) => (fs.existsSync(path.join(ARTE, pasta)) ? fs.readdirSync(path.join(ARTE, pasta)).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)).sort() : []);
+const quadros = (nome) => [0, 1, 2].map((q) => 'arte/criaturas/' + nome + '#' + q);
+Object.assign(MON_FIX, { urso: quadros('urso')[0], jaguar: quadros('jaguar')[0], fada_sombria: quadros('fada_sombria')[0], escaravelho: quadros('escaravelho')[0] });
+BASE_POOL.Feline = [quadros('felino_abismo')[0]]; // base neutra: o cliente tinge pelo elemento e varia o tom por criatura
+BASE_POOL.Fairy = [quadros('fada_abismo')[0]];
+
 // ------------------------------------------------------------------ saída
 const out = { licenca: 'Desenhos: Dungeon Crawl Stone Soup tiles (rltiles), domínio público (CC0).', itens: {}, criaturas: {}, npcs: NPC_FIX, montarias: MOUNT_FIX, boneco: { base: DOLL.base, nu: DOLL.nu, cabelo: DOLL.hair, barba: DOLL.beard, item: DI }, semDesenho: [] };
 for (const [k, it] of Object.entries(RV.ITEMS)) { const f = itemFile(k, it); if (f) out.itens[k] = f; else out.semDesenho.push('item:' + k); }
 for (const [k, m] of Object.entries(RV.MONSTERS)) { const f = monFile(k, m); if (f) out.criaturas[k] = f; else out.semDesenho.push('m:' + k); }
+for (const pasta of ['missoes', 'materiais']) for (const k of arteDe(pasta)) out.itens[k] = 'arte/' + pasta + '/' + k;
+for (const nome of arteDe('armas')) {
+  if (nome.endsWith('_mao')) DI[nome.slice(0, -4)] = 'arte/armas/' + nome; // na mão: ponto de empunhadura em (16, 22)
+  else out.itens[nome] = 'arte/armas/' + nome;
+}
+out.criaturasQuadros = Object.fromEntries(Object.values(out.criaturas).filter((f) => f.startsWith('arte/') && f.endsWith('#0')).map((f) => [f, quadros(f.slice(15, -2))]));
 // Texturas de cenário e quadros de magia da mesma coleção.
 const tiles = (dir, ...names) => names.map((name) => 'dngn/' + dir + '/' + name);
 const serie = (dir, nome, de, ate) => Array.from({ length: ate - de + 1 }, (_, i) => 'dngn/' + dir + '/' + nome + (de + i)); // nome0..nomeN
 const ajusta = (lista, ajuste) => lista.map((f) => f + '~' + ajuste); // variante de cor (ver atlas.py)
 // recortes do LPC Revised em assets/lpc/<nome><n>.png (tools/lpc/recortes.py)
+const cena = (...nomes) => nomes.map((n) => 'arte/cenario/' + n);
 const lpc = (nome, n) => Array.from({ length: n }, (_, i) => 'lpc/' + nome + i);
 out.objetos = {
   tree: tiles('trees', 'tree1', 'tree2', 'tree3', 'tree4', 'tree5'),
@@ -204,6 +221,12 @@ out.objetos = {
   // LPC Revised (OGA-BY 3.0, assets/lpc/CREDITOS.txt): objetos de cidade e plantas que o DCSS não tem
   bush: lpc('bush', 3), tuft: lpc('tuft', 3), mushroom: lpc('mushroom', 5), // junco LPC tem água azul na base: não serve no pântano
   barrel: lpc('barrel', 2), crate: lpc('crate', 2), anvil: lpc('anvil', 1), chest: lpc('chest', 2), // a fogueira LPC não serve de braseiro de templo
+  // arte própria do Runavar (assets/arte/cenario); tocha e braseiro animam pelos quadros; barco e tenda são 64x64
+  torch: cena('torch0', 'torch1', 'torch2'), brazier: cena('brazier0', 'brazier1', 'brazier2'), lamp: cena('lamp'), sign: cena('sign'), banner: cena('banner'),
+  table: cena('table'), bed: cena('bed'), bookshelf: cena('bookshelf'), depot: cena('depot'), stairs_down: cena('stairs_down'), stairs_up: cena('stairs_up'),
+  ladder: cena('ladder'), hole: cena('hole'), reed: cena('reed'), coral: cena('coral', 'coral1'), cactus: cena('cactus'), crystal: cena('crystal', 'crystal1'),
+  moonflower: cena('moonflower'), lavarock: cena('lavarock'), bones: cena('bones'), skullpile: cena('skullpile'),
+  tent: cena('tent'), // o barco segue com SP.boatHD (arte-hd.js), que balança na água e encosta no cais
   icicle: serie('traps', 'ice_thorn', 0, 2), stalagmite: tiles('statues', 'depths_crumbled_column'), tomb: tiles('vaults', 'gravestone_blank'),
 };
 out.chao = {
@@ -247,7 +270,7 @@ const rltiles = process.env.RLTILES || '/tmp/rltiles';
 if (fs.existsSync(rltiles)) {
   const todos = new Set(); (function colhe(v) { if (typeof v === 'string') todos.add(v); else if (v && typeof v === 'object') Object.values(v).forEach(colhe); })([out.itens, out.criaturas, out.npcs, out.montarias, out.objetos, out.chao, out.paredes, out.efeitos]);
   const faltam = [...todos].filter((f) => /^(item|mon|dngn|effect)\//.test(f) && !fs.existsSync(path.join(rltiles, f.split('~')[0] + '.png')))
-    .concat([...todos].filter((f) => f.startsWith('lpc/') && !fs.existsSync(path.join(__dirname, '..', '..', 'assets', f + '.png'))));
+    .concat([...todos].filter((f) => /^(lpc|arte)\//.test(f) && !fs.existsSync(path.join(__dirname, '..', '..', 'assets', f.split('#')[0] + '.png'))));
   if (faltam.length) { console.error('desenhos que não existem no rltiles:\n  ' + faltam.join('\n  ')); process.exit(1); }
 }
 const dst = path.join(__dirname, '..', '..', 'assets', 'dcss'); fs.mkdirSync(dst, { recursive: true });

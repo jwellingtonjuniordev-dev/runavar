@@ -1,0 +1,27 @@
+RUNAVAR   /   Arte para o modo Detalhado
+
+Extraia a pasta inteira e abra Galeria.html. Use o seletor de direção para conferir os elmos. Os botões permitem alternar entre as referências originais e as quatro variantes world, isolar o equipamento e avançar as animações quadro a quadro. As referências fornecidas pelo autor estão incorporadas apenas na galeria.
+
+Conteúdo
+154 peças principais. Os 160 PNGs incluem quatro quadros adicionais das chamas e duas variantes, coral1 e crystal1. As 24 armaduras de tronco e os ataques de 13 chefes eram opcionais e ficam fora desta edição.
+
+Integração no cliente web
+Mantenha esta pasta separada dos assets atuais. Use manifest.json para localizar os PNGs. Cada file é relativo à pasta deste documento. Registe as chaves no carregador do cliente. O pacote não modifica o atlas DCSS nem o código do jogo. Desative imageSmoothingEnabled no Canvas. As coordenadas começam em zero. rect indica x, y, largura e altura. bounds indica os limites inclusivos dos pixels visíveis dentro de cada quadro.
+
+• missoes — 40 ícones. Use a chave completa quest_classe_nível_peça.
+• materiais — 21 ícones de inventário.
+• armas — 16 ícones e 16 desenhos com sufixo _mao. Alinhe o ponto (16,22) com a mão antes de rodar. O arco tem a haste superior alongada. Ajuste a ordem de desenho à direção do herói.
+• criaturas — recorte as colunas de 32 px em parado, passo e ataque. Para caminhar alterne 0 e 1. Reserve 2 para o golpe. As versões felino_abismo e fada_abismo são bases neutras para aplicar cor segundo a espécie e o elemento.
+• cenario — alinhe o centro inferior ao chão. Barco e tenda ocupam 64 × 64. Use animations no manifesto para torch e brazier. Comece com 140 ms por quadro. Para a versão fixa use o quadro 0.
+• elmos — use o nome do herói sem -world seguido do estilo. Recorte exatamente a mesma linha do herói e do elmo em 120 × 108. Desenhe os dois no mesmo destino, em 40 × 36 na escala lógica. Ordem N, E, S, W. Nas referências com rosto frontal em várias direções o elmo acompanha o rosto.
+
+couro — elmo_couro, capuz_cacador, t1_capuz, t2_capuz
+ferro — elmo_ferro, t1_elmo até t3_elmo
+guerra — elmo_guerreiro, t4_elmo até t8_elmo
+mago — chapeu_mago, chapeu_arcano, t3_capuz até t8_capuz
+
+Produção
+Arte nova gerada com o gerador de imagens do ChatGPT. Os catálogos anteriores orientaram a seleção visual. O ficheiro prompts.json contém os pedidos de geração. As folhas ampliadas passaram por separação, redução, tratamento de contornos e quantização. As versões de mão derivam das armas de inventário e as 32 camadas usam os quatro modelos adaptados às posições de cada herói. Os dois conjuntos de missão correspondem a quest (38) e elite (72).
+
+Validação
+160 PNGs RGBA distintos, 25 a 30 cores visíveis por ficheiro e transparência binária. Todos os quadros têm conteúdo. Foi verificada a presença de pixels na âncora das 16 armas e a posição inferior de criaturas e cenário. O manifesto inclui SHA-256 por ficheiro e por quadro descodificado. A galeria foi testada com Canvas em Node, nos três modos de sobreposição, quatro direções e dois conjuntos de referências. Não houve teste num navegador real nem no jogo. Antes de publicar, confira as mãos, a ordem das camadas, a leitura das animações e o encaixe na escala do cliente.

@@ -30,8 +30,13 @@ def variante(im, ajuste):
 
 def abre(src, f):
     caminho, _, ajuste = f.partition('~')
-    base = os.path.join(RAIZ, 'assets') if caminho.startswith('lpc/') else src  # recortes do LPC Revised ficam no repositório
+    caminho, _, quadro = caminho.partition('#')  # '#n': n-ésima coluna de 32 px de uma tira (criaturas da arte própria)
+    # recortes do LPC Revised e a arte própria do Runavar ficam no repositório
+    base = os.path.join(RAIZ, 'assets') if caminho.startswith(('lpc/', 'arte/')) else src
     im = Image.open(os.path.join(base, caminho + '.png')).convert('RGBA')
+    if quadro:
+        n = int(quadro)
+        im = im.crop((n * 32, 0, n * 32 + 32, 32))
     return variante(im, ajuste) if ajuste else im
 
 
@@ -46,6 +51,9 @@ def main():
             files.append(f)
     for g in ('itens', 'criaturas', 'npcs', 'montarias'):
         for f in esc[g].values():
+            add(f)
+    for frames in esc.get('criaturasQuadros', {}).values():
+        for f in frames:
             add(f)
     for g in ('objetos', 'chao', 'efeitos'):
         for frames in esc[g].values():
@@ -66,7 +74,7 @@ def main():
         for h in lst:
             add('player/hair/' + h)
     for f in b['item'].values():
-        add('player/' + f)
+        add(f if f.startswith('arte/') else 'player/' + f)
     cols = 32
     rows = (len(files) + cols - 1) // cols
     atlas = Image.new('RGBA', (cols * 32, rows * 32), (0, 0, 0, 0))

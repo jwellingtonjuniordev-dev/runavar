@@ -80,7 +80,9 @@ tools/        teste de carga, teste no navegador, demonstração com duas sessõ
 
 ## Créditos da arte
 
-O modo Gráficos Detalhados usa arte livre de terceiros, que não está sob a reserva de direitos abaixo:
+- Arte própria do Runavar (elmos, armas dos tiers 5 a 8, jaguar, urso, fada, escaravelho, objetos de cenário e ícones de missão e materiais): gerada pelo dono com o gerador de imagens do ChatGPT, em `assets/arte/` (veja `assets/arte/CREDITOS.txt`). Segue a licença do jogo.
+
+O modo Gráficos Detalhados também usa arte livre de terceiros, que não está sob a reserva de direitos abaixo:
 
 - Dungeon Crawl Stone Soup tiles (CC0), por muitos artistas da equipe de Crawl: `assets/dcss/CREDITOS.txt`.
 - LPC Revised (OGA-BY 3.0): arbustos, tufos de capim e cogumelos por Lanea Zimmerman (Sharm), Eliza Wyatt (DeathsDarling) e Hyptosis; barril e baú por Lanea Zimmerman e Eliza Wyatt; caixote por Eliza Wyatt; bigorna por BlueCarrot16. Detalhes em `assets/lpc/CREDITOS.txt`.
