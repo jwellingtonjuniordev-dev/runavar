@@ -211,3 +211,22 @@ body.mobile .hk .spellIcon + span{display:none}
 body.mobile #btnRow button,body.mobile .modal button,body.mobile #npcBox button,body.mobile #tracker button{min-height:40px} /* alvo de toque no celular, nos dois modos de gráfico */
 body.mobile input,body.mobile select,body.mobile textarea{font-size:16px} /* abaixo de 16 px o iPhone aproxima a tela sozinho ao tocar no campo */
 :focus-visible{outline:2px solid #f0c060;outline-offset:1px} /* foco visível para quem usa teclado */
+/* 1.68 — celular: girar a tela */
+/* a imagem do jogo tem tamanho fixo em px; sem isto ela segurava a altura antiga e empurrava os botões para fora ao girar */
+#left,#viewWrap{min-height:0}
+body.mobile #game{height:100dvh;padding:2px max(2px,env(safe-area-inset-right)) max(2px,env(safe-area-inset-bottom)) max(2px,env(safe-area-inset-left))}
+body.mobile #hotbar,body.mobile #console{flex:none}
+@media (orientation:portrait){body.mobile #nearBox{top:auto;bottom:186px}} /* acima dos botões, longe do quadro da missão */
+/* celular deitado: analógico à esquerda, botões à direita, avisos e chat no meio */
+@media (orientation:landscape) and (max-height:520px){
+  body.mobile #left{position:relative}
+  body.mobile #tracker{width:230px;max-width:36%;max-height:calc(100% - 158px);overflow-y:auto}
+  body.mobile #statusMsg{left:116px;right:146px}
+  body.mobile #console{position:absolute;left:116px;right:146px;bottom:58px;height:96px;z-index:6;opacity:.92}
+  body.mobile:not(.chatOff) #statusMsg,body.mobile:not(.chatOff) #nearBox{bottom:108px}
+  body.mobile #nearBox{top:auto;bottom:28px;left:116px;right:146px;transform:none;max-width:none}
+  body.mobile #tutBox{left:max(246px,37%);right:146px;top:36px;bottom:auto;transform:none;max-width:none}
+  body.mobile #floatWins .win{max-height:calc(100dvh - 64px)}
+  body.mobile #ptChip{right:146px;flex-direction:row;align-items:center}
+  body.mobile #npcBox{top:6px;width:min(560px,calc(100% - 290px));left:116px;right:146px;margin:auto;transform:none;max-height:calc(100% - 12px);overflow-y:auto}
+}
