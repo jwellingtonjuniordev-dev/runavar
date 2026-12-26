@@ -474,7 +474,18 @@ function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = 
   // qualidade automática: quanto maior a tela (e a densidade de pixels), mais detalhados os desenhos
   const o = screenOpts(); const q = Math.min(S.qCap || 3, qForce || (o.q === 'auto' ? Math.max(1, Math.min(3, Math.round(scale * dpr * 0.85))) : +o.q)); SP.setQuality(q); S.Q = SP.Q;
   if (nat.width !== VW * T * SP.Q || nat.height !== VH * T * SP.Q) { nat = SP.mkCanvas(VW * T * SP.Q, VH * T * SP.Q); nctx = nat.getContext('2d'); light = SP.mkCanvas(VW * T, VH * T); lctx = light.getContext('2d'); } }
-window.addEventListener('resize', () => (S.myId ? applyScreen() : resize()));
+function refit() { if (S.myId) applyScreen(); else resize(); }
+// O celular avisa o giro antes de terminar de arrumar a página: além do aviso, observamos o tamanho real da área do jogo.
+let lastTurn = innerWidth > innerHeight;
+function onScreenChange() {
+  refit();
+  const turned = innerWidth > innerHeight; if (turned === lastTurn) return;
+  lastTurn = turned; S.releaseStick?.(); window.scrollTo(0, 0); // o dedo some no giro: o herói não pode continuar andando sozinho
+  if (S.myId) renderSide(); // janelas abertas voltam para dentro da tela
+}
+window.addEventListener('resize', onScreenChange);
+window.addEventListener('orientationchange', () => { for (const ms of [0, 250, 700]) setTimeout(onScreenChange, ms); });
+if (window.ResizeObserver) { let size = ''; new ResizeObserver(() => { const w = $('viewWrap'), now = w.clientWidth + 'x' + w.clientHeight; if (now !== size && w.clientWidth) { size = now; refit(); } }).observe($('viewWrap')); }
 const HPCOL = (p) => (p > 75 ? '#00c000' : p > 50 ? '#60c060' : p > 25 ? '#c0c000' : p > 10 ? '#c03030' : '#c00000');
 const PZ_TINT = 'rgba(60,200,60,0.08)';
 // gráficos detalhados: cantos arredondados, espuma na água e sombra ao pé das paredes
@@ -1158,9 +1169,23 @@ function winPos(id, w) {
 }
 function floatingPanel(id) { return !!S.floatingWins?.[id]; }
 function positionPanel(w, x, y) {
-  const pos = [Math.max(0, Math.min(innerWidth - 60, x)), Math.max(0, Math.min(innerHeight - 30, y))];
+  // no celular a janela fica inteira dentro da tela (depois de girar, a posição antiga pode não caber)
+  const whole = IS_MOBILE && w.isConnected, keepW = whole ? w.offsetWidth : 60, keepH = whole ? w.offsetHeight : 30;
+  const pos = [Math.max(0, Math.min(innerWidth - keepW, x)), Math.max(0, Math.min(innerHeight - keepH, y))];
   w.style.left = pos[0] + 'px'; w.style.top = pos[1] + 'px';
   return pos;
+}
+// No celular nenhuma janela cobre o analógico nem os botões de ação: ela sobe; se não couber acima, vai para o meio dos dois.
+function clearOfControls(w) {
+  const p = w.getBoundingClientRect(), pad = $('dpad').getBoundingClientRect(), act = $('mAct').getBoundingClientRect();
+  const hits = (c) => c.width && p.left < c.right && p.right > c.left && p.top < c.bottom && p.bottom > c.top;
+  if (!hits(pad) && !hits(act)) return;
+  const above = Math.min(hits(pad) ? pad.top : Infinity, hits(act) ? act.top : Infinity) - p.height - 4;
+  if (above >= 0) { w.style.left = p.left + 'px'; w.style.top = above + 'px'; const q = w.getBoundingClientRect(); if (q.right <= act.left || q.bottom <= act.top) return; }
+  const room = act.left - pad.right - 8; if (room < 180) return;
+  if (p.width > room) w.style.width = room + 'px';
+  w.style.left = Math.max(pad.right + 4, Math.min(act.left - 4 - w.offsetWidth, p.left)) + 'px';
+  w.style.top = Math.max(0, Math.min(Math.max(pad.bottom, act.bottom) - w.offsetHeight, p.top)) + 'px'; // e deixa a barra de atalhos à vista
 }
 function win(id, title, bodyFn) {
   const w = document.createElement('div'); w.className = 'win tw'; w.dataset.id = id;
@@ -1286,6 +1311,10 @@ function renderSide() {
     const body = panel.querySelector('.body');
     body.dataset.savedY = saved.y; body.scrollTop = saved.y; body.scrollLeft = saved.x;
     panel.classList.toggle('min', saved.min);
+  }
+  if (IS_MOBILE) for (const panel of sw.children) {
+    if (floatingPanel(panel.dataset.id)) positionPanel(panel, ...winPos(panel.dataset.id)); // de novo, já com o tamanho real
+    clearOfControls(panel);
   }
 }
 function countItem(k) { return S.inv ? S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0) : 0; }
@@ -2010,7 +2039,7 @@ document.documentElement.style.setProperty('--stone', `url(${stone})`);
 RV._S = S; RV._ui = { redrawIcons: () => { try { if (S.st) { renderInv(); renderSide(); } else { S._loginBg?.(); S.redrawCharacters?.(); } } catch (e) {} }, openShop: (m) => openShop(m), setTrack: (id) => setTrack(id), travel: (on) => toggleTravel(on), objectives: () => objectives().map((o) => o.id), walkTo: (x, y) => walkTo(x, y, true), report: (n) => reportPlayer(n), options: () => showOptions(), win: (id) => { S.wins[id] = 1; S.topWin = id; soloWin(id); renderSide(); } }; // ganchos para testes automáticos
 // ---------------------------------------------------------------- celular: controles de toque
 const IS_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820 || /[?&]mobile=1/.test(location.search);
-if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) document.body.classList.add('chatOff'); }
+if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600 || innerHeight < 520) document.body.classList.add('chatOff'); }
 (function touchControls() {
   const pad = $('dpad'), thumb = $('stickThumb');
   let pointer = null;
@@ -2025,7 +2054,7 @@ if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600) do
   pad.onpointerdown = (ev) => { if (pointer != null) return; ev.preventDefault(); pointer = ev.pointerId; pad.setPointerCapture(pointer); aim(ev); };
   pad.onpointermove = aim;
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(event, (ev) => { if (ev.pointerId === pointer) release(); });
-  window.addEventListener('blur', release);
+  window.addEventListener('blur', release); S.releaseStick = release;
   $('mMap').onclick = () => { if (S.map) showMapView(S.mapIdx); };
   const nearestMon = () => { let best = null, bd = 99; for (const e of S.ents.values()) { if (e.kind !== 1 || e.hp <= 0) continue; const d = Math.max(Math.abs(e.x - S.me.x), Math.abs(e.y - S.me.y)); if (d < bd) { bd = d; best = e; } } return best; };
   $('mAtk').onclick = () => { const e = nearestMon(); if (e) S.net.send({ t: 'attack', id: e.id }); else status('Nenhum monstro à vista.'); };

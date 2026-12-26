@@ -13,6 +13,14 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.68 (girar o celular)**
+
+- **Giro corrigido:** ao voltar da tela em pé para a deitada, a imagem do jogo guardava a altura antiga e empurrava o analógico, os botões e a barra de atalhos para fora da tela. Agora tudo se ajusta ao tamanho real a cada giro.
+- **Celular deitado:** o jogo ganhou mais altura. O chat começa escondido e, quando aberto (botão Chat), aparece entre o analógico e os botões. O quadro da missão ficou mais estreito e não cobre mais o analógico.
+- **Janelas abertas:** sempre cabem inteiras na tela e não cobrem o analógico nem os botões de ação.
+- **Analógico:** se o dedo estava nele durante o giro, o herói para, em vez de seguir andando sozinho.
+- **Entalhe da câmera:** com o celular deitado, os controles respeitam a borda segura dos lados.
+
 **Novidades da 1.67 (arte própria do Runavar)**
 
 As 154 peças do pacote de arte do dono entraram no modo Gráficos Detalhados. Agora todo item e toda criatura do jogo têm desenho.
