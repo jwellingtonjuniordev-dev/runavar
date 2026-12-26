@@ -10,7 +10,7 @@
   "fragsForRed": 3,
   "pzLockMs": 60000,
   "respawnMs": 60000,
-  "bossRespawnMs": 300000,
+  "bossRespawnMs": 180000,
   "registrations": true,
   "registerPerHour": 5,
   "connectionsPerMinute": 20,

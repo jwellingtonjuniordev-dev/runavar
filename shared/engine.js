@@ -10,7 +10,7 @@ RV.CONFIG = {
   fragsForRed: 3, fragWindowMs: 24 * 3600e3,
   pzLockMs: 60e3,            // bloqueio de zona de proteção após combate PvP
   logoutBlockMs: 60e3,
-  respawnMs: 60e3, bossRespawnMs: 5 * 60e3,
+  respawnMs: 60e3, bossRespawnMs: 3 * 60e3,
   lootLockMs: 10e3, corpseMs: 3 * 60e3, playerCorpseMs: 10 * 60e3, // corpo de herói morto por monstro: 10 min, reservado ao dono
   expRate: 1, lootRate: 1,
   nearRange: 3, // distância para pedir grupo ou negociação (botão ao se aproximar)
@@ -20,7 +20,9 @@ RV.CONFIG = {
   farmXp: 1,                 // multiplicador da experiência dos monstros (caça); era 3 até a 1.63 (nível 200 em ~18 h)
   abyssXp: 0.75,
   huntMinLevel: 8,           // a caça automática só se libera a partir deste nível             // o Abismo rende 3/4: vale pelo saque e pelos fragmentos, não como atalho de nível
-  farmRespawnMs: 25e3,       // tempo médio para um monstro comum renascer
+  farmRespawnMs: 6e3,        // tempo médio para um monstro comum renascer (sorteado entre 70% e 130%); era 25 s até a 1.68
+  respawnClear: 3,           // não renasce com um jogador a menos de tantas casas do ponto; era 8 até a 1.68
+  respawnRetryMs: 2e3,       // com jogador perto demais, tenta de novo depois deste tempo
   autoAttack: true,          // nas zonas de caça o personagem escolhe sozinho o monstro mais próximo
   autoAttackRange: 5,
   forceAutoloot: true,       // o saque vai sempre direto para a mochila
@@ -1115,7 +1117,7 @@ class World {
     }
     // respawn
     for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.now < r.at) continue;
-      const near = [...this.players.values()].some((p) => p.map === r.map && cheb(p, r.s) < 8); if (near) { r.at = this.now + 8000; continue; }
+      const near = [...this.players.values()].some((p) => p.map === r.map && cheb(p, r.s) < RV.CONFIG.respawnClear); if (near) { r.at = this.now + RV.CONFIG.respawnRetryMs; continue; }
       this.spawnMonster(r.map, r.s); this.respawnQ.splice(i, 1); }
     // corpos expiram
     if (this.now >= (this.nextSweep || 0) && (this.nextSweep = this.now + 5000)) this.ground.forEach((g) => { for (const [k, arr] of g) { const left = arr.filter((c) => c.expire > this.now); if (left.length) g.set(k, left); else g.delete(k); } });

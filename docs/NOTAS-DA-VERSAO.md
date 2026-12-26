@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.69 (renascimento mais rápido)**
+
+- **Monstros comuns:** renascem em 6 segundos em média (antes, 25).
+- **Chefes:** voltam em 3 minutos (antes, 5).
+- **Perto do herói:** um monstro só espera se houver jogador a menos de 3 casas do ponto dele (antes, 8). Quem caça parado não esvazia mais a área.
+- **Mais ação, mais perigo:** as áreas ficam mais cheias. Leve equipamento e poções para mapas no limite do seu nível.
+
 **Novidades da 1.68 (girar o celular)**
 
 - **Giro corrigido:** ao voltar da tela em pé para a deitada, a imagem do jogo guardava a altura antiga e empurrava o analógico, os botões e a barra de atalhos para fora da tela. Agora tudo se ajusta ao tamanho real a cada giro.
