@@ -17,7 +17,13 @@ function start(opts = {}) {
 
   // ------------------------------------------------------------ configuração
   const cfgFile = opts.configFile || process.env.RUNAVAR_CONFIG || path.join(ROOT, 'server', 'config.json');
-  if (fs.existsSync(cfgFile)) Object.assign(RV.CONFIG, JSON.parse(fs.readFileSync(cfgFile, 'utf8')));
+  if (fs.existsSync(cfgFile)) {
+    const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    // servidores instalados guardam uma cópia antiga da configuração: um valor igual ao padrão antigo segue o padrão novo
+    const OLD_DEFAULTS = { bossRespawnMs: 300000 }; // 1.69: chefes de 5 para 3 minutos
+    for (const k in OLD_DEFAULTS) if (cfg[k] === OLD_DEFAULTS[k]) delete cfg[k];
+    Object.assign(RV.CONFIG, cfg);
+  }
   if (opts.config) Object.assign(RV.CONFIG, opts.config);
   if (process.env.TRUST_PROXY === '1') RV.CONFIG.trustProxy = true;
   const PORT = opts.port ?? (+process.env.PORT || RV.CONFIG.port || 7171);

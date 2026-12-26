@@ -47,7 +47,8 @@ await srv.close();                        // salva todos e encerra
 | `whiteSkullMs`, `redSkullMs` | 180000, 1800000 | Duração das Marcas Branca e Rubra (ms) |
 | `fragsForRed` | 3 | Mortes injustas em 24 h para a Marca Rubra |
 | `pzLockMs` | 60000 | Bloqueio de zona de proteção e de saída após PvP (ms) |
-| `respawnMs`, `bossRespawnMs` | 60000, 300000 | Renascimento de monstros e chefes (ms) |
+| `farmRespawnMs`, `bossRespawnMs` | 6000, 180000 | Renascimento de monstros comuns (média) e chefes (ms). `respawnMs` (60000) é só o teto dos comuns. Um `bossRespawnMs` de exatamente 300000 é o padrão antigo e vale como 180000 |
+| `respawnClear`, `respawnRetryMs` | 3, 2000 | Não renasce com um jogador a menos de tantas casas do ponto; espera para tentar de novo (ms) |
 | `autosaveSec` | 60 | Intervalo do salvamento automático; só grava quem mudou |
 | `downloadsUrl` | Releases do GitHub | Link dos botões de download do site |
 | `repoUrl` | Repositório | Link "Código-fonte" no rodapé do site |

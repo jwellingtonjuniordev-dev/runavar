@@ -187,7 +187,7 @@ Clique no NPC (ou botão direito → Conversar): o personagem anda até ele e ab
 ## Subir de nível mais rápido
 
 - Cada monstro dá **2×** a experiência base (`farmXp` no `config.json` do servidor).
-- Os mapas de caça têm cerca de **70% mais monstros**, e os comuns renascem em cerca de **25 s** (`farmRespawnMs`).
+- Os mapas de caça têm cerca de **70% mais monstros**, e os comuns renascem em cerca de **6 s** (`farmRespawnMs`), desde que não haja jogador a menos de 3 casas do ponto. Chefes voltam em 3 minutos.
 - **Pergaminho da Caça**: +50% de experiência dos monstros por 30 minutos (400 moedas com Mirela ou Kaia; cai raramente de monstros). **Pergaminho do Mestre Caçador**: 2 horas (cai de chefes e de tarefas avançadas). O tempo de vários pergaminhos se soma; o ícone ao lado da vida mostra quanto falta.
 - **Tarefas**: Kaia e o Ermitão oferecem as 4 melhores tarefas para o seu nível, com experiência, ouro e às vezes pergaminhos.
 - Em **grupo**, +10% por vocação diferente.
