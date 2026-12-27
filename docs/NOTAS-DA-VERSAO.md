@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.71 (duelo justo)**
+
+- **Entre jogadores:** magias de ataque voltam a esperar 1 segundo uma pela outra. Curas, poções e magias de apoio seguem livres.
+- **Contra monstros:** a sequência continua livre. Se uma magia de área pegar monstros e um jogador durante a espera, só os monstros são atingidos.
+
 **Novidades da 1.70 (recargas independentes)**
 
 - **Habilidades:** cada uma espera só a própria recarga. Dá para lançar várias em sequência.

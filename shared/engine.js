@@ -17,6 +17,7 @@ RV.CONFIG = {
   partyMax: 8, partyInviteMs: 60e3, partyRange: 20, partyLootRange: 12, // grupo: membros, validade do convite, distância para dividir XP
   partyVocBonus: 0.1,        // +10% de XP por vocação diferente no grupo (além da primeira)
   attackMs: 2000,
+  pvpSpellMs: 1000,          // intervalo entre magias de ataque que atingem outro jogador
   farmXp: 1,                 // multiplicador da experiência dos monstros (caça); era 3 até a 1.63 (nível 200 em ~18 h)
   abyssXp: 0.75,
   huntMinLevel: 8,           // a caça automática só se libera a partir deste nível             // o Abismo rende 3/4: vale pelo saque e pelos fragmentos, não como atalho de nível
@@ -111,7 +112,7 @@ class World {
     if (x < 0 || !mp.walkable(x, y, true)) { [x, y] = this.maps[save.home ?? m].temple; }
     [x, y] = this.findFree(m, x, y);
     const p = this.addEnt(Object.assign({}, save, { kind: 'player', key: 'p', map: m, x, y, send, outbox: [], dirty: { inv: 1, stats: 1 }, aggr: new Map(), dmgBy: new Map(),
-      pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, autoCd: 0, itemCd: {}, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
+      pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, autoCd: 0, pvpCd: 0, itemCd: {}, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
     if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined || RV.CONFIG.forceAutoloot) p.autoloot = true; if (p.autoPts === undefined) p.autoPts = true; p.points = p.points || 0;
     p.skills = p.skills || newSkills(); p.quests = p.quests || { main: 0, frags: {}, task: null, chests: {} }; p.mount = ''; p.depot = p.depot || []; p.frags = p.frags || [];
     p.bp = RV.compactBackpack(p.bp);
@@ -589,12 +590,17 @@ class World {
     const m = this.maps[p.map];
     const offensive = ['strike', 'wave', 'aoe', 'ball'].includes(sp.kind);
     if (offensive && m.isPZ(p.x, p.y)) { this.msg(p, 'log', 'Magias ofensivas não funcionam em zona de proteção.'); return true; }
+    // 1.71: entre jogadores, uma magia de ataque por segundo; contra monstros a sequência é livre.
+    // Mirando um jogador, a magia espera; numa área com os dois, só os monstros são atingidos enquanto isso.
+    const pvpWait = offensive && now < p.pvpCd; let hitPlayer = false;
+    if (pvpWait) { const t = this.ents.get(p.target); if (t?.kind === 'player' && this.canAttack(p, t, true)) { this.msg(p, 'log', 'Você está exausto.'); return true; } }
     const hitArea = (tiles, el, fxName) => {
       for (const [x, y] of tiles) {
         if (!m.inb(x, y)) continue;
         const e = this.at(p.map, x, y);
         if (!m.walkable(x, y) && !e) continue;
-        if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || this.canAttack(p, e, true))) {
+        if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || (!pvpWait && this.canAttack(p, e, true)))) {
+          if (e.kind === 'player') hitPlayer = true;
           const hp = e.hp;
           const damage = this.damage(p, e, roll(), el, { manualSpell: manual });
           if (damage > 0 && damage < hp) this.control(e, sp);
@@ -622,7 +628,7 @@ class World {
       case 'strike': {
         const t = this.ents.get(p.target);
         if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t) || !this.canAttack(p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
-        castTarget = t;
+        castTarget = t; if (t.kind === 'player') hitPlayer = true;
         if (!sp.melee) this.proj(p.map, p, t, PROJ_BY_EL[sp.el]);
         this.damage(p, t, roll(), sp.el, { manualSpell: manual }); break;
       }
@@ -644,6 +650,7 @@ class World {
         this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
       }
     }
+    if (hitPlayer) p.pvpCd = now + RV.CONFIG.pvpSpellMs;
     this.spendMana(p, cost); p.autoCd = now + 1000; p.spellCd[words] = now + sp.cd;
     this.sendTo(p, { t: 'cooldown', spell: words, duration: sp.cd });
     const dx = (castTarget?.x ?? p.x) - p.x, dy = (castTarget?.y ?? p.y) - p.y;
