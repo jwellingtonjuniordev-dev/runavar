@@ -52,7 +52,7 @@ class LocalNet {
     const W = this.world, now = Date.now(); if (now < (this.nextBot || 0)) return; this.nextBot = now + 600;
     for (const b of this.botList) { if (!W.ents.has(b.id)) continue;
       if (b.map !== b.bot.map) { b.eq = JSON.parse(JSON.stringify(b.bot.eq)); W.recalc(b); const [x, y] = W.findFree(b.bot.map, ...b.bot.home); W.place(b, b.bot.map, x, y); if (b.bot.aggressive) b.redUntil = now + 864e5; continue; }
-      if (b.hp < b.maxHp * 0.45 && now > b.potCd) { const i = b.bp.findIndex((x) => x.k === 'pocao_vida'); if (i >= 0) W.handle(b, { t: 'useInv', i }); else if (b.voc === 'ritualista') W.castSpell(b, 'sana kor'); b.mp = b.maxMp; }
+      if (b.hp < b.maxHp * 0.45 && now > (b.itemCd.heal || 0)) { const i = b.bp.findIndex((x) => x.k === 'pocao_vida'); if (i >= 0) W.handle(b, { t: 'useInv', i }); else if (b.voc === 'ritualista') W.castSpell(b, 'sana kor'); b.mp = b.maxMp; }
       const retaliate = [...b.dmgBy.keys()].map((id) => W.ents.get(id)).find((e) => e && e.kind === 'player' && e.map === b.map && Math.abs(e.x - b.x) < 8);
       const near = (pred) => { let best = null, bd = 99; for (const e of W.ents.values()) if (e.map === b.map && e !== b && pred(e)) { const d = Math.max(Math.abs(e.x - b.x), Math.abs(e.y - b.y)); if (d < bd) { bd = d; best = e; } } return bd < 8 ? best : null; };
       let t = retaliate || (b.bot.aggressive && near((e) => e.kind === 'player' && W.canAttack(b, e, true))) || (!b.target && near((e) => e.kind === 'mon'));
@@ -151,11 +151,8 @@ function onMsg(m) {
     case 'cooldown': {
       const now = performance.now();
       S.cooldowns ||= {};
-      if (m.item) S.itemReady = now + m.duration;
-      else {
-        S.cooldowns[m.spell] = now + m.duration;
-        S.spellReady = now + m.global;
-      }
+      S.itemReady ||= {}; // por efeito: vida, mana, comida...
+      if (m.item) S.itemReady[m.item] = now + m.duration; else S.cooldowns[m.spell] = now + m.duration;
       updateHotbar();
       break;
     }
@@ -1385,6 +1382,21 @@ function renderBattle() {
 }
 function healTarget(id) { return S.voc === 'ritualista' && S.st?.pt?.m.some(([member]) => member === id); }
 function attack(id) { if (S.target === id) { S.target = 0; S.net.send({ t: 'attack', id: 0 }); return; } S.target = id; S.net.send({ t: 'attack', id }); }
+// Clique que também vale com outro dedo na tela (polegar no analógico): nesse caso o navegador não gera "click".
+const fingers = new Set();
+for (const [event, on] of [['pointerdown', 1], ['pointerup', 0], ['pointercancel', 0]]) window.addEventListener(event, (ev) => { if (ev.pointerType === 'touch') { if (on) fingers.add(ev.pointerId); else setTimeout(() => fingers.delete(ev.pointerId)); } }, true);
+function onTap(el, fn) {
+  let tap = null, done = 0;
+  el.onclick = (ev) => { if (performance.now() - done > 500) fn(ev); }; // não repete se o toque já foi atendido
+  el.addEventListener('pointerdown', (ev) => { tap = ev.pointerType === 'touch' ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, multi: fingers.size > 1 } : null; });
+  el.addEventListener('pointercancel', () => { tap = null; });
+  el.addEventListener('contextmenu', () => { tap = null; });
+  el.addEventListener('pointerup', (ev) => {
+    if (!tap || tap.id !== ev.pointerId) return;
+    const { x, y, multi } = tap; tap = null;
+    if ((multi || fingers.size > 1) && Math.hypot(ev.clientX - x, ev.clientY - y) < 14) { done = performance.now(); fn(ev); }
+  });
+}
 function castWords(w) { S.net.send({ t: 'say', ch: 'local', text: w }); }
 
 // ------------------------------------------------------------------ atalhos (F1–F12)
@@ -1407,19 +1419,20 @@ function initHotbar() {
     const d = document.createElement('div');
     d.className = 'hk inset';
     d.dataset.slot = i;
-    d.onclick = (ev) => { if (!d.suppressClick && !ev.target.closest('.hkMove')) useHot(i); };
+    onTap(d, (ev) => { if (!d.suppressClick && !ev.target.closest('.hkMove')) useHot(i); });
     d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkey(i); };
     d.onpointerdown = (ev) => {
       d.suppressClick = false;
       if (!ev.target.closest('.hkMove') || ev.button !== 0) return;
-      ev.preventDefault();
+      ev.preventDefault(); d.dragging = true;
       d.setPointerCapture(ev.pointerId);
       d.classList.add('moving');
     };
-    d.onlostpointercapture = () => d.classList.remove('moving');
+    d.onlostpointercapture = () => { d.classList.remove('moving'); d.dragging = false; };
     d.onpointerup = (ev) => {
-      if (!d.hasPointerCapture(ev.pointerId)) return;
-      d.suppressClick = true;
+      // no toque o navegador captura o dedo sozinho: só a alça de mover (dragging) conta como arrastar
+      if (!d.dragging || !d.hasPointerCapture(ev.pointerId)) return;
+      d.dragging = false; d.suppressClick = true;
       const slot = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.hk');
       if (ev.target === d && document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.hkMove') === d.querySelector('.hkMove')) {
         pickHotkey(i);
@@ -1484,7 +1497,7 @@ function updateHotbar(force) {
         d.title = sp.name + ' · ' + RV.spellMana(S.voc, sp) + ' mana · nível ' + sp.lvl;
       } else d.title = 'Configurar atalho';
     }
-    const ready = sp ? Math.max(S.spellReady || 0, S.cooldowns?.[h.spell] || 0) : h.item ? S.itemReady || 0 : 0;
+    const ready = sp ? S.cooldowns?.[h.spell] || 0 : h.item ? S.itemReady?.[RV.ITEMS[h.item]?.use] || 0 : 0;
     const time = d.querySelector('.hkTime');
     time.textContent = ready > now ? ((ready - now) / 1000).toFixed(1) + ' s' : '';
     time.hidden = ready <= now;
@@ -2061,6 +2074,7 @@ if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600 || 
   $('mArea').onclick = () => useHot(S.voc === 'ritualista' ? 2 : 1); $('mHeal').onclick = () => useHot(S.voc === 'ritualista' ? 0 : 3); $('mPot').onclick = () => useHot(4);
   $('mHunt').onclick = toggleHunt; $('mMenu').onclick = () => $('right').classList.toggle('open'); $('mClose').onclick = () => $('right').classList.remove('open');
   $('mChat').onclick = () => { if (S.chatOn) { chatMode(false); document.body.classList.add('chatOff'); setTimeout(resize, 50); } else chatMode(true); };
+  for (const b of document.querySelectorAll('#mAct button')) onTap(b, b.onclick);
   $('viewWrap').addEventListener('pointerdown', () => { if (IS_MOBILE) $('right').classList.remove('open'); });
 })();
 document.body.classList.toggle('detailedGfx', SP.HD);

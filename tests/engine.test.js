@@ -177,7 +177,7 @@ test('magias: nível, mana, vocação e exaustão', () => {
     w.handle(novice, { t: 'say', text: 'sana' });
     assert.ok(novice.hp > 10, voc);
     assert.deepEqual(novice.inbox.find(m => m.t === 'cooldown'),
-      { t: 'cooldown', spell: 'sana', duration: 1000, global: 1000 });
+      { t: 'cooldown', spell: 'sana', duration: 1000 });
   }
   const r = player(w, 'Curandeira', { voc: 'ritualista', level: 20 });
   r.mp = 0; w.handle(r, { t: 'say', text: 'sana' }); assert.match(r.last(), /Mana insuficiente/);
@@ -399,7 +399,7 @@ test('magias de área: cada vocação tem dano em área cedo e acerta vários mo
   const w = world(); const p = player(w, 'Girador', { level: 30 }); const mi = RV.MAP_INDEX.bosque_sussurrante; clearMonsters(w, mi);
   const [x, y] = require('./helpers').openSpot(w, 'bosque_sussurrante'); w.changeMap(p, mi, x, y); p.mp = p.maxMp = 2000;
   const mons = []; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { if (!w.free(mi, x + dx, y + dy)) continue; const e = w.spawnMonster(mi, { m: 'lobo', x: x + dx, y: y + dy }); if (e) { e.hp = e.maxHp = 9999; mons.push(e); } }
-  assert.ok(mons.length >= 2); for (let k = 0; k < 4; k++) { p.spellCd = {}; p.gcd = 0; w.handle(p, { t: 'say', ch: 'local', text: 'kor vor' }); w.step(100); } assert.ok(mons.filter((e) => e.hp < 9999).length >= 2, 'acertou vários: ' + mons.map((e) => e.hp));
+  assert.ok(mons.length >= 2); for (let k = 0; k < 4; k++) { p.spellCd = {}; w.handle(p, { t: 'say', ch: 'local', text: 'kor vor' }); w.step(100); } assert.ok(mons.filter((e) => e.hp < 9999).length >= 2, 'acertou vários: ' + mons.map((e) => e.hp));
 });
 
 test('raridade: drops com raridade, atributos maiores, venda mais cara, mantida ao equipar', () => {
@@ -432,7 +432,7 @@ test('pontos automáticos seguem a vocação; caça automática procura, ataca e
   const mi = RV.MAP_INDEX.bosque_sussurrante; const mon = [...w.ents.values()].find((e) => e.kind === 'mon' && e.map === mi);
   w.changeMap(h, mi, ...w.findFree(mi, mon.x + 6, mon.y)); w.handle(h, { t: 'autohunt', v: true }); assert.equal(h.autoHunt, true);
   w.run(1500); assert.ok(h.target, 'escolheu alvo');
-  h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.potCd = 0; w.run(700); assert.ok(h.hp > hp, 'curou-se');
+  h.hp = Math.floor(h.maxHp * 0.3); const hp = h.hp; w.addItem(h, 'pocao_vida', 3); h.itemCd = {}; w.run(700); assert.ok(h.hp > hp, 'curou-se');
 });
 
 test('caça automática em mapa de farm conta para a tarefa de caça e para missões extras de abate (1.64)', () => {
@@ -641,7 +641,7 @@ test('Coração de Dragão conta 10 abates com Fagulha manual no nível 200', ()
     const mon = w.spawnMonster(mi, { m: key, x: x + 1, y });
     mon.hp = 1;
     w.handle(p, { t: 'attack', id: mon.id });
-    p.gcd = p.spellCd.ignis = 0;
+    p.spellCd.ignis = 0;
     p.mp = p.maxMp;
     if (manual) w.handle(p, { t: 'say', text: 'ignis' });
     else w.castSpell(p, 'ignis');
@@ -1320,7 +1320,7 @@ test('1.22: Inverno das Luzes — presente diário, presentes, sinos e Ladrão d
     const w = world(); const p = player(w, 'Natalino', { level: 30 }); p.send = () => {}; const now = Date.now();
     w.seasonTick(now); assert.equal(w.count(p, 'presente_inverno'), 1, 'presente do dia'); w.seasonTick(now + 5000); assert.equal(w.count(p, 'presente_inverno'), 1, 'só um por dia');
     w.addItem(p, 'presente_inverno', 30, true); const g0 = p.gold;
-    for (let i = 0; i < 31; i++) { const k = p.bp.findIndex((s) => s.k === 'presente_inverno'); p.potCd = 0; w.useInv(p, k); }
+    for (let i = 0; i < 31; i++) { const k = p.bp.findIndex((s) => s.k === 'presente_inverno'); p.itemCd = {}; w.useInv(p, k); }
     assert.equal(w.count(p, 'presente_inverno'), 0); assert.equal(p.stats.gifts, 31); assert.ok(p.gold > g0 || p.bp.length > 1, 'presentes dão coisas');
     w.checkAch(p); assert.ok(p.ach.espirito_inverno, 'conquista Espírito do Inverno');
     p.mounts = []; w.addItem(p, 'sino_prata', 10, true); const n0 = w.count(p, 'sino_prata'); w.useInv(p, p.bp.findIndex((s) => s.k === 'sino_prata'));

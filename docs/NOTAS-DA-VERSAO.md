@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.70 (recargas independentes)**
+
+- **Habilidades:** cada uma espera só a própria recarga. Dá para lançar várias em sequência.
+- **Consumíveis:** vida, mana, comida e pergaminho têm recargas separadas, e nenhuma trava as habilidades. Duas poções do mesmo efeito ainda esperam 1 segundo uma pela outra.
+- **Celular:** atalhos e botões funcionam com o polegar no analógico, sem parar de andar. Tocar em qualquer parte do atalho agora vale; antes, só em cima do ícone.
+- **Caça automática:** continua com uma magia por segundo.
+
 **Novidades da 1.69 (renascimento mais rápido)**
 
 - **Monstros comuns:** renascem em 6 segundos em média (antes, 25).
