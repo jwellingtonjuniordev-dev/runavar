@@ -19,9 +19,12 @@ RV.CONFIG = {
   attackMs: 2000,
   pvpSpellMs: 1000,          // intervalo entre magias de ataque que atingem outro jogador
   farmXp: 0.4,               // multiplicador da experiência dos monstros (caça); era 3 até a 1.63 e 1 até a 1.71
-  guardiaoHunt: 1.35,        // 1.72: o Guardião caçava bem mais devagar que os outros; vale só contra monstros
+  huntBonus: { guardiao: 1.35, ritualista: 1.25 }, // dano extra só contra monstros: as duas vocações caçavam mais devagar (1.72 e 1.73)
   // 1.72: um golpe de outro jogador tira no máximo esta parte da vida total de quem apanha (por vocação)
-  pvpHitCap: { guardiao: 0.115, batedor: 0.15, arcanista: 0.16, ritualista: 0.23 },
+  // Um valor para cada nível de pvpCapLevels; entre eles, muda em linha reta (1.73)
+  pvpCapLevels: [30, 50, 80, 120, 200],
+  pvpHitCap: { guardiao: [0.115, 0.125, 0.128, 0.115, 0.115], batedor: [0.2, 0.16, 0.15, 0.16, 0.15], arcanista: [0.13, 0.15, 0.155, 0.16, 0.162], ritualista: [0.124, 0.16, 0.205, 0.23, 0.225] },
+  reflectCap: 0.03,          // 1.73: criatura Espelhada devolve no máximo esta parte da vida do herói, uma vez por segundo
   pvpHealCap: 0.05, pvpHealMs: 10e3, // 1.72: até 10 s depois do último golpe de um jogador, cada poção ou magia de cura devolve no máximo 5% da vida
   abyssXp: 0.75,
   huntMinLevel: 8,           // a caça automática só se libera a partir deste nível             // o Abismo rende 3/4: vale pelo saque e pelos fragmentos, não como atalho de nível
@@ -31,6 +34,13 @@ RV.CONFIG = {
   autoAttack: true,          // nas zonas de caça o personagem escolhe sozinho o monstro mais próximo
   autoAttackRange: 5,
   forceAutoloot: true,       // o saque vai sempre direto para a mochila
+};
+
+// teto por golpe entre jogadores, pelo nível e pela vocação de quem apanha
+RV.pvpCap = (t) => {
+  const c = RV.CONFIG.pvpHitCap[t.voc], at = RV.CONFIG.pvpCapLevels, L = t.level; if (c === undefined) return 0.2; if (!Array.isArray(c)) return c;
+  const i = at.findIndex((x) => L < x); if (i === 0) return c[0]; if (i < 0) return c[c.length - 1];
+  return c[i - 1] + (c[i] - c[i - 1]) * (L - at[i - 1]) / (at[i] - at[i - 1]);
 };
 
 const DX = [0, 1, 0, -1, 1, 1, -1, -1], DY = [-1, 0, 1, 0, -1, 1, 1, -1];
@@ -430,6 +440,7 @@ class World {
   damage(src, t, amount, el, opts = {}) {
     if (!t || t.dead || !this.ents.has(t.id)) return 0;
     if (t.kind === 'npc') return 0;
+    if (src && src.forca) amount *= src.forca; // chefe da Fenda ajustado ao nível de quem entrou
     let dmg = Math.max(0, Math.floor(amount));
     if (t.kind === 'player') {
       if (el === 'phys' && !opts.pierce) {
@@ -439,11 +450,11 @@ class World {
       }
       if (el !== 'phys' && t.arm) dmg -= rnd(0, Math.floor(t.arm / 3)); // 1.72: a armadura também amortece magia, um terço do que faz contra golpes
       if (t.res && t.res[el]) dmg = Math.floor(dmg * (1 - t.res[el]));
-      if (src && src.kind === 'player' && t.kind === 'player') { const cap = t.maxHp * (RV.CONFIG.pvpHitCap[t.voc] || 0.2); dmg = Math.floor(dmg * 0.6); if (dmg > cap) dmg = Math.ceil(cap * (0.6 + Math.random() * 0.4)); t.pvpHitAt = this.now; this.onPvpAggression(src, t); }
+      if (src && src.kind === 'player' && t.kind === 'player') { const cap = t.maxHp * RV.pvpCap(t); dmg = Math.floor(dmg * 0.6); if (dmg > cap) dmg = Math.ceil(cap * (0.6 + Math.random() * 0.4)); t.pvpHitAt = this.now; this.onPvpAggression(src, t); }
     } else {
-      const md = RV.MONSTERS[t.key]; if (src && src.voc === 'guardiao') dmg = Math.floor(dmg * RV.CONFIG.guardiaoHunt); if (el === 'phys') dmg -= rnd(0, md.arm);
+      const md = RV.MONSTERS[t.key]; const hunt = src && RV.CONFIG.huntBonus[src.voc]; if (hunt) dmg = Math.floor(dmg * hunt); if (el === 'phys') dmg -= rnd(0, md.arm);
       if (md.res && md.res[el]) dmg = Math.floor(dmg * (1 - md.res[el]));
-      if (md.reflect && src && src.kind === 'player' && el === 'phys' && dmg > 0 && !opts.reflected) { const back = Math.floor(dmg * md.reflect); if (back > 0) this.damage(t, src, back, 'phys', { pierce: 1, reflected: 1 }); }
+      if (md.reflect && src && src.kind === 'player' && el === 'phys' && dmg > 0 && !opts.reflected) { const back = Math.min(Math.floor(dmg * md.reflect), Math.ceil(src.maxHp * RV.CONFIG.reflectCap)); if (back > 0 && this.now >= (src.reflAt || 0)) { src.reflAt = this.now + 1000; this.damage(t, src, back, 'phys', { pierce: 1, reflected: 1 }); } }
     }
     if (dmg <= 0) { this.fx(t.map, t.x, t.y, el === 'phys' ? 'block' : 'puff'); return 0; }
     if (t.kind === 'mon') t.revealUntil = this.now + 4000; if (src && src.kind === 'mon') src.revealUntil = this.now + 4000;
@@ -1084,7 +1095,7 @@ class World {
     if (md.enrage && !e.enraged && e.hp < e.maxHp * md.enrage) { e.enraged = 1; e.speed = (e.speed || md.speed) + 50; this.text(e.map, e.x, e.y, 'furioso!', '#ff4020'); this.say(e, 'GRRAAAH!'); }
     if (md.aura && t && cheb(e, t) <= 1 && now >= (e.nextAura || 0)) { e.nextAura = now + 2000; for (const p of this.players.values()) if (p.map === e.map && !p.dead && cheb(p, e) <= 1) this.damage(e, p, rnd(Math.ceil(md.aura / 2), md.aura), md.el && md.el !== 'phys' ? md.el : 'fire'); }
     if (md.blink && t && cheb(e, t) > 2 && now >= (e.nextBlink || 0)) { e.nextBlink = now + md.blink; const [x, y] = this.findFree(e.map, t.x + rnd(-1, 1), t.y + rnd(-1, 1)); if (Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= 2 && !this.maps[e.map].isPZ(x, y)) { this.fx(e.map, e.x, e.y, 'teleport'); this.place(e, e.map, x, y); this.fx(e.map, x, y, 'teleport'); } }
-    if (md.healer && now >= (e.nextHeal || 0)) { e.nextHeal = now + 4000; let best = null; for (const o of this.ents.values()) if (o.kind === 'mon' && !o.dead && o !== e && o.map === e.map && cheb(o, e) <= 4 && o.hp < o.maxHp * 0.8 && (!best || o.hp / o.maxHp < best.hp / best.maxHp)) best = o; if (best) { this.heal(best, best.maxHp * md.healer); this.say(e, 'Levante-se!'); } }
+    if (md.healer && now >= (e.nextHeal || 0)) { e.nextHeal = now + 4000; let best = null; for (const o of this.ents.values()) if (o.kind === 'mon' && !o.dead && o !== e && o.map === e.map && cheb(o, e) <= 4 && o.hp < o.maxHp * 0.8 && (!best || o.hp / o.maxHp < best.hp / best.maxHp)) best = o; if (best) { this.heal(best, best.maxHp * md.healer * (RV.MONSTERS[best.key].boss ? 0.05 : 1)); /* chefe não se refaz com um curandeiro ao lado */ this.say(e, 'Levante-se!'); } }
   }
   monsterSpell(e, t, s) {
     const m = this.maps[e.map];
@@ -1264,7 +1275,8 @@ class World {
       else if (now - p.huntT0 > 5000) { const d = cheb(p, t); if (d >= p.huntD0 && t.hp >= p.huntHp0 && d > this.reachOf(p)) { this.skipHuntTarget(p, t); return; } p.huntT0 = now; p.huntD0 = d; p.huntHp0 = t.hp; } }
     else p.huntT = 0;
     const near = this.entsOn(p.map).filter((e) => e.kind === 'mon' && !e.dead && cheb(p, e) <= 2 && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)).length;
-    if (near >= 3 && p.mp > p.maxMp * 0.25) { const area = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && ['aoe', 'wave', 'ball'].includes(s.kind)).sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w)); if (area) { this.castSpell(p, area); return; } }
+    const boss = t && RV.MONSTERS[t.key]?.boss && near && cheb(p, t) <= 2; // contra chefe, magia de área vale mesmo com um alvo só
+    if ((near >= 3 || boss) && p.mp > p.maxMp * 0.25) { const area = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && ['aoe', 'wave', 'ball'].includes(s.kind)).sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w)); if (area) { this.castSpell(p, area); return; } }
     if (t && p.mp > p.maxMp * 0.5 && this.los(p.map, p, t)) { const atk = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && s.kind === 'strike').sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w) && cheb(p, t) <= (RV.SPELLS[w].range || 1)); if (atk) { this.castSpell(p, atk); return; } }
     // sem monstros por perto: segue para um spot com monstros vivos (o spot escolhido fica fixo até chegar;
     // spots já visitados e vazios ficam de lado por 40 s, para não ir e voltar entre dois spots)

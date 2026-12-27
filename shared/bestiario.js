@@ -141,12 +141,13 @@ function criar(k, i, L, tema, boss) {
   const hp = Math.round(5 * Math.pow(L, 1.15) * (boss ? 10 : 0.8 + rnd() * 0.4)); const atk = Math.round((0.45 * L + 10) * (boss ? 1.5 : 0.85 + rnd() * 0.3) * (1 + Math.min(0.6, Math.max(0, k - 10) * 0.02))); // 1.64: abaixo do andar 10 batem até 60% mais forte
   const m = { name: nm, hp, xp: Math.round(hp * (boss ? 1.5 : 1)), atk, arm: Math.round(2 + L * 0.12), speed: 170 + Math.round(rnd() * 40), look: 7, spells: [], lvl: L, fam: fam.id, el, traits: [], tier: k,
     spr: fam.spr(pal, el), loot: [['$', 1, Math.round(L * (boss ? 25 : 2.2))], [potion(L), boss ? 1 : 0.12, boss ? 5 : 1], [L >= 80 ? 'pocao_mana_suprema' : 'pocao_mana_forte', boss ? 1 : 0.08, boss ? 4 : 1]] };
-  if (boss) { m.boss = 1; m.spr.big = 1; m.look = 8; m.hp = Math.round(hp * Math.min(5, 3 + k * 0.1)); } // 1.72: de 3 a 5 vezes mais vida que antes; a experiência não muda
+  if (boss) { m.boss = 1; m.spr.big = 1; m.look = 8; m.hp = Math.round(hp * Math.min(40, 3 + k * 0.42)); } // 1.73: a vida acompanha o dano dos heróis, que cresce mais rápido que o nível
   else if (rnd() < 0.18 && ['golem', 'fera', 'draco', 'planta', 'osso', 'saqueador', 'tribal'].includes(fam.id)) m.spr.big = 1;
   if (el !== 'phys') { m.res = { [el]: 0.6 }; if (EL[el].fraco) m.res[EL[el].fraco] = -0.35; }
   const nTr = boss ? 3 : rnd() < 0.3 ? 2 : 1; const pool = fam.tr.concat(rnd() < 0.4 ? Object.keys(RV.TRAITS) : []).filter((t) => !boss || !['covarde', 'furtivo', 'veloz', 'bando', 'arqueiro', 'divide'].includes(t)); if (boss && pool.length < 4) pool.push('enfurece', 'aura', 'regenera', 'invoca', 'mago');
   while (m.traits.length < nTr) { const t = pick(pool); if (m.traits.includes(t) || m.traits.some((x) => (BAD[x] || []).includes(t) || (BAD[t] || []).includes(x))) { if (rnd() < 0.05) break; continue; } m.traits.push(t); }
   m.traits.forEach((t) => RV.TRAITS[t].set(m, L, el));
+  if (boss && m.regen) m.regen = 0.006; // com tanta vida, 2,5% a cada 2 s seria impossível de vencer sozinho
   if (!boss && el !== 'phys' && !m.ranged && !m.spells.length && rnd() < 0.5) m.spells.push({ k: 'blast', ch: 0.1, d: [Math.round(L * 0.4), Math.round(L * 0.75)], el, r: 1 });
   if (boss) m.spells.push({ k: 'wave', ch: 0.14, d: [Math.round(L * 0.8), Math.round(L * 1.4)], el: el === 'phys' ? 'fire' : el, cast: 'Prostre-se!' }, { k: 'summon', ch: 0.05 });
   if (m.summonSelf) m.spells.push({ k: 'summon', ch: 0.06 });

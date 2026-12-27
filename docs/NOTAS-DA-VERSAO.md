@@ -13,6 +13,16 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.73 (acerto do equilíbrio)**
+
+- **Duelos:** o limite de dano por golpe agora muda com o nível. Nenhuma vocação vence quase tudo nem perde quase tudo.
+- **Fenda das Cinzas:** a força das criaturas e do chefe acompanha o nível médio de quem entra. O começo de cada faixa deixou de ser injusto.
+- **Chefes do Abismo:** mais vida quanto mais fundo o andar, com a mesma recompensa.
+- **Criaturas Espelhadas:** o reflexo tira no máximo 3% da vida do herói, uma vez por segundo. Antes podia matar em 2 segundos.
+- **Curandeiros:** quase não curam mais os chefes; antes deixavam a luta sem fim.
+- **Ritualista:** 25% mais dano contra monstros.
+- **Caça automática:** usa magias de área contra chefes, mesmo com um alvo só.
+
 **Novidades da 1.72 (eventos, relíquias e equilíbrio)**
 
 - **Fenda das Cinzas:** a cada hora, uma arena com cinco andares de criaturas contra o relógio e um chefe no fim. Quatro faixas de nível (a partir do 15), sozinho ou com amigos, até 3 entradas por dia. Cair não custa nada; na terceira queda você sai.
