@@ -267,6 +267,21 @@ function genArena(m, r, def) {
   m.temple = [m.w >> 1, m.h - 6]; m._fixedExit = { portal: [m.w >> 1, m.h - 5] };
 }
 
+// arena dos eventos (Fenda e Pacto): salão aberto, colunas nas beiras e entrada protegida embaixo
+function genEvento(m, r, def) {
+  const base = G()[def.base], wall = O()[def.wall], cx = m.w >> 1;
+  fillRect(m, 0, 0, m.w - 1, m.h - 1, base, wall);
+  fillRect(m, 3, 3, m.w - 4, m.h - 4, base, 0);
+  const deco = def.deco.map((k) => O()[k]);
+  for (let x = 6; x < m.w - 6; x += 5) { m.setO(x, 4, deco[x % 2]); if (Math.abs(x - cx) > 4) m.setO(x, m.h - 5, deco[(x + 1) % 2]); }
+  for (let y = 9; y < m.h - 8; y += 5) { m.setO(4, y, deco[y % 2]); m.setO(m.w - 5, y, deco[(y + 1) % 2]); }
+  for (const [x, y] of [[4, 4], [m.w - 5, 4], [4, m.h - 5], [m.w - 5, m.h - 5], [cx - 6, 12], [cx + 6, 12], [cx - 6, 21], [cx + 6, 21]]) m.setO(x, y, O().brazier);
+  m.temple = [cx, m.h - 6]; m.spots = [[cx, 8], [10, 10], [m.w - 11, 10], [10, 20], [m.w - 11, 20], [cx, 17]];
+  if (def.kind === 'pacto') { m.selos = [[9, 16], [m.w - 10, 16]]; for (const [x, y] of m.selos) { fillRect(m, x - 1, y - 1, x + 1, y + 1, G().moon, 0); m.lights.push([x, y, 4, '#ffe9a0']); } }
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const ob = m.o(x, y); if (ob && RV.OBJECTS[ob].light) m.lights.push([x, y, RV.OBJECTS[ob].light, RV.OBJECTS[ob].lc]); }
+  return m;
+}
+
 function genThrone(m, r, def) {
   fillRect(m, 0, 0, m.w - 1, m.h - 1, G().void, O().w_obsidian);
   fillRect(m, 6, 4, m.w - 7, m.h - 5, G().void, 0);
@@ -287,6 +302,7 @@ function genHut(m, r, tag) {
 RV.generateMap = function (idx) {
   if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx] && RV.MAPS[idx].abyss && RV.abismoAte) RV.abismoAte(RV.MAPS[idx].abyss);
   const def = RV.MAPS[idx], m = new GameMap(def, idx), r = rng(hashStr(def.id + ':runavar'));
+  if (def.evento) return genEvento(m, r, def);
   const links = [];
   RV.LINKS.forEach(([a, as, b, bs]) => { if (a === def.id) links.push({ side: as, to: b, toSide: bs }); if (b === def.id) links.push({ side: bs, to: a, toSide: as }); });
   if (def.kind === 'outdoor') genOutdoor(m, r, def, links);

@@ -13,6 +13,21 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.72 (eventos, relíquias e equilíbrio)**
+
+- **Fenda das Cinzas:** a cada hora, uma arena com cinco andares de criaturas contra o relógio e um chefe no fim. Quatro faixas de nível (a partir do 15), sozinho ou com amigos, até 3 entradas por dia. Cair não custa nada; na terceira queda você sai.
+- **Missões do Pacto:** só abrem para grupos de 2 ou mais (níveis 30, 80 e 150). Três ondas, dois selos que precisam ser pisados ao mesmo tempo por heróis diferentes e um chefe.
+- **Missões do dia:** caçada, três andares seguidos do Abismo, Fenda, chefes e Pacto. O prêmio chega sozinho, e completar todas dá um extra.
+- **Mercador das Brumas:** aparece a cada 2 horas e fica 30 minutos, uma vez numa cidade (com alerta para todos), uma vez fora dela. Vende peças únicas com raridade.
+- **56 itens novos, 14 por vocação:** armas, escudos, aljavas, orbes, relicários, armaduras, anéis e amuletos. Até o nível 65 estão nas lojas (menos anéis e amuletos); as relíquias vêm do mercador, da Fenda, do Pacto e, raramente, de chefes.
+- **Botão Eventos:** mostra os horários, as entradas do dia e o andamento das missões.
+- **Ritmo de nível:** a caça rende 40% da experiência de antes. Ninguém perdeu nível.
+- **Chefes:** de 2 a 5 vezes mais vida, com a mesma recompensa.
+- **Duelos:** um golpe tira de 11% a 23% da vida, conforme a vocação de quem apanha, e cada cura devolve até 5% enquanto durar a luta.
+- **Equipamento:** a arma agora pesa nas magias de ataque (nível, raridade e aprimoramento), e a armadura amortece um pouco as magias.
+- **Guardião:** 35% mais dano contra monstros.
+- **Caça automática:** usa as poções supremas a partir do nível 80.
+
 **Novidades da 1.71 (duelo justo)**
 
 - **Entre jogadores:** magias de ataque voltam a esperar 1 segundo uma pela outra. Curas, poções e magias de apoio seguem livres.

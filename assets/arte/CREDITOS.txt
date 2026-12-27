@@ -15,3 +15,6 @@ Conteúdo usado no modo Gráficos Detalhados:
   cenario/     26 objetos de cidade e cenário, com tocha e braseiro animados (3 quadros) e barco e tenda em 64x64
   missoes/     40 ícones dos conjuntos de missão das classes (níveis 38 e 72)
   materiais/   21 ícones de minérios, barras, flechas, peixes, picareta e biscoito
+
+Desde a 1.72: armas/aljava_couro, aljava_vento, aljava_noite e aljava_estrela foram desenhadas por código em
+tools/arte/aljavas.py e também são do dono do Runavar.

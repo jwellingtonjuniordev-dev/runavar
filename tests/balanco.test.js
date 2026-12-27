@@ -9,8 +9,8 @@ test('bônus de XP do mapa segue o nível da região, não a posição na lista'
   assert.ok(b('abismo_1') < b('trono_eclipse'), 'o andar 1 do Abismo não rende mais que o Trono do Eclipse');
   assert.equal(b('trono_eclipse'), 1.75, 'teto de +75%');
   assert.equal(RV.CONFIG.abyssXp, 0.75, 'o Abismo rende 3/4');
-  assert.equal(RV.CONFIG.farmXp, 1, 'sem multiplicador geral de caça');
-  assert.equal(RV.lowLevelXp(1) * RV.CONFIG.farmXp, 4, 'começo do jogo: 4x, não 12x');
+  assert.equal(RV.CONFIG.farmXp, 0.4, '1.72: caça rende 40% do que rendia');
+  assert.equal(RV.lowLevelXp(1), 4, 'começo do jogo segue mais rápido');
 });
 
 test('portal do Abismo abre no nível 15', () => {

@@ -1,0 +1,319 @@
+// RUNAVAR — eventos da 1.72 (carregado por último; os dados estão em shared/eventos-dados.js)
+// ------------------------------------------------------------------------------------------------
+// 1. Aviso global a cada N minutos (config: noticeEveryMin, noticeText, noticeUntil).
+// 2. Missões diárias por herói, com recompensa automática.
+// 3. Fenda das Cinzas: cinco andares de criaturas contra o relógio, uma arena por faixa de nível.
+// 4. Pacto: missões que só um grupo (2 ou mais) consegue abrir e terminar.
+// 5. Mercador das Brumas: a cada 2 h num mapa diferente, com relíquias raras; alerta mundial nas cidades.
+(function () {
+const RV = (globalThis.RV = globalThis.RV || {});
+const W = RV.World && RV.World.prototype;
+RV.CONFIG = Object.assign({
+  noticeEveryMin: 20, noticeUntil: '2027-01-31',
+  noticeText: 'Runavar mudou: chefes têm mais vida, a experiência da caça foi reequilibrada e os duelos ficaram mais longos. Ninguém perdeu nível nem itens.',
+  fendaEveryMin: 60, fendaEntryMin: 5, fendaRunMin: 12, fendaDaily: 3,
+  pactoRunMin: 15, pactoDaily: 3, eventLives: 3,
+  mercEveryMin: 120, mercStayMin: 30, relicBoss: 0.015,
+}, RV.CONFIG);
+if (!W) return;
+const C = () => RV.CONFIG, MIN = 60e3, rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (a) => a[Math.floor(Math.random() * a.length)];
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const touch = (w) => { w.metaDirty = 1; };
+const meta = (w) => { const m = (w.meta = w.meta || {}); return (m.ev172 = m.ev172 || {}); };
+const span = (lv) => RV.expForLevel(lv + 1) - RV.expForLevel(lv);
+const diaDe = (now) => new Date(now).toISOString().slice(0, 10);
+const eventoDe = (p) => { const d = RV.MAPS[p.map]; return d && d.evento ? d : null; };
+const mins = (ms) => Math.max(1, Math.round(ms / MIN));
+
+// aviso que aparece no meio da tela e também no canal Mundo
+W.alerta = function (text, title = 'Aviso', to) {
+  const say = (p) => { this.sendTo(p, { t: 'msg', ch: 'world', text: `[${title}] ${text}`, sys: 1 }); this.sendTo(p, { t: 'banner', title, text }); };
+  if (to) to.forEach(say); else for (const p of this.players.values()) say(p);
+};
+
+// ---------------------------------------------------------------- 1. aviso global
+W.noticeTick = function (now) {
+  const every = C().noticeEveryMin * MIN; if (!every || !C().noticeText) return;
+  if (C().noticeUntil && now > Date.parse(C().noticeUntil + 'T23:59:59Z')) return;
+  if (!this.nextNotice) { this.nextNotice = now + every; return; }
+  if (now >= this.nextNotice) { this.nextNotice = now + every; this.alerta(C().noticeText, 'Balanceamento'); }
+};
+
+// ---------------------------------------------------------------- 2. missões diárias
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const premio = (p, xp, ouro, frag) => ({ xp: Math.floor(span(p.lvl) * xp), gold: Math.round(p.lvl * ouro), frag: p.lvl >= 80 ? frag : 0 });
+// a lista do dia sai do nome, da data e do nível que o herói tinha na primeira vez que entrou naquele dia
+RV.diarias = (d, nome) => {
+  const h = hash(nome + d.d), L = d.lvl, out = [];
+  const n = [300, 400, 500][h % 3];
+  out.push({ id: 'caca', nome: 'Caçada do dia', desc: `Derrote ${n} criaturas em regiões de caça do seu nível.`, n, r: premio(d, 0.15, 60, 1) });
+  let base = 1; while (RV.MAP_LEVEL['abismo_' + (base + 3)] <= L && base < 38) base++;
+  if (L >= 15) out.push({ id: 'escalada', nome: 'Escalada do Abismo', desc: `Limpe três andares seguidos do Abismo das Eras: 60 criaturas no andar ${base}, depois no ${base + 1} e no ${base + 2}.`, base, n: 180, r: premio(d, 0.2, 90, 2) });
+  if (L >= 15) out.push({ id: 'fenda', nome: 'Fundo da Fenda', desc: 'Limpe 3 andares numa mesma Fenda das Cinzas.', n: 3, r: premio(d, 0.2, 80, 2) });
+  out.push({ id: 'chefe', nome: 'Cabeça a prêmio', desc: 'Ajude a derrotar 2 chefes.', n: 2, r: premio(d, 0.15, 80, 1) });
+  if (L >= 30) out.push({ id: 'pacto', nome: 'Juramento em grupo', desc: 'Termine uma missão do Pacto com o seu grupo.', n: 1, r: premio(d, 0.25, 100, 3) });
+  return out;
+};
+W.dailyOf = function (p) {
+  const day = diaDe(this.now); let d = p.quests.daily;
+  if (!d || d.d !== day) d = p.quests.daily = { d: day, lvl: p.level, p: {}, done: {}, ent: { fenda: 0, pacto: 0 }, bonus: 0 };
+  return d;
+};
+W.pay = function (p, r, why) {
+  if (r.gold) { p.gold += r.gold; p.dirty.inv = 1; } if (r.frag) this.addItem(p, 'fragmento_abissal', r.frag, true);
+  this.msg(p, 'log', `${why}: ${[r.xp ? `${r.xp} de experiência` : '', r.gold ? `${r.gold} moedas` : '', r.frag ? `${r.frag} Fragmento(s) Abissal(is)` : ''].filter(Boolean).join(', ')}.`);
+  if (r.xp) this.gainExp(p, r.xp);
+};
+W.giveRelic = function (p, luck, why) {
+  const pool = RV.reliquiasPara(p.voc, p.level); if (!pool.length) return null;
+  const k = pick(pool), r = RV.rollRarity(luck); this.addItem(p, k, 1, true, r); const nome = RV.itemName({ k, r });
+  this.msg(p, 'log', `${why}: ${nome}!`); this.sendTo(p, { t: 'banner', title: 'Relíquia', text: nome }); this.broadcast({ t: 'msg', ch: 'world', text: `${p.name} encontrou uma relíquia: ${nome}.`, sys: 1 }); return k;
+};
+W.dailyAdd = function (p, id, n = 1, set) {
+  const d = this.dailyOf(p), q = RV.diarias(d, p.name).find((x) => x.id === id); if (!q || d.done[id]) return;
+  const antes = d.p[id] | 0, v = Math.min(q.n, set ? Math.max(antes, n) : antes + n); if (v === antes) return;
+  d.p[id] = v; p.evDirty = 1; if (v < q.n) return;
+  d.done[id] = 1; this.pay(p, q.r, `Missão diária concluída, ${q.nome}`); this.sendTo(p, { t: 'banner', title: 'Missão diária concluída', text: q.nome }); this.fx(p.map, p.x, p.y, 'holy');
+  if (!d.bonus && RV.diarias(d, p.name).every((x) => d.done[x.id])) {
+    d.bonus = 1; this.pay(p, premio(d, 0.2, 150, 3), 'Todas as missões do dia'); if (Math.random() < 0.2) this.giveRelic(p, 2, 'Prêmio do dia');
+  }
+};
+// chamado por engine.die para cada criatura derrubada; `credited` são os heróis que ganharam experiência
+W.onMonsterKill = function (t, credited) {
+  const md = RV.MONSTERS[t.key], def = RV.MAPS[t.map];
+  for (const p of credited) {
+    if (md.boss) { this.dailyAdd(p, 'chefe'); if (RV.mapLevel(t.map) >= p.level - 40 && Math.random() < C().relicBoss) this.giveRelic(p, 2, `Relíquia de ${md.name}`); continue; }
+    if (def.kind === 'pacto' || !this.isFarmZone(t.map) || t.splitChild) continue;
+    if (RV.mapLevel(t.map) >= Math.min(p.level * 0.5, 150) - 5) this.dailyAdd(p, 'caca');
+    if (def.abyss) { const d = this.dailyOf(p), q = RV.diarias(d, p.name).find((x) => x.id === 'escalada'); if (q && def.abyss === q.base + Math.floor((d.p.escalada | 0) / 60)) this.dailyAdd(p, 'escalada'); }
+  }
+};
+
+// ---------------------------------------------------------------- entrada e saída das arenas
+W.evIn = function (id) { const mi = RV.MAP_INDEX[id]; return [...this.players.values()].filter((p) => p.map === mi); };
+W.evClear = function (id) { const mi = RV.MAP_INDEX[id]; for (const e of [...this.ents.values()]) if (e.kind === 'mon' && e.map === mi) this.removeEnt(e); this.ground[mi].clear(); if (this.blasts) this.blasts = this.blasts.filter((b) => b.map !== mi); };
+W.evMobs = function (id) { const mi = RV.MAP_INDEX[id]; let n = 0; for (const e of this.ents.values()) if (e.kind === 'mon' && e.map === mi && !e.dead) n++; return n; };
+W.evEnter = function (p, id) {
+  const mi = RV.MAP_INDEX[id]; if (!eventoDe(p)) p.evRet = [p.map, p.x, p.y];
+  const m = this.maps[mi]; this.tradeClose(p, 'saiu para um evento e cancelou'); this.setTravel(p, { v: 0 }); this.changeMap(p, mi, ...this.findFree(mi, ...m.temple)); p.evFalls = p.evFalls || {}; p.evDirty = 1;
+};
+W.evLeave = function (p) {
+  if (!eventoDe(p)) return; const r = p.evRet; p.evRet = null; let mi = r && this.maps[r[0]] ? r[0] : this.maps[p.home] ? p.home : RV.MAP_INDEX.vila_brasa;
+  const at = r && r[0] === mi ? [r[1], r[2]] : this.maps[mi].temple; this.changeMap(p, mi, ...this.findFree(mi, ...at)); this.sendTo(p, { t: 'evh' }); p.evDirty = 1;
+};
+W.evBlocked = function (p) {
+  const k = RV.MAPS[p.map].kind;
+  if (p.pzLock > this.now) return 'Você acabou de lutar contra um Marcado. Espere o bloqueio de combate acabar.';
+  if (k === 'arena' || k === 'throne') return 'Saia desta região antes de entrar num evento.';
+  return '';
+};
+// cair num evento não custa nada; na terceira queda o herói é levado de volta
+W.eventDeath = function (p) {
+  p.hp = p.maxHp; p.mp = p.maxMp; p.dmgBy.clear(); p.target = 0; p.cond = {}; this.setTravel(p, { v: 0 });
+  const run = this.runOf(p), n = run ? (run.falls[p.name] = (run.falls[p.name] | 0) + 1) : 9;
+  if (n >= C().eventLives) { this.sendTo(p, { t: 'death', arena: 1, text: `Você caiu ${C().eventLives} vezes e foi levado para fora. Nenhuma perda.` }); this.evLeave(p); return; }
+  const mi = p.map, [x, y] = this.findFree(mi, ...this.maps[mi].temple); this.place(p, mi, x, y); this.resetView(p);
+  this.sendTo(p, { t: 'death', arena: 1, text: `Você caiu, sem perder nada. Quedas: ${n} de ${C().eventLives}.` }); this.sendTo(p, { t: 'map', map: mi, x, y });
+};
+W.runOf = function (p) { const id = RV.MAPS[p.map].id; return (this.runs || {})[id] || null; };
+const spawnAt = (w, mi, key, spot, mult = 1) => { const [sx, sy] = spot; const e = w.spawnMonster(mi, { m: key, x: sx + rnd(-3, 3), y: sy + rnd(-2, 2), summon: 1 }); e.summoned = 1; if (mult !== 1) e.hp = e.maxHp = Math.round(e.maxHp * mult); return e; };
+// criaturas comuns do Bestiário com nível perto do pedido
+const porNivel = {};
+const criaturas = (L) => (porNivel[L] ||= (() => { const all = RV.BESTIARIO.filter((k) => !RV.MONSTERS[k].boss); for (let d = 5; ; d += 5) { const o = all.filter((k) => Math.abs(RV.MONSTERS[k].lvl - L) <= d); if (o.length >= 6) return o; } })());
+// quem está parado procura o herói mais perto: a arena não deixa criatura esquecida num canto
+W.evAggro = function (id) {
+  const mi = RV.MAP_INDEX[id], ps = this.evIn(id).filter((p) => !p.dead); if (!ps.length) return;
+  for (const e of this.ents.values()) if (e.kind === 'mon' && e.map === mi && !e.target && !e.dead) { const p = ps.reduce((a, b) => (cheb(b, e) < cheb(a, e) ? b : a)); if (cheb(p, e) <= 12) e.target = p.id; else { const dx = Math.sign(p.x - e.x), dy = Math.sign(p.y - e.y); const [x, y] = [e.x + dx, e.y + dy]; if (this.free(mi, x, y)) this.moveEnt(e, dx && dy ? (dy < 0 ? (dx > 0 ? 4 : 7) : dx > 0 ? 5 : 6) : dx ? (dx > 0 ? 1 : 3) : dy < 0 ? 0 : 2); } }
+};
+W.evHud = function (id, title, sub, ends) { const o = { t: 'evh', title, sub, left: Math.max(0, Math.ceil((ends - this.now) / 1000)) }; for (const p of this.evIn(id)) this.sendTo(p, o); };
+
+// ---------------------------------------------------------------- 3. Fenda das Cinzas
+RV.fendaPara = (lv) => RV.FENDAS.find((f) => lv >= f.min && lv <= f.max) || null;
+W.fendaOpen = function (now) {
+  const M = meta(this); M.fendaOpen = now + C().fendaEntryMin * MIN; M.fendaNext = now + C().fendaEveryMin * MIN; touch(this);
+  this.alerta(`A Fenda das Cinzas se abriu! Entre pelo botão Eventos nos próximos ${C().fendaEntryMin} minutos (nível ${RV.FENDAS[0].min}+).`, 'Fenda das Cinzas');
+  for (const p of this.players.values()) p.evDirty = 1;
+};
+W.fendaJoin = function (p) {
+  const no = (t) => { this.msg(p, 'log', t); this.sendTo(p, { t: 'evErr', text: t }); return false; };
+  const f = RV.fendaPara(p.level), M = meta(this), d = this.dailyOf(p); if (!f) return no(`A Fenda das Cinzas pede nível ${RV.FENDAS[0].min}.`);
+  if (eventoDe(p)) return no('Você já está num evento.');
+  const b = this.evBlocked(p); if (b) return no(b);
+  this.runs = this.runs || {}; let run = this.runs[f.id];
+  const volta = run && !run.fim && run.nomes.has(p.name) && (run.falls[p.name] | 0) < C().eventLives; // saiu ou caiu a conexão: pode voltar
+  if (run && !run.fim && (run.falls[p.name] | 0) >= C().eventLives) return no('Você já caiu vezes demais nesta Fenda. Espere a próxima.');
+  if (!volta) {
+    if (!(M.fendaOpen > this.now)) return no(`A Fenda está fechada. Ela abre em ${mins((M.fendaNext || this.now) - this.now)} min.`);
+    if (d.ent.fenda >= C().fendaDaily) return no(`Você já entrou ${C().fendaDaily} vezes hoje. Volte amanhã.`);
+    if (run && run.fim) return no('Esta Fenda acabou de ser limpa. Espere a próxima.');
+    if (run && run.andar > 1) return no('Este grupo já passou do primeiro andar. Espere a próxima Fenda.');
+    if (!run) { this.evClear(f.id); run = this.runs[f.id] = { id: f.id, tipo: 'fenda', f, andar: 0, nomes: new Set(), falls: {}, ends: this.now + C().fendaRunMin * MIN + 20e3, prox: this.now + 20e3 }; }
+    d.ent.fenda++; run.nomes.add(p.name);
+  }
+  this.evEnter(p, f.id); this.msg(p, 'log', `${f.nome}: limpe os cinco andares antes do tempo acabar. Cair aqui não custa nada.`); return true;
+};
+W.fendaFloor = function (run) {
+  const f = run.f, mi = RV.MAP_INDEX[f.id], n = Math.max(1, this.evIn(f.id).length), a = ++run.andar, L = f.niveis[a - 1], pool = criaturas(L);
+  const qt = Math.min(48, Math.round((14 + a * 4) * (1 + 0.5 * (n - 1)))), spots = this.maps[mi].spots.filter(([, y]) => y < 20);
+  const tipos = [pick(pool), pick(pool), pick(pool)]; for (let i = 0; i < qt; i++) spawnAt(this, mi, tipos[i % 3], spots[i % spots.length], 1 + 0.1 * (n - 1));
+  if (a === 5) spawnAt(this, mi, f.chefe, spots[0], 0.75 + 0.25 * n);
+  run.prox = 0; this.alerta(a === 5 ? `Andar 5: ${RV.MONSTERS[f.chefe].name} despertou!` : `Andar ${a} de 5: ${qt} criaturas.`, f.nome, this.evIn(f.id));
+};
+W.fendaTick = function (now) {
+  const M = meta(this), every = C().fendaEveryMin * MIN; if (!every) return;
+  if (!M.fendaNext || M.fendaNext > now + every) { M.fendaNext = now + every; touch(this); }
+  if (!(M.fendaWarn > now) && now >= M.fendaNext - 5 * MIN && now < M.fendaNext) { M.fendaWarn = M.fendaNext + 1; this.alerta(`A Fenda das Cinzas abre em ${mins(M.fendaNext - now)} minutos.`, 'Fenda das Cinzas'); }
+  if (now >= M.fendaNext) this.fendaOpen(now);
+  for (const run of Object.values(this.runs || {})) if (run.tipo === 'fenda') this.fendaRun(run, now);
+};
+W.fendaRun = function (run, now) {
+  const f = run.f, ps = this.evIn(f.id);
+  if (run.fim) { if (now >= run.fim || !ps.length) { ps.forEach((p) => this.evLeave(p)); this.evClear(f.id); if (now >= run.fim) delete this.runs[f.id]; } return; }
+  if (!ps.length) { run.vazio = run.vazio || now; if (now - run.vazio > 90e3 || now >= run.ends) { this.evClear(f.id); delete this.runs[f.id]; } return; } run.vazio = 0;
+  if (now >= run.ends) { this.alerta(`O tempo acabou no andar ${Math.max(1, run.andar)}.`, f.nome, ps); run.fim = now + 8e3; this.evClear(f.id); return; }
+  if (run.prox && now >= run.prox) this.fendaFloor(run);
+  const left = this.evMobs(f.id); if (!run.prox && !left) {
+    const a = run.andar, r = (p) => ({ xp: Math.floor(span(p.level) * (a === 5 ? 0.08 : 0.02)), gold: Math.round(p.level * 12 * a), frag: p.level >= 80 && a >= 3 ? 1 : 0 });
+    ps.forEach((p) => { this.pay(p, r(p), `Andar ${a} limpo`); this.dailyAdd(p, 'fenda', a, true); });
+    if (a >= 5) { run.fim = now + 25e3; ps.forEach((p) => { (p.stats = p.stats || {}).fendas = (p.stats.fendas | 0) + 1; if (Math.random() < 0.15) this.giveRelic(p, 3, 'Tesouro da Fenda'); }); this.alerta(`${ps.map((p) => p.name).join(', ')} limpou a ${f.nome}!`, 'Fenda das Cinzas'); }
+    else { run.prox = now + 5e3; this.alerta(`Andar ${a} limpo! O próximo se abre em 5 segundos.`, f.nome, ps); }
+  }
+  this.evAggro(f.id);
+  this.evHud(f.id, run.fim ? 'Fenda limpa!' : `Andar ${Math.max(1, run.andar)} de 5`, run.fim ? 'Você sai em instantes' : run.prox ? 'Prepare-se' : `Restam ${left}`, run.fim || run.ends);
+};
+
+// ---------------------------------------------------------------- 4. Pacto (só para grupos)
+W.pactoOpen = function (p, id) {
+  const no = (t) => { this.msg(p, 'log', t); this.sendTo(p, { t: 'evErr', text: t }); return false; };
+  const q = RV.PACTOS.find((x) => x.id === id); if (!q) return false; const pt = this.partyOf(p);
+  this.runs = this.runs || {};
+  if (!pt || pt.members.size < 2) return no('Esta missão só abre para grupos: convide pelo menos mais um herói.');
+  if (eventoDe(p)) return no('Você já está num evento.'); const b = this.evBlocked(p); if (b) return no(b);
+  if (p.level < q.min) return no(`${q.nome} pede nível ${q.min}.`);
+  const d = this.dailyOf(p); let run = Object.values(this.runs).find((r) => r.tipo === 'pacto' && r.party === p.party && !r.fim);
+  if (run && run.q !== q) return no(`Seu grupo já abriu ${run.q.nome}.`);
+  if (!(run && run.nomes.has(p.name)) && d.ent.pacto >= C().pactoDaily) return no(`Você já fez ${C().pactoDaily} missões do Pacto hoje. Volte amanhã.`);
+  if (run && !run.nomes.has(p.name) && run.fase !== 'espera') return no('Seu grupo já começou esta missão.');
+  if (run && (run.falls[p.name] | 0) >= C().eventLives) return no('Você já caiu vezes demais nesta missão.');
+  if (!run) {
+    if (pt.leader !== p.id) return no('Só o líder do grupo abre a missão. Depois os outros entram.');
+    const map = ['a', 'b'].map((s) => q.id + s).find((m) => !this.runs[m]); if (!map) return no('Outros grupos ocupam esta missão agora. Tente em alguns minutos.');
+    this.evClear(map); run = this.runs[map] = { id: map, tipo: 'pacto', q, party: p.party, fase: 'espera', onda: 0, nomes: new Set(), falls: {}, ends: this.now + 5 * MIN, prox: 0, selo: 0 };
+    const outros = [...pt.members].map((i) => this.ents.get(i)).filter((x) => x && x !== p); this.alerta(`${p.name} abriu ${q.nome}. Toque em Eventos para entrar.`, 'Missão em grupo', outros); outros.forEach((x) => { x.evDirty = 1; this.sendTo(x, { t: 'evAsk', id: q.id, nome: q.nome, de: p.name }); });
+  }
+  if (!run.nomes.has(p.name)) { run.nomes.add(p.name); d.ent.pacto++; }
+  this.evEnter(p, run.id); this.msg(p, 'log', `${q.nome}: a missão começa quando dois ou mais do grupo estiverem aqui dentro.`); return true;
+};
+const PACTO_ONDAS = 3, SELO_MS = 4000;
+W.pactoWave = function (run, extra) {
+  const mi = RV.MAP_INDEX[run.id], n = Math.max(2, this.evIn(run.id).length), pool = criaturas(run.q.nivel + run.onda * 2), spots = this.maps[mi].spots.filter(([, y]) => y < 20);
+  const qt = extra ? n * 2 : Math.min(30, 6 + n * 3 + run.onda * 2), tipos = [pick(pool), pick(pool)]; for (let i = 0; i < qt; i++) spawnAt(this, mi, tipos[i % 2], spots[i % spots.length], 1.3);
+};
+W.pactoTick = function (now) { for (const run of Object.values(this.runs || {})) if (run.tipo === 'pacto') this.pactoRun(run, now); };
+W.pactoRun = function (run, now) {
+  const id = run.id, mi = RV.MAP_INDEX[id], q = run.q, end = (t) => { this.evIn(id).forEach((p) => { if (t) this.msg(p, 'log', t); this.evLeave(p); }); this.evClear(id); delete this.runs[id]; };
+  for (const p of this.evIn(id)) if (!run.fim && p.party !== run.party) { this.msg(p, 'log', 'Você saiu do grupo e da missão.'); this.evLeave(p); }
+  const ps = this.evIn(id); if (run.fim) { if (now >= run.fim || !ps.length) end(''); else this.evHud(id, 'Pacto cumprido!', 'Você sai em instantes', run.fim); return; }
+  if (!ps.length) { run.vazio = run.vazio || now; if (now - run.vazio > 60e3) end(''); return; } run.vazio = 0;
+  if (now >= run.ends) return end('O tempo do Pacto acabou.');
+  const left = this.evMobs(id); let sub = '';
+  if (run.fase === 'espera') {
+    sub = 'Esperando o grupo: ' + ps.length + ' de 2'; if (ps.length >= 2) { run.prox = run.prox || now + 15e3; sub = 'Começa em instantes'; if (now >= run.prox) { run.fase = 'ondas'; run.prox = 0; run.ends = now + C().pactoRunMin * MIN; run.onda = 1; this.pactoWave(run); this.alerta('Primeira onda!', q.nome, ps); } } else run.prox = 0;
+  } else if (run.fase === 'ondas') {
+    sub = `Onda ${run.onda} de ${PACTO_ONDAS} · restam ${left}`;
+    if (!left) { if (run.onda < PACTO_ONDAS) { run.onda++; this.pactoWave(run); this.alerta(`Onda ${run.onda} de ${PACTO_ONDAS}!`, q.nome, ps); }
+      else { run.fase = 'selos'; run.prox = now + 12e3; ps.forEach((p) => { p.autoHunt = false; p.dirty.stats = 1; }); this.alerta('Dois heróis precisam ficar ao mesmo tempo sobre os dois selos de luz, à esquerda e à direita.', q.nome, ps); } }
+  } else if (run.fase === 'selos') {
+    const selos = this.maps[mi].selos, em = selos.map(([x, y]) => ps.find((p) => Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1)); const ok = em[0] && em[1] && em[0] !== em[1];
+    selos.forEach(([x, y], i) => this.fx(mi, x, y, em[i] ? 'holy' : 'teleport')); run.selo = ok ? run.selo || now : 0;
+    sub = `Selos: ${em.filter(Boolean).length} de 2` + (ok ? ' · segurem!' : ''); if (now >= run.prox && left < 8) { run.prox = now + 20e3; this.pactoWave(run, true); }
+    if (ok && now - run.selo >= SELO_MS) { run.fase = 'chefe'; spawnAt(this, mi, q.chefe, this.maps[mi].spots[0], 0.5 + 0.25 * ps.length).pactoBoss = 1; this.alerta(`${RV.MONSTERS[q.chefe].name} despertou!`, q.nome, ps); }
+  } else if (run.fase === 'chefe') {
+    const vivo = [...this.ents.values()].some((e) => e.map === mi && e.pactoBoss && !e.dead); sub = 'Derrotem o chefe';
+    if (!vivo) { run.fim = now + 25e3; this.evClear(id);
+      ps.forEach((p) => { const L = Math.min(p.level, q.nivel + 45); /* missão fácil demais paga como missão fácil */ this.pay(p, { xp: Math.floor(span(L) * 0.2), gold: L * 90, frag: L >= 80 ? 2 : 0 }, `${q.nome} cumprido`); (p.stats = p.stats || {}).pactos = (p.stats.pactos | 0) + 1; this.dailyAdd(p, 'pacto'); if (Math.random() < 0.25) this.giveRelic(p, 3, 'Tesouro do Pacto'); });
+      this.alerta(`${ps.map((p) => p.name).join(', ')} cumpriram ${q.nome}!`, 'Missão em grupo'); }
+  }
+  this.evAggro(id); if (!run.fim) this.evHud(id, q.nome, sub, run.ends);
+};
+
+// ---------------------------------------------------------------- 5. Mercador das Brumas
+const MERC_CIDADES = () => RV.MAPS.map((d, i) => i).filter((i) => RV.MAPS[i].kind === 'town');
+const MERC_FORA = () => ['campos_aurora', 'bosque_sussurrante', 'costa_naufragios', 'vale_ventos', 'deserto_kahrsun', 'picos_gelo', 'selva_ixtal', 'ermos_cinza', 'floresta_lunar'].map((k) => RV.MAP_INDEX[k]).filter((i) => i != null);
+const PRECO_R = [1, 1.6, 2.6, 4.5, 8];
+RV.mercStock = () => {
+  const out = []; for (const voc of Object.keys(RV.VOCATIONS)) { const pool = RV.RELIQUIAS.filter((k) => RV.ITEMS[k].voc.includes(voc)); for (let i = 0; i < 3 && pool.length; i++) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], x = Math.random(), r = x < 0.05 ? 4 : x < 0.2 ? 3 : x < 0.55 ? 2 : 1; out.push({ k, r, price: Math.round(RV.ITEMS[k].lvl ** 2 * 22 * PRECO_R[r] / 100) * 100, left: 1 }); } }
+  out.push({ k: 'fragmento_abissal', r: 0, price: 15000, left: 10 }, { k: 'pergaminho_mestre', r: 0, price: 6000, left: 10 }); return out;
+};
+W.mercGo = function () { if (!this.merc) return; const e = this.ents.get(this.merc.id); if (e) { for (const p of this.players.values()) if (p.talk === e.id) { p.talk = null; p.open = null; this.sendTo(p, { t: 'npc', close: 1 }); this.sendTo(p, { t: 'shop', close: 1 }); } this.fx(e.map, e.x, e.y, 'teleport'); this.removeEnt(e); } this.merc = null; for (const p of this.players.values()) p.evDirty = 1; };
+W.mercCome = function (now, mapId) {
+  this.mercGo(); const M = meta(this), cidade = mapId ? RV.MAPS[RV.MAP_INDEX[mapId]].kind === 'town' : !M.mercCidade; M.mercCidade = cidade ? 1 : 0; // uma vez na cidade, uma vez fora
+  const list = (cidade ? MERC_CIDADES() : MERC_FORA()).filter((i) => RV.MAPS[i].id !== M.mercLast), mi = mapId ? RV.MAP_INDEX[mapId] : pick(list); M.mercLast = RV.MAPS[mi].id; M.mercNext = now + C().mercEveryMin * MIN; touch(this);
+  const m = this.maps[mi], d = RV.NPCS.mercador; const at = cidade ? m.temple : m.exits.length ? [m.exits[0].x, m.exits[0].y] : m.temple; let spot = null;
+  for (let r = 3; r < 9 && !spot; r++) for (let i = 0; i < 24 && !spot; i++) { const x = at[0] + rnd(-r, r), y = at[1] + rnd(-r, r); if (m.inb(x, y) && Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])) >= 2 && this.free(mi, x, y) && !m.exitAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => m.walkable(x + a, y + b))) spot = [x, y]; }
+  const [x, y] = spot || this.findFree(mi, at[0] + 1, at[1] + 1); const e = this.addEnt({ kind: 'npc', key: 'mercador', name: d.name, map: mi, x, y, dir: 2, hp: 100, maxHp: 100, speed: 0, home: [x, y], stock: RV.mercStock() });
+  this.merc = { id: e.id, map: mi, until: now + C().mercStayMin * MIN, cidade }; this.fx(mi, x, y, 'teleport'); for (const p of this.players.values()) p.evDirty = 1;
+  if (cidade) this.alerta(`${d.name}, chegou a ${m.name} com relíquias raras. Ele parte em ${C().mercStayMin} minutos.`, 'Mercador raro na cidade');
+  else this.broadcast({ t: 'msg', ch: 'world', text: 'Viram o Mercador das Brumas longe das cidades. Quem o encontrar primeiro escolhe primeiro.', sys: 1 });
+  return e;
+};
+W.mercTick = function (now) {
+  const M = meta(this), every = C().mercEveryMin * MIN; if (!every) return;
+  if (!M.mercNext || M.mercNext > now + every) { M.mercNext = now + Math.min(every, 10 * MIN); touch(this); }
+  if (this.merc) { if (now >= this.merc.until) { const c = this.merc.cidade, nome = RV.MAPS[this.merc.map].name; this.mercGo(); if (c) this.broadcast({ t: 'msg', ch: 'world', text: `O Mercador das Brumas deixou ${nome}.`, sys: 1 }); } else if (this.merc.cidade && !this.merc.fim && this.merc.until - now <= 5 * MIN) { this.merc.fim = 1; this.alerta(`O Mercador das Brumas parte de ${RV.MAPS[this.merc.map].name} em 5 minutos.`, 'Mercador raro na cidade'); } }
+  if (!this.merc && now >= M.mercNext) this.mercCome(now);
+};
+// loja com estoque próprio: peças únicas, com raridade e preço do dia
+const openShop0 = W.openShop, buy0 = W.buy;
+W.openShop = function (p, npc) {
+  if (!npc.stock) return openShop0.call(this, p, npc);
+  p.open = { type: 'npc', npc: npc.id }; this.sendTo(p, { t: 'shop', npc: npc.name, raro: 1, buy: npc.stock.filter((s) => s.left > 0).map((s) => [s.k, s.price, s.r, s.left]), sell: [] });
+};
+W.buy = function (p, k, n) {
+  const npc = p.talk && this.ents.get(p.talk); if (!npc || !npc.stock) return buy0.call(this, p, k, n); if (!this.shopNpc(p)) return;
+  const s = npc.stock.find((x) => x.k === k), it = RV.ITEMS[k]; if (!s || s.left <= 0) { this.npcSay(npc, p, 'Essa peça já tem outro dono.'); return this.openShop(p, npc); }
+  n = Math.min(n, s.left); const cost = s.price * n; if (p.gold < cost) return this.npcSay(npc, p, 'Você não tem moedas suficientes.');
+  if (!this.canAdd(p, k, n, s.r)) return this.msg(p, 'log', 'Sua mochila está cheia.');
+  p.gold -= cost; s.left -= n; p.dirty.inv = 1; this.addItem(p, k, n, false, s.r); this.msg(p, 'log', `Comprou ${n}x ${RV.itemName({ k, r: s.r })} por ${cost} moedas.`);
+  if (it.relic) this.broadcast({ t: 'msg', ch: 'world', text: `${p.name} comprou ${RV.itemName({ k, r: s.r })} do Mercador das Brumas.`, sys: 1 });
+  for (const o of this.players.values()) if (o.talk === npc.id && o.open && o.open.npc === npc.id) this.openShop(o, npc); // quem está olhando vê o estoque mudar
+};
+
+// comando de teste (só com testCommands): /evento fenda | aviso | mercador [mapa] | andar
+W.evTest = function (arg) {
+  const [q, a] = String(arg || '').split(' ');
+  if (q === 'fenda') this.fendaOpen(this.now); else if (q === 'aviso') this.nextNotice = this.now; else if (q === 'mercador') this.mercCome(this.now, RV.MAP_INDEX[a] != null ? a : undefined);
+  else if (q === 'andar') for (const r of Object.values(this.runs || {})) this.evClear(r.id);
+};
+
+// ---------------------------------------------------------------- painel de eventos do jogador
+W.evView = function (p) {
+  const M = meta(this), now = this.now, d = this.dailyOf(p), f = RV.fendaPara(p.level), run = f && (this.runs || {})[f.id], pt = this.partyOf(p), s = (t) => Math.max(0, Math.ceil((t - now) / 1000));
+  const meu = Object.values(this.runs || {}).find((r) => r.tipo === 'pacto' && p.party && r.party === p.party && !r.fim);
+  return { t: 'ev', aqui: eventoDe(p) ? 1 : 0,
+    fenda: { nome: f ? f.nome : '', min: RV.FENDAS[0].min, open: M.fendaOpen > now ? s(M.fendaOpen) : 0, next: s(M.fendaNext || now), usos: d.ent.fenda, max: C().fendaDaily, volta: run && !run.fim && run.nomes.has(p.name) ? 1 : 0 },
+    pacto: { grupo: pt ? pt.members.size : 0, lider: pt && pt.leader === p.id ? 1 : 0, usos: d.ent.pacto, max: C().pactoDaily, lista: RV.PACTOS.map((q) => ({ id: q.id, nome: q.nome, min: q.min, aberta: meu && meu.q === q ? 1 : 0 })) },
+    merc: this.merc ? { cidade: this.merc.cidade ? RV.MAPS[this.merc.map].name : '', left: s(this.merc.until) } : { next: s(M.mercNext || now) },
+    diarias: RV.diarias(d, p.name).map((q) => ({ id: q.id, nome: q.nome, desc: q.desc, n: q.n, p: d.p[q.id] | 0, ok: d.done[q.id] ? 1 : 0, r: q.r })), bonus: d.bonus };
+};
+const sys0 = W.handleSys;
+W.handleSys = function (p, m) {
+  switch (m.t) {
+    case 'ev': p.evWatch = this.now + 10 * MIN; return this.sendTo(p, this.evView(p));
+    case 'evOff': p.evWatch = 0; return;
+    case 'evFenda': return void this.fendaJoin(p);
+    case 'evPacto': return void this.pactoOpen(p, String(m.id || ''));
+    case 'evSair': return this.evLeave(p);
+  }
+  return sys0.call(this, p, m);
+};
+const tick0 = W.sysTick;
+W.sysTick = function (now) {
+  tick0.call(this, now); if (now < (this.nextEv || 0)) return; this.nextEv = now + 1000;
+  this.noticeTick(now); this.fendaTick(now); this.pactoTick(now); this.mercTick(now);
+  for (const p of this.players.values()) if (p.evDirty && p.evWatch > now) { p.evDirty = 0; this.sendTo(p, this.evView(p)); }
+};
+if (RV.ACHIEVEMENTS) RV.ACHIEVEMENTS.push(
+  { id: 'fundo_fenda', nome: 'Fundo da Fenda', desc: 'Limpe os cinco andares da Fenda das Cinzas 10 vezes.', titulo: 'Andarilho da Fenda', ok: (p) => ((p.stats || {}).fendas | 0) >= 10 },
+  { id: 'pacto_cumprido', nome: 'Palavra Dada', desc: 'Cumpra 10 missões do Pacto em grupo.', titulo: 'Guardião do Pacto', ok: (p) => ((p.stats || {}).pactos | 0) >= 10 });
+})();

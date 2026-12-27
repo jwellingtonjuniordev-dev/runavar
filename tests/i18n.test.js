@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 globalThis.RV = {};
-for (const f of ['shared/data.js', 'shared/bestiario.js', 'shared/historia.js', 'client/lang-en.js', 'client/i18n.js']) require('../' + f);
+for (const f of ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'client/lang-en.js', 'client/i18n.js']) require('../' + f);
 const RV = globalThis.RV; RV.LANG = 'en'; const tr = RV.tr;
 
 test('textos fixos, modelos com partes que mudam e nomes dentro deles', () => {

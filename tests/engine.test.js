@@ -3,6 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { RV, world, player, put, pair, openSpot, clearMonsters } = require('./helpers');
 
+// desde a 1.72 há teto de dano por golpe entre jogadores: o golpe fatal pega a vítima com 1 de vida
+const fatal = (w, a, t) => { t.hp = 1; w.damage(a, t, 99999, 'phys', { pierce: 1 }); };
 test('mundo tem pelo menos 25 mapas e todos geram de forma determinística', () => {
   assert.ok(RV.MAPS.length >= 25);
   const a = RV.generateMap(3), b = RV.generateMap(3);
@@ -12,7 +14,8 @@ test('mundo tem pelo menos 25 mapas e todos geram de forma determinística', () 
 
 test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
   for (let i = 0, n = RV.MAPS.length; i < n; i++) {
-    const m = RV.generateMap(i); const [sx, sy] = RV.arrivalTile(m, m.exits[0].x, m.exits[0].y);
+    const m = RV.generateMap(i); if (m.def.evento) { assert.ok(m.walkable(...m.temple)); continue; } // arenas de evento não têm saída no mapa
+    const [sx, sy] = RV.arrivalTile(m, m.exits[0].x, m.exits[0].y);
     const seen = new Uint8Array(m.w * m.h); const q = [[sx, sy]]; seen[m.i(sx, sy)] = 1;
     while (q.length) { const [x, y] = q.pop(); for (let d = 0; d < 8; d++) { const nx = x + RV.DX[d], ny = y + RV.DY[d]; if (!m.inb(nx, ny) || seen[m.i(nx, ny)]) continue; if (m.exitAt(nx, ny)) { seen[m.i(nx, ny)] = 2; continue; } if (!m.walkable(nx, ny)) continue; seen[m.i(nx, ny)] = 1; q.push([nx, ny]); } }
     const near = (x, y) => [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => seen[m.i(x + dx, y + dy)] === 1);
@@ -80,7 +83,7 @@ test('PvP: zona segura, nível mínimo, modo seguro e Marca Branca', () => {
 
 test('PvP: dano entre jogadores é reduzido a 60%', () => {
   const w = world(); const a = player(w, 'Bate', { level: 30 }), b = player(w, 'Apanha', { level: 30 }); clearMonsters(w, RV.MAP_INDEX.vale_ventos); pair(w, a, b, 'vale_ventos'); a.secure = false;
-  const before = b.hp; const d = w.damage(a, b, 100, 'fire'); assert.equal(d, 60); assert.equal(b.hp, before - 60);
+  b.arm = 0; const before = b.hp; const d = w.damage(a, b, 50, 'fire'); assert.equal(d, 30); assert.equal(b.hp, before - 30);
 });
 
 test('PvP: bloqueio de zona de proteção e de logout após agressão', () => {
@@ -98,12 +101,12 @@ test('PvP: bloqueio de zona de proteção e de logout após agressão', () => {
 
 test('mortes injustas: 3 em 24h dão Marca Rubra; morte com Marca Rubra perde tudo', () => {
   const w = world(); const k = player(w, 'Assassino', { level: 40 }); k.secure = false; clearMonsters(w, RV.MAP_INDEX.vale_ventos);
-  for (let i = 0; i < 3; i++) { const v = player(w, 'Inocente' + i, { level: 20 }); pair(w, k, v, 'vale_ventos'); w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.notEqual(v.map, k.map, 'vítima renasceu no templo'); }
+  for (let i = 0; i < 3; i++) { const v = player(w, 'Inocente' + i, { level: 20 }); pair(w, k, v, 'vale_ventos'); fatal(w, k, v); assert.notEqual(v.map, k.map, 'vítima renasceu no templo'); }
   assert.equal(k.frags.length, 3); assert.equal(w.skullOf(k), 2, 'Marca Rubra');
   const hunter = player(w, 'Cacador', { level: 40 }); pair(w, hunter, k, 'vale_ventos');
   assert.ok(w.canAttack(hunter, k, true), 'qualquer um pode atacar quem tem Marca Rubra mesmo com modo seguro');
   const items = Object.keys(k.eq).length + k.bp.length; const gold = k.gold; const deathMap = k.map, dx = k.x, dy = k.y;
-  w.damage(hunter, k, 99999, 'phys', { pierce: 1 });
+  fatal(w, hunter, k);
   assert.equal(Object.keys(k.eq).length + k.bp.length, 0, 'perdeu todos os itens'); assert.equal(k.gold, 0);
   const corpse = w.ground[deathMap].get(dx + ',' + dy).slice(-1)[0]; assert.equal(corpse.items.length, items); assert.equal(corpse.gold, gold);
   assert.equal(hunter.frags.length, 0, 'matar Marca Rubra não é injusto');
@@ -114,17 +117,17 @@ test('morte normal, abençoada e na arena', () => {
   const v = player(w, 'Morto', { level: 30 }); clearMonsters(w, RV.MAP_INDEX.vale_ventos); pair(w, k, v, 'vale_ventos');
   // quem morre nunca cai de nível; perde parte do progresso dentro do nível
   const span = (lv) => RV.expForLevel(lv + 1) - RV.expForLevel(lv);
-  v.exp = RV.expForLevel(30) + Math.floor(span(30) * 0.5); const xp = v.exp; w.damage(k, v, 99999, 'phys', { pierce: 1 }); assert.equal(v.level, 30); assert.equal(v.exp, xp - Math.floor(span(30) * 0.1), 'perde 10% do nível');
-  const z = player(w, 'Recem', { level: 30 }); z.exp = RV.expForLevel(30) + 5; pair(w, k, z, 'vale_ventos'); w.damage(k, z, 99999, 'phys', { pierce: 1 }); assert.equal(z.level, 30, 'não cai de nível'); assert.equal(z.exp, RV.expForLevel(30));
+  v.exp = RV.expForLevel(30) + Math.floor(span(30) * 0.5); const xp = v.exp; fatal(w, k, v); assert.equal(v.level, 30); assert.equal(v.exp, xp - Math.floor(span(30) * 0.1), 'perde 10% do nível');
+  const z = player(w, 'Recem', { level: 30 }); z.exp = RV.expForLevel(30) + 5; pair(w, k, z, 'vale_ventos'); fatal(w, k, z); assert.equal(z.level, 30, 'não cai de nível'); assert.equal(z.exp, RV.expForLevel(30));
   const b = player(w, 'Abencoado', { level: 30 }); b.blessed = true; pair(w, k, b, 'vale_ventos'); const bxp = b.exp, nItems = Object.keys(b.eq).length + b.bp.length;
-  w.damage(k, b, 99999, 'phys', { pierce: 1 }); assert.equal(b.level, 30); assert.equal(b.exp, Math.max(RV.expForLevel(30), bxp - Math.floor(span(30) * 0.05))); assert.equal(Object.keys(b.eq).length + b.bp.length, nItems); assert.equal(b.blessed, false, 'bênção consumida');
+  fatal(w, k, b); assert.equal(b.level, 30); assert.equal(b.exp, Math.max(RV.expForLevel(30), bxp - Math.floor(span(30) * 0.05))); assert.equal(Object.keys(b.eq).length + b.bp.length, nItems); assert.equal(b.blessed, false, 'bênção consumida');
   k.whiteUntil = 0; k.redUntil = 0; const ar = player(w, 'Duelista', { level: 30 }); pair(w, k, ar, 'arena_marcados'); const axp = ar.exp;
-  w.damage(k, ar, 99999, 'phys', { pierce: 1 }); assert.equal(ar.exp, axp); assert.equal(ar.map, RV.MAP_INDEX.arena_marcados); assert.equal(ar.hp, ar.maxHp); assert.equal(w.skullOf(k), 0);
+  fatal(w, k, ar); assert.equal(ar.exp, axp); assert.equal(ar.map, RV.MAP_INDEX.arena_marcados); assert.equal(ar.hp, ar.maxHp); assert.equal(w.skullOf(k), 0);
 });
 
 test('Terra sem Lei não dá Marca', () => {
   const w = world(); const a = player(w, 'Bandoleiro', { level: 60 }), b = player(w, 'Peregrino', { level: 60 }); clearMonsters(w, RV.MAP_INDEX.ruinas_aldrath);
-  pair(w, a, b, 'ruinas_aldrath'); a.secure = false; w.damage(a, b, 99999, 'phys', { pierce: 1 }); assert.equal(w.skullOf(a), 0); assert.equal(a.frags.length, 0);
+  pair(w, a, b, 'ruinas_aldrath'); a.secure = false; fatal(w, a, b); assert.equal(w.skullOf(a), 0); assert.equal(a.frags.length, 0);
 });
 
 test('corpo de monstro: dono tem prioridade e saque automático', () => {
@@ -983,7 +986,7 @@ test('lojas: qualquer mercador compra o que tem preço de venda; itens de missã
   let g = p.gold; w.handle(p, { t: 'sell', k: 'arco_longo', n: 1 }); assert.equal(p.gold, g + RV.ITEMS.arco_longo.sell, 'Mirela compra arco');
   g = p.gold; w.handle(p, { t: 'sell', k: 'pele_lobo', n: 3 }); assert.equal(p.gold, g + 3 * RV.ITEMS.pele_lobo.sell);
   g = p.gold; w.handle(p, { t: 'sell', k: 'frag_ferro', n: 1 }); assert.equal(p.gold, g); assert.ok(p.bp.some((x) => x.k === 'frag_ferro'));
-  for (const [k, n] of Object.entries(RV.NPCS)) if (n.shop) assert.ok(n.shop.buy.filter((x) => RV.ITEMS[x] && RV.ITEMS[x].buy > 0).length >= 5, k + ' vende pelo menos 5 itens');
+  for (const [k, n] of Object.entries(RV.NPCS)) if (n.shop && !n.viajante) assert.ok(n.shop.buy.filter((x) => RV.ITEMS[x] && RV.ITEMS[x].buy > 0).length >= 5, k + ' vende pelo menos 5 itens');
 });
 
 test('1.15: masmorra de dois pisos com Z, missão A Chama Fria em grupo do início ao fim', () => {
@@ -1227,7 +1230,7 @@ test('1.18: guildas, chat e guerra sem marca', () => {
   w.handle(c, { t: 'gCreate', name: 'Clã Rubro', tag: 'CR' }); w.handle(a, { t: 'gWar', tag: 'CR' }); const war = w.meta.wars[0]; w.handle(c, { t: 'gWarAccept', id: war.id }); assert.ok(war.on);
   const mi = RV.MAP_INDEX.campos_aurora; w.changeMap(a, mi, 30, 30); w.changeMap(c, mi, ...w.findFree(mi, 31, 30));
   w.damage(a, c, 10, 'phys', { pierce: 1 }); assert.equal(w.skullOf(a), 0, 'guerra: sem marca branca');
-  w.damage(a, c, 1e6, 'phys', { pierce: 1 }); assert.equal(war.ka, 1, 'placar da guerra');
+  fatal(w, a, c); assert.equal(war.ka, 1, 'placar da guerra');
   w.handle(b, { t: 'gLeave' }); assert.ok(!b.guild); assert.ok(!Object.keys(w.meta.guilds[a.guild].members).includes('Recruta'));
 });
 

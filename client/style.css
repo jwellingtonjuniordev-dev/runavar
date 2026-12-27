@@ -11,6 +11,12 @@ input,select{font:11px Verdana,Tahoma,sans-serif;background:#111;color:#e0e0e0;b
 #left{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 #viewWrap{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;padding:2px}
 #view{image-rendering:pixelated;display:block;cursor:crosshair}
+#evBanner{position:absolute;left:50%;top:8px;transform:translate(-50%,-140%);width:min(420px,calc(100% - 24px));box-sizing:border-box;padding:7px 12px;background:rgba(28,18,14,.94);border:1px solid #c07a3a;color:#f3e6d0;font:12px/1.35 Verdana;text-align:center;opacity:0;transition:transform .3s,opacity .3s;z-index:30;pointer-events:none}
+#evBanner.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}#evBanner b{display:block;color:#ffb060;margin-bottom:2px}
+#evHud{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:none;padding:3px 10px;background:rgba(14,12,18,.8);border:1px solid #6a5a48;color:#e8e0d0;font:11px Verdana;white-space:nowrap;z-index:12;pointer-events:none}
+#evHud.on{display:block}#evHud b{color:#ffb060}#evHud i{font-style:normal;color:#ffe080;font-variant-numeric:tabular-nums;margin-left:6px}
+.evc{padding:6px 4px;border-bottom:1px solid #0004;line-height:1.45}.evc .ok{color:#70e070}.evc .no{color:#ff9070}.evc button.go{color:#ffd060}.evl{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
+.evq{margin:6px 0}.evq.ok>b{color:#70e070}.evq small{color:#e0c060}.evbar{height:4px;background:#0006;margin:2px 0}.evbar i{display:block;height:100%;background:#d08030}
 #statusMsg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:bold 12px Verdana;color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;pointer-events:none}
 #centerMsg{position:absolute;left:0;right:0;top:18%;text-align:center;font:bold 15px Verdana;color:#f0f0f0;text-shadow:2px 2px 0 #000;pointer-events:none;transition:opacity .6s}
 #centerMsg small{display:block;font-size:11px;color:#9ad08a}
@@ -232,3 +238,7 @@ body.mobile #hotbar,body.mobile #console{flex:none}
 }
 /* 1.70 — com um dedo no analógico, o segundo não vira gesto de zoom */
 body.mobile #mAct button{touch-action:none}body.mobile #hotbar,body.mobile .hk{touch-action:pan-x}
+/* 1.72: dentro de um evento o relógio toma o lugar do guia de missões */
+body.emEvento #tracker{display:none!important}
+@media (orientation:portrait){body.mobile #evHud{top:50px}}
+@media (orientation:landscape){body.mobile #evHud{top:36px}}
