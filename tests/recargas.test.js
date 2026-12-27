@@ -29,3 +29,27 @@ test('a caça automática mantém uma magia por segundo', () => {
   const { w, p } = heroi('arcanista', 60); fala(w, p, 'sana');
   assert.equal(w.canCast(p, 'ignis'), false); w.now += 1000; assert.equal(w.canCast(p, 'ignis'), true);
 });
+
+// 1.71: entre jogadores a rajada tem limite; contra monstros, não
+function duelo() {
+  const { pair, clearMonsters } = require('./helpers');
+  const w = world(), a = player(w, 'Mago', { voc: 'arcanista', level: 200 }), b = player(w, 'Alvo', { level: 200 });
+  pair(w, a, b, 'bosque_sussurrante'); clearMonsters(w, a.map);
+  for (const p of [a, b]) { p.secure = false; p.mp = p.maxMp = 1e6; p.hp = p.maxHp = 1e9; }
+  return { w, a, b };
+}
+test('jogador contra jogador: uma magia de ataque por segundo; cura e poção seguem livres', () => {
+  const { w, a, b } = duelo(); w.handle(a, { t: 'attack', id: b.id });
+  let hp = b.hp; fala(w, a, 'ignis'); assert.ok(b.hp < hp, 'a primeira acerta');
+  hp = b.hp; const mp = a.mp;
+  for (const s of ['fulgor', 'ignis orbis', 'fulgor vor', 'cinis vor']) fala(w, a, s);
+  assert.equal(b.hp, hp, 'as outras esperam'); assert.equal(a.mp, mp, 'sem gastar mana');
+  a.hp = 10; fala(w, a, 'sana'); assert.ok(a.hp > 10, 'cura livre');
+  w.now += 1000; fala(w, a, 'cinis vor'); assert.ok(b.hp < hp, 'depois de 1 s volta a acertar');
+});
+test('área com monstro e jogador: na espera só o monstro é atingido, mesmo sem mirar o jogador', () => {
+  const { w, a, b } = duelo(); const m = w.spawnMonster(a.map, { m: 'lobo', x: a.x, y: a.y + 1 }); m.hp = m.maxHp = 1e9;
+  w.handle(a, { t: 'attack', id: m.id });
+  fala(w, a, 'cinis vor'); const hb = b.hp, hm = m.hp; assert.ok(hb < 1e9 && hm < 1e9, 'a primeira área acerta os dois');
+  fala(w, a, 'fulgor vor'); assert.equal(b.hp, hb); assert.ok(m.hp < hm);
+});
