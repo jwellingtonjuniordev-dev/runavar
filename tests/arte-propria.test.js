@@ -44,7 +44,7 @@ test('itens dos estilos de elmo existem e são de cabeça', () => {
   const src = fs.readFileSync(path.join(raiz, 'client', 'arte-dcss.js'), 'utf8');
   const bloco = src.slice(src.indexOf('const HELMET_OF'), src.indexOf('function heroGear'));
   const itens = [...bloco.matchAll(/'([a-z0-9_ ]+)'/g)].flatMap((m) => m[1].split(' ')).filter((k) => k.includes('_'));
-  assert.equal(itens.length, 28, '6 de couro, 4 de ferro, 8 de guerra e 10 de mago');
+  assert.equal(itens.length, 32, '7 de couro, 4 de ferro, 9 de guerra e 12 de mago');
   for (const k of itens) assert.equal(RV.ITEMS[k]?.slot, 'head', k);
 });
 

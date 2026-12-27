@@ -35,7 +35,57 @@ const ITEM_FIX = {
   carne: 'item/food/chunk', pele_lobo: AR + 'animal_skin1', seda_aranha: 'item/armour/scarf1', presa: 'item/food/bone2', osso: 'item/food/bone_humanoid1',
   rubi: 'item/gem/tomb_found_whole', esmeralda: 'item/gem/lair_found_whole', ametista: 'item/gem/zot_found_whole', cristal_gelo: 'item/gem/elf_found_whole',
   perola: 'item/misc/misc_stone', escama: AR + 'swamp_dragon_armour', fragmento_abissal: 'item/gem/depths_found_broken',
-  essencia: 'item/misc/orb_of_zot1', presente_inverno: 'item/misc/misc_box_of_beasts', sino_prata: 'item/misc/misc_tambourine',
+  essencia: 'item/misc/orb_of_zot1',
+  // relíquias da 1.72
+  machado_vigia: W + 'war_axe3',
+  montante_aurora: W + 'greatsword3',
+  martelo_sismo: W + 'artefact/urand_dark_maul',
+  lamina_juramento: W + 'artefact/unrand_zealot_sword',
+  arco_falcao: RG + 'orcbow3~h40',
+  besta_sussurro: RG + 'triple_crossbow',
+  arco_tempestade: W + 'artefact/urand_storm_bow',
+  arco_estrela: RG + 'longbow2~h200s120',
+  varinha_cometa: 'item/wand/gem_gold~h-20s150',
+  varinha_tormenta: 'item/wand/gem_silver~h60s250',
+  varinha_magma: W + 'artefact/urand_staff_of_battle',
+  varinha_eclipse_menor: W + 'artefact/spwpn_sceptre_of_torment',
+  cetro_nascente: 'item/staff/staff05',
+  cetro_floresta: 'item/staff/staff01',
+  cetro_geada: 'item/staff/staff-artefact4',
+  cetro_veu: 'item/staff/staff-artefact5',
+  escudo_muralha: SH + 'tower_shield2~h200s120',
+  escudo_leao: SH + 'kite_shield3',
+  egide_brasa: SH + 'tower_shield3~h10s150',
+  egide_titan: AR + 'artefact/urand_boreal_bulwark',
+  orbe_brasa: SH + 'orb_randart1',
+  orbe_raio: SH + 'orb_randart2',
+  orbe_vazio: SH + 'orb_randart3',
+  orbe_sol_negro: SH + 'orb_randart4',
+  relicario_folha: 'item/misc/misc_phial~h-105',
+  relicario_agua: 'item/misc/misc_phial',
+  relicario_lua: 'item/misc/misc_crystal',
+  relicario_alma: 'item/misc/misc_lantern',
+  elmo_bastiao: HG + 'helmet_art1~h40',
+  capuz_espreita: HG + 'elven_leather_helm',
+  chapeu_erudito_rubro: HG + 'wizard_hat~h120',
+  veu_oraculo: AR + 'scarf3',
+  couraca_bastiao: AR + 'plate1~h200s200',
+  gibao_espreita: AR + 'leather_armour3~h110s90',
+  manto_mestre_rubro: AR + 'robe_art2~h80s130',
+  tunica_oraculo: AR + 'robe_ego2~h-30',
+  botas_bastiao: AR + 'boots_art1~h-70',
+  botas_espreita: AR + 'boots2~h110',
+  sapatos_mestre_rubro: AR + 'boots_ego1~h0s180',
+  sandalias_oraculo: AR + 'boots3~h190s160',
+  anel_muralha: 'item/ring/randarts/anvil',
+  anel_falcao: 'item/ring/randarts/eye',
+  anel_faisca: 'item/ring/randarts/fire',
+  anel_orvalho: 'item/ring/randarts/ice',
+  amuleto_titan: 'item/amulet/randarts/sun',
+  amuleto_caca: 'item/amulet/randarts/scarab',
+  amuleto_cinzas: 'item/amulet/randarts/cluster',
+  amuleto_veu: 'item/amulet/randarts/drop',
+  presente_inverno: 'item/misc/misc_box_of_beasts', sino_prata: 'item/misc/misc_tambourine',
 };
 const TIER_LISTS = { // um desenho por tier (t1 a t8); '~h..' = variante de cor do mesmo desenho (ver atlas.py)
   espada: ['long_sword3', 'long_sword1', 'falchion2', 'rapier2', 'greatsword1', 'double_sword', 'triple_sword3', 'blessed_blade'].map((f) => W + f),
@@ -75,6 +125,7 @@ const MON_FIX = {
   cavaleiro_caido: H + 'humans/death_knight', dragao: D + 'fire_dragon', arauto: 'mon/holy/angel',
   boss_oco: N + 'war_gargoyle', boss_grakk: H + 'orcs/orc_warlord', boss_morvena: AM + 'colossal_amoeba', boss_akhet: U + 'royal_mummy', boss_hjalmor: H + 'giants/frost_giant', boss_ixquema: A + 'anaconda',
   boss_vorrak: N + 'molten_gargoyle', boss_selenyth: U + 'silent_spectre', boss_velthar: U + 'ancient_lich', boss_vigia: N + 'crystal_guardian', boss_nhalzur: D + 'shadow_dragon',
+  senhor_fenda_1: N + 'blazeheart_golem', senhor_fenda_2: 'mon/animals/bennu', senhor_fenda_3: U + 'ancient_champion', senhor_fenda_4: D + 'shadow_dragon~h10s160', guardiao_pacto_1: N + 'war_gargoyle', guardiao_pacto_2: 'mon/holy/daeva', guardiao_pacto_3: A + 'broodmother',
   boneco_neve_0: A + 'ice_beast', boneco_neve_1: A + 'ice_beast', boneco_neve_2: A + 'ice_beast', ladrao_presentes_0: H + 'kobold', ladrao_presentes_1: H + 'hobgoblin', ladrao_presentes_2: H + 'goblin_rider',
 };
 // geradas (Abismo e zonas novas): pelo nome-base em inglês (name_en); cada criatura sorteia um desenho da lista
@@ -140,7 +191,7 @@ function monFile(k, m) {
   const base = hit[0], ep = EL_POOL[base]; if (ep && ep[m.el]) return ep[m.el];
   return pick(BASE_POOL[base], k);
 }
-const NPC_FIX = { teodric: H + 'humans/arcanist', mirela: H + 'humans/human2', borin: H + 'dwarf', yara: DH + 'naga/naga_ritualist', capitao: H + 'humans/vault_warden', 'caçadora': H + 'elves/deep_elf_master_archer', sentinela: H + 'humans/vault_guard', oraculo: H + 'humans/occultist', ermitao: H + 'humans/ragged_hierophant', lucena: H + 'elves/elf' };
+const NPC_FIX = { teodric: H + 'humans/arcanist', mirela: H + 'humans/human2', borin: H + 'dwarf', yara: DH + 'naga/naga_ritualist', capitao: H + 'humans/vault_warden', 'caçadora': H + 'elves/deep_elf_master_archer', sentinela: H + 'humans/vault_guard', oraculo: H + 'humans/occultist', ermitao: H + 'humans/ragged_hierophant', lucena: H + 'elves/elf', mercador: H + 'humans/ironbound_convoker' };
 const MOUNT_FIX = { montaria_lobo: A + 'wolf', montaria_javali: A + 'hog', montaria_lagarto: A + 'komodo_dragon', montaria_urso: A + 'black_bear', montaria_draco: D + 'wyvern', montaria_abissal: A + 'hell_hound', montaria_rena: A + 'yak' };
 
 // ------------------------------------------------------------------ HERÓIS (peças do boneco)
@@ -178,6 +229,19 @@ set(['calca_couro', 'calca_malha'], 'legs', ['pants_short_brown', 'leg_armour01'
 set(['t1_grevas', 't2_grevas', 't3_grevas', 't4_grevas', 't5_grevas', 't6_grevas', 't7_grevas', 't8_grevas'], 'legs', ['leg_armour00', 'leg_armour02', 'leg_armour03', 'leg_armour04', 'leg_armour05', 'pants_red', 'pants_black', 'pants_l_white']);
 set(['botas_couro', 'botas_vento', 'botas_rastreador'], 'boots', ['middle_brown', 'mesh_white', 'middle_green']);
 set(['t1_botas', 't2_botas', 't3_botas', 't4_botas', 't5_botas', 't6_botas', 't7_botas', 't8_botas'], 'boots', ['middle_brown2', 'middle_gray', 'short_red', 'mesh_black', 'long_white', 'middle_gold', 'blue_gold', 'seven_league_boots']);
+
+// relíquias e equipamento por vocação da 1.72
+set(['machado_vigia', 'montante_aurora', 'martelo_sismo', 'lamina_juramento'], 'hand1', ['war_axe', 'great_sword2', 'artefact/dark_maul', 'artefact/zealot_sword']);
+set(['arco_falcao', 'besta_sussurro', 'arco_tempestade', 'arco_estrela'], 'hand1', ['orcbow3', 'arbalest', 'storm_bow', 'great_bow']);
+set(['varinha_cometa', 'varinha_tormenta', 'varinha_magma', 'varinha_eclipse_menor'], 'hand1', ['staff_ruby', 'artefact/elemental_staff', 'artefact/battle_staff', 'artefact/sceptre_of_torment']);
+set(['cetro_nascente', 'cetro_floresta', 'cetro_geada', 'cetro_veu'], 'hand1', ['staff_fancy', 'staff_organic', 'staff_ring_blue', 'artefact/olgreb']);
+set(['escudo_muralha', 'escudo_leao', 'egide_brasa', 'egide_titan'], 'hand2', ['tower_shield_spiral', 'kite_shield_kite4', 'tower_shield_long_red', 'tower_shield_gold']);
+set(['orbe_brasa', 'orbe_raio', 'orbe_vazio', 'orbe_sol_negro'], 'hand2', ['orb1', 'orb2', 'orb3', 'orb_of_battle']);
+set(['relicario_folha', 'relicario_agua', 'relicario_lua', 'relicario_alma'], 'hand2', ['misc/book_green', 'misc/book_blue', 'misc/book_white', 'misc/lantern']);
+set(['couraca_bastiao', 'gibao_espreita', 'manto_mestre_rubro', 'tunica_oraculo'], 'body', ['plate_and_cloth', 'leather_metal', 'robe_red3', 'robe_cyan']);
+set(['grevas_bastiao', 'calca_espreita', 'calca_mestre_rubro', 'calca_oraculo'], 'legs', ['leg_armour02', 'trouser_green', 'long_red', 'pants_blue']);
+set(['botas_bastiao', 'botas_espreita', 'sapatos_mestre_rubro', 'sandalias_oraculo'], 'boots', ['mesh_blue', 'middle_ybrown', 'long_red', 'short_blue']);
+set(['elmo_bastiao', 'capuz_espreita', 'chapeu_erudito_rubro', 'veu_oraculo'], 'head', ['fhelm_horn_yellow', 'hood_green2', 'wizard_red', 'hood_white2']);
 
 // ------------------------------------------------------------------ arte própria do Runavar
 // assets/arte (ver assets/arte/CREDITOS.txt): tem prioridade sobre o DCSS onde existe.

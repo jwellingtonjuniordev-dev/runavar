@@ -141,7 +141,7 @@ function criar(k, i, L, tema, boss) {
   const hp = Math.round(5 * Math.pow(L, 1.15) * (boss ? 10 : 0.8 + rnd() * 0.4)); const atk = Math.round((0.45 * L + 10) * (boss ? 1.5 : 0.85 + rnd() * 0.3) * (1 + Math.min(0.6, Math.max(0, k - 10) * 0.02))); // 1.64: abaixo do andar 10 batem até 60% mais forte
   const m = { name: nm, hp, xp: Math.round(hp * (boss ? 1.5 : 1)), atk, arm: Math.round(2 + L * 0.12), speed: 170 + Math.round(rnd() * 40), look: 7, spells: [], lvl: L, fam: fam.id, el, traits: [], tier: k,
     spr: fam.spr(pal, el), loot: [['$', 1, Math.round(L * (boss ? 25 : 2.2))], [potion(L), boss ? 1 : 0.12, boss ? 5 : 1], [L >= 80 ? 'pocao_mana_suprema' : 'pocao_mana_forte', boss ? 1 : 0.08, boss ? 4 : 1]] };
-  if (boss) { m.boss = 1; m.spr.big = 1; m.look = 8; }
+  if (boss) { m.boss = 1; m.spr.big = 1; m.look = 8; m.hp = Math.round(hp * Math.min(5, 3 + k * 0.1)); } // 1.72: de 3 a 5 vezes mais vida que antes; a experiência não muda
   else if (rnd() < 0.18 && ['golem', 'fera', 'draco', 'planta', 'osso', 'saqueador', 'tribal'].includes(fam.id)) m.spr.big = 1;
   if (el !== 'phys') { m.res = { [el]: 0.6 }; if (EL[el].fraco) m.res[EL[el].fraco] = -0.35; }
   const nTr = boss ? 3 : rnd() < 0.3 ? 2 : 1; const pool = fam.tr.concat(rnd() < 0.4 ? Object.keys(RV.TRAITS) : []).filter((t) => !boss || !['covarde', 'furtivo', 'veloz', 'bando', 'arqueiro', 'divide'].includes(t)); if (boss && pool.length < 4) pool.push('enfurece', 'aura', 'regenera', 'invoca', 'mago');
@@ -182,6 +182,16 @@ const mapas = [];
 for (let k = 1; k <= ANDARES; k++) mapas.push(defAndar(k));
 // junta os mapas e as ligações (no fim das listas, para não mexer nos mapas que já existem)
 mapas.forEach((d) => RV.MAPS.push(Object.assign({ pvp: 'normal', mons: [], npcs: [] }, d)));
+// 1.72: os mapas dos eventos entram aqui, antes dos andares sem fim (41+), que andaram `by` posições na lista.
+// Quem salvou num desses andares antes da 1.72 é levado ao mapa certo por RV.mapaDoSave.
+RV.MAP_SHIFT = { from: RV.MAPS.length, by: (RV.EVENTO_MAPAS || []).length };
+(RV.EVENTO_MAPAS || []).forEach((d) => RV.MAPS.push(d));
+RV.mapaDoSave = (save) => {
+  let mi = save.map;
+  if (save.mapId) { const n = /^abismo_(\d+)$/.exec(save.mapId); if (n && RV.abismoAte) RV.abismoAte(+n[1]); mi = RV.MAP_INDEX[save.mapId]; }
+  else if (mi >= RV.MAP_SHIFT.from) mi += RV.MAP_SHIFT.by;
+  return RV.MAPS[mi] && RV.MAPS[mi].evento ? undefined : mi; // quem saiu no meio de um evento volta para casa
+};
 RV.MAPS.forEach((m, i) => (RV.MAP_INDEX[m.id] = i));
 RV.LINKS.push(['vila_brasa', 'portal', 'abismo_1', 'up']);
 // criaturas antigas também ganham uma descrição no Bestiário, a partir do que já fazem

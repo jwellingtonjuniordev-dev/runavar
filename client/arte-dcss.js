@@ -191,16 +191,17 @@ const HELMET_STYLES = ['couro', 'ferro', 'guerra', 'mago'];
 const HELMET_HEROES = ['guardiao_m', 'guardiao_f', 'batedor_m', 'batedor_f', 'arcanista_m', 'arcanista_f', 'ritualista_m', 'ritualista_f'];
 const HELMET_OF = {};
 for (const [style, items] of Object.entries({
-  couro: 'elmo_couro capuz_cacador t1_capuz t2_capuz quest_batedor_38_head quest_batedor_72_head',
+  couro: 'elmo_couro capuz_cacador capuz_espreita t1_capuz t2_capuz quest_batedor_38_head quest_batedor_72_head',
   ferro: 'elmo_ferro t1_elmo t2_elmo t3_elmo',
-  guerra: 'elmo_guerreiro t4_elmo t5_elmo t6_elmo t7_elmo t8_elmo quest_guardiao_38_head quest_guardiao_72_head',
-  mago: 'chapeu_mago chapeu_arcano t3_capuz t4_capuz t5_capuz t6_capuz t7_capuz t8_capuz quest_arcanista_38_head quest_arcanista_72_head',
+  guerra: 'elmo_guerreiro t4_elmo t5_elmo t6_elmo t7_elmo t8_elmo elmo_bastiao quest_guardiao_38_head quest_guardiao_72_head',
+  mago: 'chapeu_mago chapeu_arcano chapeu_erudito_rubro veu_oraculo t3_capuz t4_capuz t5_capuz t6_capuz t7_capuz t8_capuz quest_arcanista_38_head quest_arcanista_72_head',
 })) for (const item of items.split(' ')) HELMET_OF[item] = style;
 // Arma (rhand), escudo (lhand) e estilo do elmo (head) vindos do equipamento "head.body.legs.feet.rhand.lhand".
 function heroGear(equipment) {
   const slots = equipment ? equipment.split('.') : [];
   const pick = (index, slot) => (RV.ITEMS[slots[index]]?.slot === slot ? slots[index] : '');
-  return { weapon: pick(4, 'rhand'), shield: pick(5, 'lhand'), helmet: HELMET_OF[pick(0, 'head')] || '' };
+  const off = pick(5, 'lhand'); // a aljava vai nas costas: não aparece na mão
+  return { weapon: pick(4, 'rhand'), shield: off.startsWith('aljava_') ? '' : off, helmet: HELMET_OF[pick(0, 'head')] || '' };
 }
 // Camada do elmo (120x432, as 4 direções) recortada da folha, por herói e estilo.
 const helmetSheets = new Map();

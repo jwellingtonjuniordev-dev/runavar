@@ -70,7 +70,7 @@ function loadMap(idx) { if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
   S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.texts = []; S.speech = []; S.dying = []; S.path = null; S.onArrive = null; S.pendingExit = 0; S.warns = []; S.syncedWarnings = false;
   buildMiniBase(); const m = S.map; { const z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
-  showCenter(m.name, m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
+  showCenter(m.name, m.def.evento ? 'Evento: cair aqui não custa nada' : m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
 }
 const MINI_COL = {};
 function buildMiniBase() { const m = S.map; if (m._mini) return; m._mini = miniOf(m);
@@ -137,7 +137,7 @@ function onMsg(m) {
     case 'email': if (m.msg) status(m.msg); updateRecoveryEmail(m); break;
     case 'created': setTimeout(showLore, 600); break;
     case 'welcome': if (m.now) S.timeOff = m.now - Date.now(); if (m.season != null) S.season = m.season; SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => { if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) { store.set('guiaVisto', 1); return; } if (store.get('guiaVisto') || (S.st && S.st.lv > 5)) { guideDone(); return; } startTutorial(); }, 1500); break;
-    case 'map': S.travelTeleportUntil = 0; showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
+    case 'map': if (!RV.MAPS[m.map]?.evento) eventHud({}); S.travelTeleportUntil = 0; showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
     case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge || S.wins.quest) renderSide(); if (S.shop && S._shopRedraw && $('sl')) S._shopRedraw(); break;
     case 'msg': onChat(m); break;
@@ -147,6 +147,11 @@ function onMsg(m) {
     case 'npc': if (S.tut && !m.close) S.tut.talked = 1; showNpc(m); break;
     case 'treq': showModal('Pedido de negociação', `<p><b>${esc(m.from)}</b> quer negociar com você.</p><p class="dim">Cada um escolhe itens e ouro; a troca só acontece quando os dois aceitam.</p>`, [['Aceitar', () => { S.net.send({ t: 'tacc', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'tdec', id: m.id }); closeModal(); }]]); break;
     case 'trade': if (m.close) { S.trade = null; S.wins.trade = 0; } else { S.trade = m; S.wins.trade = 1; S.topWin = 'trade'; } renderSide(); break;
+    case 'ev': S.ev = m; S.evAt = Date.now(); if (S.wins.events) { const b = document.querySelector('.win[data-id="events"] .body'); if (b) { const y = b.scrollTop; renderEvents(b); b.scrollTop = y; } else renderSide(); } break;
+    case 'evErr': status(m.text); break;
+    case 'evh': eventHud(m); break;
+    case 'banner': eventBanner(m); break;
+    case 'evAsk': showModal('Missão em grupo', `<p><b>${esc(m.de)}</b> abriu <b>${esc(RV.tr(m.nome))}</b>.</p><p class="dim">Cair lá dentro não custa nada. A missão começa quando dois ou mais do grupo entrarem.</p>`, [['Entrar', () => { S.net.send({ t: 'evPacto', id: m.id }); closeModal(); }], ['Agora não', closeModal]]); break;
     case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
     case 'cooldown': {
       const now = performance.now();
@@ -156,7 +161,7 @@ function onMsg(m) {
       updateHotbar();
       break;
     }
-    case 'death': S.travel = false; S.travelGoal = null; SFX.play('death'); showModal(m.arena ? 'Derrota na Arena' : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena || !m.lost ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte até ele para recuperar o que ficou lá.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
+    case 'death': S.travel = false; S.travelGoal = null; SFX.play('death'); showModal(m.arena ? (/Quedas:|levado para fora/.test(m.text) ? 'Você caiu' : 'Derrota na Arena') : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena || !m.lost ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte até ele para recuperar o que ficou lá.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
     case 'travelOff': if (S.travel) { S.travel = false; S.travelGoal = null; S.path = null; updateTracker(); status('Viagem encerrada: caça automática ligada.'); } break;
     case 'bestiary': S.bestiary = m.b; renderSide(); break;
@@ -1154,7 +1159,7 @@ function updateStats(old) {
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
 // janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
-const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best', 'forge', 'market', 'guild', 'ach', 'friends', 'mail'];
+const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best', 'forge', 'market', 'guild', 'ach', 'friends', 'mail', 'events'];
 function soloWin(id) { if (!document.body.classList.contains('mobile')) return; for (const k of WIN_ORDER) if (k !== id && k !== 'cont') S.wins[k] = 0; }
 const WIDE_WINS = ['friends', 'mail'];
 function winPos(id, w) {
@@ -1250,6 +1255,7 @@ function renderSide() {
   if (S.wins.ach) sw.appendChild(win('ach', 'Conquistas', (b) => { b.style.maxHeight = '62vh'; renderAch(b); }));
   if (S.wins.friends) sw.appendChild(win('friends', 'Amigos', (b) => { b.style.maxHeight = '60vh'; renderFriends(b); }));
   if (S.wins.mail) sw.appendChild(win('mail', 'Correio', (b) => { b.style.maxHeight = '64vh'; renderMail(b); }));
+  if (S.wins.events) sw.appendChild(win('events', 'Eventos', (b) => { b.style.maxHeight = '64vh'; renderEvents(b); }));
   if (S.wins.best) sw.appendChild(win('best', 'Bestiário', (b) => { b.style.maxHeight = '60vh'; renderBestiary(b); }));
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
@@ -1529,8 +1535,8 @@ function openShop(m) {
     const list = tab === 'buy' ? buyList() : sellList(); const have = (k) => S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
     $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button>${tab === 'buy' ? `<button id="smine" class="${mine ? 'on' : ''}" title="Mostrar só o que sua vocação usa">Só minha vocação</button>` : ''}<span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px">${!list.length ? `<div class="dim" style="padding:8px">${tab === 'sell' ? 'Nada na mochila para vender.' : 'Nenhum item.'}</div>` : ''}</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div><div id="sInfo" style="margin-top:6px">${sel ? itemHtml({ k: sel, n: 1 }) : ''}</div>`;
     const sl = $('sl'); list.forEach(([k, pr]) => { const d = document.createElement('div'); d.className = 'shopRow' + (sel === k ? ' sel' : ''); const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.style.width = '32px'; c.style.height = '32px'; (SP.drawIcon ? SP.drawIcon(c.getContext('2d'), k) : c.getContext('2d').drawImage(SP.item(k), 0, 0)); d.appendChild(c); const it = RV.ITEMS[k];
-      const sum = itemStats({ k, n: 1 }).slice(0, 3).map(([l, v, df]) => `${l} ${v}${df ? (df > 0 ? ' ▲' : ' ▼') : ''}`).join(' · '); if (it.slot && !canUseItem(k)) d.classList.add('nouse');
-      d.insertAdjacentHTML('beforeend', `<span class="nm">${esc(it.name)}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}${sum ? `<br><small class="dim">${esc(sum)}</small>` : ''}</span><span class="pr">${pr}</span>`); d.title = itemDesc({ k, n: 1 }); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
+      const row = tab === 'buy' && m.raro ? m.buy.find((x) => x[0] === k) : null, inst = { k, n: 1, r: row ? row[2] : 0 }; const sum = itemStats(inst).slice(0, 3).map(([l, v, df]) => `${l} ${v}${df ? (df > 0 ? ' ▲' : ' ▼') : ''}`).join(' · '); if (it.slot && !canUseItem(k)) d.classList.add('nouse');
+      d.insertAdjacentHTML('beforeend', `<span class="nm"${row && row[2] ? ` style="color:${RV.rarityOf(inst).c}"` : ''}>${esc(row ? RV.itemName(inst) : it.name)}${row && row[3] > 1 ? ` <span class="dim">× ${row[3]}</span>` : ''}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}${sum ? `<br><small class="dim">${esc(sum)}</small>` : ''}</span><span class="pr">${pr}</span>`); d.title = itemDesc(inst); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
     if ($('smine')) $('smine').onclick = () => { mine = !mine; draw(); };
     $('sb').onclick = () => { tab = 'buy'; sel = null; draw(); }; $('ss').onclick = () => { tab = 'sell'; sel = null; draw(); };
     const upd = () => { const p = (list.find((x) => x[0] === sel) || [0, 0])[1]; $('st').textContent = sel ? `Total: ${p * (+$('sq').value || 1)} moedas` : 'Selecione um item'; }; $('sq').value = amounts[tab]; $('sq').oninput = upd; upd(); sl.scrollTop = positions[tab];
@@ -1769,12 +1775,34 @@ function mapThumb(i) {
   }
   return canvas;
 }
+// ------------------------------------------------------------------ eventos (1.72)
+const relogio = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
+let bannerQ = [], bannerT = 0;
+function eventBanner(m) { bannerQ.push(m); if (bannerQ.length > 4) bannerQ.splice(1, 1); if (!bannerT) nextBanner(); }
+function nextBanner() {
+  const m = bannerQ[0], el = $('evBanner'); if (!m) { bannerT = 0; el.classList.remove('on'); return; }
+  el.innerHTML = `<b>${esc(RV.tr(m.title))}</b><span>${esc(RV.tr(m.text))}</span>`; el.classList.add('on'); const ir = /Fenda|grupo|diária/.test(m.title); el.onclick = () => { clearTimeout(bannerT); bannerQ.shift(); nextBanner(); if (ir && !S.wins.events && !RV.MAPS[S.mapIdx]?.evento) $('evBtn').click(); };
+  bannerT = setTimeout(() => { bannerQ.shift(); nextBanner(); }, Math.max(3500, 1500 + m.text.length * 55));
+}
+function eventHud(m) { const el = $('evHud'); if (!m.title) { el.classList.remove('on'); document.body.classList.remove('emEvento'); return; } el.innerHTML = `<b>${esc(RV.tr(m.title))}</b> <span>${esc(RV.tr(m.sub || ''))}</span> <i>${relogio(m.left)}</i>`; el.classList.add('on'); document.body.classList.add('emEvento'); }
+function renderEvents(b) {
+  const e = S.ev; if (!e) { b.innerHTML = '<span class="dim">Carregando...</span>'; return; }
+  const gone = Math.floor((Date.now() - S.evAt) / 1000), t = (s) => `<span data-t="${s}">${relogio(Math.max(0, s - gone))}</span>`; const tr = RV.tr, f = e.fenda, g = e.pacto, lv = S.st ? S.st.lv : 1;
+  const premio = (r) => [`${r.xp.toLocaleString('pt-BR')} XP`, `${r.gold.toLocaleString('pt-BR')} ${tr('moedas')}`, r.frag ? `${r.frag} ${tr('fragmento(s)')}` : ''].filter(Boolean).join(' · ');
+  let h = e.aqui ? '<div class="evc"><b>Você está num evento</b><br><button data-ev="sair">Sair e voltar</button></div>' : '';
+  h += `<div class="evc"><b>Fenda das Cinzas</b> <span class="dim">${f.nome ? esc(tr(f.nome)) : `nível ${f.min}+`}</span><br><span class="dim">Cinco andares contra o tempo. Sozinho ou com amigos. Cair não custa nada.</span><br>${f.open ? `<span class="ok">Aberta! Fecha em ${t(f.open)}</span>` : `<span>Abre em</span> ${t(f.next)}`} · <span>Entradas hoje:</span> ${f.usos}/${f.max}<br>${!e.aqui && f.nome && (f.volta || f.open) ? `<button data-ev="fenda" class="go">${f.volta ? 'Voltar para a Fenda' : 'Entrar na Fenda'}</button>` : ''}</div>`;
+  h += `<div class="evc"><b>Missões em grupo</b> <span class="dim">2 ou mais heróis</span><br><span class="dim">Ondas, dois selos que precisam ser pisados ao mesmo tempo e um chefe.</span><br>${g.grupo ? `<span>Heróis no seu grupo:</span> ${g.grupo}` : '<span class="no">Você não está num grupo.</span>'} · <span>Entradas hoje:</span> ${g.usos}/${g.max}` + g.lista.map((q) => `<div class="evl"><span>${esc(tr(q.nome))} <span class="dim">nível ${q.min}+</span></span>${e.aqui ? '' : `<button data-ev="pacto" data-id="${q.id}" class="${q.aberta ? 'go' : ''}" ${lv < q.min || g.grupo < 2 || (!q.aberta && !g.lider) ? 'disabled' : ''}>${q.aberta ? 'Entrar' : 'Abrir'}</button>`}</div>`).join('') + (g.grupo >= 2 && !g.lider ? '<span class="dim">O líder do grupo abre a missão.</span>' : '') + '</div>';
+  const m = e.merc; h += `<div class="evc"><b>Mercador das Brumas</b><br>${m.next !== undefined ? `<span>Volta em</span> ${t(m.next)}` : m.cidade ? `<span class="ok">Está em ${esc(tr(m.cidade))}</span> · <span>parte em</span> ${t(m.left)}` : `<span>Está fora das cidades.</span> <span>Parte em</span> ${t(m.left)}`}</div>`;
+  h += `<div class="evc"><b>Missões do dia</b> <span class="dim">renovam às 0h (UTC); o prêmio chega sozinho</span>` + e.diarias.map((q) => `<div class="evq ${q.ok ? 'ok' : ''}"><b>${q.ok ? '✔ ' : ''}${esc(tr(q.nome))}</b> <span class="dim">${q.p}/${q.n}</span><div class="evbar"><i style="width:${Math.min(100, (100 * q.p) / q.n)}%"></i></div><span class="dim">${esc(tr(q.desc))}</span><br><small>${premio(q.r)}</small></div>`).join('') + `<span class="dim">${e.bonus ? 'Prêmio extra do dia recebido.' : 'Complete todas para um prêmio extra e a chance de uma relíquia.'}</span></div>`;
+  b.innerHTML = h; b.querySelectorAll('[data-ev]').forEach((x) => (x.onclick = () => { const k = x.dataset.ev; S.net.send(k === 'pacto' ? { t: 'evPacto', id: x.dataset.id } : { t: k === 'fenda' ? 'evFenda' : 'evSair' }); if (IS_MOBILE) { S.wins.events = 0; S.net.send({ t: 'evOff' }); renderSide(); $('right').classList.remove('open'); } else setTimeout(() => S.net.send({ t: 'ev' }), 400); }));
+}
+setInterval(() => { if (!S.wins.events || !S.ev) return; const gone = Math.floor((Date.now() - S.evAt) / 1000); let zero = false; document.querySelectorAll('.win[data-id="events"] [data-t]').forEach((x) => { const v = +x.dataset.t - gone; if (v < 0) zero = true; x.textContent = relogio(Math.max(0, v)); }); if (zero && S.net) { S.evAt = Date.now(); S.net.send({ t: 'ev' }); } }, 1000);
 function renderAtlas(b) {
   const f = S.atlasF || 'all'; const lvl = S.st ? S.st.lv : 1;
   b.innerHTML = `<div class="parts" style="margin-bottom:4px">${[['all', 'Todos'], ['town', 'Cidades'], ['hunt', 'Caça'], ['abyss', 'Abismo']].map(([k, n]) => `<button data-af="${k}" class="${f === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="atl"></div>`;
   b.querySelectorAll('[data-af]').forEach((x) => (x.onclick = () => { S.atlasF = x.dataset.af; renderAtlas(b); }));
   const list = b.querySelector('.atl'); let q = [];
-  RV.MAPS.forEach((d, i) => { const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return; if ((f === 'abyss') !== !!d.abyss) return; if (d.abyss && d.abyss > ((S.st && S.st.depth) || 0) + 1) return;
+  RV.MAPS.forEach((d, i) => { if (d.evento) return; const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return; if ((f === 'abyss') !== !!d.abyss) return; if (d.abyss && d.abyss > ((S.st && S.st.depth) || 0) + 1) return;
     const need = RV.mapLevel(i), ok = lvl >= need; const bonus = Math.round((RV.mapXpBonus(i) - 1) * 100);
     const it = document.createElement('div'); it.className = 'atlas-it' + (i === S.mapIdx ? ' here' : '');
     it.innerHTML = `<canvas width="64" height="64"></canvas><div><b>${esc(d.name)}</b>${i === S.mapIdx ? ' <span class="dim">(você está aqui)</span>' : ''}<br><span class="dim">${ATLAS_KIND[d.kind]}</span> · ${S.st?.explored?.[d.id] ? 'Explorado · ' : ''} ${PVP_TXT[d.pvp] || ''}<br>${town ? '<span style="color:#60e060">Aberta a todos</span>' : `<span style="color:${ok ? '#60e060' : '#ff6060'}">${ok ? 'Caça liberada' : 'Bloqueado'} · nível ${need}+</span>${bonus ? ` · <span style="color:#e0c060">${bonus > 0 ? '+' : ''}${bonus}% XP</span>` : ''}`}
@@ -1818,7 +1846,7 @@ function drawMapOverview() {
     ctx.fillRect(x * width / image.width - 2, y * height / image.height - 2, 5, 5);
   }
 }
-function showWorld() { const rows = RV.MAPS.map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
+function showWorld() { const rows = RV.MAPS.filter((m) => !m.evento).map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
 function setScreen(k, v) { S.opts.screen = Object.assign(screenOpts(), { [k]: v }); store.set('opts', S.opts); applyScreen(); }
 function showScreen() {
@@ -1944,6 +1972,7 @@ function enterGame() {
   $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; const openW = (id, msg) => { S.wins[id] = S.wins[id] ? 0 : 1; if (S.wins[id]) { S.topWin = id; soloWin(id); if (msg) S.net.send(msg); } renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel(id)); };
   $('forgeBtn').onclick = () => S.net.send({ t: 'forgeOpen' });
   $('mkBtn').onclick = () => openW('market', { t: 'mkList' }); $('frBtn').onclick = () => openW('friends', { t: 'fList' }); $('mailBtn').onclick = () => openW('mail', { t: 'mailList' }); $('gBtn').onclick = () => openW('guild', { t: 'gInfo' }); $('achBtn').onclick = () => openW('ach', { t: 'achList' });
+  $('evBtn').onclick = () => { S.wins.events = S.wins.events ? 0 : 1; if (S.wins.events) { S.topWin = 'events'; soloWin('events'); S.net.send({ t: 'ev' }); } else S.net.send({ t: 'evOff' }); renderSide(); if (IS_MOBILE) { $('right').classList.toggle('open', !floatingPanel('events')); if (S.wins.events) setTimeout(() => document.querySelector('.win[data-id="events"]')?.scrollIntoView({ block: 'start' }), 60); } };
   $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel('best')); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel('atlas')); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   chatMode(false); addLine('default', 'Bem-vindo a Runavar! Ande com WASD ou as setas. Para falar, aperte Enter ou o botão Falar.', '#ffffff');
@@ -2081,7 +2110,7 @@ document.body.classList.toggle('detailedGfx', SP.HD);
 if (SP.HD) {
   const toolbarIcons = {
     skills: 'xp', battle: 'swords', quest: 'xp', spells: 'light', party: 'dove',
-    bestBtn: 'skull1', achBtn: 'blessed', frBtn: 'dove', mailBtn: 'xp',
+    evBtn: 'xp', bestBtn: 'skull1', achBtn: 'blessed', frBtn: 'dove', mailBtn: 'xp',
   };
   for (const button of document.querySelectorAll('#btnRow button')) {
     const icon = toolbarIcons[button.dataset.w || button.id];

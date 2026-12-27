@@ -90,7 +90,7 @@ function startMusic(th) {
   }, beat * 1000);
 }
 // região de cada mapa a partir do tipo e do chão
-RV.musicOf = (def) => { if (!def) return 'outdoor'; if (def.kind === 'town') return 'town'; if (def.kind === 'cave') return def.base === 'ash' ? 'ash' : 'cave'; if (def.kind === 'dungeon' || def.kind === 'throne') return 'dungeon';
+RV.musicOf = (def) => { if (!def) return 'outdoor'; if (def.kind === 'town') return 'town'; if (def.kind === 'cave') return def.base === 'ash' ? 'ash' : 'cave'; if (def.kind === 'dungeon' || def.kind === 'throne' || def.evento) return 'dungeon';
   return { sand: 'desert', snow: 'ice', ice: 'ice', jungle: 'jungle', ash: 'ash', void: 'ash' }[def.base] || 'outdoor'; };
 globalThis.SFX = SFX;
 })();

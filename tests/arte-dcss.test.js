@@ -43,7 +43,7 @@ test('heroGear devolve arma, escudo e o estilo do elmo, cada um só no seu lugar
 
 test('todo escudo e elmo do jogo tem desenho de boneco no pacote', () => {
   for (const [k, it] of Object.entries(RV.ITEMS)) {
-    if (it.slot === 'lhand' && !k.startsWith('quest_')) assert.ok(escolhas.boneco.item[k], `${k}: sem desenho de escudo`);
+    if (it.slot === 'lhand' && !k.startsWith('quest_') && !k.startsWith('aljava_')) assert.ok(escolhas.boneco.item[k], `${k}: sem desenho de escudo`);
   }
 });
 
