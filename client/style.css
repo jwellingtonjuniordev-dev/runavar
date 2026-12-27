@@ -230,3 +230,5 @@ body.mobile #hotbar,body.mobile #console{flex:none}
   body.mobile #ptChip{right:146px;flex-direction:row;align-items:center}
   body.mobile #npcBox{top:6px;width:min(560px,calc(100% - 290px));left:116px;right:146px;margin:auto;transform:none;max-height:calc(100% - 12px);overflow-y:auto}
 }
+/* 1.70 — com um dedo no analógico, o segundo não vira gesto de zoom */
+body.mobile #mAct button{touch-action:none}body.mobile #hotbar,body.mobile .hk{touch-action:pan-x}

@@ -111,7 +111,7 @@ class World {
     if (x < 0 || !mp.walkable(x, y, true)) { [x, y] = this.maps[save.home ?? m].temple; }
     [x, y] = this.findFree(m, x, y);
     const p = this.addEnt(Object.assign({}, save, { kind: 'player', key: 'p', map: m, x, y, send, outbox: [], dirty: { inv: 1, stats: 1 }, aggr: new Map(), dmgBy: new Map(),
-      pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, gcd: 0, potCd: 0, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
+      pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, autoCd: 0, itemCd: {}, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
     if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined || RV.CONFIG.forceAutoloot) p.autoloot = true; if (p.autoPts === undefined) p.autoPts = true; p.points = p.points || 0;
     p.skills = p.skills || newSkills(); p.quests = p.quests || { main: 0, frags: {}, task: null, chests: {} }; p.mount = ''; p.depot = p.depot || []; p.frags = p.frags || [];
     p.bp = RV.compactBackpack(p.bp);
@@ -581,7 +581,8 @@ class World {
     if (p.level < sp.lvl) { this.msg(p, 'log', `Você precisa do nível ${sp.lvl} para esta magia.`); this.fx(p.map, p.x, p.y, 'puff'); return true; }
     const cost = RV.spellMana(p.voc, sp);
     if (p.mp < cost) { this.msg(p, 'log', 'Mana insuficiente.'); this.fx(p.map, p.x, p.y, 'puff'); return true; }
-    if (now < p.gcd || now < (p.spellCd[words] || 0)) { this.msg(p, 'log', 'Você está exausto.'); return true; }
+    // cada magia só espera a própria recarga; as outras e os itens ficam livres (1.70)
+    if (now < (p.spellCd[words] || 0)) { this.msg(p, 'log', 'Você está exausto.'); return true; }
     const ml = p.ml + (p.bonusMl || 0);
     const base = sp.melee ? p.skills.melee.lv : sp.dist ? p.skills.dist.lv : ml;
     const roll = () => { const f = sp.f; const mn = p.level / 5 + base * f[0] + f[1], mx = p.level / 5 + base * f[2] + f[3]; const am = 1 + 0.03 * (sp.melee ? p.attrs.forca : sp.dist ? p.attrs.des : p.attrs.foco); return am * rnd(Math.floor(mn), Math.floor(mx)); };
@@ -643,8 +644,8 @@ class World {
         this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
       }
     }
-    this.spendMana(p, cost); p.gcd = now + 1000; p.spellCd[words] = now + sp.cd;
-    this.sendTo(p, { t: 'cooldown', spell: words, duration: sp.cd, global: 1000 });
+    this.spendMana(p, cost); p.autoCd = now + 1000; p.spellCd[words] = now + sp.cd;
+    this.sendTo(p, { t: 'cooldown', spell: words, duration: sp.cd });
     const dx = (castTarget?.x ?? p.x) - p.x, dy = (castTarget?.y ?? p.y) - p.y;
     const facing = dx || dy ? (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)) : p.dir;
     this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy'),
@@ -854,14 +855,15 @@ class World {
     if (it.mount) { this.msg(p, 'log', 'Montarias estão desativadas.'); return; }
     if (it.use === 'gift' && this.useSeasonItem) return this.useSeasonItem(p, i, it);
     if (it.use) {
-      if (this.now < p.potCd) { this.msg(p, 'log', 'Você está exausto.'); return; }
+      // a recarga é por efeito (vida, mana, comida, pergaminho): duas poções de vida ainda esperam uma pela outra
+      if (this.now < (p.itemCd[it.use] || 0)) { this.msg(p, 'log', 'Você está exausto.'); return; }
       if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Requer nível ${it.lvl}.`); return; }
       if (it.use === 'heal') this.heal(p, rnd(it.val[0], it.val[1]));
       else if (it.use === 'mana') { const v = rnd(it.val[0], it.val[1]); p.mp = Math.min(p.maxMp, p.mp + v); this.text(p.map, p.x, p.y, '+' + v, '#5a8aff'); this.fx(p.map, p.x, p.y, 'mana'); }
       else if (it.use === 'xpboost') { p.xpBoostUntil = Math.min(this.now + 180 * 60e3, Math.max(p.xpBoostUntil || 0, this.now) + it.val * 60e3); /* acumula no máximo 3 h */ this.fx(p.map, p.x, p.y, 'holy'); this.msg(p, 'log', `${it.name}: +50% de experiência dos monstros por mais ${it.val} minutos (total: ${Math.ceil((p.xpBoostUntil - this.now) / 60e3)} min).`); p.dirty.stats = 1; }
       else if (it.use === 'food') { if (p.food > this.now + 600e3) { this.msg(p, 'log', 'Você está satisfeito.'); return; } p.food = Math.max(p.food, this.now) + it.val * 1000; this.say(p, 'Munch.'); }
-      p.potCd = this.now + 1000;
-      this.sendTo(p, { t: 'cooldown', item: true, duration: 1000 });
+      p.itemCd[it.use] = this.now + 1000;
+      this.sendTo(p, { t: 'cooldown', item: it.use, duration: 1000 });
       s.n--; if (s.n <= 0) p.bp.splice(i, 1); p.dirty.inv = 1; p.dirty.stats = 1; return;
     }
     if (it.slot) return this.equip(p, i);
@@ -1220,10 +1222,10 @@ class World {
     const now = this.now; if (!p.autoHunt || now < (p.nextHunt || 0)) return; p.nextHunt = now + 300;
     const m = this.maps[p.map]; if (!this.isFarmZone(p.map)) { p.autoHunt = false; p.dirty.stats = 1; this.msg(p, 'log', 'Caça automática desligada: você saiu da zona de caça.'); return; }
     const voc = p.voc; const have = (k) => p.bp.findIndex((s) => s.k === k);
-    if (p.hp < p.maxHp * 0.45 && now >= (p.potCd || 0)) { const i = [have('pocao_vida_forte'), have('pocao_vida')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
+    if (p.hp < p.maxHp * 0.45 && now >= (p.itemCd.heal || 0)) { const i = [have('pocao_vida_forte'), have('pocao_vida')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
     if (p.voc === 'ritualista' && p.party) { const hurt = this.partyNear(this.partyOf(p) || { members: new Set() }, p).filter((x) => x !== p && cheb(x, p) <= 7 && x.hp < x.maxHp * 0.5); if (hurt.length && this.canCast(p, 'sana grex')) { this.castSpell(p, 'sana grex'); return; } }
     if (p.hp < p.maxHp * 0.6) { const heal = ['sana kor', 'sana vel', 'sana'].find((w) => this.canCast(p, w)); if (heal) { this.castSpell(p, heal); return; } }
-    if (p.mp < p.maxMp * 0.3 && now >= (p.potCd || 0)) { const i = [have('pocao_mana_forte'), have('pocao_mana')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
+    if (p.mp < p.maxMp * 0.3 && now >= (p.itemCd.mana || 0)) { const i = [have('pocao_mana_forte'), have('pocao_mana')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
     p.huntSkip ||= {};
     for (const id in p.huntSkip) if (p.huntSkip[id] <= now) delete p.huntSkip[id];
     const valid = (e) => e && e.kind === 'mon' && !e.dead && e.map === p.map &&
@@ -1259,7 +1261,8 @@ class World {
       if (goal) { const d = this.pathStep(p, goal[0], goal[1], true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } else { p.spotSeen[p.huntSpot] = now; p.huntSpot = null; } }
     }
   }
-  canCast(p, w) { const sp = own(RV.SPELLS, w); return !!(sp && (!sp.voc || sp.voc.includes(p.voc)) && p.level >= sp.lvl && p.mp >= RV.spellMana(p.voc, sp) && this.now >= (p.gcd || 0) && this.now >= ((p.spellCd || {})[w] || 0)); }
+  // usado só pela caça automática, que segue lançando no máximo uma magia por segundo (autoCd)
+  canCast(p, w) { const sp = own(RV.SPELLS, w); return !!(sp && (!sp.voc || sp.voc.includes(p.voc)) && p.level >= sp.lvl && p.mp >= RV.spellMana(p.voc, sp) && this.now >= (p.autoCd || 0) && this.now >= ((p.spellCd || {})[w] || 0)); }
   // ------------------------------------------------------------ negociação entre jogadores
   tradeOf(p) { return (p.trade && this.trades && this.trades.get(p.trade)) || null; }
   tradeRequest(p, t) {
