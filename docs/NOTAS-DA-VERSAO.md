@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.74 (caixa de atributos no computador)**
+
+- **Mochila parada:** passar o mouse num item não faz mais a lista subir ou descer.
+- **Caixa de atributos:** ao passar o mouse, uma caixa separada mostra atributos, comparação com o equipado, requisitos e valor de venda. Vale para mochila, equipamento, baú, lojas, mercado, troca, correio e barra de atalhos.
+- **Celular:** nada muda; o toque continua mostrando os atributos na mochila.
+
 **Novidades da 1.73 (acerto do equilíbrio)**
 
 - **Duelos:** o limite de dano por golpe agora muda com o nível. Nenhuma vocação vence quase tudo nem perde quase tudo.

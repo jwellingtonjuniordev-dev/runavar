@@ -3,6 +3,20 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 1.74: caixa de atributos do item
+"Clique: desequipar.": "Click: unequip.",
+"Clique: pegar.": "Click: take.",
+"Clique: usar/equipar. Botão direito: mais opções.": "Click: use/equip. Right button: more options.",
+"Clique: tirar da oferta.": "Click: remove from the offer.",
+"Clique: oferecer.": "Click: offer.",
+"Clique: anexar ou tirar.": "Click: attach or remove.",
+"Clique: escolher.": "Click: choose.",
+"Recupera {} de vida": "Restores {} life",
+"Recupera {} de mana": "Restores {} mana",
+"Mais experiência por {} minutos": "More experience for {} minutes",
+"Quantidade: {}": "Amount: {}",
+"Comparado com o equipado: {}": "Compared with equipped: {}",
+"Venda: {} moedas": "Sells for: {} coins",
 // 1.72: eventos, relíquias e Mercador das Brumas
 "Machado do Vigia": "Watcher's Axe",
 "Montante da Alvorada": "Daybreak Greatsword",

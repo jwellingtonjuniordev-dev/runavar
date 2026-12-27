@@ -11,9 +11,9 @@ input,select{font:11px Verdana,Tahoma,sans-serif;background:#111;color:#e0e0e0;b
 #left{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 #viewWrap{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;padding:2px}
 #view{image-rendering:pixelated;display:block;cursor:crosshair}
-#evBanner{position:absolute;left:50%;top:8px;transform:translate(-50%,-140%);width:min(420px,calc(100% - 24px));box-sizing:border-box;padding:7px 12px;background:rgba(28,18,14,.94);border:1px solid #c07a3a;color:#f3e6d0;font:12px/1.35 Verdana;text-align:center;opacity:0;transition:transform .3s,opacity .3s;z-index:30;pointer-events:none}
+#evBanner{position:absolute;left:50%;top:8px;transform:translate(-50%,-140%);width:min(420px,calc(100% - 24px));box-sizing:border-box;padding:7px 12px;background:rgba(28,18,14,.94);border:1px solid #c07a3a;color:#f3e6d0;font:12px/1.35 Verdana,Arial,sans-serif;text-align:center;opacity:0;transition:transform .3s,opacity .3s;z-index:30;pointer-events:none}
 #evBanner.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}#evBanner b{display:block;color:#ffb060;margin-bottom:2px}
-#evHud{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:none;padding:3px 10px;background:rgba(14,12,18,.8);border:1px solid #6a5a48;color:#e8e0d0;font:11px Verdana;white-space:nowrap;z-index:12;pointer-events:none}
+#evHud{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:none;padding:3px 10px;background:rgba(14,12,18,.8);border:1px solid #6a5a48;color:#e8e0d0;font:11px Verdana,Arial,sans-serif;white-space:nowrap;z-index:12;pointer-events:none}
 #evHud.on{display:block}#evHud b{color:#ffb060}#evHud i{font-style:normal;color:#ffe080;font-variant-numeric:tabular-nums;margin-left:6px}
 .evc{padding:6px 4px;border-bottom:1px solid #0004;line-height:1.45}.evc .ok{color:#70e070}.evc .no{color:#ff9070}.evc button.go{color:#ffd060}.evl{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
 .evq{margin:6px 0}.evq.ok>b{color:#70e070}.evq small{color:#e0c060}.evbar{height:4px;background:#0006;margin:2px 0}.evbar i{display:block;height:100%;background:#d08030}
@@ -242,3 +242,6 @@ body.mobile #mAct button{touch-action:none}body.mobile #hotbar,body.mobile .hk{t
 body.emEvento #tracker{display:none!important}
 @media (orientation:portrait){body.mobile #evHud{top:50px}}
 @media (orientation:landscape){body.mobile #evHud{top:36px}}
+/* 1.74: caixa de atributos do item, separada da lista e sem capturar o mouse */
+#itemTip{position:fixed;left:0;top:0;z-index:1000;display:none;width:max-content;max-width:250px;box-sizing:border-box;padding:8px 10px;background:rgba(18,16,20,.97);border:1px solid #8a7048;color:#e8e0d0;font:11px/1.5 Verdana,Arial,sans-serif;pointer-events:none;box-shadow:0 4px 14px #000a}
+#itemTip.on{display:block}#itemTip .iInfo>b{display:block;font-size:12px;margin-bottom:3px}#itemTip .iInfo div{font-size:11px}#itemTip .tipHint{margin-top:5px;padding-top:4px;border-top:1px solid #ffffff1c;color:#a89c84;font-size:10px}

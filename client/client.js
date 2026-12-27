@@ -1051,7 +1051,7 @@ function itemEl(k, n, ph, r) { const c = document.createElement('canvas'); c.wid
 function renderInv() {
   const g = $('eqGrid'); g.innerHTML = '';
   for (const [s, label] of SLOTS) { const d = document.createElement('div'); if (!s) { g.appendChild(d); continue; } d.className = 'slot inset'; d.title = label; const it = S.inv.eq[s];
-    d.appendChild(it ? itemEl(it.k, it.n, false, it.r) : itemEl(SLOT_PH[s], 1, true)); if (it) d.title = itemDesc(it);
+    d.appendChild(it ? itemEl(it.k, it.n, false, it.r) : itemEl(SLOT_PH[s], 1, true)); if (it) itemTip(d, it, 'Clique: desequipar.');
     if (it) { d.onclick = () => S.net.send({ t: 'useEq', slot: s }); d.oncontextmenu = (ev) => { ev.preventDefault(); ctxMenu(ev, [['Olhar', () => status(itemDesc(it))], ['Desequipar', () => S.net.send({ t: 'useEq', slot: s })]]); }; d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'eq:' + s); }
     d.ondragover = (ev) => ev.preventDefault(); d.ondrop = (ev) => { ev.preventDefault(); const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) S.net.send({ t: 'useInv', i: +v.slice(3) }); };
     g.appendChild(d); }
@@ -1126,6 +1126,33 @@ function renderQuestSets(panel) {
   }).join('');
   panel.prepend(details);
 }
+// 1.74: no computador os atributos aparecem numa caixa à parte, fora da lista. Antes o texto ficava dentro da
+// mochila: mudava de altura a cada item e empurrava tudo debaixo do mouse. No celular segue o toque de sempre.
+function itemTip(el, it, hint = '') {
+  if (IS_MOBILE) { el.title = itemDesc(it) + (hint ? '\n' + hint : ''); return; }
+  el.removeAttribute('title'); el.setAttribute('aria-label', itemDesc(it)); el._tip = { it, hint };
+}
+const TIP = { el: null, x: 0, y: 0 };
+function tipHtml({ it, hint }) {
+  const d = RV.ITEMS[it.k]; if (!d) return ''; const r = it.r | 0, eq = d.slot && S.inv && S.inv.eq[d.slot], slot = (SLOTS.find(([s]) => s === d.slot) || [])[1], val = Array.isArray(d.val) ? d.val.join('–') : d.val;
+  const use = d.use === 'heal' ? `Recupera ${val} de vida` : d.use === 'mana' ? `Recupera ${val} de mana` : d.use === 'xpboost' ? `Mais experiência por ${val} minutos` : '';
+  const line = (t) => `<div class="dim">${esc(t)}</div>`;
+  return itemHtml(it) + [slot ? `${slot}${r ? ' · ' + RV.rarityOf(it).name : ''}` : '', use, it.n > 1 ? `Quantidade: ${it.n}` : '', eq && eq !== it && d.slot !== 'ammo' ? `Comparado com o equipado: ${RV.itemName(eq)}` : '', d.sell ? `Venda: ${d.sell} moedas` : ''].filter(Boolean).map(line).join('') + (hint ? `<div class="tipHint">${esc(hint)}</div>` : '');
+}
+function showTip(el) {
+  const box = $('itemTip'); TIP.el = el; if (!el) { box.classList.remove('on'); return; }
+  box.innerHTML = tipHtml(el._tip); box.classList.add('on');
+  // fica do lado de fora da janela do item; sem espaço, encosta no próprio item. Nunca sai da tela
+  const p = (el.closest('.win, .modal, #right') || el).getBoundingClientRect(), i = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  const fits = (x) => x >= 4 && x + w <= innerWidth - 4, x = [p.left - w - 8, p.right + 8, i.left - w - 8, i.right + 8].find(fits);
+  box.style.left = (x === undefined ? 4 : x) + 'px'; box.style.top = Math.max(4, Math.min(innerHeight - h - 4, i.top + i.height / 2 - h / 2)) + 'px';
+}
+const tipAt = (t) => { while (t && t !== document.body) { if (t._tip) return t; t = t.parentElement; } return null; };
+document.addEventListener('mousemove', (ev) => { TIP.x = ev.clientX; TIP.y = ev.clientY; const el = ev.buttons ? null : tipAt(ev.target); if (el !== TIP.el) showTip(el); });
+document.addEventListener('mousedown', () => showTip(null)); document.addEventListener('dragstart', () => showTip(null)); document.documentElement.addEventListener('mouseleave', () => showTip(null));
+// a lista rolou ou foi redesenhada com o mouse parado: mostra o item que está agora debaixo dele
+const tipRefresh = () => { if (TIP.el) showTip(tipAt(document.elementFromPoint(TIP.x, TIP.y))); };
+document.addEventListener('scroll', tipRefresh, true); setInterval(() => { if (TIP.el && !TIP.el.isConnected) tipRefresh(); }, 150);
 function itemReq(it) {
   const d = RV.ITEMS[it.k];
   const requirements = [];
@@ -1244,7 +1271,7 @@ function renderSide() {
     S.panelScroll.set(panel.dataset.id, { y: panel.classList.contains('min') ? Number(body.dataset.savedY || 0) : body.scrollTop, x: body.scrollLeft, min: panel.classList.contains('min') });
   }
   sw.replaceChildren(); dock.replaceChildren();
-  if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n, r], i) => { const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc({ k, n, r }); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
+  if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n, r], i) => { const d = document.createElement('div'); d.className = 'slot inset'; itemTip(d, { k, n, r }, 'Clique: pegar.'); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
     for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') moveBackpackItem('store', +v.slice(3)); };
     b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
@@ -1263,13 +1290,13 @@ function renderSide() {
   if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/${S.inv.cap || 40})`, (b) => { b.style.maxHeight = '60vh'; const g = document.createElement('div'); g.className = 'grid4 grid5';
     const info = document.createElement('div'); info.id = 'bpInfo'; info.className = 'inset'; info.innerHTML = '<span class="dim">Passe o mouse (ou toque) num item para ver o que ele dá.</span>';
     const show = (it) => { info.innerHTML = itemHtml(it); };
-    for (let i = 0; i < (S.inv.cap || 40); i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); d.title = itemDesc(it) + '\nClique: usar/equipar. Botão direito: mais opções.'; d.onmouseenter = () => show(it);
+    for (let i = 0; i < (S.inv.cap || 40); i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); itemTip(d, it, 'Clique: usar/equipar. Botão direito: mais opções.');
         d.onclick = () => { if (IS_MOBILE && S._bpPick !== i) { S._bpPick = i; show(it); info.insertAdjacentHTML('beforeend', '<div class="dim">Toque de novo para usar/equipar.</div>'); return; } S._bpPick = -1; S.net.send({ t: 'useInv', i }); };
         d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => moveBackpackItem('drop', i)]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => moveBackpackItem('store', i)]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
         d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
       g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('eq:')) S.net.send({ t: 'useEq', slot: v.slice(3) }); if (v.startsWith('ct:')) S.net.send({ t: 'take', i: +v.slice(3) }); };
-    b.appendChild(g); b.appendChild(info); const ab = document.createElement('label'); ab.className = 'dim'; ab.style.cssText = 'display:block;margin-top:4px;font-size:10px'; ab.innerHTML = `<input type="checkbox" ${S.inv.autoBau ? 'checked' : ''}> Mochila cheia: mandar direto ao baú`; ab.querySelector('input').onchange = (ev) => S.net.send({ t: 'autoBau', v: ev.target.checked ? 1 : 0 }); b.appendChild(ab); }));
+    b.appendChild(g); if (IS_MOBILE) b.appendChild(info); const ab = document.createElement('label'); ab.className = 'dim'; ab.style.cssText = 'display:block;margin-top:4px;font-size:10px'; ab.innerHTML = `<input type="checkbox" ${S.inv.autoBau ? 'checked' : ''}> Mochila cheia: mandar direto ao baú`; ab.querySelector('input').onchange = (ev) => S.net.send({ t: 'autoBau', v: ev.target.checked ? 1 : 0 }); b.appendChild(ab); }));
   if (S.wins.skills) sw.appendChild(win('skills', 'Habilidades', (b) => { b.id = 'skillsBody'; renderSkills(); }));
   if (S.wins.quest) sw.appendChild(win('quest', 'Diário de Missões', (b) => { const q = S.st.q; let h = '<div class="q"><b>A Coroa Partida</b><br>';
     h += q.main === 0 ? '<span class="no">Ainda não começou.</span>' : q.main === 1 ? RV.FRAGMENTS.map((f) => `<span class="${q.frags.includes(f) ? 'ok' : 'no'}">${q.frags.includes(f) ? '✔' : '○'} ${esc(RV.ITEMS[f].name)}</span>`).join('<br>') : q.main === 2 ? 'Coroa restaurada!' : '<span class="ok">Concluída: o Devorador foi selado.</span>';
@@ -1348,14 +1375,14 @@ function updateNear() {
   box.classList.add('on');
 }
 function renderTrade(b) {
-  const t = S.trade; const cell = ([k, n, r], i, mine) => `<div class="slot inset" data-${mine ? 'rem' : 'x'}="${i}" title="${esc(itemDesc({ k, n, r }))}"></div>`;
+  const t = S.trade; const cell = ([k, n, r], i, mine) => `<div class="slot inset" data-${mine ? 'rem' : 'x'}="${i}"></div>`;
   b.innerHTML = `<div class="trade2"><div><h4>Você oferece</h4><div class="grid4" data-g="mine">${t.mine.map((x, i) => cell(x, i, 1)).join('')}</div><label style="font-size:10px">Ouro: <input id="tGold" type="number" min="0" max="${S.st.gold}" value="${t.mg}" style="width:70px"></label>${t.okMe ? '<div class="ok">✔ Você aceitou</div>' : ''}</div>
     <div><h4>${esc(t.with)} oferece</h4><div class="grid4" data-g="theirs">${t.theirs.map((x, i) => cell(x, i, 0)).join('')}</div><div style="font-size:10px">Ouro: <b>${t.tg}</b></div>${t.okThem ? '<div class="ok">✔ Aceitou</div>' : '<div class="dim" style="font-size:10px">Ainda não aceitou</div>'}</div></div>
     <div style="margin:6px 0 3px;font-size:10px" class="dim">Sua mochila: toque num item para oferecer; toque na oferta para tirar.</div><div class="grid4" data-g="bp"></div>
     <div style="display:flex;gap:4px;margin-top:6px"><button id="tOk" ${t.okMe ? 'disabled' : ''}>Aceitar troca</button><button id="tCancel">Cancelar</button></div>`;
-  b.querySelectorAll('[data-g=mine] .slot').forEach((d, i) => { const [k, n, r] = t.mine[i]; d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'toffer', rem: i }); });
-  b.querySelectorAll('[data-g=theirs] .slot').forEach((d, i) => { const [k, n, r] = t.theirs[i]; d.appendChild(itemEl(k, n, false, r)); });
-  const g = b.querySelector('[data-g=bp]'); (S.inv ? S.inv.bp : []).forEach((it, i) => { if (t.bp.includes(i)) return; const d = document.createElement('div'); d.className = 'slot inset'; d.title = itemDesc(it); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.onclick = () => S.net.send({ t: 'toffer', add: i }); g.appendChild(d); });
+  b.querySelectorAll('[data-g=mine] .slot').forEach((d, i) => { const [k, n, r] = t.mine[i]; d.appendChild(itemEl(k, n, false, r)); itemTip(d, { k, n, r }, 'Clique: tirar da oferta.'); d.onclick = () => S.net.send({ t: 'toffer', rem: i }); });
+  b.querySelectorAll('[data-g=theirs] .slot').forEach((d, i) => { const [k, n, r] = t.theirs[i]; d.appendChild(itemEl(k, n, false, r)); itemTip(d, { k, n, r }); });
+  const g = b.querySelector('[data-g=bp]'); (S.inv ? S.inv.bp : []).forEach((it, i) => { if (t.bp.includes(i)) return; const d = document.createElement('div'); d.className = 'slot inset'; itemTip(d, it, 'Clique: oferecer.'); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.onclick = () => S.net.send({ t: 'toffer', add: i }); g.appendChild(d); });
   const q = (sel) => b.querySelector(sel); q('#tGold').onchange = (ev) => S.net.send({ t: 'toffer', gold: +ev.target.value }); q('#tOk').onclick = () => S.net.send({ t: 'tok' }); q('#tCancel').onclick = () => S.net.send({ t: 'tcancel' });
 }
 // botão sempre à vista para sair do grupo
@@ -1494,7 +1521,7 @@ function updateHotbar(force) {
         const count = document.createElement('i');
         count.textContent = cnt;
         d.appendChild(count);
-        d.title = RV.ITEMS[h.item].name;
+        itemTip(d, { k: h.item, n: cnt || 1 });
       } else if (sp) {
         d.appendChild(spellIcon(sp));
         const label = document.createElement('span');
@@ -1536,7 +1563,7 @@ function openShop(m) {
     $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button>${tab === 'buy' ? `<button id="smine" class="${mine ? 'on' : ''}" title="Mostrar só o que sua vocação usa">Só minha vocação</button>` : ''}<span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px">${!list.length ? `<div class="dim" style="padding:8px">${tab === 'sell' ? 'Nada na mochila para vender.' : 'Nenhum item.'}</div>` : ''}</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div><div id="sInfo" style="margin-top:6px">${sel ? itemHtml({ k: sel, n: 1 }) : ''}</div>`;
     const sl = $('sl'); list.forEach(([k, pr]) => { const d = document.createElement('div'); d.className = 'shopRow' + (sel === k ? ' sel' : ''); const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.style.width = '32px'; c.style.height = '32px'; (SP.drawIcon ? SP.drawIcon(c.getContext('2d'), k) : c.getContext('2d').drawImage(SP.item(k), 0, 0)); d.appendChild(c); const it = RV.ITEMS[k];
       const row = tab === 'buy' && m.raro ? m.buy.find((x) => x[0] === k) : null, inst = { k, n: 1, r: row ? row[2] : 0 }; const sum = itemStats(inst).slice(0, 3).map(([l, v, df]) => `${l} ${v}${df ? (df > 0 ? ' ▲' : ' ▼') : ''}`).join(' · '); if (it.slot && !canUseItem(k)) d.classList.add('nouse');
-      d.insertAdjacentHTML('beforeend', `<span class="nm"${row && row[2] ? ` style="color:${RV.rarityOf(inst).c}"` : ''}>${esc(row ? RV.itemName(inst) : it.name)}${row && row[3] > 1 ? ` <span class="dim">× ${row[3]}</span>` : ''}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}${sum ? `<br><small class="dim">${esc(sum)}</small>` : ''}</span><span class="pr">${pr}</span>`); d.title = itemDesc(inst); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
+      d.insertAdjacentHTML('beforeend', `<span class="nm"${row && row[2] ? ` style="color:${RV.rarityOf(inst).c}"` : ''}>${esc(row ? RV.itemName(inst) : it.name)}${row && row[3] > 1 ? ` <span class="dim">× ${row[3]}</span>` : ''}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}${sum ? `<br><small class="dim">${esc(sum)}</small>` : ''}</span><span class="pr">${pr}</span>`); itemTip(d, inst); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
     if ($('smine')) $('smine').onclick = () => { mine = !mine; draw(); };
     $('sb').onclick = () => { tab = 'buy'; sel = null; draw(); }; $('ss').onclick = () => { tab = 'sell'; sel = null; draw(); };
     const upd = () => { const p = (list.find((x) => x[0] === sel) || [0, 0])[1]; $('st').textContent = sel ? `Total: ${p * (+$('sq').value || 1)} moedas` : 'Selecione um item'; }; $('sq').value = amounts[tab]; $('sq').oninput = upd; upd(); sl.scrollTop = positions[tab];
@@ -1688,7 +1715,7 @@ function renderMail(b) {
       <div class="dim" style="margin:4px 0">Anexar: toque nos itens da mochila (${S.mailSel.length}/${RV.MAIL_ITEMS || 5})</div><div class="grid4 grid5" id="mlBp"></div>
       <button id="mlGo" style="margin-top:6px">Enviar (custo ${fee} moedas)</button>`;
     b.innerHTML = h;
-    const g = b.querySelector('#mlBp'); bp.forEach((it, i) => { const d = document.createElement('div'); d.className = 'slot inset' + (S.mailSel.includes(i) ? ' sel' : ''); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.title = RV.itemName(it); d.onclick = () => { keep(); const j = S.mailSel.indexOf(i); if (j >= 0) S.mailSel.splice(j, 1); else if (S.mailSel.length < (RV.MAIL_ITEMS || 5)) S.mailSel.push(i); renderSide(); }; g.appendChild(d); });
+    const g = b.querySelector('#mlBp'); bp.forEach((it, i) => { const d = document.createElement('div'); d.className = 'slot inset' + (S.mailSel.includes(i) ? ' sel' : ''); d.appendChild(itemEl(it.k, it.n, false, it.r)); itemTip(d, it, 'Clique: anexar ou tirar.'); d.onclick = () => { keep(); const j = S.mailSel.indexOf(i); if (j >= 0) S.mailSel.splice(j, 1); else if (S.mailSel.length < (RV.MAIL_ITEMS || 5)) S.mailSel.push(i); renderSide(); }; g.appendChild(d); });
     const keep = () => { S.mailTo = b.querySelector('#mlTo').value; S.mailTxt = b.querySelector('#mlTxt').value; S.mailGold = +b.querySelector('#mlGold').value || 0; };
     ['mlTo', 'mlTxt', 'mlGold'].forEach((id) => { const el = b.querySelector('#' + id); el.onkeydown = (e) => e.stopPropagation(); el.oninput = keep; });
     b.querySelector('#mlGo').onclick = () => { keep(); S.net.send({ t: 'mailSend', to: S.mailTo, txt: S.mailTxt, gold: S.mailGold, items: S.mailSel }); S.mailSel = []; S.mailTxt = ''; S.mailGold = 0; setTimeout(() => { S.mailTab = 'box'; renderSide(); }, 400); };
@@ -1711,9 +1738,10 @@ function renderMarket(b) {
   }
   b.innerHTML = h; b.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => { S.mkTab = x.dataset.t; renderMarket(b); }));
   b.querySelectorAll('[data-i]').forEach((c) => SP.drawIcon(c.getContext('2d'), c.dataset.i));
+  b.querySelectorAll('[data-b]').forEach((x) => { const o = M.offers.find((y) => y.id === +x.dataset.b); if (o) itemTip(x.closest('.charRow'), o.item); });
   b.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { const o = (S.market.offers || []).find((y) => y.id === +x.dataset.b); if (o && o.seller === S.market.mine) return S.net.send({ t: 'mkCancel', id: o.id }); showModal('Comprar', `<p>Comprar ${o.item.n > 1 ? o.item.n + '× ' : ''}<b>${iname(o.item.k, o.item.r)}</b> de ${esc(o.seller)} por <b>${o.price}</b> moedas?</p>${itemHtml(o.item)}`, [['Comprar', () => { closeModal(); S.net.send({ t: 'mkBuy', id: o.id }); }], ['Cancelar', closeModal]]); }));
   const qi = b.querySelector('#mkQ'); if (qi) qi.oninput = () => { S.mkQ = qi.value; const pos = qi.selectionStart; renderMarket(b); const n = b.querySelector('#mkQ'); n.focus(); n.setSelectionRange(pos, pos); };
-  const g = b.querySelector('#mkBp'); if (g) { (S.inv ? S.inv.bp : []).forEach((it, i) => { const d = document.createElement('div'); d.className = 'slot inset' + (S.mkPick === i ? ' sel' : ''); d.appendChild(itemEl(it.k, it.n, false, it.r)); d.title = itemDesc(it); d.onclick = () => { S.mkPick = i; renderMarket(b); }; g.appendChild(d); });
+  const g = b.querySelector('#mkBp'); if (g) { (S.inv ? S.inv.bp : []).forEach((it, i) => { const d = document.createElement('div'); d.className = 'slot inset' + (S.mkPick === i ? ' sel' : ''); d.appendChild(itemEl(it.k, it.n, false, it.r)); itemTip(d, it, 'Clique: escolher.'); d.onclick = () => { S.mkPick = i; renderMarket(b); }; g.appendChild(d); });
     const it = S.inv && S.inv.bp[S.mkPick]; if (it) { b.querySelector('#mkSel').innerHTML = `Vendendo: <b>${iname(it.k, it.r)}</b> (tem ${it.n})`; b.querySelector('#mkN').max = it.n; b.querySelector('#mkN').value = it.n; }
     b.querySelector('#mkGo').onclick = () => { const i = S.mkPick; if (i == null || !S.inv.bp[i]) return status('Escolha um item.'); S.net.send({ t: 'mkSell', i, n: +b.querySelector('#mkN').value, price: +b.querySelector('#mkP').value }); S.mkPick = null; S.mkTab = 'mine'; }; }
 }
