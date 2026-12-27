@@ -84,11 +84,23 @@ test('quem salvou antes da 1.72 num andar fundo volta ao mesmo andar; quem saiu 
 
 test('duelo: teto por golpe e cura reduzida; armadura e arma pesam', () => {
   const w = world(), a = player(w, 'Forte', { level: 200 }), b = player(w, 'Alvo', { level: 200, voc: 'arcanista' }); put(w, a, 'bosque_sussurrante', 20, 20); w.changeMap(b, a.map, ...w.findFree(a.map, a.x + 1, a.y));
-  b.hp = b.maxHp; const d = w.damage(a, b, 1e6, 'holy'); assert.ok(d <= Math.ceil(b.maxHp * RV.CONFIG.pvpHitCap.arcanista) && d > 0); b.hp = 1; w.heal(b, 1e6); assert.ok(b.hp <= 1 + b.maxHp * RV.CONFIG.pvpHealCap);
+  b.hp = b.maxHp; const d = w.damage(a, b, 1e6, 'holy'); assert.ok(d <= Math.ceil(b.maxHp * RV.pvpCap(b)) && d > 0); b.hp = 1; w.heal(b, 1e6); assert.ok(b.hp <= 1 + b.maxHp * RV.CONFIG.pvpHealCap);
   w._t += 11e3; w.now = w._t; w.heal(b, 1e6); assert.equal(b.hp, b.maxHp);
   const p = player(w, 'Armado', { level: 100 }); p.eq.rhand = { k: 'espada_curta', n: 1 }; const fraco = RV.weaponPower(p); p.eq.rhand = { k: 'montante_aurora', n: 1 }; const forte = RV.weaponPower(p); p.eq.rhand.r = 4; assert.ok(forte > fraco && RV.weaponPower(p) > forte);
 });
 
 test('caça automática usa a poção suprema quando o nível permite', () => {
   for (const [level, usa] of [[100, true], [50, false]]) { const w = world(), p = player(w, 'Caca' + level, { level }); put(w, p, 'bosque_sussurrante', 20, 20); clearMonsters(w, p.map); p.bp = [{ k: 'pocao_vida_suprema', n: 5 }]; p.autoHunt = true; p.hp = Math.floor(p.maxHp * 0.2); p.mp = 0; for (let i = 0; i < 10; i++) w.step(300); assert.equal((p.bp[0]?.n ?? 0) < 5, usa, 'nível ' + level); }
+});
+
+test('1.73: teto do duelo muda com o nível; reflexo e curandeiro têm limite', () => {
+  assert.equal(RV.pvpCap({ voc: 'batedor', level: 10 }), 0.2); assert.equal(RV.pvpCap({ voc: 'batedor', level: 500 }), 0.15); const meio = RV.pvpCap({ voc: 'batedor', level: 40 }); assert.ok(meio < 0.2 && meio > 0.16);
+  const w = world(), p = player(w, 'Espelho', { level: 200 }); put(w, p, 'fenda_4', 20, 20); const k = RV.BESTIARIO.find((x) => RV.MONSTERS[x].reflect && RV.MONSTERS[x].boss), b = w.spawnMonster(p.map, { m: k, x: 20, y: 17, summon: 1 }); b.hp = b.maxHp = 1e9;
+  p.arm = 0; p.hp = p.maxHp; for (let i = 0; i < 5; i++) w.damage(p, b, 1e6, 'phys'); assert.ok(p.maxHp - p.hp > 0 && p.maxHp - p.hp <= Math.ceil(p.maxHp * RV.CONFIG.reflectCap), 'uma vez por segundo, com limite');
+  const c = w.spawnMonster(p.map, { m: RV.BESTIARIO.find((x) => RV.MONSTERS[x].healer), x: 21, y: 16, summon: 1 }); b.hp = b.maxHp / 2; const h = b.hp; b.nextTr = c.nextTr = 1e15; p.hp = p.maxHp; for (let i = 0; i < 3; i++) { w.now += 100; w.monsterThink(c); } assert.ok(b.hp - h <= b.maxHp * 0.01, 'chefe quase não é curado por ajudante');
+});
+
+test('1.73: a Fenda acompanha o nível de quem entra', () => {
+  const vida = (level) => { const w = world(), p = player(w, 'F' + level, { level }); w.step(1000); w.fendaOpen(w.now); w.fendaJoin(p); pular(w, 21e3); const id = RV.MAPS[p.map].id; for (let i = 0; i < 4; i++) { w.evClear(id); p.hp = p.maxHp; for (let j = 0; j < 7; j++) w.step(1000); } return [...w.ents.values()].find((e) => e.key === 'senhor_fenda_1'); };
+  const a = vida(15), b = vida(45); assert.ok(a && b && a.maxHp * 2 < b.maxHp && a.forca < b.forca);
 });

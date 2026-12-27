@@ -120,12 +120,14 @@ const TEMA = {
   cripta: { base: 'darkstone', wall: 'w_ruin', deco: ['tomb', 'skullpile', 'brazier'] }, vazio: { base: 'void', wall: 'w_obsidian', deco: ['skullpile', 'crystal', 'brazier'] },
   pedra: { base: 'stone', wall: 'w_stone', deco: ['column', 'statue', 'brazier'] }, areia: { base: 'sandstone', wall: 'w_sand', deco: ['column', 'statue', 'brazier'] },
 };
-// Fenda das Cinzas: cinco andares por faixa de nível; `niveis` é o nível das criaturas em cada andar
+// Fenda das Cinzas: cinco andares por faixa de nível; `degraus` é a força de cada andar em relação ao nível de quem entrou
+const DEGRAUS = [0.8, 0.86, 0.92, 0.97, 1];
+RV.vidaDeChefe = (L) => Math.round(vidaDe(L) * (12 + L * 0.2));
 RV.FENDAS = [
-  { id: 'fenda_1', nome: 'Fenda das Cinzas I', min: 15, max: 49, niveis: [12, 17, 23, 30, 37], chefe: 'senhor_fenda_1', tema: TEMA.brasa },
-  { id: 'fenda_2', nome: 'Fenda das Cinzas II', min: 50, max: 99, niveis: [44, 53, 63, 74, 86], chefe: 'senhor_fenda_2', tema: TEMA.cristal },
-  { id: 'fenda_3', nome: 'Fenda das Cinzas III', min: 100, max: 149, niveis: [95, 107, 120, 132, 144], chefe: 'senhor_fenda_3', tema: TEMA.cripta },
-  { id: 'fenda_4', nome: 'Fenda das Cinzas IV', min: 150, max: 1e9, niveis: [145, 160, 175, 190, 206], chefe: 'senhor_fenda_4', tema: TEMA.vazio },
+  { id: 'fenda_1', nome: 'Fenda das Cinzas I', min: 15, max: 49, degraus: DEGRAUS, chefe: 'senhor_fenda_1', tema: TEMA.brasa },
+  { id: 'fenda_2', nome: 'Fenda das Cinzas II', min: 50, max: 99, degraus: DEGRAUS, chefe: 'senhor_fenda_2', tema: TEMA.cristal },
+  { id: 'fenda_3', nome: 'Fenda das Cinzas III', min: 100, max: 149, degraus: DEGRAUS, chefe: 'senhor_fenda_3', tema: TEMA.cripta },
+  { id: 'fenda_4', nome: 'Fenda das Cinzas IV', min: 150, max: 1e9, degraus: DEGRAUS, chefe: 'senhor_fenda_4', tema: TEMA.vazio },
 ];
 // Pacto: missões só para grupos; dois mapas iguais por missão, para dois grupos ao mesmo tempo
 RV.PACTOS = [

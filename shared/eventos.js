@@ -153,10 +153,13 @@ W.fendaJoin = function (p) {
   this.evEnter(p, f.id); this.msg(p, 'log', `${f.nome}: limpe os cinco andares antes do tempo acabar. Cair aqui não custa nada.`); return true;
 };
 W.fendaFloor = function (run) {
-  const f = run.f, mi = RV.MAP_INDEX[f.id], n = Math.max(1, this.evIn(f.id).length), a = ++run.andar, L = f.niveis[a - 1], pool = criaturas(L);
+  const f = run.f, mi = RV.MAP_INDEX[f.id], dentro = this.evIn(f.id), n = Math.max(1, dentro.length), a = ++run.andar;
+  // a força acompanha a média de nível de quem está no primeiro andar (1.73): o começo da faixa não sofre mais que o fim
+  if (a === 1) run.nivel = Math.min(500, dentro.reduce((s, p) => s + p.level, 0) / n);
+  const L = Math.round(run.nivel * f.degraus[a - 1]), pool = criaturas(L);
   const qt = Math.min(48, Math.round((14 + a * 4) * (1 + 0.5 * (n - 1)))), spots = this.maps[mi].spots.filter(([, y]) => y < 20);
   const tipos = [pick(pool), pick(pool), pick(pool)]; for (let i = 0; i < qt; i++) spawnAt(this, mi, tipos[i % 3], spots[i % spots.length], 1 + 0.1 * (n - 1));
-  if (a === 5) spawnAt(this, mi, f.chefe, spots[0], 0.75 + 0.25 * n);
+  if (a === 5) { const md = RV.MONSTERS[f.chefe], b = spawnAt(this, mi, f.chefe, spots[0], (0.75 + 0.25 * n) * RV.vidaDeChefe(L) / md.hp); b.forca = L / md.lvl; }
   run.prox = 0; this.alerta(a === 5 ? `Andar 5: ${RV.MONSTERS[f.chefe].name} despertou!` : `Andar ${a} de 5: ${qt} criaturas.`, f.nome, this.evIn(f.id));
 };
 W.fendaTick = function (now) {
