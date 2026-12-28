@@ -110,7 +110,7 @@ RV.ITEMS.pocao_vida_suprema = { name: 'Poção de Vida Suprema', stack: 1, use: 
 RV.ITEMS.pocao_mana_suprema = { name: 'Poção de Mana Suprema', stack: 1, use: 'mana', val: [260, 420], lvl: 80, buy: 380, spr: { k: 'potion', c: '#2a6aff' } };
 RV.ITEMS.flecha_runica = { name: 'Flecha Rúnica', slot: 'ammo', stack: 1, atk: 40, lvl: 80, buy: 9, voc: ['batedor'], spr: { k: 'arrow', c: '#3a5a8a', c2: '#80e0ff' } };
 
-RV.ITEMS.fragmento_abissal = { name: 'Fragmento Abissal', stack: 1, sell: 400, desc: 'Cai a partir do andar 20 do Abismo (mais quanto mais fundo). Na bigorna, aprimora equipamentos (+1 a +20).', spr: { k: 'gem', c: '#60ffc0' } };
+RV.ITEMS.fragmento_abissal = { name: 'Fragmento Abissal', stack: 1, sell: 400, desc: 'Cai em regiões de nível 50 ou mais: pouco no começo, mais a partir do andar 20 do Abismo. Na bigorna, aprimora equipamentos (+1 a +20).', spr: { k: 'gem', c: '#60ffc0' } };
 
 // ---------------------------------------------------------------- criaturas do Abismo
 // substantivos femininos (para concordar os adjetivos)
@@ -167,6 +167,12 @@ const TRAIT_EN = { veneno: ['Venomous', 'poisons with its attacks'], vampiro: ['
 RV.TRAIT_EN = TRAIT_EN;
 RV.EL_NOME = { fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', death: 'morte', holy: 'sagrado', phys: 'físico' };
 
+// 1.77: antes do andar 20 a pedra de aprimorar também cai, com chance pequena, em regiões de nível 50 ou mais
+// (0,3% no nível 50 até 1% perto do andar 20; metade das vezes nos chefes)
+const FRAG_NIVEL = 50;
+RV.fragChance = (L) => 0.003 + 0.007 * Math.min(1, Math.max(0, L - FRAG_NIVEL) / 190);
+function fragCedo(mons, L) { if (L < FRAG_NIVEL) return; for (const [key] of mons) { const md = RV.MONSTERS[key]; if (!md.loot.some((l) => l[0] === 'fragmento_abissal')) md.loot.push(['fragmento_abissal', md.boss ? 0.5 : RV.fragChance(L), 1]); } }
+
 function defAndar(k) {
   const tema = TEMAS[Math.floor((k - 1) / 5) % TEMAS.length]; const L = nivelDoAndar(k); const mons = []; const fundo = k > ANDARES;
   for (let i = 0; i < TIPOS_POR_ANDAR; i++) { const key = criar(k, i, L + Math.round((i - 5) * 0.8), tema, false); const md = RV.MONSTERS[key]; mons.push([key, Math.max(1, Math.round((md.pack ? 3 : 2) * (i < 3 ? 1.3 : 1)))]); }
@@ -176,8 +182,13 @@ function defAndar(k) {
   // 1.64: a partir do andar 20 caem fragmentos abissais (poucos no início, mais quanto mais fundo)
   const frag = k >= FRAG_ANDAR; if (frag) for (const [key] of mons) { const md = RV.MONSTERS[key]; md.loot.push(['fragmento_abissal', md.boss ? 1 : 0.02 + Math.min(0.10, (k - FRAG_ANDAR) * 0.003), md.boss ? 1 + Math.floor((k - FRAG_ANDAR) / 10) : 1]); }
   RV.MAP_LEVEL[`abismo_${k}`] = Math.max(k === 1 ? 15 : 1, L - 10); // 1.64: o portal do andar 1 abre no nível 15
+  if (!frag) fragCedo(mons, RV.MAP_LEVEL[`abismo_${k}`]);
   return { id: `abismo_${k}`, name: `Abismo das Eras, Andar ${k}: ${tema.nome}`, kind: tema.kind, abyss: k, z: -(k + 2), w: 48, h: 48, base: tema.base, wall: tema.wall, light: tema.light, deco: tema.deco, density: 0.05, mons, pvp: 'normal',
-    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}${frag ? ' Aqui caem Fragmentos Abissais.' : ''}` };
+    desc: `${tema.nome}. Criaturas por volta do nível ${L}. Sozinho, recomendado a partir do nível ${L + 10} (Guardião e Batedor) ou ${L + 25} (Arcanista e Ritualista); em grupo, bem antes.${k % 5 === 0 ? ' Um chefe guarda este andar.' : ''}${frag ? ' Aqui caem Fragmentos Abissais.' : RV.MAP_LEVEL[`abismo_${k}`] >= FRAG_NIVEL ? ' Aqui caem alguns Fragmentos Abissais.' : ''}` };
+}
+{ // criaturas das regiões comuns: vale o menor nível entre os mapas onde cada uma aparece
+  const menor = {}; for (const d of RV.MAPS) for (const [key] of d.mons || []) menor[key] = Math.min(menor[key] ?? 1e9, RV.MAP_LEVEL[d.id] || 1);
+  for (const [key, L] of Object.entries(menor)) fragCedo([[key]], L);
 }
 const mapas = [];
 for (let k = 1; k <= ANDARES; k++) mapas.push(defAndar(k));

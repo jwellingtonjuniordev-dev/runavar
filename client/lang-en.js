@@ -3,6 +3,12 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 1.77
+"Começa a cair em regiões de nível 50 ou mais.": "Starts dropping in regions of level 50 or higher.",
+"Criaturas de regiões de nível 50 ou mais soltam pouco: de 0,3% a 1%. Do andar 20 do Abismo (nível {}) em diante, de 2% a 8%.": "Creatures in regions of level 50 or higher drop few: 0.3% to 1%. From floor 20 of the Abyss (level {}) onward, 2% to 8%.",
+"Chefes: metade das vezes antes do andar 20; dali em diante, sempre.": "Bosses: half the time before floor 20; from there on, always.",
+"A partir do nível 80, também em: missões do dia, Fenda das Cinzas (do 3º andar em diante) e missões em grupo do Pacto.": "From level 80, also in: daily missions, Ashen Rift (3rd floor onward) and Pact party missions.",
+"Cai em regiões de nível 50 ou mais: pouco no começo, mais a partir do andar 20 do Abismo. Na bigorna, aprimora equipamentos (+1 a +20).": "Drops in regions of level 50 or higher: few at first, more from floor 20 of the Abyss. At the anvil, it enhances equipment (+1 to +20).",
 // 1.76: guias, forja e tela cheia
 "Guias": "Guides",
 "Passo a passo da mudança de classe e onde achar pedras e minerais": "Class change step by step, and where to find stones and minerals",
@@ -1605,6 +1611,7 @@ RV.EN = {
 "Abismo das Eras, Andar {}: {}": "Abyss of Ages, Floor {}: {}",
 "Um chefe guarda este andar.": "A boss guards this floor.",
 "Aqui caem Fragmentos Abissais.": "Abyssal Fragments drop here.",
+"Aqui caem alguns Fragmentos Abissais.": "A few Abyssal Fragments drop here.",
 "{}. Criaturas por volta do nível {}. Sozinho, recomendado a partir do nível {} (Guardião e Batedor) ou {} (Arcanista e Ritualista); em grupo, bem antes.{}{}": "{}. Creatures around level {}. Solo, recommended from level {} (Guardian and Scout) or {} (Arcanist and Ritualist); in a party, much earlier.{}{}",
 "mantém distância": "keeps its distance",
 "pacífico": "peaceful",

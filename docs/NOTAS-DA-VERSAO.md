@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.77 (pedra de aprimorar mais cedo)**
+
+- **Fragmento Abissal** agora cai em regiões de nível 50 ou mais: Ermos de Cinza, Caldeirão, Abismo de Cristal, Floresta Lunar, Ruínas de Aldrath, Trono do Eclipse e Abismo das Eras a partir do andar 5.
+- A chance é pequena: de 0,3% a 1% por criatura e 50% nos chefes. Do andar 20 em diante nada mudou (2% a 8%, e chefes sempre).
+- O guia de pedras e minerais mostra as melhores regiões para o seu nível.
+
 **Novidades da 1.76 (tela cheia em pé, guias e forja)**
 
 - **Celular em pé:** o mapa ocupa a tela inteira, e barras, botões, chat e menu ficam por cima dele.
