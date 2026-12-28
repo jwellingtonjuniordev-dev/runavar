@@ -246,8 +246,8 @@ body.emEvento #tracker{display:none!important}
 #itemTip.on{display:block}#itemTip .iInfo>b{display:block;font-size:12px;margin-bottom:3px}#itemTip .iInfo div{font-size:11px}#itemTip .tipHint{margin-top:5px;padding-top:4px;border-top:1px solid #ffffff1c;color:#a89c84;font-size:10px}
 .dpPag{display:flex;justify-content:center;align-items:center;gap:8px;margin:5px 0}#dpSame{width:100%}
 /* 1.76: celular em pé. O mapa ocupa a tela inteira; barras, botões, chat e menu ficam por cima dele */
-body.mobile.telaCheia{--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
-body.mobile.telaCheia #game{padding:0;gap:0}body.mobile.telaCheia #left{position:relative;gap:0}
+body.mobile.telaCheia{--sb:max(env(safe-area-inset-bottom,0px),var(--gap,0px));--st:env(safe-area-inset-top,0px)}
+body.mobile.telaCheia #game{position:fixed;top:0;left:0;right:0;height:calc(100vh + var(--gap,0px));height:calc(100dvh + var(--gap,0px));padding:0;gap:0}body.mobile.telaCheia #modalBg{bottom:calc(-1*var(--gap,0px))}body.mobile.telaCheia #left{position:relative;gap:0}
 body.mobile.telaCheia #viewWrap{position:absolute;inset:0;padding:0;border:0;box-shadow:none;overflow:hidden;align-items:center}body.mobile.telaCheia #view{flex:none}
 body.mobile.telaCheia #hotbar{position:absolute;left:0;right:0;bottom:var(--sb);z-index:5;background:none;border:0;box-shadow:none}body.mobile.telaCheia .hk{opacity:.9}
 body.mobile.telaCheia #console{position:absolute;left:4px;right:4px;bottom:calc(56px + var(--sb));height:150px;z-index:6;opacity:.93}
@@ -257,6 +257,6 @@ body.mobile.telaCheia #mHud{top:calc(6px + var(--st))}body.mobile.telaCheia #ptC
 body.mobile.telaCheia #tracker{top:calc(52px + var(--st))}body.mobile.telaCheia #evHud{top:calc(52px + var(--st))}body.mobile.telaCheia #evBanner{top:calc(8px + var(--st))}
 body.mobile.telaCheia #npcBox{top:calc(52px + var(--st))}body.mobile.telaCheia #nearBox{bottom:calc(252px + var(--sb))}
 body.mobile.telaCheia:not(.chatOff) #nearBox{bottom:calc(400px + var(--sb))}
-body.mobile.telaCheia #right{background:rgba(34,34,34,.92);padding:calc(4px + var(--st)) 4px calc(4px + var(--sb))}
+body.mobile.telaCheia #right{bottom:calc(-1*var(--gap,0px));background:rgba(34,34,34,.92);padding:calc(4px + var(--st)) 4px calc(4px + var(--sb))}
 .gtab{width:100%;font-size:10px;border-collapse:collapse;margin:4px 0}.gtab th,.gtab td{text-align:right;padding:1px 3px;border-bottom:1px solid #0004}.gtab th:first-child,.gtab td:first-child{text-align:left}
 body.mobile.telaCheia #centerMsg{top:27%}body.mobile.telaCheia #statusMsg{top:57%;padding:0 10px}
