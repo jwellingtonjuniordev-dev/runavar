@@ -59,12 +59,16 @@ test('matar alguém 50 níveis abaixo deixa a Marca rubra na hora', () => {
   assert.ok(!(c.redUntil > w.now), 'diferença menor que 50 segue a regra antiga');
 });
 
-test('Fragmentos Abissais a partir do andar 20; andares fundos batem mais forte; chefe final mais duro', () => {
+test('Fragmentos Abissais a partir do nível 50, mais do andar 20 em diante; andares fundos batem mais forte; chefe final mais duro', () => {
   RV.abismoAte && RV.abismoAte(31);
   const frag = (k) => RV.MAPS[RV.MAP_INDEX['abismo_' + k]].mons.some(([key]) => RV.MONSTERS[key].loot.some((l) => l[0] === 'fragmento_abissal'));
-  assert.equal(frag(19), false); assert.equal(frag(20), true); assert.equal(frag(30), true);
+  assert.equal(frag(4), false, 'andar 4 é de nível 43'); assert.equal(frag(5), true); assert.equal(frag(20), true); assert.equal(frag(30), true);
   const chance = (k) => Math.max(...RV.MAPS[RV.MAP_INDEX['abismo_' + k]].mons.map(([key]) => RV.MONSTERS[key]).filter((m) => !m.boss).map((m) => m.loot.find((l) => l[0] === 'fragmento_abissal')[1]));
   assert.ok(chance(30) > chance(21), 'mais fundo, mais fragmentos');
+  assert.ok(chance(5) < chance(12) && chance(12) < chance(19) && chance(19) <= 0.01 && chance(20) >= 0.02, 'cresce sempre, com salto no andar 20');
+  for (const d of RV.MAPS) if (!d.evento && RV.MAP_LEVEL[d.id] < 50) for (const [k] of d.mons) assert.ok(!RV.MONSTERS[k].loot.some((l) => l[0] === 'fragmento_abissal'), d.id + ' é de nível baixo: ' + k);
+  for (const d of RV.MAPS) if (d.mons.length) for (const [k] of d.mons) assert.ok(RV.MONSTERS[k].loot.filter((l) => l[0] === 'fragmento_abissal').length <= 1, k + ' com a pedra repetida');
+  assert.ok(RV.MONSTERS[RV.MAPS[RV.MAP_INDEX.caldeirao].mons[0][0]].loot.some((l) => l[0] === 'fragmento_abissal'), 'regiões comuns também');
   const forca = (k) => { const ms = RV.MAPS[RV.MAP_INDEX['abismo_' + k]].mons.map(([key]) => RV.MONSTERS[key]).filter((m) => !m.boss); return ms.reduce((s, m) => s + m.atk / (0.45 * m.lvl + 10), 0) / ms.length; };
   assert.ok(forca(30) > forca(5) * 1.3, 'andar 30 bate bem mais forte, para o mesmo nível');
   assert.ok(RV.MONSTERS.boss_nhalzur.hp >= 60000);
