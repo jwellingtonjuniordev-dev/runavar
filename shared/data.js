@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.74.0';
+RV.VERSION = '1.75.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -23,6 +23,7 @@ RV.VOCATIONS = {
 // fórmula de experiência no estilo clássico
 // mana de uma magia para a vocação: heróis corpo a corpo gastam menos nas magias de área
 // mochila: 40 espaços (mude em config.json com "bpSlots")
+RV.depotCap = () => (RV.CONFIG && RV.CONFIG.depotSlots) || 400; // baú: 150 espaços até a 1.74
 RV.bpCap = () => (RV.CONFIG && RV.CONFIG.bpSlots) || 40;
 RV.spellMana = (voc, sp) => { const v = RV.VOCATIONS[voc]; return Math.ceil(sp.mana * (v && v.areaMana && ['aoe', 'wave', 'ball'].includes(sp.kind) ? v.areaMana : 1)); };
 RV.expForLevel = (L) => Math.floor((50 / 3) * (L * L * L - 6 * L * L + 17 * L - 12));
@@ -250,8 +251,41 @@ RV.SPELLS = {
   'fulgor nexus':    { name: 'Prisão de Raios', kind: 'ball', el: 'energy', lvl: 14, mana: 100, cd: 14000, range: 5, r: 2, stun: 2500, f: [0.8, 6, 1.3, 12], voc: ['arcanista'] },
   'sagitta tardus':  { name: 'Flecha Gélida', kind: 'ball', el: 'ice', lvl: 9, mana: 40, cd: 8000, range: 6, r: 1, dist: 1, slow: 6000, f: [0.6, 8, 1.1, 15], voc: ['batedor'] },
   'sagitta laqueus': { name: 'Flecha de Rede', kind: 'ball', el: 'phys', lvl: 14, mana: 80, cd: 14000, range: 6, r: 2, dist: 1, stun: 2500, f: [0.5, 6, 0.9, 12], voc: ['batedor'] },
+  // 1.75: cinco magias por vocação, do nível 50 ao 180. Tipos novos:
+  // buff (efeito por um tempo: guard = menos dano, ward = a mana paga parte do dano, might = mais dano, regen = vida por segundo),
+  // taunt (criaturas passam a atacar quem lançou) e dash (salto; back = para longe do inimigo)
+  'kor grita':     { name: 'Brado de Desafio', kind: 'taunt', lvl: 50, mana: 80, cd: 12000, r: 5, buff: 'guard', v: 0.15, dur: 6000, voc: ['guardiao'] },
+  'kor muro':      { name: 'Muralha de Ferro', kind: 'buff', lvl: 75, mana: 160, cd: 30000, buff: 'guard', v: 0.35, dur: 8000, voc: ['guardiao'] },
+  'terra kor vor': { name: 'Impacto do Titã', kind: 'strike', el: 'phys', lvl: 100, mana: 110, cd: 4000, range: 1, melee: 1, f: [1.0, 30, 2.0, 50], voc: ['guardiao'] },
+  'cinis kor':     { name: 'Lâmina em Brasa', kind: 'wave', el: 'fire', lvl: 140, mana: 260, cd: 6000, melee: 1, f: [1.1, 30, 2.1, 55], voc: ['guardiao'] },
+  'kor cinis orbis': { name: 'Fúria do Bastião', kind: 'aoe', el: 'phys', lvl: 180, mana: 420, cd: 9000, r: 3, melee: 1, f: [1.4, 40, 2.6, 70], voc: ['guardiao'] },
+  'sagitta gemina': { name: 'Flecha Dupla', kind: 'strike', el: 'phys', lvl: 50, mana: 80, cd: 4000, range: 6, dist: 1, f: [1.1, 20, 2.0, 36], voc: ['batedor'] },
+  'vento oculus':  { name: 'Olho do Falcão', kind: 'buff', lvl: 75, mana: 160, cd: 30000, buff: 'might', v: 0.2, dur: 10000, voc: ['batedor'] },
+  'vento salta':   { name: 'Salto Sombrio', kind: 'dash', lvl: 100, mana: 120, cd: 12000, range: 4, back: 1, voc: ['batedor'] },
+  'sagitta fulgor': { name: 'Flecha do Trovão', kind: 'ball', el: 'energy', lvl: 140, mana: 280, cd: 6000, range: 6, r: 2, dist: 1, f: [1.2, 28, 2.2, 52], voc: ['batedor'] },
+  'sagitta astra': { name: 'Queda das Estrelas', kind: 'ball', el: 'holy', lvl: 180, mana: 440, cd: 9000, range: 6, r: 3, dist: 1, f: [1.5, 36, 2.7, 66], voc: ['batedor'] },
+  'fulgor kor':    { name: 'Lança do Trovão', kind: 'strike', el: 'energy', lvl: 50, mana: 90, cd: 4000, range: 5, f: [1.8, 14, 3.0, 28], voc: ['arcanista'] },
+  'cinis scutum':  { name: 'Escudo de Cinza', kind: 'buff', lvl: 75, mana: 200, cd: 30000, buff: 'ward', v: 0.5, dur: 10000, voc: ['arcanista'] },
+  'fulgor salta':  { name: 'Passo do Vazio', kind: 'dash', lvl: 100, mana: 180, cd: 12000, range: 4, voc: ['arcanista'] },
+  'ignis cadens':  { name: 'Chuva de Brasas', kind: 'ball', el: 'fire', lvl: 140, mana: 420, cd: 6000, range: 6, r: 3, f: [3.2, 30, 5.2, 54], voc: ['arcanista'] },
+  'cinis solis':   { name: 'Sol de Cinza', kind: 'aoe', el: 'fire', lvl: 180, mana: 900, cd: 10000, r: 4, f: [4.8, 50, 8.0, 85], voc: ['arcanista'] },
+  'gelu kor':      { name: 'Estaca de Gelo', kind: 'strike', el: 'ice', lvl: 50, mana: 90, cd: 4000, range: 5, f: [1.8, 14, 3.0, 28], voc: ['ritualista'] },
+  'sana fluens':   { name: 'Maré Viva', kind: 'buff', lvl: 75, mana: 260, cd: 20000, buff: 'regen', v: 0.03, dur: 10000, party: 1, r: 8, voc: ['ritualista'] },
+  'terra vor':     { name: 'Raízes Vivas', kind: 'ball', el: 'earth', lvl: 100, mana: 300, cd: 6000, range: 5, r: 3, slow: 4000, f: [2.4, 24, 4.0, 42], voc: ['ritualista'] },
+  'sana scutum':   { name: 'Bênção do Véu', kind: 'buff', lvl: 140, mana: 420, cd: 40000, buff: 'guard', v: 0.2, dur: 10000, party: 1, r: 8, voc: ['ritualista'] },
+  'gelu aeternum': { name: 'Inverno Eterno', kind: 'aoe', el: 'ice', lvl: 180, mana: 850, cd: 10000, r: 4, f: [4.4, 46, 7.4, 80], voc: ['ritualista'] },
   'sagitta vor': { name: 'Chuva de Flechas', kind: 'ball', el: 'phys', lvl: 10, mana: 90, cd: 4000, range: 6, r: 2, dist: 1, f: [0.8, 15, 1.5, 30], voc: ['batedor'] },
 };
+
+// explicação curta de cada magia, usada no Grimório
+RV.spellInfo = (sp) => {
+  const s = (ms) => ms / 1000 + ' s', pct = (v) => Math.round(v * 100) + '%', quem = sp.party ? 'grupo por perto: ' : '';
+  if (sp.kind === 'taunt') return `chama as criaturas em volta para você e reduz o dano recebido em ${pct(sp.v)} por ${s(sp.dur)}`;
+  if (sp.kind === 'dash') return `${sp.back ? 'salta para longe do inimigo' : 'avança'} até ${sp.range} casas`;
+  if (sp.kind !== 'buff') return '';
+  return quem + { guard: `${pct(sp.v)} menos dano recebido por ${s(sp.dur)}`, ward: `${pct(sp.v)} do dano sai da mana por ${s(sp.dur)}`, might: `${pct(sp.v)} mais dano por ${s(sp.dur)}`, regen: `recupera ${pct(sp.v)} da vida por segundo durante ${s(sp.dur)}` }[sp.buff];
+};
+RV.BUFFS = { guard: 'Menos dano recebido', ward: 'Mana protege a vida', might: 'Mais dano', regen: 'Recuperando vida' };
 
 // ---------------------------------------------------------------- MONSTROS
 // spr.t = molde de pixel art (gerado no cliente). atk = dano máx. corpo a corpo.

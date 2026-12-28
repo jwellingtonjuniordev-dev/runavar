@@ -135,7 +135,7 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
       if (!item || item.mount || quantity > 100 || (body.target === 'depot' && !item.stack && quantity !== 1)) return 'Item ou quantidade inválida.';
       if (!['bp', 'depot'].includes(body.target)) return 'Selecione mochila ou depósito.';
       const list = (s[body.target] ||= []);
-      const cap = body.target === 'bp' ? RV.bpCap() : RV.CONFIG.depotSlots || 150;
+      const cap = body.target === 'bp' ? RV.bpCap() : RV.depotCap();
       if (body.target === 'bp') {
         if (list.length >= cap && !RV.backpackStack(list, body.item, 0)) return 'A mochila está cheia.';
         RV.mergeBackpackItem(list, { k: body.item, n: quantity });
