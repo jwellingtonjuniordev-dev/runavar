@@ -51,7 +51,7 @@ RV.diarias = (d, nome) => {
   if (L >= 15) out.push({ id: 'escalada', nome: 'Escalada do Abismo', desc: `Limpe três andares seguidos do Abismo das Eras: 60 criaturas no andar ${base}, depois no ${base + 1} e no ${base + 2}.`, base, n: 180, r: premio(d, 0.2, 90, 2) });
   if (L >= 15) out.push({ id: 'fenda', nome: 'Fundo da Fenda', desc: 'Limpe 3 andares numa mesma Fenda das Cinzas.', n: 3, r: premio(d, 0.2, 80, 2) });
   out.push({ id: 'chefe', nome: 'Cabeça a prêmio', desc: 'Ajude a derrotar 2 chefes.', n: 2, r: premio(d, 0.15, 80, 1) });
-  if (L >= 30) out.push({ id: 'pacto', nome: 'Juramento em grupo', desc: 'Termine uma missão do Pacto com o seu grupo.', n: 1, r: premio(d, 0.25, 100, 3) });
+  if (L >= 15) out.push({ id: 'pacto', nome: 'Juramento em grupo', desc: 'Termine uma missão do Pacto com o seu grupo.', n: 1, r: premio(d, 0.25, 100, 3) });
   return out;
 };
 W.dailyOf = function (p) {
@@ -82,6 +82,7 @@ W.dailyAdd = function (p, id, n = 1, set) {
 W.onMonsterKill = function (t, credited) {
   const md = RV.MONSTERS[t.key], def = RV.MAPS[t.map];
   for (const p of credited) {
+    if (t.semPremio) continue;
     if (md.boss) { this.dailyAdd(p, 'chefe'); if (RV.mapLevel(t.map) >= p.level - 40 && Math.random() < C().relicBoss) this.giveRelic(p, 2, `Relíquia de ${md.name}`); continue; }
     if (def.kind === 'pacto' || !this.isFarmZone(t.map) || t.splitChild) continue;
     if (RV.mapLevel(t.map) >= Math.min(p.level * 0.5, 150) - 5) this.dailyAdd(p, 'caca');
@@ -208,6 +209,29 @@ W.pactoOpen = function (p, id) {
   this.evEnter(p, run.id); this.msg(p, 'log', `${q.nome}: a missão começa quando dois ou mais do grupo estiverem aqui dentro.`); return true;
 };
 const PACTO_ONDAS = 3, SELO_MS = 4000;
+// provas entre as ondas e o chefe: devolvem [passou?, texto do painel]. Todas exigem dois heróis de pé.
+const perto = (ps, [x, y], d = 1) => ps.filter((p) => Math.abs(p.x - x) <= d && Math.abs(p.y - y) <= d);
+const RUNAS = [[0, 3], [1, 2], [0, 1]], CHAMA_MS = 10e3, ALTAR_MS = 30e3, CERCO_MS = 75e3;
+const doisSelos = (w, run, ps, now, ids, ms) => {
+  const mi = RV.MAP_INDEX[run.id], pts = ids.map((i) => w.maps[mi].selos[i]), em = pts.map((s) => perto(ps, s)[0]), ok = em[0] && em[1] && em[0] !== em[1];
+  pts.forEach(([x, y], i) => w.fx(mi, x, y, em[i] ? 'holy' : 'teleport')); run.selo = ok ? run.selo || now : 0;
+  return [ok && now - run.selo >= ms, em.filter(Boolean).length, ok];
+};
+const PROVAS = {
+  selos(w, run, ps, now) { const [ok, n, seg] = doisSelos(w, run, ps, now, [0, 1], SELO_MS); return [ok, `Selos: ${n} de 2` + (seg ? ' · segurem!' : '')]; },
+  chamas(w, run, ps, now) {
+    const mi = RV.MAP_INDEX[run.id]; run.fogo = run.fogo || [0, 0, 0, 0]; run.quem = run.quem || [];
+    w.maps[mi].selos.forEach((s, i) => { const [p] = perto(ps, s); if (p) { run.fogo[i] = now + CHAMA_MS; run.quem[i] = p.id; } w.fx(mi, s[0], s[1], run.fogo[i] > now ? 'fire' : 'teleport'); });
+    const n = run.fogo.filter((t) => t > now).length; return [n === 4 && new Set(run.quem).size >= 2, `Chamas acesas: ${n} de 4`];
+  },
+  altar(w, run, ps, now) {
+    const mi = RV.MAP_INDEX[run.id], [x, y] = w.maps[mi].selos[0], n = perto(ps, [x, y], 2).length; if (n >= 2) run.feito = (run.feito | 0) + Math.min(2000, now - run.antes);
+    w.fx(mi, x, y, n >= 2 ? 'holy' : 'teleport'); return [(run.feito | 0) >= ALTAR_MS, `Altar: ${n} de 2 heróis · ${Math.min(30, Math.floor((run.feito | 0) / 1000))} de 30 s`];
+  },
+  irmaos() { return [true, '']; },
+  runas(w, run, ps, now) { run.volta = run.volta | 0; const [ok, n] = doisSelos(w, run, ps, now, RUNAS[run.volta], 3000); if (ok) { run.volta++; run.selo = 0; if (run.volta < RUNAS.length) w.alerta('As runas mudaram de lugar!', run.q.nome, ps); } return [run.volta >= RUNAS.length, `Runas: ${n} de 2 · volta ${Math.min(3, run.volta + 1)} de 3`]; },
+  cerco(w, run, ps, now) { if (ps.length >= 2) run.feito = (run.feito | 0) + Math.min(2000, now - run.antes); return [(run.feito | 0) >= CERCO_MS, `Resistam: ${Math.max(0, Math.ceil((CERCO_MS - (run.feito | 0)) / 1000))} s`]; },
+};
 W.pactoWave = function (run, extra) {
   const mi = RV.MAP_INDEX[run.id], n = Math.max(2, this.evIn(run.id).length), pool = criaturas(run.q.nivel + run.onda * 2), spots = this.maps[mi].spots.filter(([, y]) => y < 20);
   const qt = extra ? n * 2 : Math.min(30, 6 + n * 3 + run.onda * 2), tipos = [pick(pool), pick(pool)]; for (let i = 0; i < qt; i++) spawnAt(this, mi, tipos[i % 2], spots[i % spots.length], 1.3);
@@ -225,15 +249,20 @@ W.pactoRun = function (run, now) {
   } else if (run.fase === 'ondas') {
     sub = `Onda ${run.onda} de ${PACTO_ONDAS} · restam ${left}`;
     if (!left) { if (run.onda < PACTO_ONDAS) { run.onda++; this.pactoWave(run); this.alerta(`Onda ${run.onda} de ${PACTO_ONDAS}!`, q.nome, ps); }
-      else { run.fase = 'selos'; run.prox = now + 12e3; ps.forEach((p) => { p.autoHunt = false; p.dirty.stats = 1; }); this.alerta('Dois heróis precisam ficar ao mesmo tempo sobre os dois selos de luz, à esquerda e à direita.', q.nome, ps); } }
+      else { run.fase = 'selos'; run.prox = now + 12e3; run.antes = now; ps.forEach((p) => { p.autoHunt = false; p.dirty.stats = 1; }); this.alerta(q.prova ? q.desc : 'Dois heróis precisam ficar ao mesmo tempo sobre os dois selos de luz, à esquerda e à direita.', q.nome, ps); } }
   } else if (run.fase === 'selos') {
-    const selos = this.maps[mi].selos, em = selos.map(([x, y]) => ps.find((p) => Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1)); const ok = em[0] && em[1] && em[0] !== em[1];
-    selos.forEach(([x, y], i) => this.fx(mi, x, y, em[i] ? 'holy' : 'teleport')); run.selo = ok ? run.selo || now : 0;
-    sub = `Selos: ${em.filter(Boolean).length} de 2` + (ok ? ' · segurem!' : ''); if (now >= run.prox && left < 8) { run.prox = now + 20e3; this.pactoWave(run, true); }
-    if (ok && now - run.selo >= SELO_MS) { run.fase = 'chefe'; spawnAt(this, mi, q.chefe, this.maps[mi].spots[0], 0.5 + 0.25 * ps.length).pactoBoss = 1; this.alerta(`${RV.MONSTERS[q.chefe].name} despertou!`, q.nome, ps); }
+    const r = PROVAS[q.prova || 'selos'](this, run, ps, now); sub = r[1]; run.antes = now;
+    const cerco = q.prova === 'cerco'; if (now >= run.prox && left < (cerco ? 40 : 8) && q.prova !== 'irmaos') { run.prox = now + (cerco ? 10e3 : 20e3); this.pactoWave(run, true); }
+    if (r[0]) { run.fase = 'chefe'; const s0 = this.maps[mi].spots; [q.chefe, q.chefe2].filter(Boolean).forEach((k, i) => { spawnAt(this, mi, k, q.chefe2 ? s0[1 + i] : s0[0], 0.5 + 0.25 * ps.length).pactoBoss = 1; });
+      this.alerta(q.chefe2 ? `${RV.MONSTERS[q.chefe].name} e ${RV.MONSTERS[q.chefe2].name} despertaram!` : `${RV.MONSTERS[q.chefe].name} despertou!`, q.nome, ps); }
   } else if (run.fase === 'chefe') {
-    const vivo = [...this.ents.values()].some((e) => e.map === mi && e.pactoBoss && !e.dead); sub = 'Derrotem o chefe';
-    if (!vivo) { run.fim = now + 25e3; this.evClear(id);
+    const vivos = [...this.ents.values()].filter((e) => e.map === mi && e.pactoBoss && !e.dead); sub = 'Derrotem o chefe';
+    if (q.chefe2 && vivos.length === 2) { run.cai = 0; sub = 'Derrotem os dois irmãos juntos'; }
+    if (q.chefe2 && vivos.length === 1) { // o irmão caído volta com metade da vida e sem prêmio
+      run.cai = run.cai || now; const falta = Math.ceil((run.cai + 20e3 - now) / 1000); sub = `Derrubem o outro em ${Math.max(0, falta)} s`;
+      if (falta <= 0) { const k = vivos[0].key === q.chefe ? q.chefe2 : q.chefe, e = spawnAt(this, mi, k, this.maps[mi].spots[0], 0.25 + 0.125 * ps.length); e.pactoBoss = e.semPremio = e.splitChild = 1; run.cai = 0; this.alerta(`${RV.MONSTERS[k].name} voltou! Derrubem os dois quase juntos.`, q.nome, ps); }
+    }
+    if (!vivos.length) { run.fim = now + 25e3; this.evClear(id);
       ps.forEach((p) => { const L = Math.min(p.level, q.nivel + 45); /* missão fácil demais paga como missão fácil */ this.pay(p, { xp: Math.floor(span(L) * 0.2), gold: L * 90, frag: L >= 80 ? 2 : 0 }, `${q.nome} cumprido`); (p.stats = p.stats || {}).pactos = (p.stats.pactos | 0) + 1; this.dailyAdd(p, 'pacto'); if (Math.random() < 0.25) this.giveRelic(p, 3, 'Tesouro do Pacto'); });
       this.alerta(`${ps.map((p) => p.name).join(', ')} cumpriram ${q.nome}!`, 'Missão em grupo'); }
   }
@@ -253,7 +282,9 @@ W.mercCome = function (now, mapId) {
   this.mercGo(); const M = meta(this), cidade = mapId ? RV.MAPS[RV.MAP_INDEX[mapId]].kind === 'town' : !M.mercCidade; M.mercCidade = cidade ? 1 : 0; // uma vez na cidade, uma vez fora
   const list = (cidade ? MERC_CIDADES() : MERC_FORA()).filter((i) => RV.MAPS[i].id !== M.mercLast), mi = mapId ? RV.MAP_INDEX[mapId] : pick(list); M.mercLast = RV.MAPS[mi].id; M.mercNext = now + C().mercEveryMin * MIN; touch(this);
   const m = this.maps[mi], d = RV.NPCS.mercador; const at = cidade ? m.temple : m.exits.length ? [m.exits[0].x, m.exits[0].y] : m.temple; let spot = null;
-  for (let r = 3; r < 9 && !spot; r++) for (let i = 0; i < 24 && !spot; i++) { const x = at[0] + rnd(-r, r), y = at[1] + rnd(-r, r); if (m.inb(x, y) && Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])) >= 2 && this.free(mi, x, y) && !m.exitAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => m.walkable(x + a, y + b))) spot = [x, y]; }
+  // longe dos outros NPCs: colado num deles, era o vizinho quem respondia ao jogador (1.79)
+  const outros = [...this.ents.values()].filter((e) => e.kind === 'npc' && e.map === mi), longe = (x, y) => outros.every((e) => cheb(e, { x, y }) >= 4);
+  for (let r = 3; r < 13 && !spot; r++) for (let i = 0; i < 24 && !spot; i++) { const x = at[0] + rnd(-r, r), y = at[1] + rnd(-r, r); if (m.inb(x, y) && Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])) >= 2 && longe(x, y) && this.free(mi, x, y) && !m.exitAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => m.walkable(x + a, y + b))) spot = [x, y]; }
   const [x, y] = spot || this.findFree(mi, at[0] + 1, at[1] + 1); const e = this.addEnt({ kind: 'npc', key: 'mercador', name: d.name, map: mi, x, y, dir: 2, hp: 100, maxHp: 100, speed: 0, home: [x, y], stock: RV.mercStock() });
   this.merc = { id: e.id, map: mi, until: now + C().mercStayMin * MIN, cidade }; this.fx(mi, x, y, 'teleport'); for (const p of this.players.values()) p.evDirty = 1;
   if (cidade) this.alerta(`${d.name}, chegou a ${m.name} com relíquias raras. Ele parte em ${C().mercStayMin} minutos.`, 'Mercador raro na cidade');
@@ -295,7 +326,7 @@ W.evView = function (p) {
   const meu = Object.values(this.runs || {}).find((r) => r.tipo === 'pacto' && p.party && r.party === p.party && !r.fim);
   return { t: 'ev', aqui: eventoDe(p) ? 1 : 0,
     fenda: { nome: f ? f.nome : '', min: RV.FENDAS[0].min, open: M.fendaOpen > now ? s(M.fendaOpen) : 0, next: s(M.fendaNext || now), usos: d.ent.fenda, max: C().fendaDaily, volta: run && !run.fim && run.nomes.has(p.name) ? 1 : 0 },
-    pacto: { grupo: pt ? pt.members.size : 0, lider: pt && pt.leader === p.id ? 1 : 0, usos: d.ent.pacto, max: C().pactoDaily, lista: RV.PACTOS.map((q) => ({ id: q.id, nome: q.nome, min: q.min, aberta: meu && meu.q === q ? 1 : 0 })) },
+    pacto: { grupo: pt ? pt.members.size : 0, lider: pt && pt.leader === p.id ? 1 : 0, usos: d.ent.pacto, max: C().pactoDaily, lista: RV.PACTOS.slice().sort((a, b) => a.min - b.min).map((q) => ({ id: q.id, nome: q.nome, min: q.min, desc: q.desc, aberta: meu && meu.q === q ? 1 : 0 })) },
     merc: this.merc ? { cidade: this.merc.cidade ? RV.MAPS[this.merc.map].name : '', left: s(this.merc.until) } : { next: s(M.mercNext || now) },
     diarias: RV.diarias(d, p.name).map((q) => ({ id: q.id, nome: q.nome, desc: q.desc, n: q.n, p: d.p[q.id] | 0, ok: d.done[q.id] ? 1 : 0, r: q.r })), bonus: d.bonus };
 };

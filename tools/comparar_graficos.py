@@ -267,7 +267,7 @@ async def capture(browser, base, mode, output, mobile=False):
     page.on('pageerror', lambda error: errors.append(str(error)))
     await page.add_init_script(f"""
       localStorage.setItem('rv_gfx', '{'classico' if mode == 'classico' else 'hd'}');
-      localStorage.setItem('rv_guiaVisto', '1');
+      localStorage.setItem('rv_semTutorial', '1');
     """)
     password = secrets.token_urlsafe(16)
     account = 'Comparar ' + ''.join(secrets.choice('abcdefghijklm') for _ in range(6))

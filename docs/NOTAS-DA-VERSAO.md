@@ -13,6 +13,16 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.79 (equipamentos, missões, tutorial e ajuda)**
+
+- **Tutorial de volta:** toda conta nova vê o tutorial, mesmo criada num aparelho que já tinha jogado. Também dá para refazer em Opções.
+- **24 equipamentos novos**, 6 por vocação: arma (nível 90), elmo, peito, calças e botas (95) e mão esquerda (140). Os de nível 90 e 95 estão nas lojas; os de 140 são raros.
+- **5 missões em grupo novas**, cada uma com uma prova diferente: As Quatro Chamas (15), A Vigília do Altar (50), Os Irmãos Alvo e Rubro (65), As Runas Trocadas (110) e O Cerco das Cinzas (190).
+- **6 missões solo novas**: O Canto nos Recifes (20), O Livro de Vel'Thar (36), A Escama Esmeralda (48), O Coração de Magma (58), A Lua sem Sono (66) e A Raiz do Abismo (95).
+- **Dúvidas frequentes** no site e no jogo.
+- **Mercador das Brumas:** às vezes ele chegava colado noutro personagem, que respondia no lugar dele. Agora chega sempre afastado.
+- **Menu, Ajuda e opinião:** envie reclamações, erros e ideias. A administração lê e responde pelo painel.
+
 **Novidades da 1.78 (tela cheia em pé, de verdade)**
 
 - **Celular em pé:** o mapa ocupa a tela toda sempre, mesmo para quem tinha escolhido outra "Área visível" em Tela. Antes a parte preta continuava nesses aparelhos.

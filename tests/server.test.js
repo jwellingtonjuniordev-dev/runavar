@@ -134,6 +134,14 @@ test('contas: vários personagens por conta, escolha na lista, volta após sair 
 });
 
 
+test('1.79: a opinião do jogador chega ao painel, é respondida e apagada', async () => {
+  const H = { 'x-admin-token': 'token-de-teste-123', 'content-type': 'application/json' }, post = (b) => fetch(base + '/api/admin/opiniao', { method: 'POST', headers: H, body: JSON.stringify(b) });
+  assert.equal((await fetch(base + '/api/admin/opinioes')).status, 401, 'só com o token');
+  const M = (srv.world.meta = srv.world.meta || {}); M.opinioes = [{ id: 9001, at: Date.now(), by: 'Alguem', lv: 5, voc: 'batedor', map: 'vila_brasa', tipo: 'melhoria', txt: 'Mais lobos no bosque.' }];
+  let d = await (await fetch(base + '/api/admin/opinioes', { headers: H })).json(); assert.equal(d.opinioes[0].txt, 'Mais lobos no bosque.'); assert.ok(d.tipos.melhoria);
+  assert.equal((await post({ id: 9001, resp: 'Boa ideia!' })).status, 200); assert.equal(M.opinioes[0].resp, 'Boa ideia!'); assert.equal(M.opinioes[0].lida, 1);
+  assert.equal((await post({ id: 1 })).status, 404); assert.equal((await post({ id: 9001, apagar: 1 })).status, 200); assert.equal(M.opinioes.length, 0);
+});
 test('1.17: painel de administração, backup, ranking, nível e banimento', async () => {
   const H = { 'x-admin-token': 'token-de-teste-123', 'content-type': 'application/json' };
   let r = await fetch(base + '/api/admin/estado'); assert.equal(r.status, 401, 'sem token não entra');

@@ -260,3 +260,8 @@ body.mobile.telaCheia:not(.chatOff) #nearBox{bottom:calc(400px + var(--sb))}
 body.mobile.telaCheia #right{bottom:calc(-1*var(--gap,0px));background:rgba(34,34,34,.92);padding:calc(4px + var(--st)) 4px calc(4px + var(--sb))}
 .gtab{width:100%;font-size:10px;border-collapse:collapse;margin:4px 0}.gtab th,.gtab td{text-align:right;padding:1px 3px;border-bottom:1px solid #0004}.gtab th:first-child,.gtab td:first-child{text-align:left}
 body.mobile.telaCheia #centerMsg{top:27%}body.mobile.telaCheia #statusMsg{top:57%;padding:0 10px}
+
+.opAbas{display:flex;gap:4px;margin-bottom:8px}.opAbas button{flex:1}.opAbas button.on{color:#ffd060;border-color:#e0b850}
+.faq{border-bottom:1px solid #0005}.faq summary{cursor:pointer;padding:9px 2px;line-height:1.35}.faq p{margin:0 2px 10px;line-height:1.5}
+#opTipo,#opTxt{width:100%;box-sizing:border-box;margin:3px 0 8px;font-size:16px}#opEnviar{width:100%}#opAviso{min-height:1.4em}#opAviso.ok,.opMsg .ok{color:#70e070}#opAviso.no{color:#ff9070}.opMsg{padding:6px 0;border-top:1px solid #0005;overflow-wrap:anywhere}
+body.mobile.telaCheia #tutBox{top:calc(168px + var(--st))} /* 1.79: não tampa o Ancião nem o herói */

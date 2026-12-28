@@ -511,13 +511,13 @@ class World {
       }
       if (md.split && !t.splitChild) for (let i = 0; i < md.split; i++) { const [x, y] = this.findFree(t.map, t.x + (i ? 1 : -1), t.y); const c = this.spawnMonster(t.map, { m: t.key, x, y, summon: 1 }); c.summoned = 1; c.splitChild = 1; c.maxHp = c.hp = Math.max(1, Math.floor(md.hp * 0.4)); this.fx(t.map, x, y, 'poison'); }
       const items = []; let gold = 0;
-      md.loot.forEach(([k, ch, max]) => { if (!RV.ITEMS[k]?.mount && (!RV.ITEMS[k]?.quest || !killer?.autoHunt || md.boss) && Math.random() < ch * (RV.CONFIG.lootRate)) { if (k === '$') gold += rnd(1, max); else { const o = { k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }; if (RV.canRarity(k)) { const r = RV.rollRarity(md.boss ? 4 : 1); if (r) o.r = r; } items.push(o); } } });
+      if (!t.semPremio) md.loot.forEach(([k, ch, max]) => { if (!RV.ITEMS[k]?.mount && (!RV.ITEMS[k]?.quest || !killer?.autoHunt || md.boss) && Math.random() < ch * (RV.CONFIG.lootRate)) { if (k === '$') gold += rnd(1, max); else { const o = { k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }; if (RV.canRarity(k)) { const r = RV.rollRarity(md.boss ? 4 : 1); if (r) o.r = r; } items.push(o); } } });
       // XP dividida por dano
       let total = 0; t.dmgBy.forEach((v) => (total += v.d));
       let top = null, topD = -1;
       // quem participou: jogadores que causaram dano; membros de grupo próximos dividem a XP do grupo
       const xpOf = new Map(), credited = new Set();
-      t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || p.map !== t.map) return; const xp = md.xp * (v.d / Math.max(1, total)); if (v.d > topD) { topD = v.d; top = p; }
+      t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || p.map !== t.map) return; const xp = (t.semPremio ? 0 : md.xp) * (v.d / Math.max(1, total)); if (v.d > topD) { topD = v.d; top = p; }
         const pt = this.partyOf(p), near = pt ? this.partyNear(pt, p) : [p];
         const vocs = new Set(near.map((x) => x.voc)).size;
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);

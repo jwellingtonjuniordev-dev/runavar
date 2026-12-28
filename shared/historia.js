@@ -96,6 +96,34 @@ RV.SIDEQUESTS.push(
     done: 'A Cidadela não vai congelar este ano. Obrigado, {name}.',
     steps: [{ t: 'reach', map: 'fortaleza_glacial', d: 'Entre na Fortaleza Glacial (nos Picos de Gelo).' }, { t: 'kill', m: 'guerreiro_gelo', n: 10, map: 'fortaleza_glacial', d: 'Derrote 10 Guerreiros de Gelo.' }, { t: 'kill', m: 'boss_hjalmor', n: 1, map: 'fortaleza_glacial', d: 'Derrote Hjalmor, o rei de gelo.' }, { t: 'talk', d: 'Volte à Sentinela na Cidadela da Pedra.' }] },
 );
+// ---------------------------------------------------------------- 1.79: missões solo
+// Pensadas para quem joga sozinho; uma para cada faixa em que faltava missão. A última recompensa é do conjunto novo.
+RV.SIDEQUESTS.push(
+  { id: 'canto_recifes', npc: 'capitao', name: 'O Canto nos Recifes', lvl: 20, type: 'steps', solo: 1, xp: 26000, gold: 2200, item: ['escudo_torre', 2], itemBy: { guardiao: 'escudo_torre', batedor: 'aljava_couro', arcanista: 'orbe_brasa', ritualista: 'relicario_folha' },
+    desc: 'Os tritões cantam à noite e meus pilotos jogam os barcos nas pedras. Vá aos Recifes de Coral Partido e faça silêncio.',
+    done: 'Ouviu? Só o mar. Fique com isto, {name}.',
+    steps: [{ t: 'reach', map: 'recifes_coral', d: 'Vá aos Recifes de Coral Partido.' }, { t: 'kill', m: 'tritao', n: 12, map: 'recifes_coral', d: 'Derrote 12 Tritões.' }, { t: 'kill', m: 'serpente_marinha', n: 3, map: 'recifes_coral', d: 'Derrote 3 Serpentes Marinhas.' }, { t: 'talk', d: 'Volte à Capitã Ondina em Porto Salgado.' }] },
+  { id: 'livro_velthar', npc: 'ermitao', name: 'O Livro de Vel\'Thar', lvl: 36, type: 'steps', solo: 1, xp: 90000, gold: 4800, item: ['elmo_bastiao', 3], itemBy: { guardiao: 'elmo_bastiao', batedor: 'capuz_espreita', arcanista: 'chapeu_erudito_rubro', ritualista: 'veu_oraculo' },
+    desc: 'Fui aprendiz de Vel\'Thar, antes de ele trocar a carne pelos livros. Os necromantes ainda leem para ele nas Catacumbas. Feche esse livro.',
+    done: 'Então acabou. Ele foi um bom professor, {name}, antes de ser um mau morto.',
+    steps: [{ t: 'reach', map: 'catacumbas', d: 'Entre nas Catacumbas de Vel\'Thar.' }, { t: 'kill', m: 'esqueleto', n: 15, map: 'catacumbas', d: 'Derrote 15 Esqueletos.' }, { t: 'kill', m: 'necromante', n: 5, map: 'catacumbas', d: 'Derrote 5 Necromantes.' }, { t: 'kill', m: 'boss_velthar', n: 1, map: 'catacumbas', d: 'Derrote Lorde Vel\'Thar.' }, { t: 'talk', d: 'Volte ao Ermitão Hollis, no Bosque Sussurrante.' }] },
+  { id: 'escama_esmeralda', npc: 'caçadora', name: 'A Escama Esmeralda', lvl: 48, type: 'steps', solo: 1, xp: 170000, gold: 8000, item: ['grevas_bastiao', 3], itemBy: { guardiao: 'grevas_bastiao', batedor: 'calca_espreita', arcanista: 'calca_mestre_rubro', ritualista: 'calca_oraculo' },
+    desc: 'Persigo a mesma presa há onze anos: Ixquema, no Templo Esmeralda. Meu joelho não sobe mais aquela escadaria. O seu sobe.',
+    done: 'Onze anos, {name}. E você volta com a escama no bolso. Obrigada.',
+    steps: [{ t: 'reach', map: 'templo_esmeralda', d: 'Entre no Templo Esmeralda (na Selva de Ixtal).' }, { t: 'kill', m: 'serpentiforme', n: 12, map: 'templo_esmeralda', d: 'Derrote 12 Sacerdotes Serpentiformes.' }, { t: 'kill', m: 'boss_ixquema', n: 1, map: 'templo_esmeralda', d: 'Derrote Ixquema, a Serpente Esmeralda.' }, { t: 'talk', d: 'Volte a Kaia, no Oásis de Ammar.' }] },
+  { id: 'coracao_magma', npc: 'borin', name: 'O Coração de Magma', lvl: 58, type: 'steps', solo: 1, xp: 260000, gold: 12000, item: ['couraca_bastiao', 3], itemBy: { guardiao: 'couraca_bastiao', batedor: 'gibao_espreita', arcanista: 'manto_mestre_rubro', ritualista: 'tunica_oraculo' },
+    desc: 'Minha forja não passa do vermelho. Preciso de um fogo que não apague, e só um bate assim: o peito de Vorrak, no Caldeirão Vulcânico.',
+    done: 'Está quente até através da luva! Tome, {name}: a primeira peça que ele forjou.',
+    steps: [{ t: 'reach', map: 'caldeirao', d: 'Entre no Caldeirão Vulcânico.' }, { t: 'kill', m: 'salamandra', n: 15, map: 'caldeirao', d: 'Derrote 15 Salamandras.' }, { t: 'kill', m: 'elemental_fogo', n: 10, map: 'caldeirao', d: 'Derrote 10 Elementais de Fogo.' }, { t: 'kill', m: 'boss_vorrak', n: 1, map: 'caldeirao', d: 'Derrote Vorrak, Coração de Magma.' }, { t: 'talk', d: 'Volte a Borin, o ferreiro.' }] },
+  { id: 'lua_sem_sono', npc: 'oraculo', name: 'A Lua sem Sono', lvl: 66, type: 'steps', solo: 1, xp: 360000, gold: 17000, item: ['escudo_leao', 3], itemBy: { guardiao: 'escudo_leao', batedor: 'aljava_vento', arcanista: 'orbe_raio', ritualista: 'relicario_agua' },
+    desc: 'Selenyth foi minha rainha. Hoje ela vaga pela Floresta Lunar e não sabe que morreu. Não a odeie. Só a faça parar.',
+    done: 'Ela dorme. Eu ainda não posso. Obrigado, {name}.',
+    steps: [{ t: 'reach', map: 'floresta_lunar', d: 'Vá à Floresta Lunar.' }, { t: 'kill', m: 'fada_sombria', n: 15, map: 'floresta_lunar', d: 'Derrote 15 Fadas Sombrias.' }, { t: 'kill', m: 'lobo_lunar', n: 15, map: 'floresta_lunar', d: 'Derrote 15 Lobos Lunares.' }, { t: 'kill', m: 'boss_selenyth', n: 1, map: 'floresta_lunar', d: 'Derrote Selenyth, a Rainha Pálida.' }, { t: 'talk', d: 'Volte ao Espírito de Aldric, nas Ruínas de Aldrath.' }] },
+  { id: 'raiz_abismo', npc: 'teodric', name: 'A Raiz do Abismo', lvl: 95, type: 'steps', solo: 1, xp: 700000, gold: 40000, item: ['couraca_alvorecer', 3], itemBy: { guardiao: 'couraca_alvorecer', batedor: 'gibao_gaviao', arcanista: 'manto_aurora', ritualista: 'tunica_mares' },
+    desc: 'O Abismo das Eras cresce como raiz, e o oitavo andar já toca o alicerce do templo. Corte o que puder e volte inteiro.',
+    done: 'A Chama respirou mais fundo esta noite. Vista isto, {name}: foi feito para quem volta.',
+    steps: [{ t: 'reach', map: 'abismo_8', d: 'Desça ao andar 8 do Abismo das Eras.' }, ...['ab8_0', 'ab8_2', 'ab8_7'].map((m) => ({ t: 'kill', m, n: 15, map: 'abismo_8', d: `Derrote 15 × ${RV.MONSTERS[m].name}.` })), { t: 'talk', d: 'Volte ao Ancião Teodric.' }] },
+);
 // As três recompensas de cada série completam o conjunto da vocação do jogador.
 const setTrials = [
   { lvl: 38, npc: 'sentinela', map: 'fortaleza_glacial', name: 'Forja Glacial', stages: [

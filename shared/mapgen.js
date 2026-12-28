@@ -277,7 +277,7 @@ function genEvento(m, r, def) {
   for (let y = 9; y < m.h - 8; y += 5) { m.setO(4, y, deco[y % 2]); m.setO(m.w - 5, y, deco[(y + 1) % 2]); }
   for (const [x, y] of [[4, 4], [m.w - 5, 4], [4, m.h - 5], [m.w - 5, m.h - 5], [cx - 6, 12], [cx + 6, 12], [cx - 6, 21], [cx + 6, 21]]) m.setO(x, y, O().brazier);
   m.temple = [cx, m.h - 6]; m.spots = [[cx, 8], [10, 10], [m.w - 11, 10], [10, 20], [m.w - 11, 20], [cx, 17]];
-  if (def.kind === 'pacto') { m.selos = [[9, 16], [m.w - 10, 16]]; for (const [x, y] of m.selos) { fillRect(m, x - 1, y - 1, x + 1, y + 1, G().moon, 0); m.lights.push([x, y, 4, '#ffe9a0']); } }
+  if (def.kind === 'pacto') { const cantos = [[9, 10], [m.w - 10, 10], [9, 23], [m.w - 10, 23]]; m.selos = def.prova === 'chamas' || def.prova === 'runas' ? cantos : def.prova === 'altar' ? [[cx, 16]] : def.prova ? [] : [[9, 16], [m.w - 10, 16]]; for (const [x, y] of m.selos) { fillRect(m, x - 1, y - 1, x + 1, y + 1, G().moon, 0); m.lights.push([x, y, 4, '#ffe9a0']); } }
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const ob = m.o(x, y); if (ob && RV.OBJECTS[ob].light) m.lights.push([x, y, RV.OBJECTS[ob].light, RV.OBJECTS[ob].lc]); }
   return m;
 }
