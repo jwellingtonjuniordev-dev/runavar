@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.78.0';
+RV.VERSION = '1.79.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -703,6 +703,26 @@ RV.GUIDE = [
   { t: 'Conversar com NPCs', d: 'Clique em um NPC (nome em azul-claro): você anda até ele e uma janela de conversa abre com botões, como Missão, Tarefa, Comprar e vender e Tchau. Comece pelo Ancião Teodric, no templo.' },
   { t: 'Jogar em grupo', d: 'Chegue perto de outro jogador e toque em "Convidar para grupo" ou "Negociar" na barra que aparece. No grupo a experiência é dividida (com bônus para vocações diferentes), o ouro é repartido e ninguém fere os amigos. Use a aba Grupo do chat e o botão Grupo para ver a vida de todos.' },
   { t: 'Outros jogadores (PvP)', d: 'A partir do nível 8 é possível lutar contra outros jogadores. Com o modo Seguro ligado você não ataca inocentes por engano. Quem mata inocentes ganha Marca Branca e depois Marca Rubra, e perde tudo ao morrer.' },
+];
+
+// 1.79: dúvidas frequentes, mostradas no site e no jogo (Menu → Ajuda e opinião)
+RV.FAQ = [
+  { p: 'Preciso pagar para jogar?', r: 'Não. O Runavar é grátis e roda no navegador do computador e do celular.' },
+  { p: 'Como instalo no celular?', r: 'No iPhone, abra runavar.com/jogar no Safari, toque em Compartilhar e em Adicionar à Tela de Início. No Android, abra no Chrome, toque no menu e em Instalar app.' },
+  { p: 'O jogo atualizou e continua igual no meu celular. E agora?', r: 'Feche o jogo por completo e abra de novo. Se não mudar, espere alguns minutos e repita.' },
+  { p: 'Qual vocação devo escolher?', r: 'Guardião aguenta mais dano e luta de perto. Batedor ataca de longe e corre mais. Arcanista causa muito dano com magia. Ritualista cura a si e ao grupo. Você pode ter até 5 personagens na mesma conta e testar todas.' },
+  { p: 'O que eu perco quando morro?', r: 'Você nunca perde nível. Perde uma parte da experiência do nível atual (10%, ou 5% com a bênção do Ancião Teodric) e, do nível 8 em diante, 1 ou 2 itens da mochila. A bênção evita a perda de itens. Quem está com a Marca Rubra perde tudo.' },
+  { p: 'Outros jogadores podem me atacar?', r: 'Só do nível 8 em diante e fora das cidades e das regiões seguras. Deixe o modo Seguro ligado para não atacar um inocente por engano.' },
+  { p: 'Como funciona a caça automática?', r: 'Numa região de caça, toque em Auto (ou em Caça auto no computador). O herói procura criaturas, usa magias, cura-se e bebe poções sozinho. Ela se desliga quando você sai da região.' },
+  { p: 'Quando posso mudar de classe?', r: 'No nível 30. Toque em Menu, Guias e Mudança de classe para ver os materiais, onde eles caem e o que falta.' },
+  { p: 'Onde consigo pedras para aprimorar meus itens?', r: 'O Fragmento Abissal cai em regiões de nível 50 ou mais, principalmente dos chefes. Em Menu, Guias há uma lista de regiões por pedra e minério.' },
+  { p: 'Como faço as missões em grupo?', r: 'Convide pelo menos mais um herói, toque em Menu e em Eventos. O líder abre a missão e os outros entram. São 3 entradas por dia, e cair lá dentro não custa nada.' },
+  { p: 'Onde pego missões para jogar sozinho?', r: 'Fale com os personagens das cidades e escolha Extras. O botão Missões mostra as que você aceitou e a seta dourada leva até lá.' },
+  { p: 'A que horas abrem os eventos?', r: 'A Fenda das Cinzas abre a cada hora e o Mercador das Brumas chega a cada 2 horas. O botão Eventos mostra quanto falta.' },
+  { p: 'Minha mochila encheu. Onde guardo os itens?', r: 'No baú, que fica nas cidades e tem 400 espaços.' },
+  { p: 'Esqueci minha senha. O que faço?', r: 'Na tela de entrada, use o link de recuperar a senha. Ele depende de um e-mail confirmado, então cadastre o seu em Opções antes de precisar.' },
+  { p: 'O jogo não abre. O que aconteceu?', r: 'O servidor pode estar em manutenção. Espere alguns minutos e tente de novo. Seu personagem fica salvo.' },
+  { p: 'Como faço uma reclamação ou dou uma ideia?', r: 'Dentro do jogo, toque em Menu e em Ajuda e opinião. Escolha o tipo, escreva e envie. Para denunciar um jogador, toque nele e escolha Denunciar.' },
 ];
 
 RV.INTRO = [

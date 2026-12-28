@@ -79,7 +79,7 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
       send(res, 401, { error: 'Confirme o código enviado ao e-mail administrativo.' });
       return true;
     }
-    if (req.method !== (['estado', 'denuncias', 'baixar'].includes(act) ? 'GET' : 'POST')) {
+    if (req.method !== (['estado', 'denuncias', 'opinioes', 'baixar'].includes(act) ? 'GET' : 'POST')) {
       send(res, 405, { error: 'Método inválido.' });
       return true;
     }
@@ -94,6 +94,11 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
     if (act === 'nivel' && b.name) { const ok = await setLevel(b.name, b.level); log('nível ajustado', b.name, b.level, ok ? 'ok' : 'não encontrado'); send(res, ok ? 200 : 404, { ok }); return true; }
     if (act === 'denuncias') { const M = world.meta || {}; send(res, 200, { reports: (M.reports || []).slice().reverse(), motivos: RV.MOTIVOS }); return true; }
     if (act === 'resolver' && b.id) { const M = world.meta || {}; const before = (M.reports || []).length; M.reports = (M.reports || []).filter((r) => r.id !== (b.id | 0) && !(b.all && r.name.toLowerCase() === String(b.name || '').toLowerCase())); world.metaDirty = 1; send(res, 200, { ok: true, removed: before - M.reports.length }); return true; }
+    if (act === 'opinioes') { send(res, 200, { opinioes: ((world.meta || {}).opinioes || []).slice().reverse(), tipos: RV.OPINIOES }); return true; }
+    if (act === 'opiniao' && b.id) { // marca como lida, responde ou apaga
+      const M = world.meta || {}, o = (M.opinioes || []).find((x) => x.id === (b.id | 0)); if (!o) { send(res, 404, { error: 'mensagem não encontrada' }); return true; }
+      if (b.apagar) M.opinioes = M.opinioes.filter((x) => x !== o); else { o.lida = 1; if (b.resp) { o.resp = String(b.resp).trim().slice(0, 400); o.visto = 0; const on = world.findOnline(o.by); if (on) { world.msg(on, 'log', 'A administração respondeu à sua mensagem: ' + o.resp); world.opMinhas(on); } } }
+      world.metaDirty = 1; send(res, 200, { ok: true }); return true; }
     if (act === 'silenciar' && b.name) { const min = Math.max(0, Math.min(60 * 24 * 30, b.min | 0)); const until = min ? Date.now() + min * 60e3 : 0; const on = world.findOnline(b.name);
       if (on) { on.mutedUntil = until; world.msg(on, 'log', min ? `Um administrador silenciou você por ${min} minutos.` : 'Um administrador removeu seu silêncio.'); store.save(world.serialize(on)); log('silenciado', b.name, min); send(res, 200, { ok: true }); return true; }
       const s0 = await store.load(b.name); if (!s0) { send(res, 404, { ok: false }); return true; } s0.mutedUntil = until; await store.writeNow(s0); log('silenciado', b.name, min); send(res, 200, { ok: true }); return true; }

@@ -12,7 +12,7 @@ if urlsplit(base).hostname not in ('localhost', '127.0.0.1', '::1'):
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROME_PATH'))
     p=browser.new_page(locale='pt-BR')
-    p.add_init_script("""localStorage.setItem('rv_guiaVisto','1');
+    p.add_init_script("""localStorage.setItem('rv_semTutorial','1');
     window.WebSocket=class extends WebSocket {
       set onmessage(fn) { this.addEventListener('message', event => setTimeout(() => {
         if (JSON.parse(event.data).t==='map' && window.captureDeath) {

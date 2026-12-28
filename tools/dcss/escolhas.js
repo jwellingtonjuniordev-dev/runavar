@@ -85,6 +85,12 @@ const ITEM_FIX = {
   amuleto_caca: 'item/amulet/randarts/scarab',
   amuleto_cinzas: 'item/amulet/randarts/cluster',
   amuleto_veu: 'item/amulet/randarts/drop',
+  // conjuntos da 1.79
+  maca_alvorecer: W + 'eveningstar3~h110', arco_gaviao: RG + 'shortbow3', varinha_aurora: 'item/staff/staff-artefact3~h180s170', cetro_mares: 'item/staff/staff-artefact6',
+  escudo_alvorecer: AR + 'artefact/urand_gong', orbe_aurora: SH + 'orb_randart3~h170s150', relicario_mares: 'item/misc/misc_lamp',
+  elmo_alvorecer: HG + 'helmet_art3', capuz_gaviao: HG + 'hat_archer', chapeu_aurora: HG + 'wizard_hat~h150s140', veu_mares: AR + 'scarf2_2~h200s130',
+  couraca_alvorecer: AR + 'crystal_plate2', gibao_gaviao: AR + 'troll_leather_armour_art', manto_aurora: AR + 'robe_ego1~h15s150', tunica_mares: AR + 'robe_art1~h110s120',
+  botas_alvorecer: AR + 'boots_ego1~h35s150', botas_gaviao: AR + 'boots_ego2', sapatos_aurora: AR + 'boots_ego3', sandalias_mares: AR + 'boots1~h170s150',
   presente_inverno: 'item/misc/misc_box_of_beasts', sino_prata: 'item/misc/misc_tambourine',
 };
 const TIER_LISTS = { // um desenho por tier (t1 a t8); '~h..' = variante de cor do mesmo desenho (ver atlas.py)
@@ -126,6 +132,7 @@ const MON_FIX = {
   boss_oco: N + 'war_gargoyle', boss_grakk: H + 'orcs/orc_warlord', boss_morvena: AM + 'colossal_amoeba', boss_akhet: U + 'royal_mummy', boss_hjalmor: H + 'giants/frost_giant', boss_ixquema: A + 'anaconda',
   boss_vorrak: N + 'molten_gargoyle', boss_selenyth: U + 'silent_spectre', boss_velthar: U + 'ancient_lich', boss_vigia: N + 'crystal_guardian', boss_nhalzur: D + 'shadow_dragon',
   senhor_fenda_1: N + 'blazeheart_golem', senhor_fenda_2: 'mon/animals/bennu', senhor_fenda_3: U + 'ancient_champion', senhor_fenda_4: D + 'shadow_dragon~h10s160', guardiao_pacto_1: N + 'war_gargoyle', guardiao_pacto_2: 'mon/holy/daeva', guardiao_pacto_3: A + 'broodmother',
+  guardiao_pacto_4: N + 'fire_elemental', guardiao_pacto_5: N + 'ushabti', guardiao_pacto_6a: 'mon/demons/ice_devil', guardiao_pacto_6b: 'mon/demons/red_devil', guardiao_pacto_7: N + 'electric_golem', guardiao_pacto_8: U + 'undying_armoury',
   boneco_neve_0: A + 'ice_beast', boneco_neve_1: A + 'ice_beast', boneco_neve_2: A + 'ice_beast', ladrao_presentes_0: H + 'kobold', ladrao_presentes_1: H + 'hobgoblin', ladrao_presentes_2: H + 'goblin_rider',
 };
 // geradas (Abismo e zonas novas): pelo nome-base em inglês (name_en); cada criatura sorteia um desenho da lista
@@ -230,6 +237,13 @@ set(['t1_grevas', 't2_grevas', 't3_grevas', 't4_grevas', 't5_grevas', 't6_grevas
 set(['botas_couro', 'botas_vento', 'botas_rastreador'], 'boots', ['middle_brown', 'mesh_white', 'middle_green']);
 set(['t1_botas', 't2_botas', 't3_botas', 't4_botas', 't5_botas', 't6_botas', 't7_botas', 't8_botas'], 'boots', ['middle_brown2', 'middle_gray', 'short_red', 'mesh_black', 'long_white', 'middle_gold', 'blue_gold', 'seven_league_boots']);
 
+// conjuntos da 1.79
+set(['maca_alvorecer', 'arco_gaviao', 'varinha_aurora', 'cetro_mares'], 'hand1', ['eveningstar3~h110', 'shortbow', 'staff-artefact3~h180s170', 'staff-artefact6']);
+set(['escudo_alvorecer', 'orbe_aurora', 'relicario_mares'], 'hand2', ['kite_shield_gong', 'orb_of_dispater', 'misc/lantern']);
+set(['couraca_alvorecer', 'gibao_gaviao', 'manto_aurora', 'tunica_mares'], 'body', ['crystal_plate2', 'troll_leather', 'robe_red_gold', 'robe_blue_green']);
+set(['grevas_alvorecer', 'calca_gaviao', 'calca_aurora', 'calca_mares'], 'legs', ['leg_armour04', 'pants_darkgreen', 'pants_red', 'skirt_blue']);
+set(['botas_alvorecer', 'botas_gaviao', 'sapatos_aurora', 'sandalias_mares'], 'boots', ['blue_gold', 'middle_green', 'short_red', 'short_purple']);
+set(['elmo_alvorecer', 'capuz_gaviao', 'chapeu_aurora', 'veu_mares'], 'head', ['full_gold', 'hat_archer', 'wizard_blackred', 'hood_cyan']);
 // relíquias e equipamento por vocação da 1.72
 set(['machado_vigia', 'montante_aurora', 'martelo_sismo', 'lamina_juramento'], 'hand1', ['war_axe', 'great_sword2', 'artefact/dark_maul', 'artefact/zealot_sword']);
 set(['arco_falcao', 'besta_sussurro', 'arco_tempestade', 'arco_estrela'], 'hand1', ['orcbow3', 'arbalest', 'storm_bow', 'great_bow']);

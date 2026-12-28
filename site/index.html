@@ -20,6 +20,7 @@ body{margin:0;background:var(--stone) radial-gradient(ellipse at top,#3a2a1c 0,t
 h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0 0 .5em;text-wrap:balance}
 a{color:#8a3d0e}
 canvas.px{image-rendering:pixelated;object-fit:contain}
+html{scroll-padding-top:64px}.faq details{border-bottom:1px solid var(--parch2)}.faq summary{cursor:pointer;padding:12px 4px;font-weight:600;min-height:24px}.faq summary:focus-visible{outline:2px solid var(--ember)}.faq p{margin:0 4px 14px;max-width:70ch}
 .guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0;list-style:none;counter-reset:g}.guide li{background:#f7efdb;border:2px solid var(--parch2);border-radius:6px;padding:12px 14px;counter-increment:g}.guide li b{display:block;font-family:Cinzel,serif;color:#5a2a0a;margin-bottom:4px}.guide li b::before{content:counter(g) ". "}
 .map img.cen{width:100%;aspect-ratio:18/14;object-fit:cover;display:block;border-radius:4px}
 @media(max-width:760px){header.top nav{gap:2px;padding:6px 8px;scrollbar-width:none}header.top nav::-webkit-scrollbar{display:none}header.top a.brand{flex:0 0 auto;margin-right:6px}header.top a.l{flex:0 0 auto;font-size:13px;padding:7px 8px}}
@@ -35,7 +36,7 @@ canvas.px{image-rendering:pixelated;object-fit:contain}
 .top a.l{color:#e8d8b8;text-decoration:none;padding:8px 10px;border-radius:4px;font-size:15px;white-space:nowrap}
 .top a.l:hover,.top a.l:focus-visible{background:#3a2c20;outline:none}
 </style>
-<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="/jogar">Jogar</a><select id="lang" data-notr aria-label="Idioma / Language" style="margin-left:auto;background:transparent;color:inherit;border:1px solid #6b4a26;border-radius:4px;padding:2px 4px;font:inherit"><option value="pt">PT</option><option value="en">EN</option></select></nav></header>
+<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="#duvidas">Dúvidas</a><a class="l" href="/jogar">Jogar</a><select id="lang" data-notr aria-label="Idioma / Language" style="margin-left:auto;background:transparent;color:inherit;border:1px solid #6b4a26;border-radius:4px;padding:2px 4px;font:inherit"><option value="pt">PT</option><option value="en">EN</option></select></nav></header>
 
 <style>
 .hero{position:relative;min-height:min(560px,80vh);display:grid;place-items:center;overflow:hidden;border-bottom:3px solid var(--edge)}
@@ -203,6 +204,10 @@ footer a{color:var(--ember2)}
   </div>
 </section>
 </main>
+<section class="sheet" id="duvidas">
+  <h2>Dúvidas frequentes</h2>
+  <div class="faq" id="faqList"></div>
+</section>
 <footer>Runavar é um jogo original: mundo, arte e história próprios. <span id="repo"></span></footer>
 
 <script>window.RV_SITE_ART = true;</script><script src="/core.js"></script>
@@ -246,6 +251,7 @@ function lore() {
 function maps() {
   const box = $('maps'); const kind = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
   const pvp = { safe: '<span class="tag safe">Segura</span>', open: '<span class="tag open">Sem lei</span>', arena: '<span class="tag arena">Arena</span>', normal: '' };
+  (RV.FAQ || []).forEach((q) => { const d = document.createElement('details'), s = document.createElement('summary'), p = document.createElement('p'); s.textContent = q.p; p.textContent = q.r; d.append(s, p); $('faqList').appendChild(d); });
   (RV.GUIDE || []).forEach((g) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = g.t; li.append(b, g.d); $('guideList').appendChild(li); });
   RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const cen = RV.ART && RV.ART.cenarios && RV.ART.cenarios[def.id];
     if (cen) { const im = document.createElement('img'); im.className = 'px cen'; im.loading = 'lazy'; im.alt = def.name; im.src = '/arte/' + cen; d.appendChild(im); }

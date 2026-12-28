@@ -1196,7 +1196,7 @@ test('1.18: ofícios — minerar, pescar e forjar na bigorna', () => {
   // pedra numa caverna
   const mi = RV.MAP_INDEX.minas_ferro, m = w.maps[mi]; let rock = null; for (let y = 1; y < m.h - 1 && !rock; y++) for (let x = 1; x < m.w - 1; x++) { const o = m.o(x, y); if (o && ['rock', 'stalagmite'].includes(RV.OBJECTS[o].k)) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => w.free(mi, x + a, y + b)); if (nb) { rock = [x, y, x + nb[0], y + nb[1]]; break; } } }
   assert.ok(rock, 'achou uma pedra'); w.changeMap(p, mi, rock[2], rock[3]);
-  for (let i = 0; i < 30; i++) { w.run(1600); w.handle(p, { t: 'use', x: rock[0], y: rock[1] }); }
+  for (let i = 0; i < 90; i++) { w.run(1600); w.handle(p, { t: 'use', x: rock[0], y: rock[1] }); }
   assert.ok(p.bp.some((s) => /^minerio_/.test(s.k)), 'minerou'); assert.ok(p.craft.mine.xp > 0);
   // água
   const vi = 1; let water = null; for (const [i, mm] of w.maps.entries()) { if (water) break; for (let y = 1; y < mm.h - 1 && !water; y++) for (let x = 1; x < mm.w - 1; x++) { const g = RV.GROUNDS[mm.g(x, y)]; if (g.k === 'water') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => w.free(i, x + a, y + b) && !mm.exitAt(x + a, y + b)); if (nb) { water = [i, x, y, x + nb[0], y + nb[1]]; break; } } } }

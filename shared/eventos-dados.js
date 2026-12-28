@@ -30,6 +30,12 @@ const LISTA = {
     ['botas_bastiao', 50, 'Botas do Bastião', { slot: 'feet', arm: 3, speed: 6 }, 'boots'],
     ['anel_muralha', 60, 'Anel da Muralha', { slot: 'ring', arm: 3, hpRegen: 5 }, 'ring'],
     ['amuleto_titan', 120, 'Amuleto do Titã', { slot: 'neck', arm: 5, hpRegen: 6 }, 'amulet'],
+    ['maca_alvorecer', 90, 'Maça do Alvorecer', armaMelee(55, { hpRegen: 2 }), 'club'],
+    ['escudo_alvorecer', 140, 'Escudo do Alvorecer', { slot: 'lhand', def: 41, hpRegen: 3 }, 'shield'],
+    ['elmo_alvorecer', 95, 'Elmo do Alvorecer', { slot: 'head', arm: 8 }, 'helmet'],
+    ['couraca_alvorecer', 95, 'Couraça do Alvorecer', { slot: 'body', arm: 17, hpRegen: 2 }, 'armor'],
+    ['grevas_alvorecer', 95, 'Grevas do Alvorecer', { slot: 'legs', arm: 7, hpRegen: 1 }, 'legs'],
+    ['botas_alvorecer', 95, 'Botas do Alvorecer', { slot: 'feet', arm: 5, speed: 9 }, 'boots'],
   ],
   batedor: [
     ['arco_falcao', 50, 'Arco do Falcão', armaDist(15), 'bow'],
@@ -46,6 +52,12 @@ const LISTA = {
     ['botas_espreita', 50, 'Botas da Espreita', { slot: 'feet', arm: 2, speed: 22 }, 'boots'],
     ['anel_falcao', 60, 'Anel do Falcão', { slot: 'ring', arm: 1, speed: 18 }, 'ring'],
     ['amuleto_caca', 120, 'Amuleto da Grande Caça', { slot: 'neck', arm: 4, speed: 12, mpRegen: 4 }, 'amulet'],
+    ['arco_gaviao', 90, 'Arco do Gavião Cinzento', armaDist(18, { speed: 5 }), 'bow'],
+    ['aljava_gaviao', 140, 'Aljava do Gavião Cinzento', { slot: 'lhand', arm: 4, speed: 18, mpRegen: 4 }, 'quiver'],
+    ['capuz_gaviao', 95, 'Capuz do Gavião Cinzento', { slot: 'head', arm: 8, speed: 6 }, 'helmet'],
+    ['gibao_gaviao', 95, 'Gibão do Gavião Cinzento', { slot: 'body', arm: 17, speed: 10 }, 'armor'],
+    ['calca_gaviao', 95, 'Calças do Gavião Cinzento', { slot: 'legs', arm: 7, speed: 5 }, 'legs'],
+    ['botas_gaviao', 95, 'Botas do Gavião Cinzento', { slot: 'feet', arm: 4, speed: 24 }, 'boots'],
   ],
   arcanista: [
     ['varinha_cometa', 50, 'Varinha do Cometa', armaMagica([50, 82], 9, 'fire'), 'wand'],
@@ -62,6 +74,12 @@ const LISTA = {
     ['sapatos_mestre_rubro', 50, 'Sapatos do Mestre Rubro', { slot: 'feet', arm: 2, speed: 8, mpRegen: 1 }, 'boots'],
     ['anel_faisca', 60, 'Anel da Faísca', { slot: 'ring', mlv: 1, mpRegen: 6 }, 'ring'],
     ['amuleto_cinzas', 120, 'Amuleto das Cinzas Vivas', { slot: 'neck', arm: 3, mlv: 3, resist: { fire: 0.1 } }, 'amulet'],
+    ['varinha_aurora', 90, 'Varinha da Aurora Rubra', armaMagica([78, 122], 11, 'fire', { mpRegen: 3 }), 'wand'],
+    ['orbe_aurora', 140, 'Orbe da Aurora Rubra', { slot: 'lhand', mlv: 3, mpRegen: 6 }, 'orb'],
+    ['chapeu_aurora', 95, 'Chapéu da Aurora Rubra', { slot: 'head', arm: 5, mlv: 3 }, 'hat'],
+    ['manto_aurora', 95, 'Manto da Aurora Rubra', { slot: 'body', arm: 11, mlv: 3, mpRegen: 2 }, 'robe'],
+    ['calca_aurora', 95, 'Calças da Aurora Rubra', { slot: 'legs', arm: 6, mpRegen: 3 }, 'legs'],
+    ['sapatos_aurora', 95, 'Sapatos da Aurora Rubra', { slot: 'feet', arm: 4, speed: 10, mpRegen: 2 }, 'boots'],
   ],
   ritualista: [
     ['cetro_nascente', 50, 'Cetro da Nascente', armaMagica([49, 81], 9, 'ice'), 'rod'],
@@ -78,6 +96,12 @@ const LISTA = {
     ['sandalias_oraculo', 50, 'Sandálias do Oráculo', { slot: 'feet', arm: 2, speed: 8, hpRegen: 1 }, 'boots'],
     ['anel_orvalho', 60, 'Anel do Orvalho', { slot: 'ring', mlv: 1, hpRegen: 3, mpRegen: 4 }, 'ring'],
     ['amuleto_veu', 120, 'Amuleto do Véu', { slot: 'neck', arm: 3, mlv: 3, resist: { death: 0.1 } }, 'amulet'],
+    ['cetro_mares', 90, 'Cetro das Marés', armaMagica([74, 116], 11, 'ice', { mpRegen: 2 }), 'rod'],
+    ['relicario_mares', 140, 'Relicário das Marés', { slot: 'lhand', mlv: 3, hpRegen: 5, mpRegen: 2 }, 'orb'],
+    ['veu_mares', 95, 'Véu das Marés', { slot: 'head', arm: 4, mlv: 3 }, 'hat'],
+    ['tunica_mares', 95, 'Túnica das Marés', { slot: 'body', arm: 9, mlv: 3, hpRegen: 1 }, 'robe'],
+    ['calca_mares', 95, 'Calças das Marés', { slot: 'legs', arm: 5, hpRegen: 1, mpRegen: 2 }, 'legs'],
+    ['sandalias_mares', 95, 'Sandálias das Marés', { slot: 'feet', arm: 3, speed: 10, hpRegen: 1 }, 'boots'],
   ],
 };
 const precoLoja = (lvl) => Math.round(lvl * lvl * 9 / 100) * 100;
@@ -111,6 +135,13 @@ chefe('senhor_fenda_4', 'Cinzorath, Boca do Abismo', 208, 60, { t: 'dragon', c: 
 chefe('guardiao_pacto_1', 'Irmã de Pedra', 38, 45, { t: 'golem', c: '#8a94a0', d: '#3a4450' }, 'earth', ['Um só não basta!', 'O chão cede!']);
 chefe('guardiao_pacto_2', 'Juiz Bifronte', 90, 60, { t: 'hum', skin: '#c0b8d0', hk: 'horns', head: '#5a4a7a', body: '#3a2a5a', legs: '#2a1a3a', feet: '#1a1020', wpn: 'sword', cape: '#8a2a3a' }, 'holy', ['Culpados!', 'A sentença cai!']);
 chefe('guardiao_pacto_3', 'Tecelã dos Dois Fios', 160, 75, { t: 'spider', c: '#2a1a3a', b: '#e060a0' }, 'death', ['Fio por fio!', 'A teia se fecha!']);
+// 1.79: chefes das cinco missões novas em grupo
+chefe('guardiao_pacto_4', 'Mãe das Brasas', 19, 30, { t: 'golem', c: '#e07a30', d: '#5a2010', fire: 1 }, 'fire', ['Apaguem-se!', 'O fogo é meu!']);
+chefe('guardiao_pacto_5', 'Velador do Altar', 56, 48, { t: 'hum', skin: '#d8d0c0', hk: 'horns', head: '#c09030', body: '#6a5a3a', legs: '#3a3020', feet: '#2a2018', wpn: 'axe' }, 'holy', ['O altar não é de vocês!', 'De joelhos!']);
+chefe('guardiao_pacto_6a', 'Irmão Alvo', 72, 28, { t: 'hum', skin: '#f0f0f0', hk: 'hair', head: '#ffffff', body: '#c0c8d8', legs: '#8a90a0', feet: '#5a6070', wpn: 'sword' }, 'ice', ['Meu irmão vive!', 'Frio e fim!']);
+chefe('guardiao_pacto_6b', 'Irmão Rubro', 72, 28, { t: 'hum', skin: '#a03030', hk: 'horns', head: '#3a0a0a', body: '#7a1a1a', legs: '#4a1010', feet: '#2a0808', wpn: 'sword' }, 'fire', ['Levante, irmão!', 'Sangue e brasa!']);
+chefe('guardiao_pacto_7', 'Olho das Runas', 118, 66, { t: 'golem', c: '#5aa0c0', d: '#203a50' }, 'energy', ['Runas, girem!', 'Vocês leram errado!']);
+chefe('guardiao_pacto_8', 'General do Cerco', 200, 82, { t: 'skel', c: '#c0b090', wpn: 'axe', crown: 1, robe: '#2a2a3a' }, 'death', ['Às muralhas!', 'Ninguém sai daqui!']);
 
 // ---------------------------------------------------------------- mapas dos eventos
 // Entram logo depois do andar 40 do Abismo. RV.EVENTO_MAPAS é lido por bestiario.js, que os coloca na lista.
@@ -134,9 +165,16 @@ RV.PACTOS = [
   { id: 'pacto_1', nome: 'O Pacto de Pedra', min: 30, nivel: 34, chefe: 'guardiao_pacto_1', tema: TEMA.pedra },
   { id: 'pacto_2', nome: 'O Pacto do Juiz', min: 80, nivel: 84, chefe: 'guardiao_pacto_2', tema: TEMA.areia },
   { id: 'pacto_3', nome: 'O Pacto dos Dois Fios', min: 150, nivel: 152, chefe: 'guardiao_pacto_3', tema: TEMA.cripta },
+  // 1.79: cada missão nova tem uma prova diferente entre as ondas e o chefe (as três primeiras usam os dois selos)
+  { id: 'pacto_4', nome: 'As Quatro Chamas', min: 15, nivel: 17, chefe: 'guardiao_pacto_4', tema: TEMA.brasa, prova: 'chamas', desc: 'Acendam as quatro chamas dos cantos. Cada uma se apaga em 10 segundos.' },
+  { id: 'pacto_5', nome: 'A Vigília do Altar', min: 50, nivel: 52, chefe: 'guardiao_pacto_5', tema: TEMA.pedra, prova: 'altar', desc: 'Dois heróis precisam ficar no altar do centro por 30 segundos enquanto as criaturas atacam.' },
+  { id: 'pacto_6', nome: 'Os Irmãos Alvo e Rubro', min: 65, nivel: 68, chefe: 'guardiao_pacto_6a', chefe2: 'guardiao_pacto_6b', tema: TEMA.cristal, prova: 'irmaos', desc: 'Dois chefes ao mesmo tempo. Se um cair e o outro resistir por 20 segundos, o primeiro volta.' },
+  { id: 'pacto_7', nome: 'As Runas Trocadas', min: 110, nivel: 114, chefe: 'guardiao_pacto_7', tema: TEMA.areia, prova: 'runas', desc: 'Dois heróis pisam nas duas runas acesas. Elas mudam de lugar três vezes.' },
+  { id: 'pacto_8', nome: 'O Cerco das Cinzas', min: 190, nivel: 194, chefe: 'guardiao_pacto_8', tema: TEMA.vazio, prova: 'cerco', desc: 'Resistam 75 segundos a ondas sem pausa, com pelo menos dois heróis dentro.' },
 ];
+for (const p of RV.PACTOS) p.desc ||= 'Dois heróis precisam pisar nos dois selos ao mesmo tempo.';
 RV.EVENTO_MAPAS = [
   ...RV.FENDAS.map((f) => mapa(f.id, f.nome, 'fenda', f.min, f.tema, 'Limpe um andar de criaturas para o próximo se abrir. São cinco, e o relógio não para.')),
-  ...RV.PACTOS.flatMap((p) => ['a', 'b'].map((s) => mapa(p.id + s, p.nome, 'pacto', p.min, p.tema, 'Só um grupo atravessa: dois selos precisam ser pisados ao mesmo tempo.'))),
+  ...RV.PACTOS.flatMap((p) => ['a', 'b'].map((s) => Object.assign(mapa(p.id + s, p.nome, 'pacto', p.min, p.tema, 'Só um grupo atravessa. ' + p.desc), { prova: p.prova }))),
 ];
 })();

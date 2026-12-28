@@ -1,4 +1,4 @@
-# Desenha as quatro aljavas da 1.72 (arte própria do Runavar): python3 tools/arte/aljavas.py
+# Desenha as aljavas (arte própria do Runavar): python3 tools/arte/aljavas.py
 import os
 from PIL import Image
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'arte', 'armas')
@@ -7,6 +7,7 @@ CORES = {  # couro claro, couro, sombra, metal, pena
     'aljava_vento': ('#7fae8c', '#4f8262', '#2c5240', '#d8e4e0', '#bfe8ff'),
     'aljava_noite': ('#6a5a94', '#443868', '#271f42', '#a8a0c8', '#c070ff'),
     'aljava_estrela': ('#5a86c8', '#345a98', '#1e3564', '#f0d060', '#fff2b0'),
+    'aljava_gaviao': ('#b4b8c0', '#80858f', '#4a4e58', '#c09040', '#f4f4f4'),  # 1.79
 }
 rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 for nome, (cl, md, es, mt, pn) in CORES.items():

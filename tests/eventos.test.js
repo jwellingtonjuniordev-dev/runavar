@@ -70,8 +70,8 @@ test('Mercador das Brumas: alerta mundial na cidade, peça única com raridade e
   pular(w, 121 * MIN); assert.ok(w.merc.cidade); assert.ok(banners(q).slice(antes).some((b) => /Mercador/.test(b.title)));
 });
 
-test('relíquias: 14 por vocação, só a vocação usa, raras fora das lojas comuns', () => {
-  const rel = Object.keys(RV.ITEMS).filter((k) => RV.ITEMS[k].relic); for (const v of Object.keys(RV.VOCATIONS)) { const l = rel.filter((k) => RV.ITEMS[k].voc[0] === v); assert.equal(l.length, 14, v); assert.ok(new Set(l.map((k) => RV.ITEMS[k].slot)).size >= 8, v + ' cobre todos os lugares'); }
+test('relíquias: 20 por vocação, só a vocação usa, raras fora das lojas comuns', () => {
+  const rel = Object.keys(RV.ITEMS).filter((k) => RV.ITEMS[k].relic); for (const v of Object.keys(RV.VOCATIONS)) { const l = rel.filter((k) => RV.ITEMS[k].voc[0] === v); assert.equal(l.length, 20, v); assert.ok(new Set(l.map((k) => RV.ITEMS[k].slot)).size >= 8, v + ' cobre todos os lugares'); }
   const lojas = new Set(Object.values(RV.NPCS).flatMap((n) => (n.shop ? n.shop.buy : []))); for (const k of rel) assert.equal(lojas.has(k), !RV.RELIQUIAS.includes(k), k);
   for (const k of rel) if (RV.ITEMS[k].buy) assert.ok(RV.ITEMS[k].sell < RV.ITEMS[k].buy, k);
 });

@@ -105,6 +105,8 @@ W.handleSys = function (p, m) {
   switch (m.t) {
     case 'craft': return this.doCraft(p, m.k);
     case 'report': return this.report(p, String(m.name || ''), String(m.why || ''), String(m.txt || ''));
+    case 'opiniao': return this.opiniao(p, String(m.tipo || ''), String(m.txt || ''));
+    case 'opMinhas': return this.opMinhas(p);
     case 'forgeOpen': return this.sendTo(p, { t: 'forge', upgrade: true });
     case 'upgrade': return this.doUpgrade(p, m.w === 'eq' ? 'eq' : 'bp', m.w === 'eq' ? String(m.s || '') : m.s | 0, m.k === undefined ? null : [String(m.k), m.r | 0]);
     case 'mount': return this.toggleMount(p, m.k);
@@ -217,6 +219,25 @@ W.report = function (p, name, why, txt) {
   M.reports.push({ id: M.nextId++, at: this.now, by: p.name, name: o ? o.name : name, why, txt: txt.slice(0, 300), map: RV.MAPS[(o || p).map].id, chat: o && o.chatLog ? o.chatLog.slice(-15) : [] });
   if (M.reports.length > 300) M.reports.splice(0, M.reports.length - 300); touch(this);
   this.msg(p, 'log', `Denúncia contra ${o ? o.name : name} enviada à administração. Obrigado. Você também pode silenciar o jogador para não ver mais as mensagens dele.`);
+};
+
+// 1.79: reclamações e ideias dos jogadores. Ficam em meta.opinioes, aparecem no painel do administrador e podem ser respondidas.
+RV.OPINIOES = { melhoria: 'Ideia de melhoria', reclamacao: 'Reclamação', erro: 'Erro no jogo', elogio: 'Elogio' };
+W.opiniao = function (p, tipo, txt) {
+  const M = metaInit(this), dizer = (ok, text) => { this.sendTo(p, { t: 'opOk', ok, text }); return ok; }; M.opinioes = M.opinioes || [];
+  if (!RV.own(RV.OPINIOES, tipo)) return dizer(0, 'Escolha o tipo da mensagem.');
+  txt = txt.replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim().slice(0, 600); if (txt.length < 10) return dizer(0, 'Escreva pelo menos 10 letras.');
+  const hoje = M.opinioes.filter((o) => o.by === p.name && this.now - o.at < 864e5); if (hoje.length >= 5) return dizer(0, 'Você já enviou 5 mensagens hoje. Volte amanhã.');
+  if (hoje.some((o) => this.now - o.at < 60e3)) return dizer(0, 'Espere um minuto antes de enviar outra.');
+  M.opinioes.push({ id: M.nextId++, at: this.now, by: p.name, lv: p.level, voc: p.voc, map: RV.MAPS[p.map].id, tipo, txt, v: RV.VERSION });
+  if (M.opinioes.length > 500) { const i = M.opinioes.findIndex((o) => o.lida); M.opinioes.splice(i < 0 ? 0 : i, 1); } touch(this); // guarda as não lidas por mais tempo
+  dizer(1, 'Mensagem enviada. Obrigado por ajudar o Runavar!'); this.opMinhas(p); return 1;
+};
+// envia as últimas mensagens do jogador; resposta que ele ainda não viu vai marcada como nova (uma vez só)
+W.opMinhas = function (p) {
+  const l = ((this.meta || {}).opinioes || []).filter((o) => o.by === p.name).slice(-5).reverse();
+  this.sendTo(p, { t: 'opMinhas', l: l.map((o) => ({ at: o.at, tipo: o.tipo, txt: o.txt, lida: o.lida ? 1 : 0, resp: o.resp || '', nova: o.resp && !o.visto ? 1 : 0 })) });
+  for (const o of l) if (o.resp && !o.visto) { o.visto = 1; touch(this); }
 };
 
 // ---------------------------------------------------------------- montarias
