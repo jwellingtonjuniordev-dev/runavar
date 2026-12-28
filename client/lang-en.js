@@ -3,6 +3,8 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 1.78
+"Vale com o celular de lado. Em pé, o mapa sempre ocupa a tela toda.": "Applies with the phone sideways. Upright, the map always fills the whole screen.",
 // 1.77
 "Começa a cair em regiões de nível 50 ou mais.": "Starts dropping in regions of level 50 or higher.",
 "Criaturas de regiões de nível 50 ou mais soltam pouco: de 0,3% a 1%. Do andar 20 do Abismo (nível {}) em diante, de 2% a 8%.": "Creatures in regions of level 50 or higher drop few: 0.3% to 1%. From floor 20 of the Abyss (level {}) onward, 2% to 8%.",

@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.78 (tela cheia em pé, de verdade)**
+
+- **Celular em pé:** o mapa ocupa a tela toda sempre, mesmo para quem tinha escolhido outra "Área visível" em Tela. Antes a parte preta continuava nesses aparelhos.
+- **App instalado no iPhone:** o mapa também cobre a faixa vazia que sobrava embaixo.
+- A "Área visível" agora vale só com o celular de lado e no computador.
+
 **Novidades da 1.77 (pedra de aprimorar mais cedo)**
 
 - **Fragmento Abissal** agora cai em regiões de nível 50 ou mais: Ermos de Cinza, Caldeirão, Abismo de Cristal, Floresta Lunar, Ruínas de Aldrath, Trono do Eclipse e Abismo das Eras a partir do andar 5.

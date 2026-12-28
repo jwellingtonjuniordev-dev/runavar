@@ -469,16 +469,26 @@ let scale = 2;
 const VIEWS = { normal: [15, 11], ampla: [17, 13], maxima: [19, 13], retrato: [11, 15] };
 function screenOpts() { return Object.assign({ view: 'auto', q: 'auto', chat: 'm', side: 1, int: 'auto' }, S.opts.screen || {}); }
 // 1.76: celular em pé, o mapa ocupa a tela toda e os botões ficam por cima. O servidor envia 9 casas para os lados e 10 para cima e para baixo.
+// 1.78: vale sempre que o celular está em pé, qualquer que seja a "Área visível" salva (ela só manda com ele de lado ou no PC).
+// App instalado no iPhone: o sistema informa uma altura menor que a tela (falta a barra de status) e sobrava uma faixa vazia embaixo.
+let iosGap = 0;
+function screenGap() {
+  if (!IS_MOBILE || navigator.standalone !== true || innerWidth >= innerHeight) return 0;
+  const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)'; document.body.appendChild(probe); const top = probe.offsetHeight; probe.remove();
+  const g = Math.max(screen.height, screen.width) - innerHeight; if (g >= 0 && g <= 100) iosGap = top > 0 || S.testGap ? g : 0; // teclado aberto (diferença grande): mantém o valor de antes
+  return iosGap;
+}
 function fullPortrait() {
-  if (!IS_MOBILE || screenOpts().view !== 'auto' || innerWidth >= innerHeight) return null;
-  const w = innerWidth, h = innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1), odd = (x) => 2 * Math.ceil((x - 1) / 2) + 1; let k = 0;
+  if (!IS_MOBILE || innerWidth >= innerHeight) return null;
+  const gap = screenGap(); document.documentElement.style.setProperty('--gap', gap + 'px');
+  const w = innerWidth, h = innerHeight + gap, dpr = Math.min(3, window.devicePixelRatio || 1), odd = (x) => 2 * Math.ceil((x - 1) / 2) + 1; let k = 0;
   for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= 21 && cols <= 19) { if (rows >= 15 && cols >= 8.2) k = s; break; } } // pixels exatos, se couber
   const sc = k ? k / dpr : Math.max(h / (19 * T), w / (19 * T)); return { sc, k, vw: Math.min(19, odd(w / (T * sc))), vh: Math.min(21, odd(h / (T * sc))) };
 }
 function applyScreen() {
   const cover = fullPortrait(); S.cover = cover; document.body.classList.toggle('telaCheia', !!cover);
   const o = screenOpts(); document.body.dataset.chat = o.chat; document.body.classList.toggle('sideOff', !o.side);
-  let key = o.view; if (!VIEWS[key]) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : r < 0.95 ? 'retrato' : 'normal'; }
+  let key = o.view; if (!VIEWS[key] || (IS_MOBILE && key === 'retrato')) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : r < 0.95 ? 'retrato' : 'normal'; }
   const [vw, vh] = cover ? [cover.vw, cover.vh] : VIEWS[key]; VW = vw; VH = vh; HX = (VW - 1) / 2; HY = (VH - 1) / 2; S.viewKey = key; resize();
 }
 function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(0.05, Math.min(aw / (VW * T), ah / (VH * T)));
@@ -1967,7 +1977,7 @@ function showScreen() {
   const o = screenOpts(); const mob = document.body.classList.contains('mobile');
   const row = (k, label, list) => `<div>${label}</div><div class="parts">${list.map(([v, n]) => `<button data-sk="${k}" data-sv="${v}" class="${String(o[k]) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   showModal('Tela do jogo', `<div class="scr">
-    ${row('view', 'Área visível', [['auto', mob ? 'Automática (em pé: tela cheia)' : 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ['retrato', 'Em pé 11×15']])}
+    ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ...(mob ? [] : [['retrato', 'Em pé 11×15']])])}${mob ? '<div></div><div class="dim">Vale com o celular de lado. Em pé, o mapa sempre ocupa a tela toda.</div>' : ''}
     <div>Gráficos</div><div class="parts"><button data-gfx="1" class="${SP.HD ? 'on' : ''}">Detalhados</button><button data-gfx="0" class="${SP.HD ? '' : 'on'}">Clássicos</button></div>
     ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
     ${row('int', 'Escala inteira', [['auto', 'Automática'], ['1', 'Sempre'], ['0', 'Desligada']])}
