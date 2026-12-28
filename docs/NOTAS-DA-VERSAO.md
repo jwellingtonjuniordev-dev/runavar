@@ -13,6 +13,18 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.76 (tela cheia em pé, guias e forja)**
+
+- **Celular em pé:** o mapa ocupa a tela inteira, e barras, botões, chat e menu ficam por cima dele.
+- **Botão Guias:** passo a passo da mudança de classe, com onde caçar cada material, e um guia de pedras e minerais com custo e chance de cada nível de aprimoramento.
+- **Mudança de classe:** o quadro de missão mostra o próximo passo, o convite volta todo dia para quem tocou em "Agora não", e o jogo diz exatamente o que falta.
+- **Minério de Ferro:** havia dois itens com esse nome, e o minerado não valia para a mudança de classe. Agora são um só; o que você já tem foi unido.
+- **Pérola:** também cai do Caranguejo Rochoso (8%), nos Recifes de Coral. Antes só vinha da pesca avançada, e o Ritualista precisa de 2.
+- **Ataque automático:** não para mais enquanto a mudança de classe está em andamento.
+- **Forja:** mostra se você está na bigorna e quanto o item ganha em cada nível. Se a mochila mudar no meio, nenhum item errado é aprimorado.
+- **Anéis, orbes e relicários:** agora ganham 8 de vida e de mana por nível de aprimoramento. Antes gastavam material sem melhorar nada.
+- **Minas de Ferro Velho:** minerar lá sempre pode dar ferro.
+
 **Novidades da 1.75 (magias novas e baú maior)**
 
 - **20 magias novas, cinco por vocação**, nos níveis 50, 75, 100, 140 e 180:

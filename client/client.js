@@ -385,6 +385,12 @@ function objectives() {
     else if (canStartSetQuest(q, sd)) out.push(npcGoal('side:' + q.id, [q.npc], q.name, 'Fale com o NPC e escolha Missões extras.'));
     else if (st.lv >= q.lvl && q.id === 'chama_fria') out.push(npcGoal('side:' + q.id, [q.npc], 'Missão em grupo: ' + q.name, 'Fale com o NPC e escolha Missões extras.'));
   }
+  // 1.76: mudança de classe passo a passo no guia da tela
+  if (st.promotion === 'active' && RV.PROMOTIONS[S.voc] && S.inv) {
+    const path = RV.PROMOTIONS[S.voc], falta = path.items.find(([k, n]) => countItem(k) < n);
+    if (falta) { const s = RV.bestSource(falta[0], st.lv); if (s) out.push(spawnGoal('promo', s.m, `Mudança de classe: ${RV.ITEMS[falta[0]].name} ${countItem(falta[0])}/${falta[1]}`, `Cace ${RV.MONSTERS[s.m].name}. O passo a passo está em Guias.`)); }
+    else { const vila = RV.MAP_INDEX.vila_brasa, t = gmap(vila).temple; out.push({ id: 'promo', title: 'Mudança de classe: entregue os materiais', desc: 'Na praça da Vila de Brasa, abra Guias e toque em Entregar.', map: vila, x: t[0], y: t[1], near: 2 }); }
+  }
   const tk = q.task;
   if (tk && tk.p < tk.n) out.push(spawnGoal('task', tk.m, `Tarefa: ${RV.MONSTERS[tk.m].name} ${tk.p}/${tk.n}`, 'Cace nesta região e depois volte a quem te contratou.'));
   else if (tk) out.push(npcGoal('task', ['caçadora', 'ermitao'], 'Entregue sua tarefa', 'Clique em Kaia ou no Ermitão Hollis e escolha Entregar tarefa para receber a recompensa.'));
@@ -445,10 +451,10 @@ function toggleTravel(on, arrived = false) {
 
 $('tracker').addEventListener('click', (ev) => { const a = ev.target.dataset.tr; if (a === 'go') toggleTravel(); if (a === 'list') { S.wins.quest = 1; store.set('wins', S.wins); renderSide(); } if (a === 'hide') { S.opts.tracker = 0; store.set('opts', S.opts); updateTracker(); status('Guia oculto. Reative em Opções ou no Diário de Missões.'); } });
 function drawGuide(now, ox, oy, sc) {
-  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2;
+  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2, ex = S.cover ? Math.max(0, (W - $('viewWrap').clientWidth) / 2) : 0, ey = S.cover ? 150 : 0; // em tela cheia sobra mapa fora da tela e há botões por cima
   vctx.save();
-  if (cxp > pad && cxp < W - pad && cyp > pad && cyp < H - pad) { const b = Math.sin(now / 180) * 4 * sc / 2; const y = cyp - 30 * sc / 2 + b; vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(cxp - 9, y - 10); vctx.lineTo(cxp + 9, y - 10); vctx.lineTo(cxp, y + 2); vctx.closePath(); vctx.fill(); vctx.stroke(); }
-  else { const mx = W / 2, my = H / 2; const ang = Math.atan2(cyp - my, cxp - mx); const rx = W / 2 - 30, ry = H / 2 - 30; const k = Math.min(Math.abs(rx / Math.cos(ang)), Math.abs(ry / Math.sin(ang))); const ax = mx + Math.cos(ang) * k, ay = my + Math.sin(ang) * k;
+  if (cxp > pad + ex && cxp < W - pad - ex && cyp > pad + ey / 2 && cyp < H - pad - ey / 2) { const b = Math.sin(now / 180) * 4 * sc / 2; const y = cyp - 30 * sc / 2 + b; vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(cxp - 9, y - 10); vctx.lineTo(cxp + 9, y - 10); vctx.lineTo(cxp, y + 2); vctx.closePath(); vctx.fill(); vctx.stroke(); }
+  else { const mx = W / 2, my = H / 2; const ang = Math.atan2(cyp - my, cxp - mx); const rx = W / 2 - 30 - ex, ry = H / 2 - 30 - ey; const k = Math.min(Math.abs(rx / Math.cos(ang)), Math.abs(ry / Math.sin(ang))); const ax = mx + Math.cos(ang) * k, ay = my + Math.sin(ang) * k;
     vctx.translate(ax, ay); vctx.rotate(ang); const pu = 1 + Math.sin(now / 200) * 0.1; vctx.scale(pu, pu); vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(16, 0); vctx.lineTo(-8, -11); vctx.lineTo(-3, 0); vctx.lineTo(-8, 11); vctx.closePath(); vctx.fill(); vctx.stroke(); }
   vctx.restore();
 }
@@ -462,16 +468,25 @@ let scale = 2;
 // retrato: celular em pé (11×15 cabe no alcance que o servidor envia, 9 casas para os lados e 7 para cima/baixo)
 const VIEWS = { normal: [15, 11], ampla: [17, 13], maxima: [19, 13], retrato: [11, 15] };
 function screenOpts() { return Object.assign({ view: 'auto', q: 'auto', chat: 'm', side: 1, int: 'auto' }, S.opts.screen || {}); }
+// 1.76: celular em pé, o mapa ocupa a tela toda e os botões ficam por cima. O servidor envia 9 casas para os lados e 10 para cima e para baixo.
+function fullPortrait() {
+  if (!IS_MOBILE || screenOpts().view !== 'auto' || innerWidth >= innerHeight) return null;
+  const w = innerWidth, h = innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1), odd = (x) => 2 * Math.ceil((x - 1) / 2) + 1; let k = 0;
+  for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= 21 && cols <= 19) { if (rows >= 15 && cols >= 8.2) k = s; break; } } // pixels exatos, se couber
+  const sc = k ? k / dpr : Math.max(h / (19 * T), w / (19 * T)); return { sc, k, vw: Math.min(19, odd(w / (T * sc))), vh: Math.min(21, odd(h / (T * sc))) };
+}
 function applyScreen() {
+  const cover = fullPortrait(); S.cover = cover; document.body.classList.toggle('telaCheia', !!cover);
   const o = screenOpts(); document.body.dataset.chat = o.chat; document.body.classList.toggle('sideOff', !o.side);
   let key = o.view; if (!VIEWS[key]) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : r < 0.95 ? 'retrato' : 'normal'; }
-  const [vw, vh] = VIEWS[key]; VW = vw; VH = vh; HX = (VW - 1) / 2; HY = (VH - 1) / 2; S.viewKey = key; resize();
+  const [vw, vh] = cover ? [cover.vw, cover.vh] : VIEWS[key]; VW = vw; VH = vh; HX = (VW - 1) / 2; HY = (VH - 1) / 2; S.viewKey = key; resize();
 }
 function resize() { const w = $('viewWrap'); const aw = w.clientWidth - 4, ah = w.clientHeight - 4; scale = Math.max(0.05, Math.min(aw / (VW * T), ah / (VH * T)));
   const dpr = Math.min(3, window.devicePixelRatio || 1); S.dpr = dpr;
   // escala inteira: cada pixel da arte vira um bloco exato de pixels da tela (sem borrar nem distorcer)
   const o0 = screenOpts(); let qForce = 0; S.intScale = 0;
-  { let si = Math.floor(scale * dpr); const ok = o0.int === '1' || (o0.int !== '0' && si >= 1 && si / (scale * dpr) >= 0.8);
+  if (S.cover) { scale = S.cover.sc; const k = S.cover.k; if (k) { S.intScale = k; qForce = o0.q !== 'auto' && k % +o0.q === 0 ? +o0.q : k % 3 === 0 ? 3 : k % 2 === 0 ? 2 : 1; } }
+  else { let si = Math.floor(scale * dpr); const ok = o0.int === '1' || (o0.int !== '0' && si >= 1 && si / (scale * dpr) >= 0.8);
     if (ok && si >= 1) { if (o0.q !== 'auto') { const qq = +o0.q; if (si >= qq) si -= si % qq; qForce = si % qq === 0 ? qq : 1; } else { if (si >= 4 && si % 2 && si % 3) si -= 1; qForce = si % 3 === 0 ? 3 : si % 2 === 0 ? 2 : 1; } scale = si / dpr; S.intScale = si; } }
   view.style.width = Math.floor(VW * T * scale) + 'px'; view.style.height = Math.floor(VH * T * scale) + 'px'; view.width = Math.floor(VW * T * scale * dpr); view.height = Math.floor(VH * T * scale * dpr);
   // qualidade automática: quanto maior a tela (e a densidade de pixels), mais detalhados os desenhos
@@ -980,11 +995,11 @@ function loop(now) {
   let dir = -1; for (const k in S.keys) if (S.keys[k] && KEYDIR[k] != null) dir = KEYDIR[k]; if (S.touchDir >= 0) dir = S.touchDir;
   const promotionKey = S.name + ':' + S.myId;
   const promoDay = 'promoVista_' + String(S.name || '').toLowerCase(), today = new Date().toISOString().slice(0, 10);
-  if (S.st.lv >= 30 && !S.st.promotion && S.promotionOffered !== promotionKey && store.get(promoDay) !== today && !$('modalBg').classList.contains('on')) {
+  if (S.st.lv >= 30 && (!S.st.promotion || S.st.promotion === 'later') && S.promotionOffered !== promotionKey && store.get(promoDay) !== today && !$('modalBg').classList.contains('on')) {
     S.promotionOffered = promotionKey; store.set(promoDay, today); // no máximo uma vez por dia por personagem
     const path = RV.PROMOTIONS[S.voc];
     if (path) showModal('Evolução de classe', `<p>Deseja iniciar a missão para se tornar <b>${esc(path.title)}</b>?</p><p>${path.items.map(([key, n]) => n + ' × ' + esc(RV.ITEMS[key].name)).join(' · ')}</p>`,
-      [['Sim', () => { closeModal(); S.net.send({ t: 'promotion', action: 'start' }); }],
+      [['Sim', () => { closeModal(); promo('start'); openGuia('classe'); }], ['Ver como funciona', () => { closeModal(); openGuia('classe'); }],
         ['Agora não', () => { closeModal(); S.net.send({ t: 'promotion', action: 'later' }); }]]);
   }
   if (dir >= 0 && S.travel) toggleTravel(false);
@@ -1064,7 +1079,7 @@ function itemStats(it) {
   const d = RV.ITEMS[it.k]; if (!d) return []; const st = (inst, f) => { const v = inst && RV.ITEMS[inst.k] && RV.itemStat(inst, f); return Array.isArray(v) ? (v[0] + v[1]) / 2 : v || 0; };
   const slot = d.slot === 'ring' || d.slot === 'neck' || d.slot ? d.slot : null; const cur = slot && S.inv && S.inv.eq[slot] && S.inv.eq[slot] !== it ? S.inv.eq[slot] : null; const out = [];
   for (const f of Object.keys(STAT_LABEL)) { if (!d[f]) continue; const v = RV.itemStat(it, f); const txt = Array.isArray(v) ? v.join('–') : (f === 'range' ? v + ' casas' : '+' + v); const diff = slot && slot !== 'ammo' && f !== 'range' && S.inv && S.inv.eq[slot] !== it ? st(it, f) - st(cur, f) : 0; out.push([STAT_LABEL[f], txt, Math.round(diff)]); }
-  const rr = RV.rarityOf(it); if (rr.hp) out.push(['Vida e mana', `+${rr.hp} / +${rr.mp}`, 0]);
+  const rr = RV.rarityOf(it); const ub = RV.upBonus(it); if (rr.hp || ub) out.push(['Vida e mana', `+${rr.hp + ub} / +${rr.mp + ub}`, 0]);
   if (d.resist) for (const [el, v] of Object.entries(d.resist)) out.push(['Resistência a ' + ({ fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', holy: 'sagrado', poison: 'veneno' }[el] || el), Math.round(v * 100) + '%', 0]);
   if (d.use === 'heal' || d.use === 'mana') out.push([d.use === 'heal' ? 'Recupera vida' : 'Recupera mana', d.val.join('–'), 0]); if (d.use === 'food') out.push(['Alimenta', Math.round(d.val / 60) + ' min', 0]); if (d.use === 'xpboost') out.push(['Experiência', '+50% por ' + d.val + ' min', 0]);
   return out;
@@ -1188,7 +1203,7 @@ function updateStats(old) {
   const sb = document.querySelector('#btnRow [data-w=skills]'); const lab = s.pts ? `Habilidades (${s.pts})` : 'Habilidades'; if (sb.textContent !== lab) { sb.textContent = lab; sb.classList.toggle('glow', !!s.pts); }
 }
 // janelas flutuantes: abrem por cima do jogo, podem ser arrastadas pela barra de título e lembram a posição
-const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best', 'forge', 'market', 'guild', 'ach', 'friends', 'mail', 'events'];
+const WIN_ORDER = ['cont', 'trade', 'bp', 'skills', 'quest', 'spells', 'party', 'battle', 'atlas', 'best', 'forge', 'market', 'guild', 'ach', 'friends', 'mail', 'events', 'guias'];
 function soloWin(id) { if (!document.body.classList.contains('mobile')) return; for (const k of WIN_ORDER) if (k !== id && k !== 'cont') S.wins[k] = 0; }
 const WIDE_WINS = ['friends', 'mail'];
 function winPos(id, w) {
@@ -1301,6 +1316,7 @@ function renderSide() {
   if (S.wins.friends) sw.appendChild(win('friends', 'Amigos', (b) => { b.style.maxHeight = '60vh'; renderFriends(b); }));
   if (S.wins.mail) sw.appendChild(win('mail', 'Correio', (b) => { b.style.maxHeight = '64vh'; renderMail(b); }));
   if (S.wins.events) sw.appendChild(win('events', 'Eventos', (b) => { b.style.maxHeight = '64vh'; renderEvents(b); }));
+  if (S.wins.guias) sw.appendChild(win('guias', 'Guias', (b) => { b.style.maxHeight = '64vh'; renderGuias(b); }));
   if (S.wins.best) sw.appendChild(win('best', 'Bestiário', (b) => { b.style.maxHeight = '60vh'; renderBestiary(b); }));
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
@@ -1326,10 +1342,11 @@ function renderSide() {
       const supplies = path.items.map(([key, n]) => `${Math.min(n, countItem(key))}/${n} ${esc(RV.ITEMS[key].name)}`).join(' · ');
       box.innerHTML = `<b>Evolução de classe · ${esc(path.title)}</b><br>${S.st.promotion === 'done' ? 'Concluída' : supplies}`;
       if (S.st.promotion !== 'done') {
+        const g = document.createElement('button'); g.textContent = 'Passo a passo'; g.onclick = () => openGuia('classe'); box.append(document.createElement('br'), g);
         const choices = active ? [['finish', 'Entregar na Vila de Brasa'], ['cancel', 'Cancelar']] : [['start', 'Iniciar missão']];
         for (const [action, label] of choices) {
           const btn = document.createElement('button'); btn.textContent = label;
-          btn.onclick = () => S.net.send({ t: 'promotion', action }); box.append(btn);
+          btn.onclick = () => promo(action); box.append(btn);
         }
       }
       b.prepend(box);
@@ -1650,6 +1667,7 @@ function showHelp() { showModal('Controles', `<div class="q">
 <b>PvP</b>: desligue o modo Seguro para atacar Marcados inocentes. Isso dá Marca Branca; 3 mortes injustas em 24h dão Marca Rubra (perde tudo ao morrer). Zona protegida (verde) bloqueia combate.</div>`, [['Ok', closeModal]]); }
 // atlas: todos os mapas, com prévia, nível exigido, PvP e bônus de experiência
 // ---------------------------------------------------------------- 1.18: forja, mercado, guilda e conquistas
+const pertoDaBigorna = () => { if (!S.map) return false; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const a = S.me.x + x, b = S.me.y + y; if (S.map.inb(a, b) && RV.OBJECTS[S.map.o(a, b)]?.k === 'anvil') return true; } return false; };
 const iname = (k, r) => esc(RV.itemName({ k, r: r | 0 }));
 const have = (k) => (S.inv ? S.inv.bp : []).filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
 function forgeLocation() {
@@ -1671,18 +1689,20 @@ function renderForge(b) {
   const location = forgeLocation();
   const filters = [['own', 'Compatíveis com ' + RV.VOCATIONS[S.voc].name], ...Object.entries(RV.VOCATIONS)
     .map(([key, voc]) => [key, voc.name]), ['common', 'Todas as vocações'], ['all', 'Todos os itens']];
-  const tabs = `<div class="forgeLocation">${location ? `<span>${esc(location.title)} · perto da praça</span> <button data-forge-go>Ir à bigorna</button>` : 'Nenhuma bigorna acessível.'}</div>
+  const tabs = `${pertoDaBigorna() ? '<div class="ok" style="color:#70e070">Você está na bigorna.</div>' : '<div style="color:#ff9070">Você está longe da bigorna: dá para consultar, mas não para forjar.</div>'}<button data-forge-guia style="width:100%;margin:3px 0">Onde achar pedras e minerais</button><div class="forgeLocation">${location ? `<span>${esc(location.title)} · perto da praça</span> <button data-forge-go>Ir à bigorna</button>` : 'Nenhuma bigorna acessível.'}</div>
     <label>Vocação <select data-forge-voc>${filters.map(([key, label]) => `<option value="${key}" ${key === (S.forgeVoc || 'own') ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
     <div class="parts" style="margin-bottom:4px"><button data-ft="make" class="${tab === 'make' ? 'on' : ''}">Forjar</button><button data-ft="up" class="${tab === 'up' ? 'on' : ''}">Aprimorar</button></div>`;
   if (tab === 'up') { renderUpgrade(b, tabs); return; }
+  const longe = !pertoDaBigorna();
   b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Forja nível ${lv}. Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).</div>` + RV.RECIPES.filter((r) => forgeFilter(r.k)).map((r) => {
     const ok = lv >= r.lvl && r.need.every(([k, n]) => have(k) >= n) && (S.inv ? S.inv.gold : 0) >= r.gold;
-    return `<div class="charRow inset" style="cursor:default"><canvas data-i="${r.k}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b>${r.n > 1 ? r.n + '× ' : ''}${iname(r.k)}</b>${lv < r.lvl ? ` <span style="color:#ff7060">(Forja ${r.lvl})</span>` : ''}<br><span class="dim" style="font-size:10px">${r.need.map(([k, n]) => `<span style="color:${have(k) >= n ? '#80e080' : '#ff8070'}">${n}× ${iname(k)} (${have(k)})</span>`).join(', ')}${r.gold ? ` + ${r.gold} moedas` : ''}</span></div><button data-c="${r.k}" ${ok ? '' : 'disabled'}>Forjar</button></div>`; }).join('');
+    return `<div class="charRow inset" style="cursor:default"><canvas data-i="${r.k}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b>${r.n > 1 ? r.n + '× ' : ''}${iname(r.k)}</b>${lv < r.lvl ? ` <span style="color:#ff7060">(Forja ${r.lvl})</span>` : ''}<br><span class="dim" style="font-size:10px">${r.need.map(([k, n]) => `<span style="color:${have(k) >= n ? '#80e080' : '#ff8070'}">${n}× ${iname(k)} (${have(k)})</span>`).join(', ')}${r.gold ? ` + ${r.gold} moedas` : ''}</span></div><button data-c="${r.k}" ${ok && !longe ? '' : 'disabled'}>Forjar</button></div>`; }).join('');
   if (!b.querySelector('[data-c]')) b.insertAdjacentHTML('beforeend', '<p>Nenhuma receita nesta categoria.</p>');
   b.querySelectorAll('[data-i]').forEach((c) => SP.drawIcon(c.getContext('2d'), c.dataset.i)); b.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => S.net.send({ t: 'craft', k: x.dataset.c }))); forgeTabs(b);
 }
 function forgeTabs(b) {
   b.querySelector('[data-forge-voc]').onchange = (ev) => { S.forgeVoc = ev.target.value; renderSide(); };
+  b.querySelector('[data-forge-guia]').onclick = () => openGuia('pedras');
   const go = b.querySelector('[data-forge-go]');
   if (go) go.onclick = () => {
     S.forgeGoal = forgeLocation();
@@ -1691,16 +1711,18 @@ function forgeTabs(b) {
     toggleTravel(true);
   };
   b.querySelectorAll('[data-ft]').forEach((x) => (x.onclick = () => { S.fgTab = x.dataset.ft; renderSide(); })); }
-// aprimorar: itens equipados e da mochila, com custo e chance
+const UP_SHOW = [['atk', 'Ataque'], ['dmg', 'Dano'], ['def', 'Defesa'], ['arm', 'Armadura']];
+// aprimorar: itens equipados e da mochila, com custo, chance e ganho
 function renderUpgrade(b, tabs) {
   const list = []; if (S.inv) { for (const [sl, it] of Object.entries(S.inv.eq || {})) if (it && it.k && RV.canRarity(it.k)) list.push(['eq', sl, it]); S.inv.bp.forEach((it, i) => { if (RV.canRarity(it.k)) list.push(['bp', i, it]); }); }
   const items = list.filter(([, , it]) => forgeFilter(it.k));
   const fr = have('fragmento_abissal'), gold = S.inv ? S.inv.gold : 0;
-  b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Fique ao lado da bigorna. Cada nível (+1 até +${RV.UP_MAX}) aumenta ataque, defesa e armadura do item em 6%. Até +5 nunca falha; depois a chance cai, e uma falha só gasta o material. Você tem <b style="color:#60ffc0">${fr}</b> Fragmentos Abissais (caem a partir do andar 20 do Abismo).</div>` +
-    (items.length ? items.map(([w, s, it]) => { const u = RV.upOf(it), c = RV.upCost(it), max = u >= RV.UP_MAX, ok = !max && fr >= c.frag && gold >= c.gold;
-      return `<div class="charRow inset" style="cursor:default"><canvas data-i="${esc(it.k)}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b style="color:${RV.RARITY[RV.rarIdx(it.r)].c}">${iname(it.k, it.r)}</b>${w === 'eq' ? ' <span class="dim">(equipado)</span>' : ''}<br><span class="dim" style="font-size:10px">${max ? 'No máximo.' : `<span style="color:${fr >= c.frag ? '#80e080' : '#ff8070'}">${c.frag} fragmento${c.frag > 1 ? 's' : ''}</span> · <span style="color:${gold >= c.gold ? '#80e080' : '#ff8070'}">${c.gold} moedas</span> · chance ${Math.round(c.chance * 100)}%`}</span></div><button data-uw="${w}" data-us="${esc(String(s))}" ${ok ? '' : 'disabled'}>+${u + 1}</button></div>`; }).join('') : '<div class="dim">Nenhum equipamento para aprimorar.</div>');
+  b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Fique ao lado da bigorna. Cada nível (+1 até +${RV.UP_MAX}) aumenta ataque, defesa e armadura do item em 6%. Até +5 nunca falha; depois a chance cai, e uma falha só gasta o material. Anéis e focos sem esses atributos ganham 8 de vida e de mana por nível. Você tem <b style="color:#60ffc0">${fr}</b> Fragmentos Abissais.</div>` +
+    (items.length ? items.map(([w, s, it]) => { const u = RV.upOf(it), c = RV.upCost(it), max = u >= RV.UP_MAX, ok = !max && fr >= c.frag && gold >= c.gold && pertoDaBigorna(), next = max ? null : { ...it, r: (it.r | 0) + 10 };
+      const ganho = max ? '' : UP_SHOW.filter(([f]) => RV.ITEMS[it.k][f]).map(([f, n]) => { const a = RV.itemStat(it, f), z = RV.itemStat(next, f); return `${n} ${[a].flat().join('–')} → ${[z].flat().join('–')}`; }).concat(RV.upBonus(next) ? [`Vida e mana +${RV.upBonus(it)} → +${RV.upBonus(next)}`] : []).join(' · ');
+      return `<div class="charRow inset" style="cursor:default"><canvas data-i="${esc(it.k)}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b style="color:${RV.RARITY[RV.rarIdx(it.r)].c}">${iname(it.k, it.r)}</b>${w === 'eq' ? ' <span class="dim">(equipado)</span>' : ''}<br><span class="dim" style="font-size:10px">${max ? 'No máximo.' : `<span style="color:${fr >= c.frag ? '#80e080' : '#ff8070'}">${c.frag} fragmento${c.frag > 1 ? 's' : ''}</span> · <span style="color:${gold >= c.gold ? '#80e080' : '#ff8070'}">${c.gold} moedas</span> · chance ${Math.round(c.chance * 100)}%<br>${ganho}`}</span></div><button data-uw="${w}" data-us="${esc(String(s))}" ${ok ? '' : 'disabled'}>+${u + 1}</button></div>`; }).join('') : '<div class="dim">Nenhum equipamento para aprimorar.</div>');
   b.querySelectorAll('[data-i]').forEach((c) => SP.drawIcon(c.getContext('2d'), c.dataset.i));
-  b.querySelectorAll('[data-uw]').forEach((x) => (x.onclick = () => S.net.send({ t: 'upgrade', w: x.dataset.uw, s: x.dataset.uw === 'eq' ? x.dataset.us : +x.dataset.us }))); forgeTabs(b);
+  b.querySelectorAll('[data-uw]').forEach((x) => (x.onclick = () => { const eq = x.dataset.uw === 'eq', s = eq ? x.dataset.us : +x.dataset.us, it = eq ? S.inv.eq[s] : S.inv.bp[s]; if (it) S.net.send({ t: 'upgrade', w: x.dataset.uw, s, k: it.k, r: it.r | 0 }); })); forgeTabs(b);
 }
 // ------------------------------------------------------------------ amigos e correio
 function mailBadge() { const b = $('mailBtn'); if (b) b.textContent = S.mailUnread ? `Correio (${S.mailUnread})` : 'Correio'; }
@@ -1821,6 +1843,52 @@ function mapThumb(i) {
   }
   return canvas;
 }
+// ------------------------------------------------------------------ guias (1.76): mudança de classe e pedras
+const pct = (v) => (v >= 1 ? 'sempre' : (v * 100 >= 10 ? Math.round(v * 100) : (v * 100).toFixed(1).replace('.', ',')) + '%');
+function openGuia(tab) { S.guia = tab; S.wins.guias = 1; S.topWin = 'guias'; soloWin('guias'); renderSide(); if (IS_MOBILE && !floatingPanel('guias')) { $('right').classList.add('open'); setTimeout(() => document.querySelector('.win[data-id="guias"]')?.scrollIntoView({ block: 'start' }), 60); } }
+function goMap(i) { S.dest = i; S.opts.tracker = 1; store.set('opts', S.opts); setTrack('dest'); toggleTravel(true); if (IS_MOBILE) $('right').classList.remove('open'); }
+const goBtn = (map, label = 'Ir') => (map === S.mapIdx ? '<span class="ok">Você está aqui</span>' : `<button data-goto="${map}">${label}</button>`);
+// de onde vem um material: até três criaturas que o herói já pode caçar
+function fontesHtml(k, max = 3) {
+  const lv = S.st.lv, best = RV.bestSource(k, lv); if (!best) return ''; const vistos = new Set(), all = RV.sourcesOf(k).filter((s) => !s.boss && s.lvl <= lv).sort((a, b) => b.ch * b.n - a.ch * a.n);
+  return [best, ...all].filter((s) => !vistos.has(s.m) && vistos.add(s.m)).slice(0, max).map((s) => `<div class="evl"><span>${esc(RV.tr(s.name))} <span class="dim">${pct(s.ch)}${s.n > 1 ? `, até ${s.n}` : ''} · ${esc(RV.tr(RV.MAPS[s.map].name))} (nível ${s.lvl}+)</span></span>${goBtn(s.map, 'Ir caçar')}</div>`).join('');
+}
+function renderGuias(b) {
+  if (!S.st || !S.inv) return; const tab = S.guia || 'classe';
+  b.innerHTML = `<div class="parts"><button data-gt="classe" class="${tab === 'classe' ? 'on' : ''}">Mudança de classe</button><button data-gt="pedras" class="${tab === 'pedras' ? 'on' : ''}">Pedras e minerais</button></div>` + (tab === 'classe' ? guiaClasse() : guiaPedras());
+  b.querySelectorAll('[data-gt]').forEach((x) => (x.onclick = () => { S.guia = x.dataset.gt; renderSide(); }));
+  b.querySelectorAll('[data-goto]').forEach((x) => (x.onclick = () => goMap(+x.dataset.goto)));
+  b.querySelectorAll('[data-pa]').forEach((x) => (x.onclick = () => promo(x.dataset.pa)));
+  b.querySelectorAll('[data-fg]').forEach((x) => (x.onclick = () => { S.fgTab = 'up'; S.net.send({ t: 'forgeOpen' }); }));
+  b.querySelectorAll('[data-i]').forEach((x) => SP.drawIcon(x.getContext('2d'), x.dataset.i));
+}
+// a forja e o guia dependem de onde o herói está: redesenha quando ele chega ou sai
+setInterval(() => { if (!S.st || !S.map || !(S.wins.forge || S.wins.guias)) return; const k = [pertoDaBigorna(), S.map.isPZ(S.me.x, S.me.y), S.mapIdx, S.st.promotion, S.st.lv].join(); if (S._ondeForja !== undefined && S._ondeForja !== k) renderSide(); S._ondeForja = k; }, 500);
+function promo(action) { S.net.send({ t: 'promotion', action }); if (action === 'start') { S.opts.tracker = 1; store.set('opts', S.opts); setTrack('promo'); } }
+const icone = (k) => `<canvas data-i="${esc(k)}" width="64" height="64" style="width:28px;height:28px;flex:none"></canvas>`;
+function guiaClasse() {
+  const path = RV.PROMOTIONS[S.voc]; if (!path) return ''; const lv = S.st.lv, est = S.st.promotion, feito = est === 'done', ativo = est === 'active', vila = RV.MAP_INDEX.vila_brasa, tem = path.items.every(([k, n]) => countItem(k) >= n), naVila = S.mapIdx === vila && S.map.isPZ(S.me.x, S.me.y);
+  const passo = (ok, n, t, corpo = '') => `<div class="evq ${ok ? 'ok' : ''}"><b>${ok ? '✔' : n + '.'} ${t}</b>${corpo ? `<div>${corpo}</div>` : ''}</div>`;
+  return `<div class="evc"><b>${esc(RV.VOCATIONS[S.voc].name)}</b> → <b style="color:#ffd36a">${esc(path.title)}</b><br><span class="dim">Você ganha +5 de ${esc(RV.ATTRS[path.attr].name)} e o título aparece sobre o seu nome. Nível, itens e magias continuam os mesmos.</span></div>`
+    + (feito ? '<div class="evc"><span class="ok">Você já concluiu a mudança de classe.</span></div>' : '')
+    + `<div class="evc">` + passo(feito || lv >= 30, 1, 'Chegue ao nível 30', feito || lv >= 30 ? '' : `<span class="dim">Seu nível: ${lv}</span>`)
+    + passo(feito || ativo, 2, 'Aceite a missão', feito || ativo ? '' : lv >= 30 ? '<button data-pa="start" class="go">Aceitar agora</button>' : '<span class="dim">O botão aparece aqui no nível 30.</span>')
+    + passo(feito || tem, 3, 'Junte os materiais na mochila', feito ? '' : path.items.map(([k, n]) => `<div style="display:flex;gap:6px;align-items:center;margin-top:4px">${icone(k)}<span><b class="${countItem(k) >= n ? 'ok' : ''}">${Math.min(n, countItem(k))}/${n}</b> <span>${esc(RV.tr(RV.ITEMS[k].name))}</span></span></div>${countItem(k) >= n ? '' : fontesHtml(k)}`).join('') + '<span class="dim">O que está no baú não conta: pegue antes de entregar.</span>')
+    + passo(feito || (ativo && tem && naVila), 4, 'Volte à praça da Vila de Brasa', feito || naVila ? '' : goBtn(vila, 'Ir para a Vila'))
+    + passo(feito, 5, 'Entregue os materiais', feito ? '' : `<button data-pa="finish" class="go" ${ativo && tem && naVila ? '' : 'disabled'}>Entregar e mudar de classe</button>${ativo ? ' <button data-pa="cancel">Cancelar missão</button>' : ''}`) + '</div>';
+}
+function guiaPedras() {
+  const lv = S.st.lv, mine = ((S.st.craft || {}).mine || {}).lv || 1, nome = (id) => esc(RV.tr(RV.MAPS[RV.MAP_INDEX[id]].name));
+  const linha = (k, corpo) => `<div class="evq" style="display:flex;gap:6px">${icone(k)}<div style="flex:1"><b>${esc(RV.tr(RV.ITEMS[k].name))}</b> <span class="dim">você tem ${countItem(k)}</span>${corpo}</div></div>`;
+  let h = `<div class="evc"><b>Pedra de aprimorar</b><br><span class="dim">É a única pedra que melhora equipamento na bigorna, de +1 a +${RV.UP_MAX}.</span>` + linha('fragmento_abissal', `<div class="dim">Abismo das Eras: a partir do andar 20 (nível ${RV.MAP_LEVEL.abismo_20}). Criaturas soltam de 2% a 8%; chefes, sempre.</div>${lv >= RV.MAP_LEVEL.abismo_20 ? goBtn(RV.MAP_INDEX.abismo_20) : ''}<div class="dim">Antes disso, a partir do nível 80: missões do dia, Fenda das Cinzas (do 3º andar em diante) e missões em grupo do Pacto.</div><div class="dim">Mercador das Brumas: 10 por visita, a cada 2 horas.</div>`) + '</div>';
+  let soma = 0; const eq = S.inv.eq.rhand, base = { k: eq && RV.canRarity(eq.k) ? eq.k : 'espada_curta', r: 0 };
+  h += `<div class="evc"><b>Custo de cada nível</b> <span class="dim">moedas para: ${esc(RV.itemName(base))}</span><table class="gtab"><tr><th>Nível</th><th>Pedras</th><th>Total</th><th>Moedas</th><th>Chance</th></tr>${[...Array(RV.UP_MAX)].map((_, u) => { const x = RV.upCost({ k: base.k, r: u * 10 }); soma += x.frag; return `<tr><td>+${u + 1}</td><td>${x.frag}</td><td>${soma}</td><td>${x.gold.toLocaleString('pt-BR')}</td><td>${Math.round(x.chance * 100)}%</td></tr>`; }).join('')}</table><span class="dim">Falhar gasta o material, mas o item nunca quebra nem perde nível.</span><br><button data-fg="1">Abrir a forja</button></div>`;
+  h += `<div class="evc"><b>Minérios</b> <span class="dim">sua Mineração: ${mine}</span><br><span class="dim">Leve uma Picareta na mochila e toque em pedras, estalagmites e cristais. Três minérios iguais viram uma barra na bigorna.</span>` + RV.ORES.map((o) => { const need = Math.max(1, Math.ceil(o.need / 3)), ok = mine >= need, usos = RV.RECIPES.filter((x) => x.need.some(([k]) => k === 'barra_' + (o.k === 'minerio' ? 'ferro' : o.k.slice(8)))).length;
+    return linha(o.k, `<div class="${ok ? 'ok' : 'dim'}">${ok ? 'Sai em qualquer pedra fora das cidades.' : `Com Mineração ${need}, sai em qualquer pedra. Antes disso, só nestas regiões:`}</div>` + RV.ORE_MAPS[o.k].map((id) => `<div class="evl"><span class="dim">${nome(id)} (nível ${RV.MAP_LEVEL[id]}+)</span>${lv >= RV.MAP_LEVEL[id] ? goBtn(RV.MAP_INDEX[id]) : ''}</div>`).join('') + (o.k === 'minerio' ? fontesHtml(o.k, 2) : '') + `<div class="dim">Usado em ${usos} receitas da forja.</div>`); }).join('') + '</div>';
+  h += `<div class="evc"><b>Pérola</b>` + linha('perola', `${fontesHtml('perola', 2)}<div class="dim">Também vem da pesca, com Pesca 16 ou mais. Usada em varinhas, cetros e mantos.</div>`) + '</div>';
+  return h;
+}
+
 // ------------------------------------------------------------------ eventos (1.72)
 const relogio = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
 let bannerQ = [], bannerT = 0;
@@ -1899,7 +1967,7 @@ function showScreen() {
   const o = screenOpts(); const mob = document.body.classList.contains('mobile');
   const row = (k, label, list) => `<div>${label}</div><div class="parts">${list.map(([v, n]) => `<button data-sk="${k}" data-sv="${v}" class="${String(o[k]) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   showModal('Tela do jogo', `<div class="scr">
-    ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ['retrato', 'Em pé 11×15']])}
+    ${row('view', 'Área visível', [['auto', mob ? 'Automática (em pé: tela cheia)' : 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ['retrato', 'Em pé 11×15']])}
     <div>Gráficos</div><div class="parts"><button data-gfx="1" class="${SP.HD ? 'on' : ''}">Detalhados</button><button data-gfx="0" class="${SP.HD ? '' : 'on'}">Clássicos</button></div>
     ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
     ${row('int', 'Escala inteira', [['auto', 'Automática'], ['1', 'Sempre'], ['0', 'Desligada']])}
@@ -2019,6 +2087,7 @@ function enterGame() {
   $('forgeBtn').onclick = () => S.net.send({ t: 'forgeOpen' });
   $('mkBtn').onclick = () => openW('market', { t: 'mkList' }); $('frBtn').onclick = () => openW('friends', { t: 'fList' }); $('mailBtn').onclick = () => openW('mail', { t: 'mailList' }); $('gBtn').onclick = () => openW('guild', { t: 'gInfo' }); $('achBtn').onclick = () => openW('ach', { t: 'achList' });
   $('evBtn').onclick = () => { S.wins.events = S.wins.events ? 0 : 1; if (S.wins.events) { S.topWin = 'events'; soloWin('events'); S.net.send({ t: 'ev' }); } else S.net.send({ t: 'evOff' }); renderSide(); if (IS_MOBILE) { $('right').classList.toggle('open', !floatingPanel('events')); if (S.wins.events) setTimeout(() => document.querySelector('.win[data-id="events"]')?.scrollIntoView({ block: 'start' }), 60); } };
+  $('guiasBtn').onclick = () => (S.wins.guias ? openW('guias') : openGuia(S.guia || 'classe'));
   $('bestBtn').onclick = () => { S.wins.best = S.wins.best ? 0 : 1; if (S.wins.best) { S.topWin = 'best'; soloWin('best'); S.net.send({ t: 'bestiary' }); } renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel('best')); }; $('worldBtn').onclick = () => { S.wins.atlas = S.wins.atlas ? 0 : 1; if (S.wins.atlas) { S.topWin = 'atlas'; soloWin('atlas'); } renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel('atlas')); }; $('helpBtn').onclick = showHelp; $('guideBtn').onclick = () => showGuide(0); $('chatBtn').onclick = () => chatMode(!S.chatOn); $('chatInput').addEventListener('pointerdown', () => { if (!S.chatOn) chatMode(true); }); $('chatInput').addEventListener('blur', () => { if (S.chatOn) setTimeout(() => { if (document.activeElement !== $('chatInput') && S.chatOn) chatMode(false); }, 150); }); $('logoutBtn').onclick = () => S.net.send({ t: 'logout' });
   S.trackId = store.get('track_' + S.name, null);
   chatMode(false); addLine('default', 'Bem-vindo a Runavar! Ande com WASD ou as setas. Para falar, aperte Enter ou o botão Falar.', '#ffffff');

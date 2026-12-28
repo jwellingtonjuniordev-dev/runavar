@@ -12,8 +12,9 @@ const low = (s) => String(s || '').trim().toLowerCase();
 const I = (k, o) => { RV.ITEMS[k] = o; };
 I('picareta', { name: 'Picareta', stack: 0, tool: 'mine', buy: 300, sell: 60, spr: { k: 'pickaxe', c: '#8c9aaa', c2: '#97613b' } });
 I('vara_pesca', { name: 'Vara de Pesca', stack: 0, tool: 'fish', buy: 200, sell: 40, spr: { k: 'spear', c: '#8a6a3a', c2: '#e0e0e0' } });
-const ORES = [['minerio_cobre', 'Minério de Cobre', '#c87a3a', 0], ['minerio_ferro', 'Minério de Ferro', '#9a9aa0', 15], ['minerio_prata', 'Minério de Prata', '#e0e0f0', 40], ['minerio_mithril', 'Minério de Mithril', '#80e0ff', 80], ['minerio_obsidiana', 'Minério de Obsidiana', '#5a3a7a', 140]];
-ORES.forEach(([k, n, c]) => I(k, { name: n, stack: 1, sell: 0, mat: 1, spr: { k: 'gem', c, c2: '#3a3a3a' } }));
+const ORES = [['minerio_cobre', 'Minério de Cobre', '#c87a3a', 0], ['minerio', 'Minério de Ferro', '#9a9aa0', 15], ['minerio_prata', 'Minério de Prata', '#e0e0f0', 40], ['minerio_mithril', 'Minério de Mithril', '#80e0ff', 80], ['minerio_obsidiana', 'Minério de Obsidiana', '#5a3a7a', 140]];
+I('minerio_ferro', { name: 'Minério de Ferro', stack: 1, sell: 25, mat: 1, spr: { k: 'gem', c: '#9a9aa0', c2: '#3a3a3a' } }); // só para ler mochilas antigas
+ORES.forEach(([k, n, c]) => RV.ITEMS[k] || I(k, { name: n, stack: 1, sell: 0, mat: 1, spr: { k: 'gem', c, c2: '#3a3a3a' } }));
 ['cobre', 'ferro', 'prata', 'mithril', 'obsidiana'].forEach((m, i) => I('barra_' + m, { name: 'Barra de ' + m[0].toUpperCase() + m.slice(1), stack: 1, sell: 0, mat: 1, spr: { k: 'gem', c: ORES[i][2], c2: '#ffffff' } }));
 const FISH = [['peixe', 'Peixe', 0], ['peixe_dourado', 'Peixe Dourado', 20], ['enguia_brilhante', 'Enguia Brilhante', 50]];
 I('peixe', { name: 'Peixe', stack: 1, use: 'food', val: 300, sell: 2, spr: { k: 'food', c: '#8ab0c0' } });
@@ -38,7 +39,7 @@ if (RV.NPCS.borin && RV.NPCS.borin.shop) RV.NPCS.borin.shop.buy.push('picareta')
 // ---------------------------------------------------------------- receitas da forja (bigorna)
 RV.RECIPES = [
   { k: 'barra_cobre', n: 1, need: [['minerio_cobre', 3]], gold: 10, lvl: 0 },
-  { k: 'barra_ferro', n: 1, need: [['minerio_ferro', 3]], gold: 25, lvl: 5 },
+  { k: 'barra_ferro', n: 1, need: [['minerio', 3]], gold: 25, lvl: 5 },
   { k: 'barra_prata', n: 1, need: [['minerio_prata', 3]], gold: 60, lvl: 15 },
   { k: 'barra_mithril', n: 1, need: [['minerio_mithril', 3]], gold: 150, lvl: 30 },
   { k: 'barra_obsidiana', n: 1, need: [['minerio_obsidiana', 3]], gold: 400, lvl: 50 },
@@ -105,7 +106,7 @@ W.handleSys = function (p, m) {
     case 'craft': return this.doCraft(p, m.k);
     case 'report': return this.report(p, String(m.name || ''), String(m.why || ''), String(m.txt || ''));
     case 'forgeOpen': return this.sendTo(p, { t: 'forge', upgrade: true });
-    case 'upgrade': return this.doUpgrade(p, m.w === 'eq' ? 'eq' : 'bp', m.w === 'eq' ? String(m.s || '') : m.s | 0);
+    case 'upgrade': return this.doUpgrade(p, m.w === 'eq' ? 'eq' : 'bp', m.w === 'eq' ? String(m.s || '') : m.s | 0, m.k === undefined ? null : [String(m.k), m.r | 0]);
     case 'mount': return this.toggleMount(p, m.k);
     case 'title': p.title = (RV.ACHIEVEMENTS.find((a) => a.titulo === m.v && (p.ach || {})[a.id]) || {}).titulo || ''; p.dirty.stats = 1; return;
     case 'mkList': return this.sendTo(p, { t: 'market', offers: metaInit(this).market.slice(-400), mine: p.name });
@@ -127,6 +128,20 @@ W.handleSys = function (p, m) {
 
 // ---------------------------------------------------------------- ofícios
 W.craftXp = function (p, k, xp) { p.craft = p.craft || {}; const c = (p.craft[k] = p.craft[k] || { xp: 0, lv: 1 }); c.xp += xp; const lv = RV.craftLevelFor(c.xp); if (lv > c.lv) { c.lv = lv; this.msg(p, 'log', `Você avançou para o nível ${lv} em ${{ mine: 'Mineração', fish: 'Pesca', forge: 'Forja' }[k]}.`); this.fx(p.map, p.x, p.y, 'holy'); } p.dirty.stats = 1; };
+// minérios possíveis num mapa com certo nível de Mineração; as Minas de Ferro sempre têm ferro (1.76)
+RV.ORES = ORES.map(([k, name, , need]) => ({ k, name, need }));
+RV.oresAt = (map, lv) => { const ml = RV.mapLevel(map) || 1; return ORES.filter(([k, , , need]) => need <= Math.max(lv * 3, ml) || (k === 'minerio' && RV.MAPS[map].id === 'minas_ferro')); };
+// regiões com muitas pedras onde cada minério já sai com Mineração 1 (conferidas em tests/guias.test.js)
+RV.ORE_MAPS = { minerio_cobre: ['campos_aurora', 'costa_naufragios'], minerio: ['minas_ferro', 'recifes_coral', 'picos_gelo'], minerio_prata: ['ermos_cinza', 'caldeirao', 'abismo_cristal'], minerio_mithril: ['abismo_17', 'abismo_18'], minerio_obsidiana: ['abismo_17', 'abismo_18'] };
+// criaturas que deixam cair um item, com o mapa mais fácil de cada uma: [{ m, name, map, lvl, ch, n }]
+const fontes = {};
+RV.sourcesOf = (k) => fontes[k] ||= (() => {
+  const out = []; RV.MAPS.forEach((d, map) => { if (d.evento || (d.abyss || 0) > 40) return; for (const [m] of d.mons || []) { const md = RV.MONSTERS[m], l = md && (md.loot || []).find((x) => x[0] === k); if (l) out.push({ m, name: md.name, boss: md.boss ? 1 : 0, map, lvl: RV.mapLevel(map) || 1, ch: l[1], n: l[2] || 1 }); } });
+  return out.sort((a, b) => a.lvl - b.lvl || b.ch * b.n - a.ch * a.n);
+})();
+// a melhor região para o nível do herói: entre as permitidas, a que rende mais por criatura
+RV.bestSource = (k, level) => { const all = RV.sourcesOf(k).filter((s) => !s.boss), ok = all.filter((s) => s.lvl <= level); return (ok.length ? ok : all.slice(0, 1)).reduce((a, b) => (!a || b.ch * b.n > a.ch * a.n * 1.2 ? b : a), null); };
+
 const mineableObjects = new Set(['rock', 'boulder', 'stalagmite', 'crystal', 'lavarock']);
 RV.isMineable = (map, object) => map?.def.kind !== 'town' && mineableObjects.has(object?.k);
 W.useSys = function (p, x, y, od) {
@@ -136,7 +151,7 @@ W.useSys = function (p, x, y, od) {
     if (!p.bp.some((s) => s.k === 'picareta')) { this.msg(p, 'log', 'Para minerar, leve uma Picareta (vende na Mercadora Mirela e no ferreiro Borin).'); return true; }
     if (now < (p.toolAt || 0)) return true; p.toolAt = now + 1500;
     if ((this.nodes.get(key) || 0) > now) { this.msg(p, 'log', 'Este veio está esgotado. Volte mais tarde.'); return true; }
-    const lv = craft(p, 'mine'), ml = RV.mapLevel(p.map) || 1; const pool = ORES.filter(([, , , need]) => need <= Math.max(lv * 3, ml));
+    const lv = craft(p, 'mine'), ml = RV.mapLevel(p.map) || 1; const pool = RV.oresAt(p.map, lv);
     if (Math.random() < 0.35 + Math.min(0.4, lv / 100)) { const [k] = pool[Math.min(pool.length - 1, Math.floor(Math.random() * pool.length * (0.6 + Math.random() * 0.6)))]; this.addItem(p, k, 1, true); this.msg(p, 'log', `Você minerou ${RV.ITEMS[k].name}.`); this.craftXp(p, 'mine', 4 + ORES.findIndex((o) => o[0] === k) * 3); if (Math.random() < 0.25) this.nodes.set(key, now + 60000); }
     else { this.msg(p, 'log', 'A picareta bate na pedra... nada desta vez.'); this.craftXp(p, 'mine', 1); }
     this.fx(p.map, x, y, 'hit'); return true;
@@ -151,13 +166,15 @@ W.useSys = function (p, x, y, od) {
   return false;
 };
 W.nearAnvil = function (p) { const m = this.maps[p.map]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = m.inb(p.x + dx, p.y + dy) && m.o(p.x + dx, p.y + dy); if (o && RV.OBJECTS[o].k === 'anvil') return true; } return false; };
-// aprimorar na bigorna: Fragmentos Abissais + moedas; até +4 nunca falha, depois a chance cai (mínimo 30%); falhar só gasta o material
-W.doUpgrade = function (p, where, s) {
+// aprimorar na bigorna: Fragmentos Abissais + moedas; até +5 nunca falha, depois a chance cai (mínimo 30%); falhar só gasta o material
+W.doUpgrade = function (p, where, s, want) {
   const inst = where === 'eq' ? (Object.prototype.hasOwnProperty.call(p.eq, s) ? p.eq[s] : null) : p.bp[s];
+  // a mochila pode ter mudado entre o toque e o pedido: só aprimora se ainda for o item que o jogador viu (1.76)
+  if (want && (!inst || inst.k !== want[0] || (inst.r | 0) !== want[1])) { this.msg(p, 'log', 'A mochila mudou. Escolha o item de novo.'); this.sendTo(p, { t: 'upRes' }); return; }
   if (!inst || !inst.k || !RV.canRarity(inst.k)) { this.msg(p, 'log', 'Escolha uma arma, escudo ou peça de armadura.'); return; }
   if (!this.nearAnvil(p)) { this.msg(p, 'log', 'Fique ao lado de uma bigorna para aprimorar.'); return; }
   const u = RV.upOf(inst); if (u >= RV.UP_MAX) { this.msg(p, 'log', `${RV.itemName(inst)} já está no máximo (+${RV.UP_MAX}).`); return; }
-  const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Eles caem a partir do andar 20 do Abismo.`); return; }
+  const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Veja onde achar em Guias, Pedras e minerais.`); return; }
   if (p.gold < c.gold) { this.msg(p, 'log', `Faltam moedas: ${c.gold}.`); return; }
   const nextRarity = RV.rarIdx(inst.r) + 10 * (u + 1);
   const split = where === 'bp' && inst.n > 1;
