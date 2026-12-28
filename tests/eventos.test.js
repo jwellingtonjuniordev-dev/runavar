@@ -94,7 +94,7 @@ test('caça automática usa a poção suprema quando o nível permite', () => {
 });
 
 test('1.73: teto do duelo muda com o nível; reflexo e curandeiro têm limite', () => {
-  assert.equal(RV.pvpCap({ voc: 'batedor', level: 10 }), 0.2); assert.equal(RV.pvpCap({ voc: 'batedor', level: 500 }), 0.15); const meio = RV.pvpCap({ voc: 'batedor', level: 40 }); assert.ok(meio < 0.2 && meio > 0.16);
+  assert.equal(RV.pvpCap({ voc: 'batedor', level: 10 }), 0.2); assert.equal(RV.pvpCap({ voc: 'batedor', level: 500 }), 0.125); const meio = RV.pvpCap({ voc: 'batedor', level: 40 }); assert.ok(meio < 0.2 && meio > 0.16);
   const w = world(), p = player(w, 'Espelho', { level: 200 }); put(w, p, 'fenda_4', 20, 20); const k = RV.BESTIARIO.find((x) => RV.MONSTERS[x].reflect && RV.MONSTERS[x].boss), b = w.spawnMonster(p.map, { m: k, x: 20, y: 17, summon: 1 }); b.hp = b.maxHp = 1e9;
   p.arm = 0; p.hp = p.maxHp; for (let i = 0; i < 5; i++) w.damage(p, b, 1e6, 'phys'); assert.ok(p.maxHp - p.hp > 0 && p.maxHp - p.hp <= Math.ceil(p.maxHp * RV.CONFIG.reflectCap), 'uma vez por segundo, com limite');
   const c = w.spawnMonster(p.map, { m: RV.BESTIARIO.find((x) => RV.MONSTERS[x].healer), x: 21, y: 16, summon: 1 }); b.hp = b.maxHp / 2; const h = b.hp; b.nextTr = c.nextTr = 1e15; p.hp = p.maxHp; for (let i = 0; i < 3; i++) { w.now += 100; w.monsterThink(c); } assert.ok(b.hp - h <= b.maxHp * 0.01, 'chefe quase não é curado por ajudante');

@@ -314,6 +314,8 @@ const tick0 = W.sysTick;
 W.sysTick = function (now) {
   tick0.call(this, now); if (now < (this.nextEv || 0)) return; this.nextEv = now + 1000;
   this.noticeTick(now); this.fendaTick(now); this.pactoTick(now); this.mercTick(now);
+  // 1.75: quem já tinha nível para as magias novas é avisado uma vez
+  for (const p of this.players.values()) if (p.level >= 50 && !(p.flags || {}).magias175) { (p.flags ||= {}).magias175 = 1; const n = Object.values(RV.SPELLS).filter((s) => s.voc && s.voc.includes(p.voc) && s.lvl >= 50 && s.lvl <= p.level).length; this.msg(p, 'log', `Você já domina ${n} magia(s) nova(s). Abra Magias para usar ou pôr na barra.`); this.sendTo(p, { t: 'banner', title: 'Magias novas', text: `Você já domina ${n} magia(s) nova(s). Abra Magias para usar ou pôr na barra.` }); }
   for (const p of this.players.values()) if (p.evDirty && p.evWatch > now) { p.evDirty = 0; this.sendTo(p, this.evView(p)); }
 };
 if (RV.ACHIEVEMENTS) RV.ACHIEVEMENTS.push(

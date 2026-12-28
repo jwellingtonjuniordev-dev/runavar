@@ -913,6 +913,10 @@ const iconCache = {};
 SP.icon = (k) => {
   if (iconCache[k]) return iconCache[k]; const b = new Buf(12, 12);
   if (k === 'skull1' || k === 'skull2') { const c = k === 'skull1' ? '#f0f0f0' : '#e02020'; b.ell(6, 5, 4.5, 4.2, c, { flat: 1 }); b.rect(4, 8, 4, 3, c, { flat: 1 }); b.px(4, 5, '#000'); b.px(8, 5, '#000'); b.px(5, 10, '#000'); b.px(7, 10, '#000'); }
+  if (k === 'bf_guard') { b.rect(2, 2, 8, 5, '#c8ccd8', { flat: 1 }); b.rect(3, 7, 6, 2, '#a0a4b4', { flat: 1 }); b.rect(5, 9, 2, 2, '#808498', { flat: 1 }); }
+  if (k === 'bf_ward') { b.ell(6, 6, 5, 5, '#5a8aff'); b.ell(6, 6, 2.5, 2.5, '#c0d8ff', { flat: 1 }); }
+  if (k === 'bf_might') { b.line(2, 10, 9, 3, '#ffc040', 2); b.rect(8, 1, 3, 3, '#fff0a0', { flat: 1 }); }
+  if (k === 'bf_regen') { b.rect(5, 2, 2, 8, '#60ff60', { flat: 1 }); b.rect(2, 5, 8, 2, '#60ff60', { flat: 1 }); }
   if (k === 'poison') { b.ell(6, 7, 4, 4, '#40c030'); b.ell(5, 6, 1.2, 1.2, '#c0ff80', { flat: 1 }); }
   if (k === 'haste') { b.line(2, 9, 9, 2, '#ffffff', 2); b.line(5, 10, 10, 5, '#a0d0ff', 1); }
   if (k === 'pz') { b.rect(2, 2, 8, 8, '#2a7a2a'); b.line(6, 3, 6, 9, '#ffffff', 1); b.line(3, 6, 9, 6, '#ffffff', 1); }

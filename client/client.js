@@ -151,6 +151,7 @@ function onMsg(m) {
     case 'evErr': status(m.text); break;
     case 'evh': eventHud(m); break;
     case 'banner': eventBanner(m); break;
+    case 'warp': S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; break;
     case 'evAsk': showModal('Missão em grupo', `<p><b>${esc(m.de)}</b> abriu <b>${esc(RV.tr(m.nome))}</b>.</p><p class="dim">Cair lá dentro não custa nada. A missão começa quando dois ou mais do grupo entrarem.</p>`, [['Entrar', () => { S.net.send({ t: 'evPacto', id: m.id }); closeModal(); }], ['Agora não', closeModal]]); break;
     case 'pinv': showModal('Convite para grupo', `<p><b>${esc(m.from)}</b> convidou você para um grupo.</p><p class="dim">No grupo, a experiência dos monstros é dividida entre quem estiver perto (com bônus para vocações diferentes), o ouro é repartido, vocês podem abrir os corpos uns dos outros e não se ferem.</p>`, [['Aceitar', () => { S.net.send({ t: 'paccept', id: m.id }); closeModal(); }], ['Recusar', () => { S.net.send({ t: 'pdecline', id: m.id }); closeModal(); }]]); break;
     case 'cooldown': {
@@ -1134,10 +1135,9 @@ function itemTip(el, it, hint = '') {
 }
 const TIP = { el: null, x: 0, y: 0 };
 function tipHtml({ it, hint }) {
-  const d = RV.ITEMS[it.k]; if (!d) return ''; const r = it.r | 0, eq = d.slot && S.inv && S.inv.eq[d.slot], slot = (SLOTS.find(([s]) => s === d.slot) || [])[1], val = Array.isArray(d.val) ? d.val.join('–') : d.val;
-  const use = d.use === 'heal' ? `Recupera ${val} de vida` : d.use === 'mana' ? `Recupera ${val} de mana` : d.use === 'xpboost' ? `Mais experiência por ${val} minutos` : '';
+  const d = RV.ITEMS[it.k]; if (!d) return ''; const r = it.r | 0, eq = d.slot && S.inv && S.inv.eq[d.slot], slot = (SLOTS.find(([s]) => s === d.slot) || [])[1];
   const line = (t) => `<div class="dim">${esc(t)}</div>`;
-  return itemHtml(it) + [slot ? `${slot}${r ? ' · ' + RV.rarityOf(it).name : ''}` : '', use, it.n > 1 ? `Quantidade: ${it.n}` : '', eq && eq !== it && d.slot !== 'ammo' ? `Comparado com o equipado: ${RV.itemName(eq)}` : '', d.sell ? `Venda: ${d.sell} moedas` : ''].filter(Boolean).map(line).join('') + (hint ? `<div class="tipHint">${esc(hint)}</div>` : '');
+  return itemHtml(it) + [slot ? `${slot}${r ? ' · ' + RV.rarityOf(it).name : ''}` : '', it.n > 1 ? `Quantidade: ${it.n}` : '', eq && eq !== it && d.slot !== 'ammo' ? `Comparado com o equipado: ${RV.itemName(eq)}` : '', d.sell ? `Venda: ${d.sell} moedas` : ''].filter(Boolean).map(line).join('') + (hint ? `<div class="tipHint">${esc(hint)}</div>` : '');
 }
 function showTip(el) {
   const box = $('itemTip'); TIP.el = el; if (!el) { box.classList.remove('on'); return; }
@@ -1145,13 +1145,15 @@ function showTip(el) {
   // fica do lado de fora da janela do item; sem espaço, encosta no próprio item. Nunca sai da tela
   const p = (el.closest('.win, .modal, #right') || el).getBoundingClientRect(), i = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
   const fits = (x) => x >= 4 && x + w <= innerWidth - 4, x = [p.left - w - 8, p.right + 8, i.left - w - 8, i.right + 8].find(fits);
-  box.style.left = (x === undefined ? 4 : x) + 'px'; box.style.top = Math.max(4, Math.min(innerHeight - h - 4, i.top + i.height / 2 - h / 2)) + 'px';
+  if (x !== undefined) { box.style.left = x + 'px'; box.style.top = Math.max(4, Math.min(innerHeight - h - 4, i.top + i.height / 2 - h / 2)) + 'px'; return; }
+  // tela estreita: em cima ou embaixo do item, sem tapá-lo
+  box.style.left = Math.max(4, Math.min(innerWidth - w - 4, i.left + i.width / 2 - w / 2)) + 'px'; box.style.top = (i.top - h - 8 >= 4 ? i.top - h - 8 : Math.min(innerHeight - h - 4, i.bottom + 8)) + 'px';
 }
 const tipAt = (t) => { while (t && t !== document.body) { if (t._tip) return t; t = t.parentElement; } return null; };
 document.addEventListener('mousemove', (ev) => { TIP.x = ev.clientX; TIP.y = ev.clientY; const el = ev.buttons ? null : tipAt(ev.target); if (el !== TIP.el) showTip(el); });
 document.addEventListener('mousedown', () => showTip(null)); document.addEventListener('dragstart', () => showTip(null)); document.documentElement.addEventListener('mouseleave', () => showTip(null));
 // a lista rolou ou foi redesenhada com o mouse parado: mostra o item que está agora debaixo dele
-const tipRefresh = () => { if (TIP.el) showTip(tipAt(document.elementFromPoint(TIP.x, TIP.y))); };
+const tipRefresh = () => { if (IS_MOBILE && TIP.el) return showTip(null); if (TIP.el) showTip(tipAt(document.elementFromPoint(TIP.x, TIP.y))); };
 document.addEventListener('scroll', tipRefresh, true); setInterval(() => { if (TIP.el && !TIP.el.isConnected) tipRefresh(); }, 150);
 function itemReq(it) {
   const d = RV.ITEMS[it.k];
@@ -1176,8 +1178,8 @@ function updateStats(old) {
   $('mHp').style.width = (100 * s.hp / s.mhp) + '%'; $('mHpT').textContent = `${s.hp}/${s.mhp}`; $('mMp').style.width = (100 * s.mp / s.mmp) + '%'; $('mMpT').textContent = `${s.mp}/${s.mmp}`; { const xp = Math.max(0, Math.min(100, 100 * (s.xp - s.xpA) / (s.xpB - s.xpA))); $('mXp').style.width = xp + '%'; $('mXpT').textContent = `Nv ${s.lv} · ${xp.toFixed(1)}%`; }
   $('xpBar').firstChild.style.width = Math.max(0, Math.min(100, 100 * (s.xp - s.xpA) / (s.xpB - s.xpA))) + '%';
   $('lvLine').textContent = 'Nível ' + s.lv; $('lvLine').title = s.className || ''; $('goldLine').textContent = 'Ouro: ' + s.gold;
-  const ic = $('icons'); const want = []; if (s.skull) want.push('skull' + s.skull); if (s.inPZ) want.push('pz'); if (s.pz) want.push('pzlock'); if (s.poison) want.push('poison'); if (s.rooted) want.push('rooted'); if (s.slow) want.push('slow'); if (s.haste) want.push('haste'); if (s.fed) want.push('fed'); if (s.light) want.push('light'); if (s.blessed) want.push('blessed'); if (s.xb) want.push('xp');
-  const key = want.join(',') + (s.xb ? ':' + s.xb : ''); if (ic.dataset.k !== key) { ic.dataset.k = key; ic.innerHTML = ''; const TT = { skull1: 'Marca Branca', skull2: 'Marca Rubra', pz: 'Zona de proteção', pzlock: 'Em combate PvP (não pode entrar em zona de proteção nem sair do jogo)', poison: 'Envenenado', rooted: 'Movimento bloqueado', slow: 'Lentidão', haste: 'Acelerado', fed: 'Alimentado (regenera mais rápido)', light: 'Luz da Brasa', blessed: 'Abençoado', xp: `Pergaminho da Caça: +50% de experiência (${s.xb} min)` }; want.forEach((w) => { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.title = TT[w]; const ctx = c.getContext('2d'); if (w === 'rooted' || w === 'slow') { ctx.fillStyle = w === 'rooted' ? '#ffdc76' : '#83d6ff'; ctx.fillRect(3, 3, 6, 6); } else ctx.drawImage(SP.icon(w), 0, 0); ic.appendChild(c); }); }
+  const ic = $('icons'); const want = []; if (s.skull) want.push('skull' + s.skull); if (s.inPZ) want.push('pz'); if (s.pz) want.push('pzlock'); if (s.poison) want.push('poison'); if (s.rooted) want.push('rooted'); if (s.slow) want.push('slow'); if (s.haste) want.push('haste'); if (s.fed) want.push('fed'); if (s.light) want.push('light'); if (s.blessed) want.push('blessed'); if (s.xb) want.push('xp'); for (const k of s.bf || []) want.push('bf_' + k);
+  const key = want.join(',') + (s.xb ? ':' + s.xb : ''); if (ic.dataset.k !== key) { ic.dataset.k = key; ic.innerHTML = ''; const TT = { skull1: 'Marca Branca', skull2: 'Marca Rubra', pz: 'Zona de proteção', pzlock: 'Em combate PvP (não pode entrar em zona de proteção nem sair do jogo)', poison: 'Envenenado', rooted: 'Movimento bloqueado', slow: 'Lentidão', haste: 'Acelerado', fed: 'Alimentado (regenera mais rápido)', light: 'Luz da Brasa', blessed: 'Abençoado', xp: `Pergaminho da Caça: +50% de experiência (${s.xb} min)` }; for (const k in RV.BUFFS) TT['bf_' + k] = RV.BUFFS[k]; want.forEach((w) => { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.title = TT[w]; const ctx = c.getContext('2d'); if (w === 'rooted' || w === 'slow') { ctx.fillStyle = w === 'rooted' ? '#ffdc76' : '#83d6ff'; ctx.fillRect(3, 3, 6, 6); } else ctx.drawImage(SP.icon(w), 0, 0); ic.appendChild(c); }); }
   document.querySelectorAll('#combat [data-mode]').forEach((b) => b.classList.toggle('on', +b.dataset.mode === s.mode)); $('chaseBtn').classList.toggle('on', !!s.chase); $('huntBtn').classList.toggle('on', !!s.ah); { const mb = document.getElementById('mHunt'); if (mb) mb.classList.toggle('on', !!s.ah); } $('secureBtn').classList.toggle('on', !!s.secure); $('secureBtn').textContent = s.secure ? 'Seguro' : 'PvP!';
   if (!old || old.lv !== s.lv || old.promotion !== s.promotion || old.ml !== s.ml || old.sk.join() !== s.sk.join() || old.q.main !== s.q.main || JSON.stringify(old.q.task) !== JSON.stringify(s.q.task) || old.q.frags.length !== s.q.frags.length ) renderSide();
   if (old && JSON.stringify(old.side) !== JSON.stringify(s.side)) { renderSide(); if (Object.keys(s.side || {}).some((k) => s.side[k] && (s.side[k].step | 0) > ((old.side || {})[k] || {}).step)) SFX.play('quest'); }
@@ -1261,6 +1263,22 @@ function win(id, title, bodyFn) {
   w.querySelector('[data-a=x]').onclick = () => { if (id === 'cont') { S.cont = null; S.net.send({ t: 'closeCont' }); } else S.wins[id] = 0; store.set('wins', S.wins); renderSide(); };
   w.querySelector('[data-a=min]').onclick = () => { const body = w.querySelector('.body'); if (!w.classList.contains('min')) body.dataset.savedY = body.scrollTop; w.classList.toggle('min'); if (!w.classList.contains('min')) body.scrollTop = Number(body.dataset.savedY || 0); }; bodyFn(w.querySelector('.body')); return w;
 }
+// 1.75: baú grande, com busca, tipos e páginas
+const DEPOT_TIPOS = [['', 'Tudo'], ['arma', 'Armas'], ['arm', 'Armaduras'], ['joia', 'Joias'], ['uso', 'Consumíveis'], ['mat', 'Materiais']];
+const tipoDe = (k) => { const d = RV.ITEMS[k] || {}; return d.slot === 'rhand' || d.slot === 'ammo' ? 'arma' : ['ring', 'neck'].includes(d.slot) ? 'joia' : d.slot ? 'arm' : d.use ? 'uso' : 'mat'; };
+function renderDepot(b) {
+  const D = (S.depotUI ||= { q: '', tipo: '', pag: 0 }), POR = 40, norm = (x) => RV.tr(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const all = S.cont.items.map((x, i) => [x, i]).filter(([[k, , r]]) => (!D.tipo || tipoDe(k) === D.tipo) && (!D.q || norm(RV.itemName({ k, r })).includes(norm(D.q))));
+  const pags = Math.max(1, Math.ceil(all.length / POR)); D.pag = Math.max(0, Math.min(D.pag, pags - 1));
+  b.innerHTML = `<input id="dpQ" placeholder="Procurar no baú..." value="${esc(D.q)}" style="width:100%;box-sizing:border-box;margin-bottom:4px"><select id="dpT" style="width:100%;margin-bottom:4px">${DEPOT_TIPOS.map(([k, n]) => `<option value="${k}" ${D.tipo === k ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="grid4 grid5"></div><div class="dpPag"><button data-p="-1" ${D.pag ? '' : 'disabled'}>◀</button><span>${D.pag + 1} / ${pags}</span><button data-p="1" ${D.pag < pags - 1 ? '' : 'disabled'}>▶</button></div><button id="dpSame" title="Guarda da mochila tudo o que já tem um igual no baú">Guardar repetidos</button>`;
+  const g = b.querySelector('.grid4'), page = all.slice(D.pag * POR, (D.pag + 1) * POR), again = () => { const y = b.scrollTop; renderDepot(b); b.scrollTop = y; };
+  page.forEach(([[k, n, r], i]) => { const d = document.createElement('div'); d.className = 'slot inset'; itemTip(d, { k, n, r }, 'Clique: pegar.'); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
+  for (let i = page.length; i < 8; i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
+  b.ondragover = (ev) => ev.preventDefault(); b.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) moveBackpackItem('store', +v.slice(3)); };
+  const q = b.querySelector('#dpQ'); q.oninput = () => { D.q = q.value; D.pag = 0; const at = q.selectionStart; renderDepot(b); const n = b.querySelector('#dpQ'); n.focus(); n.setSelectionRange(at, at); };
+  b.querySelector('#dpT').onchange = (ev) => { D.tipo = ev.target.value; D.pag = 0; renderDepot(b); };
+  b.querySelectorAll('[data-p]').forEach((x) => (x.onclick = () => { D.pag += +x.dataset.p; again(); })); b.querySelector('#dpSame').onclick = () => S.net.send({ t: 'storeSame' });
+}
 function renderSide() {
   const sw = $('floatWins'), dock = $('sideWins'); if (!S.st || S.dragPanel) return;
   S.winPos ||= store.get('winPos', {});
@@ -1271,10 +1289,10 @@ function renderSide() {
     S.panelScroll.set(panel.dataset.id, { y: panel.classList.contains('min') ? Number(body.dataset.savedY || 0) : body.scrollTop, x: body.scrollLeft, min: panel.classList.contains('min') });
   }
   sw.replaceChildren(); dock.replaceChildren();
-  if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n, r], i) => { const d = document.createElement('div'); d.className = 'slot inset'; itemTip(d, { k, n, r }, 'Clique: pegar.'); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
-    for (let i = S.cont.items.length; i < (S.cont.kind === 'depot' ? 8 : 4); i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
-    g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:') && S.cont.kind === 'depot') moveBackpackItem('store', +v.slice(3)); };
-    b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
+  if (S.cont && S.cont.kind === 'depot') sw.appendChild(win('cont', `Baú (${S.cont.items.length}/${S.cont.cap || 400})`, (b) => { b.style.maxHeight = '62vh'; renderDepot(b); }));
+  else if (S.cont) sw.appendChild(win('cont', S.cont.title, (b) => { const g = document.createElement('div'); g.className = 'grid4'; S.cont.items.forEach(([k, n, r], i) => { const d = document.createElement('div'); d.className = 'slot inset'; itemTip(d, { k, n, r }, 'Clique: pegar.'); d.appendChild(itemEl(k, n, false, r)); d.onclick = () => S.net.send({ t: 'take', i }); d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'ct:' + i); g.appendChild(d); });
+    for (let i = S.cont.items.length; i < 4; i++) { const d = document.createElement('div'); d.className = 'slot inset'; g.appendChild(d); }
+    g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); }; b.appendChild(g); const btn = document.createElement('button'); btn.textContent = 'Pegar tudo'; btn.style.marginTop = '4px'; btn.onclick = () => { const n = S.cont.items.length; for (let i = n - 1; i >= 0; i--) S.net.send({ t: 'take', i }); }; if (S.cont.items.length) b.appendChild(btn); }));
   if (S.wins.trade && S.trade) sw.appendChild(win('trade', 'Negociação com ' + S.trade.with, (b) => renderTrade(b)));
   if (S.wins.forge) sw.appendChild(win('forge', 'Forja', (b) => { b.style.maxHeight = '60vh'; renderForge(b); }));
   if (S.wins.market) sw.appendChild(win('market', 'Mercado', (b) => { b.style.maxHeight = '62vh'; renderMarket(b); }));
@@ -1288,15 +1306,13 @@ function renderSide() {
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
   if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/${S.inv.cap || 40})`, (b) => { b.style.maxHeight = '60vh'; const g = document.createElement('div'); g.className = 'grid4 grid5';
-    const info = document.createElement('div'); info.id = 'bpInfo'; info.className = 'inset'; info.innerHTML = '<span class="dim">Passe o mouse (ou toque) num item para ver o que ele dá.</span>';
-    const show = (it) => { info.innerHTML = itemHtml(it); };
     for (let i = 0; i < (S.inv.cap || 40); i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); itemTip(d, it, 'Clique: usar/equipar. Botão direito: mais opções.');
-        d.onclick = () => { if (IS_MOBILE && S._bpPick !== i) { S._bpPick = i; show(it); info.insertAdjacentHTML('beforeend', '<div class="dim">Toque de novo para usar/equipar.</div>'); return; } S._bpPick = -1; S.net.send({ t: 'useInv', i }); };
+        d.onclick = () => { if (IS_MOBILE && S._bpPick !== i) { S._bpPick = i; d._tip = { it, hint: 'Toque de novo para usar/equipar.' }; showTip(d); return; } S._bpPick = -1; S.net.send({ t: 'useInv', i }); };
         d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => moveBackpackItem('drop', i)]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => moveBackpackItem('store', i)]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
         d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
       g.appendChild(d); }
     g.ondragover = (ev) => ev.preventDefault(); g.ondrop = (ev) => { const v = ev.dataTransfer.getData('text'); if (v.startsWith('eq:')) S.net.send({ t: 'useEq', slot: v.slice(3) }); if (v.startsWith('ct:')) S.net.send({ t: 'take', i: +v.slice(3) }); };
-    b.appendChild(g); if (IS_MOBILE) b.appendChild(info); const ab = document.createElement('label'); ab.className = 'dim'; ab.style.cssText = 'display:block;margin-top:4px;font-size:10px'; ab.innerHTML = `<input type="checkbox" ${S.inv.autoBau ? 'checked' : ''}> Mochila cheia: mandar direto ao baú`; ab.querySelector('input').onchange = (ev) => S.net.send({ t: 'autoBau', v: ev.target.checked ? 1 : 0 }); b.appendChild(ab); }));
+    b.appendChild(g); const ab = document.createElement('label'); ab.className = 'dim'; ab.style.cssText = 'display:block;margin-top:4px;font-size:10px'; ab.innerHTML = `<input type="checkbox" ${S.inv.autoBau ? 'checked' : ''}> Mochila cheia: mandar direto ao baú`; ab.querySelector('input').onchange = (ev) => S.net.send({ t: 'autoBau', v: ev.target.checked ? 1 : 0 }); b.appendChild(ab); }));
   if (S.wins.skills) sw.appendChild(win('skills', 'Habilidades', (b) => { b.id = 'skillsBody'; renderSkills(); }));
   if (S.wins.quest) sw.appendChild(win('quest', 'Diário de Missões', (b) => { const q = S.st.q; let h = '<div class="q"><b>A Coroa Partida</b><br>';
     h += q.main === 0 ? '<span class="no">Ainda não começou.</span>' : q.main === 1 ? RV.FRAGMENTS.map((f) => `<span class="${q.frags.includes(f) ? 'ok' : 'no'}">${q.frags.includes(f) ? '✔' : '○'} ${esc(RV.ITEMS[f].name)}</span>`).join('<br>') : q.main === 2 ? 'Coroa restaurada!' : '<span class="ok">Concluída: o Devorador foi selado.</span>';
@@ -1328,7 +1344,7 @@ function renderSide() {
       d.innerHTML = `<span><b style="color:${cur ? '#ffd040' : '#fff'}">${cur ? '◆ ' : ''}${esc(o.title)}</b><br><span class="dim">${esc(RV.MAPS[o.map].name)}${r && r.length > 1 ? ' · ' + (r.length - 1) + ' mapa(s) de distância' : ' · você está aqui'}</span></span>`;
       d.onclick = () => { setTrack(o.id); S.opts.tracker = 1; store.set('opts', S.opts); renderSide(); }; b.appendChild(d); }
     const tg = document.createElement('div'); tg.style.marginTop = '4px'; tg.innerHTML = `<button>${S.travel ? 'Parar viagem' : 'Viajar até o objetivo'}</button>`; tg.firstChild.onclick = () => { S.opts.tracker = 1; toggleTravel(); renderSide(); }; b.appendChild(tg); }));
-  if (S.wins.spells) sw.appendChild(win('spells', 'Grimório', (b) => { for (const w in RV.SPELLS) { const sp = RV.SPELLS[w]; if (sp.voc && !sp.voc.includes(S.voc)) continue; const d = document.createElement('div'); d.className = 'spl' + (S.st.lv < sp.lvl ? ' no' : ''); const what = { heal: 'cura você ou o aliado do grupo selecionado', healparty: 'cura todo o grupo por perto', healarea: 'cura quem estiver em volta', strike: 'golpe no alvo', wave: 'onda para o lado com mais inimigos', aoe: sp.melee ? 'área em volta de você' : 'área no grupo de inimigos mais cheio', ball: 'área no grupo de inimigos mais cheio', haste: 'mais velocidade', light: 'luz' }[sp.kind] || '';
+  if (S.wins.spells) sw.appendChild(win('spells', 'Grimório', (b) => { for (const w in RV.SPELLS) { const sp = RV.SPELLS[w]; if (sp.voc && !sp.voc.includes(S.voc)) continue; const d = document.createElement('div'); d.className = 'spl' + (S.st.lv < sp.lvl ? ' no' : ''); const what = { heal: 'cura você ou o aliado do grupo selecionado', healparty: 'cura todo o grupo por perto', healarea: 'cura quem estiver em volta', strike: 'golpe no alvo', wave: 'onda para o lado com mais inimigos', aoe: sp.melee ? 'área em volta de você' : 'área no grupo de inimigos mais cheio', ball: 'área no grupo de inimigos mais cheio', haste: 'mais velocidade', light: 'luz' }[sp.kind] || RV.spellInfo(sp);
         const ctl = sp.stun ? ' · atordoa ' + (sp.stun / 1000) + 's' : sp.slow ? ' · deixa lento ' + (sp.slow / 1000) + 's' : '';
         d.innerHTML = `<span><b>${esc(sp.name)}</b><br><span class="dim">"${esc(w)}" · ${esc(what)}${ctl}</span></span><span style="text-align:right">Nv ${sp.lvl}<br>${RV.spellMana(S.voc, sp)} mana</span>`; d.prepend(spellIcon(sp)); d.draggable = true;
         d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'spell:' + w);
@@ -1498,6 +1514,8 @@ function spellIcon(sp) {
   icon.className = 'spellIcon';
   icon.width = icon.height = 32;
   const ctx = icon.getContext('2d');
+  // efeitos por tempo e saltos têm símbolo próprio (1.75)
+  if (sp.buff || sp.kind === 'dash') { ctx.imageSmoothingEnabled = false; ctx.drawImage(SP.icon(sp.buff ? 'bf_' + sp.buff : 'haste'), 4, 4, 24, 24); return icon; }
   ctx.drawImage(SP.fx(effect, 2), 0, 0, 32, 32);
   if (sp.melee || sp.dist) ctx.drawImage(SP.item(sp.dist ? 'flecha' : 'espada_curta'), 6, 6, 20, 20);
   return icon;

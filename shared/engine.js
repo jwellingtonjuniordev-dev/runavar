@@ -22,8 +22,8 @@ RV.CONFIG = {
   huntBonus: { guardiao: 1.35, ritualista: 1.25 }, // dano extra só contra monstros: as duas vocações caçavam mais devagar (1.72 e 1.73)
   // 1.72: um golpe de outro jogador tira no máximo esta parte da vida total de quem apanha (por vocação)
   // Um valor para cada nível de pvpCapLevels; entre eles, muda em linha reta (1.73)
-  pvpCapLevels: [30, 50, 80, 120, 200],
-  pvpHitCap: { guardiao: [0.115, 0.125, 0.128, 0.115, 0.115], batedor: [0.2, 0.16, 0.15, 0.16, 0.15], arcanista: [0.13, 0.15, 0.155, 0.16, 0.162], ritualista: [0.124, 0.16, 0.205, 0.23, 0.225] },
+  pvpCapLevels: [30, 50, 80, 100, 120, 150, 200],
+  pvpHitCap: { guardiao: [0.115, 0.13, 0.116, 0.13, 0.13, 0.128, 0.122], batedor: [0.2, 0.162, 0.13, 0.127, 0.13, 0.125, 0.125], arcanista: [0.13, 0.15, 0.165, 0.165, 0.17, 0.17, 0.165], ritualista: [0.124, 0.162, 0.2, 0.2, 0.21, 0.23, 0.23] }, // refeito na 1.75, com as magias novas
   reflectCap: 0.03,          // 1.73: criatura Espelhada devolve no máximo esta parte da vida do herói, uma vez por segundo
   pvpHealCap: 0.05, pvpHealMs: 10e3, // 1.72: até 10 s depois do último golpe de um jogador, cada poção ou magia de cura devolve no máximo 5% da vida
   abyssXp: 0.75,
@@ -199,6 +199,7 @@ class World {
       case 'look': this.look(p, m.x | 0, m.y | 0); break;
       case 'lookInv': { const it = p.bp[m.i | 0]; if (it) this.msg(p, 'log', this.describeItem(it)); break; }
       case 'take': this.takeFromOpen(p, m.i | 0); break;
+      case 'storeSame': return this.storeSame(p);
       case 'store': this.storeDepot(p, m.i | 0, m.n); break;
       case 'closeCont': p.open = null; break;
       case 'buy': this.buy(p, String(m.k), Math.max(1, Math.min(100, m.n | 0))); break;
@@ -441,6 +442,7 @@ class World {
     if (!t || t.dead || !this.ents.has(t.id)) return 0;
     if (t.kind === 'npc') return 0;
     if (src && src.forca) amount *= src.forca; // chefe da Fenda ajustado ao nível de quem entrou
+    const bf = src && src.kind === 'player' && this.buffOf(src, 'might'); if (bf) amount *= 1 + bf.v;
     let dmg = Math.max(0, Math.floor(amount));
     if (t.kind === 'player') {
       if (el === 'phys' && !opts.pierce) {
@@ -451,6 +453,10 @@ class World {
       if (el !== 'phys' && t.arm) dmg -= rnd(0, Math.floor(t.arm / 3)); // 1.72: a armadura também amortece magia, um terço do que faz contra golpes
       if (t.res && t.res[el]) dmg = Math.floor(dmg * (1 - t.res[el]));
       if (src && src.kind === 'player' && t.kind === 'player') { const cap = t.maxHp * RV.pvpCap(t); dmg = Math.floor(dmg * 0.6); if (dmg > cap) dmg = Math.ceil(cap * (0.6 + Math.random() * 0.4)); t.pvpHitAt = this.now; this.onPvpAggression(src, t); }
+      // 1.75: efeitos de proteção; em duelo valem metade, porque o golpe já tem teto
+      const half = src && src.kind === 'player' ? 0.5 : 1, guard = this.buffOf(t, 'guard'), ward = this.buffOf(t, 'ward');
+      if (guard) dmg = Math.floor(dmg * (1 - guard.v * half));
+      if (ward && dmg > 0) { const paid = Math.min(Math.floor(dmg * ward.v * half), Math.floor(t.mp / 2)); if (paid > 0) { dmg -= paid; t.mp -= paid * 2; } }
     } else {
       const md = RV.MONSTERS[t.key]; const hunt = src && RV.CONFIG.huntBonus[src.voc]; if (hunt) dmg = Math.floor(dmg * hunt); if (el === 'phys') dmg -= rnd(0, md.arm);
       if (md.res && md.res[el]) dmg = Math.floor(dmg * (1 - md.res[el]));
@@ -466,10 +472,27 @@ class World {
     if (t.hp <= 0) this.die(t, src, opts.manualSpell);
     return dmg;
   }
+  // ------------------------------------------------------------ efeitos por tempo (1.75)
+  buffOf(p, k) { const b = p.buffs && p.buffs[k]; return b && b.until > this.now ? b : null; }
+  addBuff(p, k, v, dur) { const b = this.buffOf(p, k); if (b && b.v > v) return; (p.buffs ||= {})[k] = { v, until: this.now + dur, next: this.now + 1000 }; p.dirty.stats = 1; }
+  buffTick(p, now) {
+    if (!p.buffs) return;
+    for (const k in p.buffs) { const b = p.buffs[k];
+      if (k === 'regen' && now >= b.next && !p.dead) { b.next = now + 1000; if (p.hp < p.maxHp) this.heal(p, p.maxHp * b.v * (p.pvpHitAt && now - p.pvpHitAt < RV.CONFIG.pvpHealMs ? 0.4 : 1)); }
+      if (b.until <= now) { delete p.buffs[k]; p.dirty.stats = 1; } }
+  }
+  // salto: a casa livre mais longe na direção pedida, sem atravessar parede nem passagem
+  dash(p, sp) {
+    const m = this.maps[p.map]; let foe = this.ents.get(p.target); if (!foe || foe.map !== p.map || foe.dead || cheb(p, foe) > 8) foe = this.entsOn(p.map).filter((e) => this.isFoe(p, e) && cheb(p, e) <= 6).sort((a, b) => cheb(p, a) - cheb(p, b))[0];
+    const dirs = sp.back && foe ? [0, 1, 2, 3].sort((a, b) => (DX[b] * (p.x - foe.x) + DY[b] * (p.y - foe.y)) - (DX[a] * (p.x - foe.x) + DY[a] * (p.y - foe.y))).slice(0, 3) : sp.back ? [(p.dir + 2) % 4] : [p.dir];
+    let best = null; for (const d of dirs) { for (let i = 1; i <= sp.range; i++) { const x = p.x + DX[d] * i, y = p.y + DY[d] * i; if (!m.inb(x, y) || !m.walkable(x, y, true) || m.exitAt(x, y) || (p.pzLock > this.now && m.isPZ(x, y))) break; if (this.free(p.map, x, y, true) && i > (best ? best.i : 0)) best = { x, y, i }; } if (best && best.i > 1) break; }
+    if (!best) return false;
+    this.fx(p.map, p.x, p.y, 'puff'); this.place(p, p.map, best.x, best.y); this.fx(p.map, p.x, p.y, 'wind'); p.nextMove = this.now + 150; this.setTravel(p, { v: 0 }); this.sendTo(p, { t: 'warp', x: p.x, y: p.y }); return true;
+  }
   heal(t, n) { if (!t || t.dead) return; if (t.pvpHitAt && this.now - t.pvpHitAt < RV.CONFIG.pvpHealMs) n = Math.min(n, t.maxHp * RV.CONFIG.pvpHealCap); const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + Math.floor(n)); const d = t.hp - before; if (d > 0) { this.text(t.map, t.x, t.y, '+' + d, '#60ff60'); } this.fx(t.map, t.x, t.y, 'heal', 'recovery'); if (t.kind === 'player') t.dirty.stats = 1; }
   gainExp(p, n, quiet) {
     n = Math.floor(n * RV.CONFIG.expRate); if (n <= 0) return; p.exp += n; if (!quiet) this.text(p.map, p.x, p.y, n, '#ffffff');
-    while (p.exp >= RV.expForLevel(p.level + 1)) { p.level++; p.points = (p.points || 0) + RV.POINTS_PER_LEVEL; this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; this.msg(p, 'log', `Você ganhou ${RV.POINTS_PER_LEVEL} pontos de atributo. Distribua na janela Habilidades.`); this.msg(p, 'log', `Você avançou do nível ${p.level - 1} para o nível ${p.level}.`); this.fx(p.map, p.x, p.y, 'levelup');
+    while (p.exp >= RV.expForLevel(p.level + 1)) { p.level++; p.points = (p.points || 0) + RV.POINTS_PER_LEVEL; this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; this.msg(p, 'log', `Você ganhou ${RV.POINTS_PER_LEVEL} pontos de atributo. Distribua na janela Habilidades.`); this.msg(p, 'log', `Você avançou do nível ${p.level - 1} para o nível ${p.level}.`); for (const w in RV.SPELLS) { const sp = RV.SPELLS[w]; if (sp.lvl === p.level && p.level > 1 && (!sp.voc || sp.voc.includes(p.voc))) { this.msg(p, 'log', `Nova magia: ${sp.name}. Abra Magias para usar ou pôr na barra.`); this.sendTo(p, { t: 'banner', title: 'Nova magia', text: sp.name }); } } this.fx(p.map, p.x, p.y, 'levelup');
       if (p.level === RV.CONFIG.pvpMinLevel) this.msg(p, 'log', 'Sua Marca despertou! A partir de agora outros Marcados podem te atacar fora das zonas protegidas.'); }
     this.autoPoints(p); p.dirty.stats = 1;
   }
@@ -534,7 +557,7 @@ class World {
   // corpo ainda reservado a quem matou (e ao grupo dele)
   lootLocked(p, c) { return !!(c.owner && c.owner !== p.id && this.now < c.ownerUntil && !this.sameParty(p, this.ents.get(c.owner) || {})); }
   playerDeath(p, killer) {
-    p.open = null; // morreu: fecha depósito, corpo ou loja que estivesse aberto
+    p.buffs = null; p.open = null; // morreu: fecha depósito, corpo ou loja que estivesse aberto
     const m = this.maps[p.map], pvp = m.def.pvp, now = this.now;
     this.fx(p.map, p.x, p.y, 'death');
     const pkillers = []; p.dmgBy.forEach((v, id) => { const k = this.ents.get(id); if (k && k.kind === 'player' && now - v.t < 60e3) pkillers.push(k); });
@@ -642,6 +665,15 @@ class World {
           else if (m.walkable(x, y)) this.fx(p.map, x, y, 'heal', 'area');
         }
         break;
+      case 'taunt': {
+        let n = 0; for (const e of this.entsOn(p.map)) if (e.kind === 'mon' && !e.dead && cheb(p, e) <= sp.r && this.isFoe(p, e) && this.los(p.map, p, e)) { e.target = p.id; n++; this.fx(p.map, e.x, e.y, 'hit'); }
+        this.addBuff(p, sp.buff, sp.v, sp.dur); this.fx(p.map, p.x, p.y, 'holy'); if (n) this.msg(p, 'log', `${n} criatura(s) viraram para você.`); break; }
+      case 'buff': {
+        const pt = sp.party && this.partyOf(p), list = pt ? [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === p.map && cheb(x, p) <= sp.r) : [p]; if (!list.includes(p)) list.push(p);
+        list.forEach((x) => { this.addBuff(x, sp.buff, sp.v, sp.dur); this.fx(x.map, x.x, x.y, sp.buff === 'regen' ? 'heal' : sp.buff === 'might' ? 'wind' : 'holy'); }); break; }
+      case 'dash':
+        if (p.cond.paralyze > now) { this.msg(p, 'log', 'Você está preso e não consegue saltar.'); return true; }
+        if (!this.dash(p, sp)) { this.msg(p, 'log', 'Não há espaço para saltar.'); return true; } break;
       case 'haste': p.hasteUntil = now + 22e3; this.recalc(p); this.fx(p.map, p.x, p.y, 'wind'); break;
       case 'light': p.lightUntil = now + 4 * 60e3; this.fx(p.map, p.x, p.y, 'holy'); break;
       case 'strike': {
@@ -871,8 +903,8 @@ class World {
     p.overflow = (p.overflow || []).concat(items).slice(-60); p.dirty.inv = 1;
     if (!(p.askedFullAt > this.now - 4000)) { p.askedFullAt = this.now; this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) }); }
   }
-  toDepot(p, items) { const cap = RV.CONFIG.depotSlots || 150; let sent = 0;
-    for (const o of items) { const it = RV.ITEMS[o.k]; if (it && it.stack) { const same = p.depot.find((d) => d.k === o.k && d.n + o.n <= 100); if (same) { same.n += o.n; sent++; continue; } } if (p.depot.length < cap) { p.depot.push(o); sent++; } else this.addCorpse(p.map, p.x, p.y, { items: [o], gold: 0, loose: 1 }); }
+  toDepot(p, items) { const cap = RV.depotCap(); let sent = 0;
+    for (const o of items) { if (RV.backpackStack(p.depot, o.k, o.r) || p.depot.length < cap) { RV.mergeBackpackItem(p.depot, o); sent++; } else this.addCorpse(p.map, p.x, p.y, { items: [o], gold: 0, loose: 1 }); }
     this.msg(p, 'log', sent === items.length ? `Enviado ao baú: ${items.map((o) => RV.itemName(o)).join(', ')}.` : 'O baú também está cheio: o que não coube caiu no chão.'); p.dirty.inv = 1; }
   overflowAnswer(p, m) { const items = p.overflow || []; p.overflow = []; if (!items.length) return; if (m.always) { p.opts = p.opts || {}; p.opts.autoBau = 1; }
     if (m.to === 'bau') this.toDepot(p, items); else { this.addCorpse(p.map, p.x, p.y, { items, gold: 0, loose: 1 }); this.msg(p, 'log', 'Os itens ficaram no chão.'); } p.dirty.inv = 1; }
@@ -953,7 +985,7 @@ class World {
   sendOpen(p) {
     const o = p.open; const v = this.openView(p); if (!v) return;
     const title = o.type === 'depot' ? 'Depósito' : o.title;
-    this.sendTo(p, { t: 'cont', title, kind: o.type, items: v.list.map((e) => [e.it.k, e.it.n, e.it.r | 0]), gold: v.gold || 0 });
+    this.sendTo(p, { t: 'cont', title, kind: o.type, items: v.list.map((e) => [e.it.k, e.it.n, e.it.r | 0]), gold: v.gold || 0, cap: o.type === 'depot' ? RV.depotCap() : 0 });
   }
   useTile(p, x, y) {
     const m = this.maps[p.map]; if (!m.inb(x, y)) return;
@@ -987,11 +1019,17 @@ class World {
   }
   storeDepot(p, i, amount) {
     if (p.open?.type !== 'depot') { this.msg(p, 'log', 'Abra um depósito primeiro.'); return; }
-    if (p.depot.length >= (RV.CONFIG.depotSlots || 150)) { this.msg(p, 'log', 'Depósito cheio.'); return; }
+    const src = p.bp[i]; if (src && !RV.backpackStack(p.depot, src.k, src.r) && p.depot.length >= RV.depotCap()) { this.msg(p, 'log', 'Depósito cheio.'); return; }
     const item = this.takeBackpackAmount(p, i, amount);
     if (!item) return;
-    p.depot.push(item);
+    RV.mergeBackpackItem(p.depot, item); // iguais dividem o mesmo espaço
     this.sendOpen(p);
+  }
+  // guarda de uma vez tudo o que já tem um igual no baú (poções, materiais, itens repetidos)
+  storeSame(p) {
+    if (p.open?.type !== 'depot') { this.msg(p, 'log', 'Abra um depósito primeiro.'); return; }
+    let n = 0; for (let i = p.bp.length - 1; i >= 0; i--) if (RV.backpackStack(p.depot, p.bp[i].k, p.bp[i].r)) { RV.mergeBackpackItem(p.depot, this.takeBackpackAmount(p, i)); n++; }
+    this.msg(p, 'log', n ? `Guardado no baú: ${n} tipo(s) de item.` : 'Nada na mochila tem um igual no baú.'); this.sendOpen(p);
   }
   look(p, x, y) {
     const m = this.maps[p.map]; if (!m.inb(x, y)) return; const e = this.at(p.map, x, y);
@@ -1155,6 +1193,7 @@ class World {
   playerTick(p) {
     const now = this.now;
     if (!p.send && p.logoutAt && now >= p.logoutAt) { this.removePlayer(p, true); return; }
+    this.buffTick(p, now);
     if (p.hasteUntil && p.hasteUntil < now) { p.hasteUntil = 0; this.recalc(p); }
     // regeneração (mais rápida alimentado)
     if (now >= (p.nextRegen || 0)) { p.nextRegen = now + 2000; const v = RV.VOCATIONS[p.voc]; const fed = p.food > now ? 2 : 1; const inPZ = this.maps[p.map].isPZ(p.x, p.y) ? 2 : 1;
@@ -1276,6 +1315,12 @@ class World {
     else p.huntT = 0;
     const near = this.entsOn(p.map).filter((e) => e.kind === 'mon' && !e.dead && cheb(p, e) <= 2 && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)).length;
     const boss = t && RV.MONSTERS[t.key]?.boss && near && cheb(p, t) <= 2; // contra chefe, magia de área vale mesmo com um alvo só
+    // efeitos por tempo: proteção quando apanha, força contra chefe ou grupo; o Brado só para tirar criaturas dos aliados
+    if (t && near && p.level >= 50 && p.mp > p.maxMp * 0.4) {
+      const low = p.hp < p.maxHp * 0.75, ally = p.party && this.entsOn(p.map).some((e) => e.kind === 'mon' && !e.dead && cheb(p, e) <= 5 && e.target && e.target !== p.id);
+      const w = Object.keys(RV.SPELLS).find((k) => { const s = RV.SPELLS[k]; if (!s.buff || !s.voc.includes(voc) || !this.canCast(p, k)) return false; if (s.kind === 'taunt') return ally; return !this.buffOf(p, s.buff) && (s.buff === 'might' ? boss || near >= 3 : low); });
+      if (w) { this.castSpell(p, w); return; }
+    }
     if ((near >= 3 || boss) && p.mp > p.maxMp * 0.25) { const area = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && ['aoe', 'wave', 'ball'].includes(s.kind)).sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w)); if (area) { this.castSpell(p, area); return; } }
     if (t && p.mp > p.maxMp * 0.5 && this.los(p.map, p, t)) { const atk = Object.entries(RV.SPELLS).filter(([, s]) => s.voc && s.voc.includes(voc) && s.kind === 'strike').sort((a, b) => b[1].lvl - a[1].lvl).map(([w]) => w).find((w) => this.canCast(p, w) && cheb(p, t) <= (RV.SPELLS[w].range || 1)); if (atk) { this.castSpell(p, atk); return; } }
     // sem monstros por perto: segue para um spot com monstros vivos (o spot escolhido fica fixo até chegar;
@@ -1431,7 +1476,7 @@ class World {
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, rooted: p.cond.paralyze > this.now ? 1 : 0, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', explored: p.explored || {}, promotion: p.quests.promotion || '', className: p.quests.promotion === 'done' ? RV.PROMOTIONS[p.voc].title : RV.VOCATIONS[p.voc].name, achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
-      xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
+      bf: p.buffs ? Object.keys(p.buffs) : [], xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
     const msg = { t: 's' }; const a = [], seen = new Set();

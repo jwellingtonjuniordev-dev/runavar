@@ -13,6 +13,20 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.75 (magias novas e baú maior)**
+
+- **20 magias novas, cinco por vocação**, nos níveis 50, 75, 100, 140 e 180:
+  - Guardião: Brado de Desafio, Muralha de Ferro, Impacto do Titã, Lâmina em Brasa e Fúria do Bastião.
+  - Batedor: Flecha Dupla, Olho do Falcão, Salto Sombrio, Flecha do Trovão e Queda das Estrelas.
+  - Arcanista: Lança do Trovão, Escudo de Cinza, Passo do Vazio, Chuva de Brasas e Sol de Cinza.
+  - Ritualista: Estaca de Gelo, Maré Viva, Raízes Vivas, Bênção do Véu e Inverno Eterno.
+- **Efeitos novos:** proteção, mais dano, cura aos poucos, escudo pago com mana, saltos e um grito que atrai as criaturas. O efeito ativo aparece como um pequeno símbolo perto do nível.
+- **Aviso de magia nova:** ao subir de nível, e uma vez para quem já tinha nível.
+- **Baú:** de 150 para 400 espaços. Itens iguais dividem o mesmo espaço, e há busca, tipos, páginas e o botão "Guardar repetidos".
+- **Mochila no celular:** tocar num item não mexe mais a lista; os atributos aparecem numa caixa à parte. O segundo toque usa ou equipa.
+- **Caça automática:** usa as magias novas, menos os saltos.
+- **Equilíbrio refeito:** duelos e chefes do Abismo ajustados para as magias novas.
+
 **Novidades da 1.74 (caixa de atributos no computador)**
 
 - **Mochila parada:** passar o mouse num item não faz mais a lista subir ou descer.
