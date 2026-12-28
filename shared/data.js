@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.75.0';
+RV.VERSION = '1.76.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -197,11 +197,14 @@ RV.ITEMS = {
     else if (['capuz_cacador', 'gibao_rastreador', 'botas_rastreador'].includes(k)) it.voc = B;
     else if (['chapeu_mago', 'manto_cinza', 'amuleto_lua'].includes(k)) it.voc = M2; else if (['chapeu_arcano', 'manto_arcano'].includes(k)) it.voc = ['arcanista']; else if (['tiara_aurora', 'tunica_ritual'].includes(k)) it.voc = ['ritualista']; } }
 // A mochila agrupa o mesmo item com a mesma raridade e aprimoramento.
-RV.backpackStack = (items, k, r) => items.find((item) => item.k === k && (item.r | 0) === (r | 0));
+// 1.76: havia dois itens chamados Minério de Ferro (o das criaturas e o minerado); agora os dois são o mesmo
+RV.ALIAS = { minerio_ferro: 'minerio' };
+const realKey = (k) => (Object.prototype.hasOwnProperty.call(RV.ALIAS, k) ? RV.ALIAS[k] : k);
+RV.backpackStack = (items, k, r) => items.find((item) => item.k === realKey(k) && (item.r | 0) === (r | 0));
 RV.mergeBackpackItem = (items, item) => {
   const stack = RV.backpackStack(items, item.k, item.r);
   if (stack) stack.n += item.n;
-  else items.push({ ...item });
+  else items.push({ ...item, k: realKey(item.k) });
 };
 RV.compactBackpack = (items) => {
   const compact = [];
@@ -312,7 +315,7 @@ RV.MONSTERS = {
   bruxa_pantano: M({ name: 'Bruxa do Lodo', hp: 120, xp: 90, atk: 15, keep: 3, ranged: { r: 5, d: [15, 35], el: 'earth', p: 'poison', ch: 0.5 }, spr: { t: 'hum', skin: '#9ab070', hk: 'witch', head: '#2a2a2a', body: '#3a4a2a', legs: '#2a3a1a', feet: '#1a1a1a', wpn: 'staff' }, loot: [['$', 1, 50], ['pocao_mana', 0.1, 1], ['cetro_gelo', 0.02, 1]] }),
   lodo_toxico:M({ name: 'Lodo Tóxico', hp: 200, xp: 110, atk: 28, poison: 8, speed: 130, spr: { t: 'blob', c: '#8ac020', eyes: '#3a0a3a' }, loot: [['$', 0.8, 40], ['esmeralda', 0.03, 1]] }),
   caranguejo: M({ name: 'Caranguejo', hp: 50, xp: 25, atk: 14, arm: 10, spr: { t: 'crab', c: '#c04a2a' }, loot: [['carne', 0.3, 1]] }),
-  caranguejo_gigante: M({ name: 'Caranguejo Rochoso', hp: 220, xp: 120, atk: 38, arm: 20, speed: 140, spr: { t: 'crab', c: '#7a6a8a', big: 1 }, loot: [['$', 0.8, 50], ['ametista', 0.04, 1]] }),
+  caranguejo_gigante: M({ name: 'Caranguejo Rochoso', hp: 220, xp: 120, atk: 38, arm: 20, speed: 140, spr: { t: 'crab', c: '#7a6a8a', big: 1 }, loot: [['$', 0.8, 50], ['ametista', 0.04, 1], ['perola', 0.08, 1]] }), // 1.76: pérola também cai aqui; antes só vinha da pesca avançada
   pirata:     M({ name: 'Pirata Corsário', hp: 110, xp: 60, atk: 30, spr: { t: 'hum', skin: '#d8a878', hk: 'bandana', head: '#c02020', body: '#e0d8c8', legs: '#2a3a6a', feet: '#2a2018', wpn: 'sword' }, loot: [['$', 1, 60], ['espada_curta', 0.05, 1], ['pocao_vida', 0.1, 1]] }),
   pirata_atirador: M({ name: 'Pirata Atirador', hp: 90, xp: 65, atk: 10, keep: 3, ranged: { r: 5, d: [10, 30], el: 'phys', p: 'bolt', ch: 0.6 }, spr: { t: 'hum', skin: '#c89868', hk: 'hat', head: '#2a2a2a', body: '#7a2a2a', legs: '#2a2a2a', feet: '#2a2018', wpn: 'bow' }, loot: [['$', 1, 60], ['flecha', 0.5, 10], ['besta', 0.01, 1]] }),
   tritao:     M({ name: 'Tritão', hp: 160, xp: 95, atk: 34, arm: 8, spr: { t: 'hum', skin: '#4a8a8a', hk: 'fin', head: '#2a6a7a', body: '#3a7a7a', legs: '#2a5a6a', feet: '#2a5a6a', wpn: 'spear' }, loot: [['$', 1, 50], ['escama', 0.3, 1], ['lanca', 0.1, 1]] }),
@@ -520,6 +523,8 @@ RV.weaponPower = (p) => {
 // sorte: 1 = monstro comum; chefes usam 4
 RV.rollRarity = (luck = 1) => { const x = Math.random() / luck; return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
 RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = RV.rarIdx(inst.r), u = RV.upOf(inst); if (!it) return inst.k; if (RV.LANG === 'en' && RV.tr) return (r ? RV.tr(RV.RARITY[r].name) + ' ' : '') + RV.tr(it.name) + (u ? ` +${u}` : ''); return (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) + (u ? ` +${u}` : ''); };
+// anéis e focos sem ataque, defesa nem armadura não ganhavam nada na bigorna: agora cada + dá vida e mana (1.76)
+RV.upBonus = (inst) => { const it = inst && RV.ITEMS[inst.k], u = RV.upOf(inst); return it && u && !it.atk && !it.dmg && !it.def && !it.arm ? 8 * u : 0; };
 // custo e chance de aprimorar de +u para +u+1
 RV.boatFare = (lv) => (lv >= 20 ? lv * 3 : 0); // 1.64: ralo de ouro leve, grátis para novatos
 RV.upCost = (inst) => { const u = RV.upOf(inst), it = RV.ITEMS[inst.k] || {}; return { frag: 1 + u, gold: Math.round((u + 1) * (u + 1) * Math.max(20, it.lvl || 20) * 60), /* 1.64: cresce ao quadrado, para drenar ouro no fim de jogo */ chance: u < 5 ? 1 : Math.max(0.3, 1 - (u - 4) * 0.08) }; };

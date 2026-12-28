@@ -130,7 +130,7 @@ class World {
       pzLock: 0, seq: 0, secure: true, mode: 1, chase: false, target: 0, spellCd: {}, autoCd: 0, pvpCd: 0, itemCd: {}, lightUntil: 0, hasteUntil: 0, food: 0, talk: null, open: null, lastSnap: '' }));
     if (!p.attrs) { p.attrs = newAttrs(); p.points = (p.level - 1) * RV.POINTS_PER_LEVEL; } if (p.autoloot === undefined || RV.CONFIG.forceAutoloot) p.autoloot = true; if (p.autoPts === undefined) p.autoPts = true; p.points = p.points || 0;
     p.skills = p.skills || newSkills(); p.quests = p.quests || { main: 0, frags: {}, task: null, chests: {} }; p.mount = ''; p.depot = p.depot || []; p.frags = p.frags || [];
-    p.bp = RV.compactBackpack(p.bp);
+    p.bp = RV.compactBackpack(p.bp); if (p.depot.some((it) => it && RV.ALIAS[it.k])) p.depot = RV.compactBackpack(p.depot);
     // equipamento de outra vocação (de antes da 1.14) volta para a mochila, ou para o depósito se ela estiver cheia
     const moved = []; for (const sl of Object.keys(p.eq || {})) { const it = p.eq[sl]; if (!it || RV.canUse(p.voc, it.k)) continue; delete p.eq[sl]; if (this.canAdd(p, it.k, it.n, it.r)) this.addItem(p, it.k, it.n, false, it.r); else p.depot.push(it); moved.push(RV.itemName(it)); }
     this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
@@ -162,7 +162,7 @@ class World {
     const v = RV.VOCATIONS[p.voc];
     const at = p.attrs || newAttrs(); p.maxHp = 150 + (p.level - 1) * v.hpLv + at.vig * 8; p.maxMp = 50 + (p.level - 1) * v.mpLv + at.esp * 6;
     let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {};
-    let rHp = 0, rMp = 0; for (const s in p.eq) { const inst = p.eq[s], it = inst && RV.ITEMS[inst.k]; if (!it) continue; arm += RV.itemStat(inst, 'arm') || 0; if (s === 'lhand') def += RV.itemStat(inst, 'def') || 0; const rr = RV.rarityOf(inst); rHp += rr.hp; rMp += rr.mp; speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
+    let rHp = 0, rMp = 0; for (const s in p.eq) { const inst = p.eq[s], it = inst && RV.ITEMS[inst.k]; if (!it) continue; arm += RV.itemStat(inst, 'arm') || 0; if (s === 'lhand') def += RV.itemStat(inst, 'def') || 0; const rr = RV.rarityOf(inst); rHp += rr.hp + RV.upBonus(inst); rMp += rr.mp + RV.upBonus(inst); speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
     for (const [id, count] of RV.equippedQuestSets(p.voc, p.level, p.eq)) {
       const set = RV.QUEST_SETS[id];
       if (count < 3) continue;
@@ -180,7 +180,7 @@ class World {
   fx(mi, x, y, type, role) { this.event(mi, x, y, role ? ['fx', x, y, type, role] : ['fx', x, y, type]); }
   text(mi, x, y, txt, col) { this.event(mi, x, y, ['tx', x, y, String(txt), col]); }
   proj(mi, a, b, type) { this.event(mi, a.x, a.y, ['pr', a.x, a.y, b.x, b.y, type]); }
-  event(mi, x, y, ev) { for (const p of this.players.values()) if (p.map === mi && Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 8) p.outbox.push(ev); }
+  event(mi, x, y, ev) { for (const p of this.players.values()) if (p.map === mi && Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 11) p.outbox.push(ev); }
   say(e, text, color) { for (const p of this.players.values()) if (p.map === e.map && Math.abs(p.x - e.x) <= 8 && Math.abs(p.y - e.y) <= 6) this.sendTo(p, { t: 'msg', ch: e.kind === 'npc' ? 'npc' : 'local', from: e.name, text, x: e.x, y: e.y, lvl: e.level, npc: e.kind === 'npc' ? 1 : 0 }); }
 
   // ------------------------------------------------------------ entrada do cliente
@@ -241,8 +241,8 @@ class World {
     }
   }
   missionActive(p) {
-    // missões extras ativas não contam aqui: elas duram muito e travavam o ataque automático aos monstros próximos
-    return p.quests.routeMap === p.map || p.quests.promotion === 'active' || !!p.quests.task;
+    // missões extras e a mudança de classe não contam aqui: duram muito e travavam o ataque automático aos monstros próximos
+    return p.quests.routeMap === p.map || !!p.quests.task;
   }
   setHunt(p, on) {
     if (on && p.level < (RV.CONFIG.huntMinLevel || 1)) { p.autoHunt = false; this.msg(p, 'log', `A caça automática se libera no nível ${RV.CONFIG.huntMinLevel}. Até lá, aprenda a lutar no comando.`); return; }
@@ -308,7 +308,7 @@ class World {
         this.msg(p, 'log', 'Entregue os materiais na zona protegida da Vila de Brasa.'); return;
       }
       if (path.items.some(([key, n]) => this.count(p, key) < n)) {
-        this.msg(p, 'log', 'Você ainda não recolheu todos os materiais da evolução.'); return;
+        this.msg(p, 'log', 'Faltam na mochila: ' + path.items.filter(([key, n]) => this.count(p, key) < n).map(([key, n]) => `${n - this.count(p, key)}× ${RV.ITEMS[key].name}`).join(', ') + '. O que está no baú não conta.'); return;
       }
       for (const [key, n] of path.items) this.removeItem(p, key, n);
       p.quests.promotion = 'done';
@@ -316,7 +316,7 @@ class World {
       this.recalc(p);
       p.dirty.inv = 1;
       this.fx(p.map, p.x, p.y, 'levelup');
-      this.msg(p, 'log', 'Evolução concluída: ' + path.title + '.');
+      this.msg(p, 'log', 'Evolução concluída: ' + path.title + '.'); this.sendTo(p, { t: 'banner', title: 'Evolução concluída', text: path.title });
     }
     p.dirty.stats = 1;
   }
@@ -1458,13 +1458,13 @@ class World {
     const warn = (id, attack) => {
       if (attack.at <= this.now) return;
       const tiles = attack.tiles.filter(([x, y]) =>
-        Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 8 && m.inb(x, y));
+        Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 11 && m.inb(x, y));
       if (tiles.length) warnings.push([id, attack.start, attack.at, attack.s.el, tiles]);
     };
     for (const blast of this.blasts || []) if (blast.map === p.map) warn(blast.id, blast);
     for (const e of this.entsOn(p.map)) {
       if (!e.dead && e.charge) warn(e.id, e.charge);
-      if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 7 || e.dead) continue;
+      if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 10 /* celular em pé, tela cheia (1.76) */ || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
       let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
       const cs = RV.COMBAT_STATUS;
