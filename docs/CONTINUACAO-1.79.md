@@ -92,7 +92,7 @@ O dono não é programador. Responda em português simples. A cada versão, entr
 
 ## Como validar
 
-- `node build.js`, depois `npm test` (184 testes) e `tools/e2e.py` (porta 7171).
+- `node build.js`, depois `npm test` (185 testes) e `tools/e2e.py` (porta 7171).
 - Contas: `node tools/contas-teste.js` com servidor local em modo de teste. O arquivo `contas-teste.json` nunca vai para o Git.
 - Comandos de teste: `/evento fenda`, `/evento aviso`, `/evento mercador porto_salgado`, `/evento andar` (limpa o andar atual).
 - Desenhos: `node tools/dcss/escolhas.js && python3 tools/dcss/atlas.py <rltiles> && node build.js`; aljavas em `tools/arte/aljavas.py`.

@@ -282,7 +282,9 @@ W.mercCome = function (now, mapId) {
   this.mercGo(); const M = meta(this), cidade = mapId ? RV.MAPS[RV.MAP_INDEX[mapId]].kind === 'town' : !M.mercCidade; M.mercCidade = cidade ? 1 : 0; // uma vez na cidade, uma vez fora
   const list = (cidade ? MERC_CIDADES() : MERC_FORA()).filter((i) => RV.MAPS[i].id !== M.mercLast), mi = mapId ? RV.MAP_INDEX[mapId] : pick(list); M.mercLast = RV.MAPS[mi].id; M.mercNext = now + C().mercEveryMin * MIN; touch(this);
   const m = this.maps[mi], d = RV.NPCS.mercador; const at = cidade ? m.temple : m.exits.length ? [m.exits[0].x, m.exits[0].y] : m.temple; let spot = null;
-  for (let r = 3; r < 9 && !spot; r++) for (let i = 0; i < 24 && !spot; i++) { const x = at[0] + rnd(-r, r), y = at[1] + rnd(-r, r); if (m.inb(x, y) && Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])) >= 2 && this.free(mi, x, y) && !m.exitAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => m.walkable(x + a, y + b))) spot = [x, y]; }
+  // longe dos outros NPCs: colado num deles, era o vizinho quem respondia ao jogador (1.79)
+  const outros = [...this.ents.values()].filter((e) => e.kind === 'npc' && e.map === mi), longe = (x, y) => outros.every((e) => cheb(e, { x, y }) >= 4);
+  for (let r = 3; r < 13 && !spot; r++) for (let i = 0; i < 24 && !spot; i++) { const x = at[0] + rnd(-r, r), y = at[1] + rnd(-r, r); if (m.inb(x, y) && Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])) >= 2 && longe(x, y) && this.free(mi, x, y) && !m.exitAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => m.walkable(x + a, y + b))) spot = [x, y]; }
   const [x, y] = spot || this.findFree(mi, at[0] + 1, at[1] + 1); const e = this.addEnt({ kind: 'npc', key: 'mercador', name: d.name, map: mi, x, y, dir: 2, hp: 100, maxHp: 100, speed: 0, home: [x, y], stock: RV.mercStock() });
   this.merc = { id: e.id, map: mi, until: now + C().mercStayMin * MIN, cidade }; this.fx(mi, x, y, 'teleport'); for (const p of this.players.values()) p.evDirty = 1;
   if (cidade) this.alerta(`${d.name}, chegou a ${m.name} com relíquias raras. Ele parte em ${C().mercStayMin} minutos.`, 'Mercador raro na cidade');

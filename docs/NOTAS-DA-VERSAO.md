@@ -20,6 +20,7 @@ Os instaladores não são assinados. Windows: "Mais informações → Executar a
 - **5 missões em grupo novas**, cada uma com uma prova diferente: As Quatro Chamas (15), A Vigília do Altar (50), Os Irmãos Alvo e Rubro (65), As Runas Trocadas (110) e O Cerco das Cinzas (190).
 - **6 missões solo novas**: O Canto nos Recifes (20), O Livro de Vel'Thar (36), A Escama Esmeralda (48), O Coração de Magma (58), A Lua sem Sono (66) e A Raiz do Abismo (95).
 - **Dúvidas frequentes** no site e no jogo.
+- **Mercador das Brumas:** às vezes ele chegava colado noutro personagem, que respondia no lugar dele. Agora chega sempre afastado.
 - **Menu, Ajuda e opinião:** envie reclamações, erros e ideias. A administração lê e responde pelo painel.
 
 **Novidades da 1.78 (tela cheia em pé, de verdade)**
