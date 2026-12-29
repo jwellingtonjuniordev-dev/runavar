@@ -265,3 +265,5 @@ body.mobile.telaCheia #centerMsg{top:27%}body.mobile.telaCheia #statusMsg{top:57
 .faq{border-bottom:1px solid #0005}.faq summary{cursor:pointer;padding:9px 2px;line-height:1.35}.faq p{margin:0 2px 10px;line-height:1.5}
 #opTipo,#opTxt{width:100%;box-sizing:border-box;margin:3px 0 8px;font-size:16px}#opEnviar{width:100%}#opAviso{min-height:1.4em}#opAviso.ok,.opMsg .ok{color:#70e070}#opAviso.no{color:#ff9070}.opMsg{padding:6px 0;border-top:1px solid #0005;overflow-wrap:anywhere}
 body.mobile.telaCheia #tutBox{top:calc(168px + var(--st))} /* 1.79: não tampa o Ancião nem o herói */
+
+/* 1.80 */.divino{color:#ffe27a}.evc.fen{border-color:#5a8ad0}.evc.fen canvas{float:right;width:72px;height:72px;image-rendering:pixelated}

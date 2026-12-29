@@ -91,6 +91,12 @@ const ITEM_FIX = {
   elmo_alvorecer: HG + 'helmet_art3', capuz_gaviao: HG + 'hat_archer', chapeu_aurora: HG + 'wizard_hat~h150s140', veu_mares: AR + 'scarf2_2~h200s130',
   couraca_alvorecer: AR + 'crystal_plate2', gibao_gaviao: AR + 'troll_leather_armour_art', manto_aurora: AR + 'robe_ego1~h15s150', tunica_mares: AR + 'robe_art1~h110s120',
   botas_alvorecer: AR + 'boots_ego1~h35s150', botas_gaviao: AR + 'boots_ego2', sapatos_aurora: AR + 'boots_ego3', sandalias_mares: AR + 'boots1~h170s150',
+  // conjunto divino e convite (1.80)
+  divino_guardiao_weapon: W + 'artefact/spwpn_singing_sword', divino_batedor_weapon: W + 'artefact/urand_zephyr', divino_arcanista_weapon: W + 'artefact/spwpn_wucad_mu', divino_ritualista_weapon: W + 'artefact/urand_eos',
+  divino_guardiao_head: HG + 'helmet_ego1', divino_batedor_head: HG + 'helmet_ego3', divino_arcanista_head: AR + 'artefact/urand_crown_of_vainglory', divino_ritualista_head: AR + 'artefact/urand_eternal_torment',
+  divino_guardiao_body: AR + 'golden_dragon_armour', divino_batedor_body: AR + 'artefact/urand_dragon_king', divino_arcanista_body: AR + 'artefact/urand_misfortune', divino_ritualista_body: AR + 'artefact/urand_clouds',
+  divino_guardiao_feet: AR + 'artefact/urand_seven_league_boots', divino_batedor_feet: AR + 'boots_ego2~h20s170', divino_arcanista_feet: AR + 'artefact/urand_slippers~h45', divino_ritualista_feet: AR + 'artefact/urand_slippers~h200',
+  convite_fenrir: 'item/scroll/scroll-yellow', pelo_luar: AR + 'animal_skin1~h200s120', garra_gelida: 'item/gem/elf_found_whole', lagrima_palida: 'item/gem/crypt_found_whole', elo_corrente: 'item/ring/randarts/anvil~h30',
   presente_inverno: 'item/misc/misc_box_of_beasts', sino_prata: 'item/misc/misc_tambourine',
 };
 const TIER_LISTS = { // um desenho por tier (t1 a t8); '~h..' = variante de cor do mesmo desenho (ver atlas.py)
@@ -132,6 +138,7 @@ const MON_FIX = {
   boss_oco: N + 'war_gargoyle', boss_grakk: H + 'orcs/orc_warlord', boss_morvena: AM + 'colossal_amoeba', boss_akhet: U + 'royal_mummy', boss_hjalmor: H + 'giants/frost_giant', boss_ixquema: A + 'anaconda',
   boss_vorrak: N + 'molten_gargoyle', boss_selenyth: U + 'silent_spectre', boss_velthar: U + 'ancient_lich', boss_vigia: N + 'crystal_guardian', boss_nhalzur: D + 'shadow_dragon',
   senhor_fenda_1: N + 'blazeheart_golem', senhor_fenda_2: 'mon/animals/bennu', senhor_fenda_3: U + 'ancient_champion', senhor_fenda_4: D + 'shadow_dragon~h10s160', guardiao_pacto_1: N + 'war_gargoyle', guardiao_pacto_2: 'mon/holy/daeva', guardiao_pacto_3: A + 'broodmother',
+  fenrir: A + 'raiju', cria_fenrir: A + 'inugami',
   guardiao_pacto_4: N + 'fire_elemental', guardiao_pacto_5: N + 'ushabti', guardiao_pacto_6a: 'mon/demons/ice_devil', guardiao_pacto_6b: 'mon/demons/red_devil', guardiao_pacto_7: N + 'electric_golem', guardiao_pacto_8: U + 'undying_armoury',
   boneco_neve_0: A + 'ice_beast', boneco_neve_1: A + 'ice_beast', boneco_neve_2: A + 'ice_beast', ladrao_presentes_0: H + 'kobold', ladrao_presentes_1: H + 'hobgoblin', ladrao_presentes_2: H + 'goblin_rider',
 };
@@ -237,6 +244,13 @@ set(['t1_grevas', 't2_grevas', 't3_grevas', 't4_grevas', 't5_grevas', 't6_grevas
 set(['botas_couro', 'botas_vento', 'botas_rastreador'], 'boots', ['middle_brown', 'mesh_white', 'middle_green']);
 set(['t1_botas', 't2_botas', 't3_botas', 't4_botas', 't5_botas', 't6_botas', 't7_botas', 't8_botas'], 'boots', ['middle_brown2', 'middle_gray', 'short_red', 'mesh_black', 'long_white', 'middle_gold', 'blue_gold', 'seven_league_boots']);
 
+// conjunto divino da 1.80
+const DV = (s) => ['guardiao', 'batedor', 'arcanista', 'ritualista'].map((v) => `divino_${v}_${s}`);
+set(DV('weapon'), 'hand1', ['artefact/singing_sword', 'artefact/zephyr', 'artefact/wucad_mu', 'artefact/eos']);
+set(DV('head'), 'head', ['yellow_wing', 'feather_yellow', 'crown_gold3', 'crown_gold2']);
+set(DV('body'), 'body', ['dragonarm_golden', 'dragonarm_pearl', 'robe_misfortune', 'robe_clouds']);
+set(DV('legs'), 'legs', ['leg_armour04', 'pants_l_white', 'pants_l_white', 'skirt_white']);
+set(DV('feet'), 'boots', ['middle_gold', 'middle_gold', 'long_white', 'mesh_white']);
 // conjuntos da 1.79
 set(['maca_alvorecer', 'arco_gaviao', 'varinha_aurora', 'cetro_mares'], 'hand1', ['eveningstar3~h110', 'shortbow', 'staff-artefact3~h180s170', 'staff-artefact6']);
 set(['escudo_alvorecer', 'orbe_aurora', 'relicario_mares'], 'hand2', ['kite_shield_gong', 'orb_of_dispater', 'misc/lantern']);

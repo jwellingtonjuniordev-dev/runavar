@@ -36,7 +36,7 @@ html{scroll-padding-top:64px}.faq details{border-bottom:1px solid var(--parch2)}
 .top a.l{color:#e8d8b8;text-decoration:none;padding:8px 10px;border-radius:4px;font-size:15px;white-space:nowrap}
 .top a.l:hover,.top a.l:focus-visible{background:#3a2c20;outline:none}
 </style>
-<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="#duvidas">Dúvidas</a><a class="l" href="/jogar">Jogar</a><select id="lang" data-notr aria-label="Idioma / Language" style="margin-left:auto;background:transparent;color:inherit;border:1px solid #6b4a26;border-radius:4px;padding:2px 4px;font:inherit"><option value="pt">PT</option><option value="en">EN</option></select></nav></header>
+<header class="top"><nav><a class="brand" href="#inicio">RUNAVAR</a><a class="l" href="#cadastro">Cadastro</a><a class="l" href="#guia">Como jogar</a><a class="l" href="#celular">Celular</a><a class="l" href="#historia">História</a><a class="l" href="#mundo">Mundo</a><a class="l" href="#ranking">Ranking</a><a class="l" href="#download">Download</a><a class="l" href="#divino">Conjunto divino</a><a class="l" href="#duvidas">Dúvidas</a><a class="l" href="/jogar">Jogar</a><select id="lang" data-notr aria-label="Idioma / Language" style="margin-left:auto;background:transparent;color:inherit;border:1px solid #6b4a26;border-radius:4px;padding:2px 4px;font:inherit"><option value="pt">PT</option><option value="en">EN</option></select></nav></header>
 
 <style>
 .hero{position:relative;min-height:min(560px,80vh);display:grid;place-items:center;overflow:hidden;border-bottom:3px solid var(--edge)}
@@ -162,6 +162,24 @@ main{max-width:1100px;margin:0 auto;padding:28px max(3vw,12px) 40px}
 .map b{display:block;font-size:15px}.map span{font-size:13px;color:var(--ink2)}
 .tag{display:inline-block;font:600 12px Lora,serif;padding:0 6px;border-radius:3px;margin-left:4px;color:#fff;background:#6b5a44}.tag.safe{background:var(--ok)}.tag.open{background:var(--bad)}.tag.arena{background:#5a4aa0}
 </style>
+<style>
+.div-top{display:grid;grid-template-columns:200px minmax(0,1fr);gap:22px;align-items:center;margin-bottom:22px}
+.div-top canvas{width:200px;height:200px;background:radial-gradient(circle at 50% 60%,#4a6a9a,#16202f 70%);border:3px solid var(--edge);border-radius:6px}
+.div-voc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+.dvc{background:#1c1610;border:2px solid #c09030;border-radius:6px;padding:14px;color:#e8dcc0}
+.dvc h3{color:#ffe27a;font-size:19px;margin:0}.dvc .dvh{width:160px;height:160px;display:block;margin:8px auto}
+.dvc ul{list-style:none;margin:0;padding:0}.dvc li{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #3a2e20;font-size:15px}
+.dvc li canvas{width:40px;height:40px}.dvc li b{display:block;color:#ffe9a8}.dvc li span{color:#b8a888;font-size:14px}.dvc p{font-size:14px;color:#c8b890;margin:.6em 0 0}
+@media(max-width:600px){.div-top{grid-template-columns:1fr;justify-items:center}}
+</style>
+<section class="sheet" id="divino">
+  <h2>O conjunto divino</h2>
+  <div class="div-top"><canvas id="fenrir" class="px" width="64" height="64" role="img" aria-label="Fenrir, o Devorador de Luas"></canvas>
+    <div><p><b>Só Fenrir, o Devorador de Luas, entrega estas peças.</b> Cada herói que vencer recebe uma peça da própria vocação que ainda não tem.</p>
+    <ol class="guide"><li><b>Aceite A Corrente Partida</b>Fale com Borin, o ferreiro da Vila de Brasa, a partir do nível 80. A missão volta todo dia.</li><li><b>Forje o convite</b>Leve os materiais à bigorna e faça o Convite da Lua Devorada.</li><li><b>Entre no covil</b>Em grupo, basta que todos tenham nível 80. Sozinho, é preciso ter nível 200.</li></ol></div></div>
+  <div class="div-voc" id="divVoc"></div>
+</section>
+
 <section class="sheet" id="mundo">
   <h2>O mundo de Runavar</h2>
   <p class="dim">Vinte e seis regiões ligadas por trilhas, escadas, barcos e portais. Cada miniatura é o mapa real do jogo.</p>
@@ -208,7 +226,7 @@ footer a{color:var(--ember2)}
   <h2>Dúvidas frequentes</h2>
   <div class="faq" id="faqList"></div>
 </section>
-<footer>Runavar é um jogo original: mundo, arte e história próprios. <span id="repo"></span></footer>
+<footer>Runavar é um jogo original: mundo, arte e história próprios. <span id="repo"></span> <a href="/admin" rel="nofollow">Administração</a></footer>
 
 <script>window.RV_SITE_ART = true;</script><script src="/core.js"></script>
 <script>
@@ -248,12 +266,28 @@ function lore() {
   $('intro').innerHTML = RV.INTRO.map((l) => `<p>${esc(l)}</p>`).join('');
   $('vgrid').innerHTML = ''; for (const v of Object.keys(RV.VOCATIONS)) { const d = document.createElement('div'); d.className = 'vcard'; const c = document.createElement('canvas'); c.width = 32; c.height = 32; c.className = 'px'; draw(c, SP.creature(`p:${v}:#6a4a2a,#5a5a8a,#3a3a3a,#2a2a2a`, 2, 0)); const t = document.createElement('div'); t.innerHTML = `<h3>${esc(RV.VOCATIONS[v].name)}</h3><p>${esc(RV.VOCATIONS[v].desc)}</p>`; const f = document.createElement('canvas'); f.className = 'px'; draw(f, SP.creature(RV.lookOf(v, { ...st.outfit, custom: false, sex: 'f' }), 2, 0)); d.append(c, f, t); $('vgrid').appendChild(d); }
 }
+// 1.80: exposição do conjunto divino
+const encaixa = (cv, src, n) => { // recorta a sobra transparente e centraliza, sem borrar
+  const d = src.getContext ? src.getContext('2d').getImageData(0, 0, src.width, src.height).data : null; let a = 0, b = 0, x1 = src.width, y1 = src.height;
+  if (d) { a = src.width; b = src.height; x1 = y1 = 0; for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) if (d[(y * src.width + x) * 4 + 3] > 40) { a = Math.min(a, x); b = Math.min(b, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); } if (x1 <= a) return; }
+  const w = x1 - a, h = y1 - b, e = Math.min(n / w, n / h); cv.width = cv.height = n; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(src, a, b, w, h, Math.round((n - w * e) / 2), Math.round((n - h * e) / 2), Math.round(w * e), Math.round(h * e));
+};
+function divino() {
+  if (!RV.DIVINOS) return; const cor = { guardiao: '#6a4a2a,#5a5a8a,#3a3a3a,#2a2a2a', batedor: '#6a4a2a,#4a8a3a,#5a4020,#3a2a14,f', arcanista: '#3a2a6a,#4a3a8a,#2a1a4a,#1a1a2a', ritualista: '#6a4a2a,#3a8a9a,#2a2a5a,#1a1a2a,f' };
+  const NOME = { atk: 'Ataque', dmg: 'Dano', arm: 'Armadura', speed: 'Mobilidade', mlv: 'Nível mágico', hpRegen: 'Regeneração de vida', mpRegen: 'Regeneração de mana' };
+  encaixa($('fenrir'), SP.creature('m:fenrir', 1, 0), 256); $('divVoc').innerHTML = '';
+  for (const [v, ks] of Object.entries(RV.DIVINOS)) { const set = RV.QUEST_SETS['divino_' + v], c = document.createElement('article'), eq = {}; for (const k of ks) eq[RV.ITEMS[k].slot] = { k };
+    c.className = 'dvc'; c.innerHTML = `<h3>${esc(set.name)}</h3><span>${esc(RV.VOCATIONS[v].name)} · nível ${set.lvl}+</span><canvas class="px dvh"></canvas><ul></ul><p>3 peças: +${set.hp} vida e +${set.mp} mana. 5 peças: +${set.hp * 2} vida e +${set.mp * 2} mana.</p>`;
+    encaixa(c.querySelector('.dvh'), SP.creature(`p:${v}:${cor[v]}|` + RV.equipmentLook(eq), 2, 0), 320);
+    for (const k of ks) { const it = RV.ITEMS[k], li = document.createElement('li'), cv = document.createElement('canvas'), t = document.createElement('div'); cv.className = 'px'; encaixa(cv, SP.item(k), 64); t.innerHTML = `<b>${esc(it.name)}</b><span>${Object.keys(NOME).filter((f) => it[f]).map((f) => `${NOME[f]} ${Array.isArray(it[f]) ? it[f].join(' a ') : '+' + it[f]}`).join(' · ')}</span>`; li.append(cv, t); c.querySelector('ul').appendChild(li); }
+    $('divVoc').appendChild(c); }
+}
 function maps() {
   const box = $('maps'); const kind = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
   const pvp = { safe: '<span class="tag safe">Segura</span>', open: '<span class="tag open">Sem lei</span>', arena: '<span class="tag arena">Arena</span>', normal: '' };
   (RV.FAQ || []).forEach((q) => { const d = document.createElement('details'), s = document.createElement('summary'), p = document.createElement('p'); s.textContent = q.p; p.textContent = q.r; d.append(s, p); $('faqList').appendChild(d); });
   (RV.GUIDE || []).forEach((g) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = g.t; li.append(b, g.d); $('guideList').appendChild(li); });
-  RV.MAPS.forEach((def, i) => { const d = document.createElement('div'); d.className = 'map'; const cen = RV.ART && RV.ART.cenarios && RV.ART.cenarios[def.id];
+  RV.MAPS.forEach((def, i) => { if (def.evento) return; const d = document.createElement('div'); d.className = 'map'; const cen = RV.ART && RV.ART.cenarios && RV.ART.cenarios[def.id];
     if (cen) { const im = document.createElement('img'); im.className = 'px cen'; im.loading = 'lazy'; im.alt = def.name; im.src = '/arte/' + cen; d.appendChild(im); }
     const c = document.createElement('canvas'); c.className = 'px'; if (!cen) d.appendChild(c); const t = document.createElement('div'); const need = RV.mapLevel ? RV.mapLevel(i) : 0; const bon = RV.mapXpBonus ? Math.round((RV.mapXpBonus(i) - 1) * 100) : 0; t.innerHTML = `<b>${esc(def.name)}${pvp[def.pvp]}</b><span>${kind[def.kind]}${need ? ` · nível ${need}+` : ''}${need && bon ? ` · +${bon}% XP` : ''}</span>`; d.title = def.desc; d.appendChild(t); box.appendChild(d);
     if (!cen) setTimeout(() => { const m = RV.generateMap(i); c.width = m.w; c.height = m.h; const x = c.getContext('2d'); const img = x.createImageData(m.w, m.h);
@@ -298,7 +332,7 @@ async function loadStatus() {
     w.mundos.forEach((m, i) => fetch(m.url + '/status').then((r) => r.json()).then((s) => { $('mw' + i).textContent = `(${s.online} online)`; }).catch(() => { $('mw' + i).textContent = '(fora do ar)'; })); } } catch (e) {}
 }
 document.addEventListener('runavar-art-ready', () => { vocUI(); lore(); });
-if (RV && SP) { SP.setMap('vila_brasa'); try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); if (SP.loadArt) SP.loadArt(() => vocUI()); }
+if (RV && SP) { SP.setMap('vila_brasa'); try { scene(); } catch (e) { console.error(e); } vocUI(); lore(); maps(); divino(); if (SP.loadArt) SP.loadArt(() => { vocUI(); divino(); }); }
 loadStatus(); loadRank(); setInterval(loadStatus, 30000);
 }
 </script>

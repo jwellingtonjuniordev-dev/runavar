@@ -191,10 +191,10 @@ const HELMET_STYLES = ['couro', 'ferro', 'guerra', 'mago'];
 const HELMET_HEROES = ['guardiao_m', 'guardiao_f', 'batedor_m', 'batedor_f', 'arcanista_m', 'arcanista_f', 'ritualista_m', 'ritualista_f'];
 const HELMET_OF = {};
 for (const [style, items] of Object.entries({
-  couro: 'elmo_couro capuz_cacador capuz_espreita t1_capuz t2_capuz quest_batedor_38_head quest_batedor_72_head',
+  couro: 'elmo_couro capuz_cacador capuz_espreita t1_capuz t2_capuz quest_batedor_38_head quest_batedor_72_head capuz_gaviao divino_batedor_head',
   ferro: 'elmo_ferro t1_elmo t2_elmo t3_elmo',
-  guerra: 'elmo_guerreiro t4_elmo t5_elmo t6_elmo t7_elmo t8_elmo elmo_bastiao quest_guardiao_38_head quest_guardiao_72_head',
-  mago: 'chapeu_mago chapeu_arcano chapeu_erudito_rubro veu_oraculo t3_capuz t4_capuz t5_capuz t6_capuz t7_capuz t8_capuz quest_arcanista_38_head quest_arcanista_72_head',
+  guerra: 'elmo_guerreiro t4_elmo t5_elmo t6_elmo t7_elmo t8_elmo elmo_bastiao quest_guardiao_38_head quest_guardiao_72_head elmo_alvorecer divino_guardiao_head',
+  mago: 'chapeu_mago chapeu_arcano chapeu_erudito_rubro veu_oraculo t3_capuz t4_capuz t5_capuz t6_capuz t7_capuz t8_capuz quest_arcanista_38_head quest_arcanista_72_head chapeu_aurora',
 })) for (const item of items.split(' ')) HELMET_OF[item] = style;
 // Arma (rhand), escudo (lhand) e estilo do elmo (head) vindos do equipamento "head.body.legs.feet.rhand.lhand".
 function heroGear(equipment) {
@@ -231,6 +231,13 @@ function drawHeroBody(ctx, source, top, stride, dir) {
   ctx.drawImage(source, 0, top, 120, seam, 0, -3, 120, seam);
 }
 
+// contorno dourado em volta do herói, por baixo do desenho
+function luzDivina(c) {
+  const f = SP.mkCanvas(c.width, c.height), g = f.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffd860'; g.fillRect(0, 0, c.width, c.height);
+  const x = c.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-over';
+  for (const [r, a] of [[2, 0.95], [4, 0.4], [6, 0.18]]) { x.globalAlpha = a; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) x.drawImage(f, Math.round(dx * r), Math.round(dy * r)); }
+  x.restore();
+}
 SP.creature = (look, dir, frame, q) => {
   if (!look.startsWith('p:')) return fallbackCreature(look, dir, frame, q);
   const [base, equipment] = look.split('|');
@@ -244,7 +251,8 @@ SP.creature = (look, dir, frame, q) => {
 
   const { weapon, shield, helmet } = heroGear(equipment);
   const top = dir * 108;
-  const key = [costume, inWorld, dir, frame, weapon, shield, helmet].join(':');
+  const divino = (String(equipment || '').match(/divino_/g) || []).length >= 3; // 1.80: contorno de luz com 3 peças divinas
+  const key = [costume, inWorld, dir, frame, weapon, shield, helmet, divino].join(':');
   if (heroFrames.has(key)) return heroFrames.get(key);
   const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -274,6 +282,7 @@ SP.creature = (look, dir, frame, q) => {
     const fx = hx - 2, fy = hy - 2;
     ctx.drawImage(source, fx, top + fy, 5, 5, fx, fy - (stride ? 3 : 0), 5, 5);
   }
+  if (divino) luzDivina(c);
   c._q = 3; c._off = [-4, -7];
   if (heroFrames.size >= 640) heroFrames.delete(heroFrames.keys().next().value);
   heroFrames.set(key, c);

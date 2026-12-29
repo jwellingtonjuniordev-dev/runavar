@@ -254,7 +254,12 @@ function setupSupport({ RV, world, store, conta, validName, limited, log }) {
     }
     return fail(404, 'Ação desconhecida.');
   }
-  return { handle, authorized, editing, version };
+  // 1.80: segura um personagem desligado enquanto o painel grava nele (o login espera e relê a ficha)
+  async function lock(name, fn) {
+    const key = name.toLowerCase(); if (changing.has(key)) return null; changing.add(key); versions.set(key, version(name) + 1);
+    try { await store.flush(); return await fn(); } finally { versions.set(key, version(name) + 1); changing.delete(key); }
+  }
+  return { handle, authorized, editing, version, lock };
 }
 
 module.exports = { setupSupport };

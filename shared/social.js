@@ -121,7 +121,7 @@ W.mailSend = function (p, m) {
   if (!this.inTown(p)) { this.msg(p, 'log', 'O Correio só funciona dentro das cidades.'); return; }
   const idx = [...new Set((Array.isArray(m.items) ? m.items : []).map((x) => x | 0))].filter((i) => p.bp[i]).slice(0, RV.MAIL_ITEMS + 1);
   if (idx.length > RV.MAIL_ITEMS) { this.msg(p, 'log', `No máximo ${RV.MAIL_ITEMS} itens por carta.`); return; }
-  if (idx.some((i) => (RV.ITEMS[p.bp[i].k] || {}).quest)) { this.msg(p, 'log', 'Itens de missão não podem ir pelo Correio.'); return; }
+  if (idx.some((i) => { const it = RV.ITEMS[p.bp[i].k] || {}; return it.quest || it.preso; })) { this.msg(p, 'log', 'Itens de missão não podem ir pelo Correio.'); return; }
   if (!txt.trim() && !idx.length && !gold) { this.msg(p, 'log', 'Escreva algo ou anexe itens ou moedas.'); return; }
   const fee = 10 + 5 * idx.length; if (p.gold < gold + fee) { this.msg(p, 'log', `Moedas insuficientes: a carta custa ${fee} moedas${gold ? ` além das ${gold} enviadas` : ''}.`); return; }
   const attachments = idx.map((i) => ({ ref: p.bp[i], ...p.bp[i] }));
