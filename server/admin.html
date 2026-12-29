@@ -6,6 +6,8 @@ h1{font-size:20px;color:#f0c060;margin:0 0 4px}h2{font-size:15px;color:#e0b850;m
 input,button,textarea,select{font:inherit;background:#221a12;color:#e8dcc0;border:1px solid #5a4630;border-radius:4px;padding:5px 8px}button{cursor:pointer;background:#3a2a18}button:hover{border-color:#e0b850}
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #2a2018;padding:4px 6px;text-align:left}th{color:#b0a080;font-weight:600}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}.dim{color:#9a8a70}.ok{color:#70e070}.err{color:#ff7060}#msg{min-height:18px}
+.lista{max-height:260px;overflow:auto;border:1px solid #3a2e20;border-radius:4px;margin:6px 0}.lista label{display:flex;gap:8px;align-items:center;padding:7px 8px;border-bottom:1px solid #2a2018}.lista .on{color:#ffe27a;font-weight:600}h3{font-size:14px;margin:14px 0 4px}#atalhos a{color:#f0c060;padding:6px 10px;border:1px solid #5a4630;border-radius:4px;text-decoration:none}.escolhe{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:200px}.escolhe input,.escolhe select{flex:1;min-width:130px}#msg{position:sticky;top:0;background:#14100c;z-index:2;padding:4px 0}@media(max-width:600px){input,select,button{font-size:16px;min-height:40px}}
+#painel{overflow-wrap:anywhere}select{max-width:100%}#on{display:block;overflow-x:auto}.escolhe{min-width:0}@media(max-width:600px){.escolhe{flex:1 1 100%}.escolhe input,.escolhe select{flex:1 1 100%;min-width:0}}
 [hidden]{display:none!important}.support-card{border:1px solid #4a3a2a;border-radius:6px;padding:12px;margin:12px 0}
 .support-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .support-grid details{min-width:0;background:#211913;border-radius:4px;padding:8px}
@@ -30,7 +32,25 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
   <section id="supportCharacter" class="support-card" hidden></section>
   <details class="support-card"><summary>Histórico do suporte</summary><button id="loadAudit">Atualizar histórico</button><ol id="supportAudit"></ol></details>
 </section>
-<h2>Jogadores online</h2><table id="on"><thead><tr><th>Personagem</th><th>Conta</th><th>Vocação</th><th>Nível</th><th>Onde (X, Y, Z)</th><th></th></tr></thead><tbody></tbody></table>
+<nav class="row" id="atalhos"><a href="#gXp">Experiência</a><a href="#gQuedas">Itens raros</a><a href="#gItem">Dar item</a><a href="#gChar">Criar personagem</a><a href="#onT">Jogadores online</a></nav>
+<section class="support-card" id="gXp"><h2>Experiência por mapa de caça</h2><p class="dim">1 é o normal, 2 é o dobro, 0,5 é a metade. Vale na hora para todos e continua depois de reiniciar o servidor.</p>
+  <div class="row"><input id="xFiltro" type="search" placeholder="Procurar mapa" style="flex:1;min-width:150px"><button type="button" id="xTodos">Marcar os visíveis</button><button type="button" id="xNenhum">Desmarcar</button></div>
+  <div id="xLista" class="lista"></div>
+  <div class="row"><label>Multiplicar por <input id="xMult" type="number" min="0.1" max="20" step="0.1" value="2" style="width:80px"></label><button id="xOk">Aplicar aos marcados</button><button id="xNormal">Voltar ao normal</button></div></section>
+<section class="support-card" id="gQuedas"><h2>Chance de itens raros</h2>
+  <div class="row"><label>Equipamentos e itens raros × <input id="dRaro" type="number" min="0.1" max="50" step="0.1" style="width:80px"></label><span class="dim">chance de cair, em todo monstro e chefe</span></div>
+  <div class="row"><label>Sorte na raridade × <input id="dSorte" type="number" min="0.1" max="50" step="0.1" style="width:80px"></label><span class="dim" id="dSorteTxt"></span></div>
+  <div class="row"><label>Peças divinas por vitória <select id="dPecas"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><span class="dim">para cada herói que vencer Fenrir (5 = conjunto completo)</span></div>
+  <div class="row"><button id="dOk">Salvar</button><button id="dNormal">Voltar ao normal</button></div>
+  <h3>Chance de um item específico</h3><div class="row"><span class="escolhe" data-escolhe="dItem"></span><label>× <input id="dMult" type="number" min="0" max="100" step="0.1" value="2" style="width:80px"></label><button id="dItemOk">Aplicar</button></div><div id="dItens" class="dim"></div></section>
+<section class="support-card" id="gItem"><h2>Dar item a um personagem</h2><p class="dim">Funciona com o jogador dentro ou fora do jogo.</p>
+  <div class="row"><input id="iNome" placeholder="Nome do personagem" maxlength="18"><span class="escolhe" data-escolhe="iItem"></span></div>
+  <div class="row"><label>Quantidade <input id="iN" type="number" min="1" max="1000" value="1" style="width:80px"></label><label>Raridade <select id="iR"></select></label><label>Aprimoramento + <input id="iUp" type="number" min="0" max="20" value="0" style="width:64px"></label><button id="iOk">Enviar item</button></div></section>
+<section class="support-card" id="gChar"><h2>Criar personagem numa conta</h2><p class="dim" id="cMax"></p>
+  <div class="row"><input id="cAcc" placeholder="Conta (digite 2 letras)" maxlength="18" list="cContas" autocomplete="off"><datalist id="cContas"></datalist><span id="cInfo" class="dim"></span></div>
+  <div class="row"><input id="cNome" placeholder="Nome do personagem" maxlength="18"><select id="cVoc" aria-label="Vocação"></select><select id="cSex" aria-label="Sexo"><option value="m">Masculino</option><option value="f">Feminino</option></select><label>Nível <input id="cNv" type="number" min="1" max="5000" value="1" style="width:80px"></label><button id="cOk">Criar</button></div></section>
+<details class="support-card"><summary>Últimas mudanças feitas aqui</summary><ol id="gHist"></ol></details>
+<h2 id="onT">Jogadores online</h2><table id="on"><thead><tr><th>Personagem</th><th>Conta</th><th>Vocação</th><th>Nível</th><th>Onde (X, Y, Z)</th><th></th></tr></thead><tbody></tbody></table>
 <h2>Denúncias</h2><div id="den" class="dim">Nenhuma denúncia.</div>
 <h2>Reclamações e ideias <span id="opN"></span></h2><div id="ops" class="dim">Nenhuma mensagem.</div>
 <h2>Silenciar no chat</h2><div class="row"><input id="sNome" placeholder="Personagem"><input id="sMin" type="number" min="0" value="60" style="width:90px" title="Minutos (0 tira o silêncio)"><button onclick="acao('silenciar',{name:v('sNome'),min:+v('sMin')})">Silenciar</button><span class="dim">minutos (0 remove)</span></div>
@@ -73,6 +93,7 @@ async function entrar() {
   document.getElementById('tok').value = document.getElementById('code').value = '';
   document.getElementById('login').hidden = true;
   document.getElementById('painel').style.display = '';
+  await gestao();
   if (requiresCode) await window.loadSupport();
 }
 document.getElementById('sendCode').textContent = requiresCode ? 'Enviar código' : 'Entrar';
@@ -123,5 +144,31 @@ async function carregar() {
   document.getElementById('bk').innerHTML = s.backups.slice(0, 14).map((f) => `<li><a href="#" data-f="${esc(f)}" style="color:#e0b850">${esc(f)}</a></li>`).join('') || '<li class="dim">Nenhum backup ainda.</li>';
   document.querySelectorAll('#bk [data-f]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); const r = await fetch('/api/admin/baixar?f=' + encodeURIComponent(a.dataset.f), { headers: headers() }); if (!r.ok) { msg('Falha ao baixar o backup.'); return; } const bl = await r.blob(); const u = URL.createObjectURL(bl); const x = document.createElement('a'); x.href = u; x.download = a.dataset.f; x.click(); URL.revokeObjectURL(u); }));
 }
+// ---------------------------------------------------------------- gestão do jogo (1.80)
+const $ = (id) => document.getElementById(id); let G = null; const marcados = new Set();
+const num = (n) => String(n).replace('.', ',');
+function lista() {
+  const q = v('xFiltro').toLowerCase(); $('xLista').innerHTML = G.mapas.filter((m) => m.nome.toLowerCase().includes(q)).map((m) => { const x = G.adm.xp[m.id]; return `<label class="${x ? 'on' : ''}"><input type="checkbox" value="${esc(m.id)}" ${marcados.has(m.id) ? 'checked' : ''}><span style="flex:1">${esc(m.nome)}${m.abismo ? ` (andar ${m.abismo})` : ''}</span><span class="dim">nível ${m.nivel}+</span><span>×${num(x || 1)}</span></label>`; }).join('') || '<p class="dim" style="padding:8px">Nenhum mapa com esse nome.</p>';
+  $('xLista').querySelectorAll('input').forEach((i) => (i.onchange = () => { if (i.checked) marcados.add(i.value); else marcados.delete(i.value); }));
+}
+function pinta() {
+  lista(); $('dRaro').value = G.adm.raro; $('dSorte').value = G.adm.sorte; $('dPecas').value = G.adm.pecas; sorte();
+  $('dItens').innerHTML = Object.entries(G.adm.itens).map(([k, x]) => `<div class="row">${esc((G.itens.find((i) => i.k === k) || {}).nome || k)}: ×${num(x)} <button data-tira="${esc(k)}">Voltar ao normal</button></div>`).join(''); $('dItens').querySelectorAll('[data-tira]').forEach((b) => (b.onclick = () => muda('queda-item', { k: b.dataset.tira, mult: 1 })));
+  $('gHist').innerHTML = G.hist.slice(0, 40).map((h) => `<li>${new Date(h.at).toLocaleString('pt-BR')}: ${esc(h.txt)}</li>`).join('') || '<li class="dim">Nada ainda.</li>';
+}
+function sorte() { const s = Math.max(0.1, +$('dSorte').value || 1), p = (x) => num(Math.min(100, Math.round(x * s * 1000) / 10)) + '%'; $('dSorteTxt').textContent = `em monstro comum: ${p(0.006)} lendário, ${p(0.025)} épico ou melhor`; }
+function escolhe(el) { // campo de busca + lista de itens
+  const id = el.dataset.escolhe; el.innerHTML = `<input type="search" placeholder="Procurar item" aria-label="Procurar item"><select id="${id}" aria-label="Item"></select>`; const [i, s] = el.children;
+  const poe = () => { const q = i.value.trim().toLowerCase(), l = G.itens.filter((x) => x.nome.toLowerCase().includes(q)).sort((a, b) => a.nome.localeCompare(b.nome)); s.innerHTML = l.slice(0, 200).map((x) => `<option value="${esc(x.k)}">${esc(x.nome)}${x.lvl ? ' · nível ' + x.lvl : ''}</option>`).join('') || '<option value="">Nenhum item</option>'; }; i.oninput = poe; poe();
+}
+async function gestao() { G = await api('gestao'); marcados.clear(); document.querySelectorAll('[data-escolhe]').forEach(escolhe); $('iR').innerHTML = G.raridades.map((r, i) => `<option value="${i}">${esc(r)}</option>`).join(''); $('cVoc').innerHTML = G.vocs.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''); $('cMax').textContent = `Cada conta guarda até ${G.maxChars} personagens. O jogador entra com a conta e a senha que já usa.`; pinta(); }
+async function muda(act, body, depois) { try { const r = await api(act, body); msg(r.msg || 'Salvo. Já está valendo no jogo.', true); const n = await api('gestao'); G.adm = n.adm; G.hist = n.hist; pinta(); if (depois) depois(); } catch (e) { msg('Erro: ' + e.message); } }
+$('xFiltro').oninput = lista; $('xTodos').onclick = () => { $('xLista').querySelectorAll('input').forEach((i) => marcados.add(i.value)); lista(); }; $('xNenhum').onclick = () => { marcados.clear(); lista(); };
+$('xOk').onclick = () => (marcados.size ? muda('xp', { maps: [...marcados], mult: +$('xMult').value }) : msg('Marque pelo menos um mapa.')); $('xNormal').onclick = () => (marcados.size ? muda('xp', { maps: [...marcados], mult: 1 }) : msg('Marque os mapas que devem voltar ao normal.'));
+$('dSorte').oninput = sorte; $('dOk').onclick = () => muda('quedas', { raro: +$('dRaro').value, sorte: +$('dSorte').value, pecas: +$('dPecas').value }); $('dNormal').onclick = () => muda('quedas', { raro: 1, sorte: 1, pecas: 1 });
+$('dItemOk').onclick = () => muda('queda-item', { k: $('dItem').value, mult: +$('dMult').value });
+$('iOk').onclick = () => muda('dar-item', { name: v('iNome'), k: $('iItem').value, n: +$('iN').value, r: +$('iR').value, up: +$('iUp').value });
+let buscaT; $('cAcc').oninput = () => { clearTimeout(buscaT); buscaT = setTimeout(async () => { try { const { contas } = await api('contas?q=' + encodeURIComponent(v('cAcc'))); $('cContas').innerHTML = contas.map((c) => `<option value="${esc(c.acc)}">`).join(''); const c = contas.find((x) => x.acc.toLowerCase() === v('cAcc').toLowerCase()); $('cInfo').textContent = c ? `${c.chars.length} de ${G.maxChars}: ${c.chars.join(', ') || 'nenhum personagem'}` : contas.length ? 'Contas: ' + contas.map((x) => x.acc).join(', ') : v('cAcc').length > 1 ? 'Nenhuma conta com esse nome.' : ''; } catch (e) { msg('Erro: ' + e.message); } }, 300); };
+$('cOk').onclick = () => muda('personagem', { acc: v('cAcc'), name: v('cNome'), voc: $('cVoc').value, sex: $('cSex').value, level: +$('cNv').value }, () => { $('cNome').value = ''; $('cAcc').oninput(); });
 setInterval(() => { if (document.getElementById('painel').style.display === '') carregar().catch(() => {}); }, 10000);
 </script><script src="/admin/support.js"></script></body></html>

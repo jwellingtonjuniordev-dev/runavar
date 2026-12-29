@@ -185,3 +185,14 @@ O workflow **Vigia do servidor** (`.github/workflows/vigia.yml`) consulta `/heal
 - `journalctl -u runavar -f` mostra entradas, saídas, cadastros e erros.
 - `curl https://SEU-ENDEREÇO/health` retorna o tempo do último ciclo do mundo (`tickMs`); acima de 50 ms o servidor está sobrecarregado.
 - Serviços gratuitos como UptimeRobot podem consultar `/health` a cada 5 minutos e avisar por e-mail.
+
+## Gestão do jogo pelo painel (1.80)
+
+No topo de `/admin`:
+
+- **Experiência:** marque um ou mais mapas e escolha o multiplicador (0,1 a 20). 1 é o normal.
+- **Itens raros:** chance de equipamentos e de itens de até 5%, sorte na raridade, peças divinas por vitória (1 a 5) e chance de um item específico.
+- **Dar item:** com o jogador dentro ou fora do jogo. Fora do jogo, vai para a mochila ou, se ela estiver cheia, para o baú.
+- **Criar personagem:** só em conta que já existe e com vaga.
+
+Tudo vale na hora e fica salvo nos dados do mundo (`meta.adm`). As últimas 100 mudanças ficam no histórico do painel.

@@ -19,7 +19,7 @@ test('conjuntos novos: seis peças por vocação, sem passar o que já existe ac
   for (const [a, b] of [['maca_alvorecer', 'montante_aurora'], ['arco_gaviao', 'besta_sussurro'], ['varinha_aurora', 'varinha_tormenta'], ['cetro_mares', 'cetro_floresta']]) assert.ok(poder(a) < poder(b), a);
 });
 test('missões solo: seis, alcançáveis, com prêmio para cada vocação e que se completam', () => {
-  const qs = RV.SIDEQUESTS.filter((q) => q.solo); assert.equal(qs.length, 6);
+  const qs = RV.SIDEQUESTS.filter((q) => q.solo && !q.repete); assert.equal(qs.length, 6);
   for (const q of qs) for (const v of VOCS) {
     const w = world(), p = player(w, 'So', { level: q.lvl, voc: v }); assert.ok(RV.canUse(v, q.itemBy[v]), q.id + v); assert.ok(RV.ITEMS[q.itemBy[v]].lvl <= q.lvl + 12, q.id);
     const mi = RV.MAPS.findIndex((m) => m.npcs.some(([k]) => k === q.npc)); w.ensureMap(mi); const npc = [...w.ents.values()].find((e) => e.key === q.npc && e.map === mi); assert.ok(npc, q.npc);

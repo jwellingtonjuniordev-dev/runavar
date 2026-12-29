@@ -83,7 +83,7 @@ W.onMonsterKill = function (t, credited) {
   const md = RV.MONSTERS[t.key], def = RV.MAPS[t.map];
   for (const p of credited) {
     if (t.semPremio) continue;
-    if (md.boss) { this.dailyAdd(p, 'chefe'); if (RV.mapLevel(t.map) >= p.level - 40 && Math.random() < C().relicBoss) this.giveRelic(p, 2, `Relíquia de ${md.name}`); continue; }
+    if (md.boss) { this.dailyAdd(p, 'chefe'); if (RV.mapLevel(t.map) >= p.level - 40 && Math.random() < Math.min(1, C().relicBoss * RV.ADM.raro)) this.giveRelic(p, 2, `Relíquia de ${md.name}`); continue; }
     if (def.kind === 'pacto' || !this.isFarmZone(t.map) || t.splitChild) continue;
     if (RV.mapLevel(t.map) >= Math.min(p.level * 0.5, 150) - 5) this.dailyAdd(p, 'caca');
     if (def.abyss) { const d = this.dailyOf(p), q = RV.diarias(d, p.name).find((x) => x.id === 'escalada'); if (q && def.abyss === q.base + Math.floor((d.p.escalada | 0) / 60)) this.dailyAdd(p, 'escalada'); }
@@ -236,7 +236,7 @@ W.pactoWave = function (run, extra) {
   const mi = RV.MAP_INDEX[run.id], n = Math.max(2, this.evIn(run.id).length), pool = criaturas(run.q.nivel + run.onda * 2), spots = this.maps[mi].spots.filter(([, y]) => y < 20);
   const qt = extra ? n * 2 : Math.min(30, 6 + n * 3 + run.onda * 2), tipos = [pick(pool), pick(pool)]; for (let i = 0; i < qt; i++) spawnAt(this, mi, tipos[i % 2], spots[i % spots.length], 1.3);
 };
-W.pactoTick = function (now) { for (const run of Object.values(this.runs || {})) if (run.tipo === 'pacto') this.pactoRun(run, now); };
+W.pactoTick = function (now) { for (const run of Object.values(this.runs || {})) if (run.tipo === 'pacto') this.pactoRun(run, now); else if (run.tipo === 'fenrir') this.fenrirRun(run, now); };
 W.pactoRun = function (run, now) {
   const id = run.id, mi = RV.MAP_INDEX[id], q = run.q, end = (t) => { this.evIn(id).forEach((p) => { if (t) this.msg(p, 'log', t); this.evLeave(p); }); this.evClear(id); delete this.runs[id]; };
   for (const p of this.evIn(id)) if (!run.fim && p.party !== run.party) { this.msg(p, 'log', 'Você saiu do grupo e da missão.'); this.evLeave(p); }
@@ -267,6 +267,86 @@ W.pactoRun = function (run, now) {
       this.alerta(`${ps.map((p) => p.name).join(', ')} cumpriram ${q.nome}!`, 'Missão em grupo'); }
   }
   this.evAggro(id); if (!run.fim) this.evHud(id, q.nome, sub, run.ends);
+};
+
+// ---------------------------------------------------------------- 4b. O Covil de Fenrir (1.80)
+// Abre com um convite, forjado na bigorna. Sozinho o Fenrir tem força de nível 200; em grupo, a da média do grupo
+// (de 80 a 200). Todo herói de pé no covil quando ele cai recebe peças divinas da sua vocação que ainda não tem.
+RV.fenrirForca = (niveis, solo) => (solo ? RV.FENRIR.solo : Math.max(RV.FENRIR.min, Math.min(RV.FENRIR.solo, Math.round(niveis.reduce((a, b) => a + b, 0) / niveis.length))));
+RV.fenrirVida = (L, n) => Math.round(5 * Math.pow(L, 1.15) * (FEN_BASE + L * FEN_NIVEL) * (n <= 1 ? 1 : 0.5 + 0.42 * n));
+RV.divinoRaridade = (L) => (L >= 200 ? 4 : L >= 140 ? 3 : 2);
+const FEN_BASE = 200, FEN_NIVEL = 0.6, FEN_GOLPE = 4, FEN_MIN = 15; // medido com robôs na 1.80: sozinho no 200, 3 a 7 min e 30 a 60 poções
+// maior raridade que o herói já tem de uma peça (mochila, corpo, baú ou esperando espaço); -1 = não tem
+const temPeca = (p, k) => [...p.bp, ...(p.depot || []), ...(p.overflow || []), ...Object.values(p.eq)].reduce((m, i) => (i && i.k === k ? Math.max(m, RV.rarIdx(i.r)) : m), -1);
+RV.divinosQueTem = (p) => (RV.DIVINOS[p.voc] || []).filter((k) => temPeca(p, k) >= 0).length;
+W.divinoPremio = function (p, L) {
+  const r = RV.divinoRaridade(L), falta = RV.DIVINOS[p.voc].map((k) => [k, temPeca(p, k)]).filter(([, t]) => t < r), novas = [];
+  for (let i = 0; i < RV.ADM.pecas && falta.length; i++) { // primeiro o que ele não tem; depois, versões melhores
+    const zero = falta.filter(([, t]) => t < 0), alvo = pick(zero.length ? zero : falta); falta.splice(falta.indexOf(alvo), 1); this.addItem(p, alvo[0], 1, true, r); novas.push(RV.itemName({ k: alvo[0], r }));
+  }
+  p.dirty.inv = 1; if (novas.length) { this.msg(p, 'log', `Conjunto divino: ${novas.join(', ')}!`); this.sendTo(p, { t: 'banner', title: 'Conjunto divino', text: novas.join(', ') }); }
+  else { this.pay(p, { gold: L * 400, frag: 5 }, 'Você já tem todas as peças divinas desta força'); }
+  return novas;
+};
+W.fenrirOpen = function (p) {
+  const F = RV.FENRIR, no = (t) => { this.msg(p, 'log', t); this.sendTo(p, { t: 'evErr', text: t }); return false; };
+  if (eventoDe(p)) return no('Você já está num evento.'); const b = this.evBlocked(p); if (b) return no(b);
+  const pt = this.partyOf(p), grupo = !!(pt && pt.members.size >= 2); this.runs = this.runs || {};
+  if (p.level < F.min) return no(`${F.nome} pede nível ${F.min} em grupo ou ${F.solo} sozinho.`);
+  let run = Object.values(this.runs).find((r) => r.tipo === 'fenrir' && !r.fim && (r.nomes.has(p.name) || (grupo && r.party === p.party)));
+  if (run) { if (!run.nomes.has(p.name) && run.fase !== 'espera') return no('Seu grupo já começou esta luta.'); if ((run.falls[p.name] | 0) >= C().eventLives) return no('Você já caiu vezes demais nesta luta.'); }
+  else {
+    if (grupo && pt.leader !== p.id) return no('Só o líder do grupo abre o covil. Depois os outros entram.');
+    if (!grupo && p.level < F.solo) return no(`Sozinho, só a partir do nível ${F.solo}. Em grupo, basta que todos tenham nível ${F.min}.`);
+    if (this.count(p, 'convite_fenrir') < 1) return no('Você precisa do Convite da Lua Devorada. Borin, na Vila de Brasa, ensina a fazer.');
+    const map = F.mapas.find((m) => !this.runs[m]); if (!map) return no('Todos os covis estão ocupados. Tente em alguns minutos.');
+    this.evClear(map); run = this.runs[map] = { id: map, tipo: 'fenrir', party: grupo ? p.party : 0, dono: p.name, fase: 'espera', nomes: new Set(), falls: {}, ends: this.now + 4 * MIN, prox: 0, uivos: 0 };
+    if (grupo) [...pt.members].map((i) => this.ents.get(i)).filter((x) => x && x !== p).forEach((x) => { x.evDirty = 1; this.alerta(`${p.name} abriu ${F.nome}. Toque em Eventos para entrar.`, 'Missão em grupo', [x]); this.sendTo(x, { t: 'evAsk', id: 'fenrir', nome: F.nome, de: p.name }); });
+  }
+  run.nomes.add(p.name); this.evEnter(p, run.id); this.msg(p, 'log', run.party ? 'O convite só é gasto quando a luta começar, com dois ou mais heróis aqui dentro.' : 'O convite só é gasto quando a luta começar.'); return true;
+};
+W.fenrirRun = function (run, now) {
+  const F = RV.FENRIR, id = run.id, mi = RV.MAP_INDEX[id], end = (t) => { this.evIn(id).forEach((p) => { if (t) this.msg(p, 'log', t); this.evLeave(p); }); this.evClear(id); delete this.runs[id]; };
+  for (const p of this.evIn(id)) if (run.party && !run.fim && p.party !== run.party) { this.msg(p, 'log', 'Você saiu do grupo e da missão.'); this.evLeave(p); }
+  const ps = this.evIn(id); if (run.fim) { if (now >= run.fim || !ps.length) end(''); else this.evHud(id, 'Fenrir caiu!', 'Você sai em instantes', run.fim); return; }
+  if (!ps.length) { run.vazio = run.vazio || now; if (now - run.vazio > 60e3) end(''); return; } run.vazio = 0;
+  if (now >= run.ends) return end(run.fase === 'espera' ? 'O grupo não chegou a tempo. O convite continua com você.' : 'Fenrir se cansou de esperar e sumiu na neve.');
+  let sub = '';
+  if (run.fase === 'espera') {
+    const pt = run.party && this.parties.get(run.party), ok = !run.party || ps.length >= 2;
+    sub = ok ? 'Começa em instantes' : 'Esperando o grupo: ' + ps.length + ' de 2';
+    if (!ok) run.prox = 0; else { if (!run.prox) run.prox = now + (run.party ? 20e3 : 10e3); if (pt && ps.length >= pt.members.size) run.prox = Math.min(run.prox, now + 6e3); }
+    if (ok && now >= run.prox) {
+      const dono = ps.find((p) => p.name === run.dono); if (!dono || this.count(dono, 'convite_fenrir') < 1) return end('Quem abriu o covil precisa estar aqui com o convite.');
+      this.removeItem(dono, 'convite_fenrir', 1); dono.dirty.inv = 1;
+      run.L = RV.fenrirForca(ps.map((p) => p.level), !run.party); run.n = ps.length; run.fase = 'luta'; run.ends = now + FEN_MIN * MIN;
+      const e = spawnAt(this, mi, 'fenrir', this.maps[mi].spots[0]); e.hp = e.maxHp = RV.fenrirVida(run.L, run.n); run.golpe = run.party ? FEN_GOLPE : 3.2; e.base = e.forca = run.golpe * (0.45 * run.L + 10) / (0.45 * 200 + 10); e.fenrir = 1; run.chefe = e.id;
+      this.alerta(`${RV.MONSTERS.fenrir.name} despertou, com força de nível ${run.L}!`, F.nome, ps);
+    }
+  } else {
+    const e = this.ents.get(run.chefe), vivo = e && !e.dead; sub = vivo ? `Fenrir: ${Math.ceil((100 * e.hp) / e.maxHp)}% · força ${run.L}` : '';
+    if (vivo) {
+      const f = e.hp / e.maxHp; // uiva em 75%, 50% e 25%: chama crias; no último quarto fica mais forte
+      if (run.uivos < 3 && f <= 0.75 - 0.25 * run.uivos) { run.uivos++; const n = 1 + run.n; for (let i = 0; i < Math.min(8, n); i++) { const c = spawnAt(this, mi, 'cria_fenrir', [e.x, e.y]); c.hp = c.maxHp = Math.round(5 * Math.pow(run.L, 1.15) * 2.2); c.forca = e.base / run.golpe; c.semPremio = c.splitChild = 1; }
+        if (run.uivos === 3) e.forca = e.base * 1.2; this.fx(mi, e.x, e.y, 'ice'); this.alerta(run.uivos === 3 ? 'Fenrir uiva em fúria! Ele está mais forte.' : 'Fenrir uiva e chama suas crias!', F.nome, ps); }
+    } else {
+      run.fim = now + 30e3; this.evClear(id);
+      ps.forEach((p) => { this.divinoPremio(p, run.L); this.pay(p, { xp: Math.floor(span(Math.min(p.level, run.L + 45)) * 0.35), gold: run.L * 200, frag: 3 }, 'Fenrir derrotado'); (p.stats = p.stats || {}).fenrir = (p.stats.fenrir | 0) + 1; });
+      this.broadcast({ t: 'msg', ch: 'world', text: `[${F.nome}] ${ps.map((p) => p.name).join(', ')} ${ps.length > 1 ? 'derrotaram' : 'derrotou'} Fenrir!`, sys: 1 });
+    }
+  }
+  this.evAggro(id); if (!run.fim) this.evHud(id, F.nome, sub, run.ends);
+};
+
+// ---------------------------------------------------------------- 4c. ajustes do administrador (/admin)
+const faixa = (v, a, b) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, Math.round(+v * 100) / 100)) : null);
+W.admLoad = function () { const m = (this.meta = this.meta || {}); RV.ADM = Object.assign(RV.ADM_PADRAO(), m.adm || {}); this.broadcast({ t: 'adm', adm: RV.ADM }); };
+W.admSet = function (o) { // aceita só valores válidos; 1 = normal
+  const m = (this.meta = this.meta || {}), a = Object.assign(RV.ADM_PADRAO(), JSON.parse(JSON.stringify(m.adm || {})));
+  if (o.maps) { const x = faixa(o.mult, 0.1, 20); if (x == null || !Array.isArray(o.maps)) return false; for (const id of o.maps) if (RV.own(RV.MAP_INDEX, id) != null && !RV.MAPS[RV.MAP_INDEX[id]].evento) { if (x === 1) delete a.xp[id]; else a.xp[id] = x; } }
+  if (o.item) { const x = faixa(o.mult, 0, 100); if (x == null || !RV.own(RV.ITEMS, o.item)) return false; if (x === 1) delete a.itens[o.item]; else a.itens[o.item] = Math.max(0.01, x); }
+  for (const [k, lo, hi] of [['raro', 0.1, 50], ['sorte', 0.1, 50], ['pecas', 1, 5]]) if (o[k] != null) { const x = faixa(o[k], lo, hi); if (x == null) return false; a[k] = k === 'pecas' ? Math.round(x) : x; }
+  m.adm = a; touch(this); this.admLoad(); return true;
 };
 
 // ---------------------------------------------------------------- 5. Mercador das Brumas
@@ -327,6 +407,8 @@ W.evView = function (p) {
   return { t: 'ev', aqui: eventoDe(p) ? 1 : 0,
     fenda: { nome: f ? f.nome : '', min: RV.FENDAS[0].min, open: M.fendaOpen > now ? s(M.fendaOpen) : 0, next: s(M.fendaNext || now), usos: d.ent.fenda, max: C().fendaDaily, volta: run && !run.fim && run.nomes.has(p.name) ? 1 : 0 },
     pacto: { grupo: pt ? pt.members.size : 0, lider: pt && pt.leader === p.id ? 1 : 0, usos: d.ent.pacto, max: C().pactoDaily, lista: RV.PACTOS.slice().sort((a, b) => a.min - b.min).map((q) => ({ id: q.id, nome: q.nome, min: q.min, desc: q.desc, aberta: meu && meu.q === q ? 1 : 0 })) },
+    fenrir: { min: RV.FENRIR.min, solo: RV.FENRIR.solo, convites: this.count(p, 'convite_fenrir'), pecas: RV.divinosQueTem(p), missao: ((this.sideState(p).corrente_partida || {}).s) | 0,
+      aberta: Object.values(this.runs || {}).some((r) => r.tipo === 'fenrir' && !r.fim && (r.nomes.has(p.name) || (p.party && r.party === p.party && r.fase === 'espera'))) ? 1 : 0 },
     merc: this.merc ? { cidade: this.merc.cidade ? RV.MAPS[this.merc.map].name : '', left: s(this.merc.until) } : { next: s(M.mercNext || now) },
     diarias: RV.diarias(d, p.name).map((q) => ({ id: q.id, nome: q.nome, desc: q.desc, n: q.n, p: d.p[q.id] | 0, ok: d.done[q.id] ? 1 : 0, r: q.r })), bonus: d.bonus };
 };
@@ -337,6 +419,7 @@ W.handleSys = function (p, m) {
     case 'evOff': p.evWatch = 0; return;
     case 'evFenda': return void this.fendaJoin(p);
     case 'evPacto': return void this.pactoOpen(p, String(m.id || ''));
+    case 'evFenrir': return void this.fenrirOpen(p);
     case 'evSair': return this.evLeave(p);
   }
   return sys0.call(this, p, m);
@@ -351,5 +434,6 @@ W.sysTick = function (now) {
 };
 if (RV.ACHIEVEMENTS) RV.ACHIEVEMENTS.push(
   { id: 'fundo_fenda', nome: 'Fundo da Fenda', desc: 'Limpe os cinco andares da Fenda das Cinzas 10 vezes.', titulo: 'Andarilho da Fenda', ok: (p) => ((p.stats || {}).fendas | 0) >= 10 },
-  { id: 'pacto_cumprido', nome: 'Palavra Dada', desc: 'Cumpra 10 missões do Pacto em grupo.', titulo: 'Guardião do Pacto', ok: (p) => ((p.stats || {}).pactos | 0) >= 10 });
+  { id: 'pacto_cumprido', nome: 'Palavra Dada', desc: 'Cumpra 10 missões do Pacto em grupo.', titulo: 'Guardião do Pacto', ok: (p) => ((p.stats || {}).pactos | 0) >= 10 },
+  { id: 'fenrir', nome: 'A Corrente Refeita', desc: 'Derrote Fenrir.', titulo: 'Domador de Fenrir', ok: (p) => ((p.stats || {}).fenrir | 0) >= 1 });
 })();

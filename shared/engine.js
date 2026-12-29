@@ -135,7 +135,7 @@ class World {
     const moved = []; for (const sl of Object.keys(p.eq || {})) { const it = p.eq[sl]; if (!it || RV.canUse(p.voc, it.k)) continue; delete p.eq[sl]; if (this.canAdd(p, it.k, it.n, it.r)) this.addItem(p, it.k, it.n, false, it.r); else p.depot.push(it); moved.push(RV.itemName(it)); }
     this.recalc(p); p.hp = Math.min(p.hp || p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp);
     this.players.set(p.id, p);
-    this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), now: Date.now(), name: p.name, voc: p.voc, season: RV.temporada ? (RV.temporada() || {}).id || '' : '', cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel } });
+    this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), now: Date.now(), name: p.name, voc: p.voc, season: RV.temporada ? (RV.temporada() || {}).id || '' : '', cfg: { pvpMinLevel: RV.CONFIG.pvpMinLevel }, adm: RV.ADM });
     this.msg(p, 'log', `Bem-vindo a Runavar, ${p.name}. Você está em ${this.maps[p.map].name}.`);
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (this.sendFriends) this.sendFriends(p);
@@ -146,7 +146,7 @@ class World {
     return p;
   }
   resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentM = null; p.sentWarnings = null; }
-  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); return p; }
+  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
@@ -511,7 +511,7 @@ class World {
       }
       if (md.split && !t.splitChild) for (let i = 0; i < md.split; i++) { const [x, y] = this.findFree(t.map, t.x + (i ? 1 : -1), t.y); const c = this.spawnMonster(t.map, { m: t.key, x, y, summon: 1 }); c.summoned = 1; c.splitChild = 1; c.maxHp = c.hp = Math.max(1, Math.floor(md.hp * 0.4)); this.fx(t.map, x, y, 'poison'); }
       const items = []; let gold = 0;
-      if (!t.semPremio) md.loot.forEach(([k, ch, max]) => { if (!RV.ITEMS[k]?.mount && (!RV.ITEMS[k]?.quest || !killer?.autoHunt || md.boss) && Math.random() < ch * (RV.CONFIG.lootRate)) { if (k === '$') gold += rnd(1, max); else { const o = { k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }; if (RV.canRarity(k)) { const r = RV.rollRarity(md.boss ? 4 : 1); if (r) o.r = r; } items.push(o); } } });
+      if (!t.semPremio) md.loot.forEach(([k, ch, max]) => { if (!RV.ITEMS[k]?.mount && (!RV.ITEMS[k]?.quest || !killer?.autoHunt || md.boss) && Math.random() < RV.admDrop(k, ch) * (RV.CONFIG.lootRate)) { if (k === '$') gold += rnd(1, max); else { const o = { k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }; if (RV.canRarity(k)) { const r = RV.rollRarity(md.boss ? 4 : 1); if (r) o.r = r; } items.push(o); } } });
       // XP dividida por dano
       let total = 0; t.dmgBy.forEach((v) => (total += v.d));
       let top = null, topD = -1;
@@ -587,6 +587,8 @@ class World {
       const n = Math.min(p.bp.length, 1 + (Math.random() < 0.5 ? 1 : 0));
       for (let i = 0; i < n; i++) dropped.push(...p.bp.splice(Math.floor(Math.random() * p.bp.length), 1));
     }
+    // itens presos ao herói (conjunto divino, convite) não caem: voltam para a mochila (1.80)
+    for (let i = dropped.length - 1; i >= 0; i--) if (dropped[i] && (RV.ITEMS[dropped[i].k] || {}).preso) p.bp.push(...dropped.splice(i, 1));
     p.blessed = false;
     const goldDrop = red ? p.gold : 0; p.gold -= goldDrop;
     const pvpDeath = !!(killer && killer.kind === 'player') || pkillers.length > 0;
@@ -964,6 +966,7 @@ class World {
     return item;
   }
   dropInv(p, i, amount) {
+    if (p.bp[i] && (RV.ITEMS[p.bp[i].k] || {}).preso) { this.msg(p, 'log', 'Este item pertence só a você: não dá para largar no chão. Guarde no baú.'); return; }
     const item = this.takeBackpackAmount(p, i, amount);
     if (!item) return;
     this.addCorpse(p.map, p.x, p.y, { items: [item], gold: 0, loose: 1 });
@@ -1227,10 +1230,14 @@ class World {
     }
   }
   // ------------------------------------------------------------ missões extras
-  sideState(p) { return (p.quests.side = p.quests.side || {}); }
+  sideState(p) {
+    const st = (p.quests.side = p.quests.side || {}), dia = new Date(this.now).toISOString().slice(0, 10);
+    for (const q of RV.SIDEQUESTS) if (q.repete && st[q.id] && st[q.id].s === 2 && st[q.id].dia !== dia) delete st[q.id]; // a missão que se repete volta no dia seguinte (UTC)
+    return st;
+  }
   sideDone(p, q) { const st = this.sideState(p)[q.id]; if (!st || st.s !== 1) return false; if (q.type === 'steps') return (st.step | 0) >= q.steps.length - 1; return q.type === 'kill' ? st.p >= q.n : this.count(p, q.k) >= q.n; }
   // missão em etapas: avança ao entrar no mapa pedido ou ao completar as mortes (mortes do grupo por perto contam para todos)
-  sideStep(p, q, s) { s.step = (s.step | 0) + 1; s.p = 0; p.dirty.stats = 1; const nx = q.steps[s.step]; this.msg(p, 'log', `${q.name}: ${nx ? nx.d : 'concluída'}`); this.fx(p.map, p.x, p.y, 'holy'); this.skipReach(p, q, s); }
+  sideStep(p, q, s) { const g = (q.steps[s.step | 0] || {}).give; if (g) { this.addItem(p, g[0], g[1], true); p.dirty.inv = 1; this.msg(p, 'log', `Você guardou ${g[1]}× ${RV.ITEMS[g[0]].name}.`); } s.step = (s.step | 0) + 1; s.p = 0; p.dirty.stats = 1; const nx = q.steps[s.step]; this.msg(p, 'log', `${q.name}: ${nx ? nx.d : 'concluída'}`); this.fx(p.map, p.x, p.y, 'holy'); this.skipReach(p, q, s); }
   skipReach(p, q, s) { const c = q.steps[s.step | 0]; if (c && c.t === 'reach' && RV.MAP_INDEX[c.map] === p.map) this.sideStep(p, q, s); }
   sideReach(p, mi) { const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type !== 'steps' || !s || s.s !== 1) continue; const c = q.steps[s.step | 0]; if (c && c.t === 'reach' && RV.MAP_INDEX[c.map] === mi) this.sideStep(p, q, s); } }
   sideKill(p, key, manualSpell = false) { const autoOnly = p.autoHunt && !manualSpell; if (autoOnly && !this.isFarmZone(p.map)) return; /* na zona de caça, a caça automática conta só para missões do tipo matar X */ const st = this.sideState(p); for (const q of RV.SIDEQUESTS) { const s = st[q.id]; if (q.type === 'steps') { const c = s && s.s === 1 && q.steps[s.step | 0]; if (c && c.t === 'kill' && c.m === key && (!c.map || RV.MAP_INDEX[c.map] === p.map)) { s.p = (s.p | 0) + 1; p.dirty.stats = 1; if (s.p >= c.n) this.sideStep(p, q, s); else if (c.n > 1) this.msg(p, 'log', `${q.name}: ${s.p}/${c.n} ${RV.MONSTERS[c.m].name}`); } continue; } if (q.type === 'kill' && q.m === key && s && s.s === 1 && s.p < q.n) { s.p++; p.dirty.stats = 1; if (s.p === q.n) this.msg(p, 'log', `Missão extra concluída: ${q.name}. Volte para receber a recompensa.`); } } }
@@ -1254,7 +1261,7 @@ class World {
         return;
       }
       if (pick.type === 'bring') this.removeItem(p, pick.k, pick.n);
-      st[pick.id] = { s: 2 };
+      st[pick.id] = pick.repete ? { s: 2, dia: new Date(this.now).toISOString().slice(0, 10) } : { s: 2 };
       this.gainExp(p, pick.xp);
       p.gold += pick.gold;
       for (const { k, r } of rewards(pick)) this.addItem(p, k, 1, true, r);
@@ -1263,7 +1270,7 @@ class World {
     if (pick && /aceitar/.test(low)) {
       if (p.level < pick.lvl) { this.npcSay(npc, p, `Volte no nível ${pick.lvl}.`); return; }
       if (pick.requires && !(st[pick.requires] && st[pick.requires].s === 2)) { this.npcSay(npc, p, `Antes, conclua: ${(RV.SIDEQUESTS.find((x) => x.id === pick.requires) || {}).name}.`); return; }
-      if (st[pick.id]) { this.npcSay(npc, p, st[pick.id].s === 2 ? 'Você já fez essa missão.' : `Você já aceitou. Progresso: ${prog(pick)}.`); return; }
+      if (st[pick.id]) { this.npcSay(npc, p, st[pick.id].s === 2 ? (pick.repete ? 'Por hoje chega. Volte amanhã.' : 'Você já fez essa missão.') : `Você já aceitou. Progresso: ${prog(pick)}.`); return; }
       this.setHunt(p, false); st[pick.id] = { s: 1, p: 0, step: 0 }; p.dirty.stats = 1; this.npcSay(npc, p, `${pick.desc} Recompensa: ${rew(pick)}.`, [['Ir até lá', 'route-side:' + pick.id]]); if (pick.type === 'steps') { this.msg(p, 'log', `${pick.name}: ${pick.steps[0].d}`); this.skipReach(p, pick, st[pick.id]); } return; }
     const opts = []; const lines = list.map((q) => { const s = st[q.id];
       if (s && s.s === 2) return `${q.name}: feita${s.choice && q.choice ? ` (${q.choice[s.choice].label.toLowerCase()})` : ''}`;
@@ -1359,7 +1366,7 @@ class World {
   }
   tradeOffer(p, m) {
     const tr = this.tradeOf(p); if (!tr) return; const o = tr.off[p.id];
-    if (m.add != null) { const it = p.bp[m.add | 0]; if (it && !o.items.some(entry => entry.ref === it)) { if (RV.ITEMS[it.k] && RV.ITEMS[it.k].quest) { this.msg(p, 'log', 'Itens de missão não podem ser negociados.'); return; } if (o.items.length >= 8) { this.msg(p, 'log', 'No máximo 8 itens por troca.'); return; } o.items.push({ ref: it, ...it }); } }
+    if (m.add != null) { const it = p.bp[m.add | 0]; if (it && !o.items.some(entry => entry.ref === it)) { if (RV.ITEMS[it.k] && (RV.ITEMS[it.k].quest || RV.ITEMS[it.k].preso)) { this.msg(p, 'log', 'Itens de missão não podem ser negociados.'); return; } if (o.items.length >= 8) { this.msg(p, 'log', 'No máximo 8 itens por troca.'); return; } o.items.push({ ref: it, ...it }); } }
     if (m.rem != null) o.items.splice(m.rem | 0, 1);
     if (m.gold != null) o.gold = Math.max(0, Math.min(p.gold, Math.floor(+m.gold) || 0));
     tr.ok = {}; this.tradeSync(tr);

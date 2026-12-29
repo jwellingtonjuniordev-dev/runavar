@@ -220,7 +220,7 @@ function start(opts = {}) {
   };
   const conta = setupConta({ RV, store, hashPass, cleanName, log, limited, readBody, send, ipOf,
     root: ROOT, sendMail: opts.sendMail, withAcc, revokeSessions });
-  const admin = setupAdmin({ RV, world, store, log, dataDir: DATA, root: ROOT, send, readBody, ipOf, limited, offsiteFetch: opts.offsiteFetch, conta, validName: (name) => NAME_RE.test(name) });
+  const admin = setupAdmin({ RV, world, store, log, dataDir: DATA, root: ROOT, send, readBody, ipOf, limited, offsiteFetch: opts.offsiteFetch, conta, validName: (name) => NAME_RE.test(name), addChar, maxChars: MAX_CHARS });
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x'); const p = url.pathname;
@@ -389,7 +389,7 @@ function start(opts = {}) {
   const keepalive = setInterval(() => { const now = Date.now(); for (const c of conns) { if (now - c.seen > 90e3) c.close(); else c.ping(); } }, 25e3);
   // mercado, guildas, guerras e eventos (world.meta) — carregados na subida e salvos a cada 20 s quando mudam
   const saveMeta = () => { if (!world.metaDirty || !store.writeMeta) return Promise.resolve(); world.metaDirty = 0; return store.writeMeta('mundo', world.meta).catch((e) => { world.metaDirty = 1; log('erro ao salvar o mundo', e.message); }); };
-  if (store.loadMeta) store.loadMeta('mundo').then((m) => { if (m) world.meta = Object.assign(m, world.meta && world.meta.market && world.meta.market.length ? world.meta : {}); }).catch((e) => log('erro ao ler o mundo', e.message));
+  if (store.loadMeta) store.loadMeta('mundo').then((m) => { if (m) world.meta = Object.assign(m, world.meta && world.meta.market && world.meta.market.length ? world.meta : {}); world.admLoad(); }).catch((e) => log('erro ao ler o mundo', e.message));
   const metaTimer = setInterval(saveMeta, 20000); metaTimer.unref();
   const saveAll = () => { for (const p of world.players.values()) store.save(world.serialize(p)); saveMeta(); return store.flush(); };
   const close = async () => { clearInterval(metaTimer); clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); await saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };

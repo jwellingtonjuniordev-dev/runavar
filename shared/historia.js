@@ -124,6 +124,12 @@ RV.SIDEQUESTS.push(
     done: 'A Chama respirou mais fundo esta noite. Vista isto, {name}: foi feito para quem volta.',
     steps: [{ t: 'reach', map: 'abismo_8', d: 'Desça ao andar 8 do Abismo das Eras.' }, ...['ab8_0', 'ab8_2', 'ab8_7'].map((m) => ({ t: 'kill', m, n: 15, map: 'abismo_8', d: `Derrote 15 × ${RV.MONSTERS[m].name}.` })), { t: 'talk', d: 'Volte ao Ancião Teodric.' }] },
 );
+// ---------------------------------------------------------------- 1.80: o convite do Fenrir
+// Repete uma vez por dia (UTC). `give` entrega material ao terminar a etapa.
+RV.SIDEQUESTS.push({ id: 'corrente_partida', npc: 'borin', name: 'A Corrente Partida', lvl: 80, type: 'steps', solo: 1, repete: 1, xp: 400000, gold: 10000, item: ['elo_corrente', 0],
+  desc: 'Meu avô forjou o último elo da corrente que prendia Fenrir. Ele se soltou. Com pelo de luar, garra gélida e uma lágrima da Rainha Pálida, faço um convite que ele não recusa. Volte amanhã se quiser outro.',
+  done: 'Fica com este elo, {name}. Junta tudo na bigorna e forja o Convite da Lua Devorada. E leva amigos.',
+  steps: [{ t: 'kill', m: 'lobo_gelido', n: 25, map: 'picos_gelo', d: 'Derrote 25 Lobos Gélidos nos Picos de Gelo Eterno.', give: ['garra_gelida', 2] }, { t: 'kill', m: 'lobo_lunar', n: 25, map: 'floresta_lunar', d: 'Derrote 25 Lobos Lunares na Floresta Lunar.', give: ['pelo_luar', 3] }, { t: 'kill', m: 'boss_selenyth', n: 1, map: 'floresta_lunar', d: 'Derrote Selenyth, a Rainha Pálida.', give: ['lagrima_palida', 1] }, { t: 'talk', d: 'Volte a Borin, o ferreiro.' }] });
 // As três recompensas de cada série completam o conjunto da vocação do jogador.
 const setTrials = [
   { lvl: 38, npc: 'sentinela', map: 'fortaleza_glacial', name: 'Forja Glacial', stages: [

@@ -669,8 +669,8 @@ test('Coração de Dragão conta 10 abates com Fagulha manual no nível 200', ()
 
 test('as seis missões entregam os oito conjuntos e aplicam o bônus ao equipar', () => {
   const w = world();
-  assert.equal(Object.keys(RV.QUEST_SETS).length, 8);
-  for (const [id, set] of Object.entries(RV.QUEST_SETS)) {
+  const deMissao = Object.entries(RV.QUEST_SETS).filter(([, s]) => !s.divino); assert.equal(deMissao.length, 8);
+  for (const [id, set] of deMissao) {
     const p = player(w, set.name, { level: set.lvl, voc: set.voc });
     const expected = [...set.pieces, set.weapon];
     const quests = RV.SIDEQUESTS.filter(q => q.setTier === set.lvl);

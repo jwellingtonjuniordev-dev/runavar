@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.80 (Fenrir, conjunto divino e painel de gestão)**
+
+- **O Covil de Fenrir:** desafio novo, sozinho a partir do nível 200 ou em grupo com todos no nível 80. A força do Fenrir segue a média do grupo.
+- **Conjunto divino:** 5 peças por vocação (elmo, peito, calças, botas e arma). Só o Fenrir entrega: uma peça para cada herói que vencer, sem repetir. As peças não caem na morte e não podem ser vendidas nem trocadas. Com 3 peças o herói ganha um contorno de luz.
+- **Convite da Lua Devorada:** faça a missão A Corrente Partida com Borin (nível 80, uma vez por dia) e forje o convite na bigorna.
+- **Site:** exposição do conjunto divino.
+- **Painel /admin:** experiência por mapa, chance de itens raros, dar item a um personagem e criar personagem numa conta.
+- Os elmos do Alvorecer e do Gavião e o chapéu da Aurora agora aparecem no herói.
+
 **Novidades da 1.79 (equipamentos, missões, tutorial e ajuda)**
 
 - **Tutorial de volta:** toda conta nova vê o tutorial, mesmo criada num aparelho que já tinha jogado. Também dá para refazer em Opções.

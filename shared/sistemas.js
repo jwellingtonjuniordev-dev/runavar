@@ -38,6 +38,7 @@ if (RV.NPCS.borin && RV.NPCS.borin.shop) RV.NPCS.borin.shop.buy.push('picareta')
 
 // ---------------------------------------------------------------- receitas da forja (bigorna)
 RV.RECIPES = [
+  { k: 'convite_fenrir', n: 1, need: [['garra_gelida', 2], ['pelo_luar', 3], ['lagrima_palida', 1], ['elo_corrente', 1]], gold: 50000, lvl: 0 }, // 1.80
   { k: 'barra_cobre', n: 1, need: [['minerio_cobre', 3]], gold: 10, lvl: 0 },
   { k: 'barra_ferro', n: 1, need: [['minerio', 3]], gold: 25, lvl: 5 },
   { k: 'barra_prata', n: 1, need: [['minerio_prata', 3]], gold: 60, lvl: 15 },
@@ -138,7 +139,7 @@ RV.ORE_MAPS = { minerio_cobre: ['campos_aurora', 'costa_naufragios'], minerio: [
 // criaturas que deixam cair um item, com o mapa mais fácil de cada uma: [{ m, name, map, lvl, ch, n }]
 const fontes = {};
 RV.sourcesOf = (k) => fontes[k] ||= (() => {
-  const out = []; RV.MAPS.forEach((d, map) => { if (d.evento || (d.abyss || 0) > 40) return; for (const [m] of d.mons || []) { const md = RV.MONSTERS[m], l = md && (md.loot || []).find((x) => x[0] === k); if (l) out.push({ m, name: md.name, boss: md.boss ? 1 : 0, map, lvl: RV.mapLevel(map) || 1, ch: l[1], n: l[2] || 1 }); } });
+  const out = []; RV.MAPS.forEach((d, map) => { if (d.evento || (d.abyss || 0) > 40) return; for (const [m] of d.mons || []) { const md = RV.MONSTERS[m], l = md && (md.loot || []).find((x) => x[0] === k); if (l) out.push({ m, name: md.name, boss: md.boss ? 1 : 0, map, lvl: RV.mapLevel(map) || 1, get ch() { return RV.admDrop(k, l[1]); }, n: l[2] || 1 }); } });
   return out.sort((a, b) => a.lvl - b.lvl || b.ch * b.n - a.ch * a.n);
 })();
 // a melhor região para o nível do herói: entre as permitidas, a que rende mais por criatura
@@ -246,7 +247,7 @@ W.toggleMount = function (p) { this.msg(p, 'log', 'Montarias estão desativadas.
 W.inTown = function (p) { return this.maps[p.map].def.kind === 'town'; };
 W.marketSell = function (p, i, n, price) {
   const M = metaInit(this); if (!this.inTown(p)) { this.msg(p, 'log', 'O Mercado só funciona dentro das cidades.'); return; }
-  const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it || it.quest || it.mount) { this.msg(p, 'log', 'Esse item não pode ir ao Mercado.'); return; }
+  const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it || it.quest || it.mount || it.preso) { this.msg(p, 'log', 'Esse item não pode ir ao Mercado.'); return; }
   n = Math.max(1, Math.min(s.n, n || s.n)); price = Math.max(1, Math.min(1e9, price)); if (M.market.filter((o) => o.seller === p.name).length >= 30) { this.msg(p, 'log', 'Você já tem 30 ofertas no Mercado.'); return; }
   const fee = Math.max(1, Math.floor(price * 0.02)); if (p.gold < fee) { this.msg(p, 'log', `A taxa de anúncio é ${fee} moedas (2%).`); return; }
   p.gold -= fee; const item = { k: s.k, n }; if (s.r) item.r = s.r; s.n -= n; if (s.n <= 0) p.bp.splice(i, 1); p.dirty.inv = 1;

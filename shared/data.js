@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.79.0';
+RV.VERSION = '1.80.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -494,6 +494,30 @@ for (const [voc, style] of Object.entries(questSetStyles)) for (const [tier, lvl
   RV.QUEST_SETS[set] = { name, voc, lvl, pieces, weapon, hp, mp };
 }
 
+// ---------------------------------------------------------------- 1.80: conjunto divino
+// Só o Fenrir entrega. Não se vende, não se troca, não cai na morte (`preso`). A raridade depende da força do Fenrir vencido.
+RV.DIVINOS = {};
+const divinos = {
+  guardiao: { nome: 'do Juramento Divino', hp: 180, mp: 20, pecas: [['head', 'Elmo', { arm: 11 }, 'helmet'], ['body', 'Couraça', { arm: 23, hpRegen: 3 }, 'armor'], ['legs', 'Grevas', { arm: 10, hpRegen: 2 }, 'legs'], ['feet', 'Botas', { arm: 7, speed: 14 }, 'boots'], ['weapon', 'Espada', { wk: 'melee', atk: 76, hpRegen: 4 }, 'sword']] },
+  batedor: { nome: 'do Vento Divino', hp: 130, mp: 60, pecas: [['head', 'Capuz', { arm: 10, speed: 8 }, 'helmet'], ['body', 'Gibão', { arm: 22, speed: 12 }, 'armor'], ['legs', 'Calças', { arm: 9, speed: 8 }, 'legs'], ['feet', 'Botas', { arm: 6, speed: 26 }, 'boots'], ['weapon', 'Arco', { wk: 'dist', atk: 24, range: 7, ammo: 'flecha', speed: 8 }, 'bow']] },
+  arcanista: { nome: 'da Aurora Divina', hp: 60, mp: 160, pecas: [['head', 'Coroa', { arm: 6, mlv: 4 }, 'hat'], ['body', 'Manto', { arm: 12, mlv: 3, mpRegen: 3 }, 'robe'], ['legs', 'Calças', { arm: 8, mpRegen: 4 }, 'legs'], ['feet', 'Sapatos', { arm: 5, speed: 14, mpRegen: 3 }, 'boots'], ['weapon', 'Cajado', { wk: 'wand', dmg: [150, 220], mana: 18, range: 6, el: 'energy', mlv: 1 }, 'wand']] },
+  ritualista: { nome: 'da Maré Divina', hp: 60, mp: 130, pecas: [['head', 'Tiara', { arm: 5, mlv: 3, mpRegen: 2 }, 'hat'], ['body', 'Túnica', { arm: 11, mlv: 3, hpRegen: 1 }, 'robe'], ['legs', 'Calças', { arm: 6, mpRegen: 4 }, 'legs'], ['feet', 'Sandálias', { arm: 4, speed: 14, hpRegen: 1 }, 'boots'], ['weapon', 'Cetro', { wk: 'wand', dmg: [148, 218], mana: 18, range: 6, el: 'holy' }, 'rod']] },
+};
+for (const [voc, d] of Object.entries(divinos)) {
+  const set = 'divino_' + voc, chave = (s) => `${set}_${s}`;
+  for (const [s, nome, at, kind] of d.pecas) RV.ITEMS[chave(s)] = Object.assign({ name: `${nome} ${d.nome}`, slot: s === 'weapon' ? 'rhand' : s, lvl: 80, voc: [voc], set, divino: 1, preso: 1, sell: 0 }, at, { spr: { k: kind, c: '#f0c848', c2: '#fff6d8' } });
+  RV.DIVINOS[voc] = d.pecas.map(([s]) => chave(s));
+  RV.QUEST_SETS[set] = { name: 'Conjunto ' + d.nome, voc, lvl: 80, divino: 1, pieces: RV.DIVINOS[voc].slice(0, 4), weapon: chave('weapon'), hp: d.hp, mp: d.mp };
+}
+// materiais do convite: só na missão de Borin
+Object.assign(RV.ITEMS, {
+  pelo_luar: { name: 'Pelo de Luar', stack: 1, mat: 1, preso: 1, sell: 0, spr: { k: 'hide', c: '#a0c0f0' } },
+  garra_gelida: { name: 'Garra Gélida', stack: 1, mat: 1, preso: 1, sell: 0, spr: { k: 'gem', c: '#c0e8ff', c2: '#ffffff' } },
+  lagrima_palida: { name: 'Lágrima Pálida', stack: 1, mat: 1, preso: 1, sell: 0, spr: { k: 'gem', c: '#e0d0ff', c2: '#ffffff' } },
+  elo_corrente: { name: 'Elo da Corrente Partida', stack: 1, mat: 1, preso: 1, sell: 0, spr: { k: 'gem', c: '#e0b850', c2: '#fff0b0' } },
+  convite_fenrir: { name: 'Convite da Lua Devorada', stack: 1, preso: 1, sell: 0, spr: { k: 'scroll', c: '#f0e0b0', c2: '#4060c0' } },
+});
+
 RV.equippedQuestSets = (voc, level, equipment = {}) => {
   const counts = new Map();
   for (const [slot, inst] of Object.entries(equipment)) {
@@ -521,7 +545,7 @@ RV.weaponPower = (p) => {
   return 0.75 + 0.25 * q + Math.min(0.25, extra * 0.3);
 };
 // sorte: 1 = monstro comum; chefes usam 4
-RV.rollRarity = (luck = 1) => { const x = Math.random() / luck; return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
+RV.rollRarity = (luck = 1) => { const x = Math.random() / (luck * RV.ADM.sorte); return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
 RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = RV.rarIdx(inst.r), u = RV.upOf(inst); if (!it) return inst.k; if (RV.LANG === 'en' && RV.tr) return (r ? RV.tr(RV.RARITY[r].name) + ' ' : '') + RV.tr(it.name) + (u ? ` +${u}` : ''); return (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) + (u ? ` +${u}` : ''); };
 // anéis e focos sem ataque, defesa nem armadura não ganhavam nada na bigorna: agora cada + dá vida e mana (1.76)
 RV.upBonus = (inst) => { const it = inst && RV.ITEMS[inst.k], u = RV.upOf(inst); return it && u && !it.atk && !it.dmg && !it.def && !it.arm ? 8 * u : 0; };
@@ -547,7 +571,12 @@ RV.mapLevel = (mi) => { const d = RV.MAPS[mi]; return (d && RV.MAP_LEVEL[d.id]) 
 // bônus de experiência de cada mapa: regiões mais distantes rendem mais
 // (até a 1.63 contava a posição do mapa na lista, o que dava +75% a todo o Abismo, até ao andar 1)
 // o Abismo rende RV.CONFIG.abyssXp (3/4) disso: vale pelo saque e pelos fragmentos, não como atalho de nível
-RV.mapXpBonus = (mi) => { const d = RV.MAPS[mi]; const b = 1 + Math.min(0.75, RV.mapLevel(mi) * 0.01); return d && d.abyss ? b * ((RV.CONFIG && RV.CONFIG.abyssXp) ?? 1) : b; };
+// 1.80: o que o administrador muda em /admin. O servidor guarda em meta.adm e manda aos jogadores.
+// xp: multiplicador por mapa · raro: chance de equipamento e de itens de até 5% · sorte: raridade · itens: chance por item · pecas: peças divinas por vitória
+RV.ADM_PADRAO = () => ({ xp: {}, raro: 1, sorte: 1, itens: {}, pecas: 1 });
+RV.ADM = RV.ADM_PADRAO();
+RV.admDrop = (k, ch) => { const it = RV.ITEMS[k]; if (!it) return ch; return Math.min(1, ch * (it.slot || ch <= 0.05 ? RV.ADM.raro : 1) * ((Object.hasOwn(RV.ADM.itens, k) && RV.ADM.itens[k]) || 1)); };
+RV.mapXpBonus = (mi) => { const d = RV.MAPS[mi]; const b = (1 + Math.min(0.75, RV.mapLevel(mi) * 0.01)) * ((d && Object.hasOwn(RV.ADM.xp, d.id) && RV.ADM.xp[d.id]) || 1); return d && d.abyss ? b * ((RV.CONFIG && RV.CONFIG.abyssXp) ?? 1) : b; };
 
 // pontos automáticos por vocação: proporção entre os atributos
 RV.AUTO_BUILD = {
@@ -717,6 +746,7 @@ RV.FAQ = [
   { p: 'Quando posso mudar de classe?', r: 'No nível 30. Toque em Menu, Guias e Mudança de classe para ver os materiais, onde eles caem e o que falta.' },
   { p: 'Onde consigo pedras para aprimorar meus itens?', r: 'O Fragmento Abissal cai em regiões de nível 50 ou mais, principalmente dos chefes. Em Menu, Guias há uma lista de regiões por pedra e minério.' },
   { p: 'Como faço as missões em grupo?', r: 'Convide pelo menos mais um herói, toque em Menu e em Eventos. O líder abre a missão e os outros entram. São 3 entradas por dia, e cair lá dentro não custa nada.' },
+  { p: 'Como consigo o conjunto divino?', r: 'Só o Fenrir entrega. Do nível 80 em diante, aceite A Corrente Partida com Borin, na Vila de Brasa, e forje o Convite da Lua Devorada na bigorna. Depois toque em Menu e em Eventos. Em grupo, basta que todos tenham nível 80; sozinho, é preciso ter nível 200. Cada herói que vencer recebe uma peça da sua vocação que ainda não tem.' },
   { p: 'Onde pego missões para jogar sozinho?', r: 'Fale com os personagens das cidades e escolha Extras. O botão Missões mostra as que você aceitou e a seta dourada leva até lá.' },
   { p: 'A que horas abrem os eventos?', r: 'A Fenda das Cinzas abre a cada hora e o Mercador das Brumas chega a cada 2 horas. O botão Eventos mostra quanto falta.' },
   { p: 'Minha mochila encheu. Onde guardo os itens?', r: 'No baú, que fica nas cidades e tem 400 espaços.' },

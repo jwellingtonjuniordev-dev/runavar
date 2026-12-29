@@ -143,6 +143,11 @@ chefe('guardiao_pacto_6b', 'Irmão Rubro', 72, 28, { t: 'hum', skin: '#a03030', 
 chefe('guardiao_pacto_7', 'Olho das Runas', 118, 66, { t: 'golem', c: '#5aa0c0', d: '#203a50' }, 'energy', ['Runas, girem!', 'Vocês leram errado!']);
 chefe('guardiao_pacto_8', 'General do Cerco', 200, 82, { t: 'skel', c: '#c0b090', wpn: 'axe', crown: 1, robe: '#2a2a3a' }, 'death', ['Às muralhas!', 'Ninguém sai daqui!']);
 
+// 1.80: o Fenrir. A ficha é a de nível 200; em grupo a força desce para a média do grupo (mínimo 80), ver shared/eventos.js
+chefe('fenrir', 'Fenrir, o Devorador de Luas', 200, 100, { t: 'quad', c: '#3a5a9a', b: '#a0e0ff', e: 'pointy' }, 'ice', ['A lua é minha!', 'Nenhuma corrente me segura!'], { desc: 'Lobo primordial solto da corrente dos deuses · só aparece para quem leva o Convite da Lua Devorada · único que entrega o conjunto divino.' });
+RV.MONSTERS.cria_fenrir = { name: 'Cria de Fenrir', event: 1, lvl: 200, hp: 5200, xp: 1200, atk: 95, arm: 22, speed: 230, look: 14, el: 'ice', spr: { t: 'quad', c: '#5a7ab0', b: '#d0f0ff', e: 'pointy' }, loot: [['$', 1, 900]], desc: 'Filhote chamado pelo uivo de Fenrir.' };
+RV.FENRIR = { min: 80, solo: 200, mapas: ['covil_fenrir_a', 'covil_fenrir_b', 'covil_fenrir_c'], nome: 'O Covil de Fenrir' };
+
 // ---------------------------------------------------------------- mapas dos eventos
 // Entram logo depois do andar 40 do Abismo. RV.EVENTO_MAPAS é lido por bestiario.js, que os coloca na lista.
 const mapa = (id, name, kind, L, tema, desc) => { RV.MAP_LEVEL[id] = L; return Object.assign({ id, name, kind, evento: 1, pvp: 'safe', w: 40, h: 34, z: -1, light: 150, density: 0, mons: [], npcs: [], desc }, tema); };
@@ -176,5 +181,6 @@ for (const p of RV.PACTOS) p.desc ||= 'Dois heróis precisam pisar nos dois selo
 RV.EVENTO_MAPAS = [
   ...RV.FENDAS.map((f) => mapa(f.id, f.nome, 'fenda', f.min, f.tema, 'Limpe um andar de criaturas para o próximo se abrir. São cinco, e o relógio não para.')),
   ...RV.PACTOS.flatMap((p) => ['a', 'b'].map((s) => Object.assign(mapa(p.id + s, p.nome, 'pacto', p.min, p.tema, 'Só um grupo atravessa. ' + p.desc), { prova: p.prova }))),
+  ...RV.FENRIR.mapas.map((id) => Object.assign(mapa(id, RV.FENRIR.nome, 'pacto', RV.FENRIR.min, TEMA.cristal, 'A última corrente dos deuses se partiu aqui. Só entra quem leva o convite.'), { prova: 'fenrir', light: 110 })),
 ];
 })();
