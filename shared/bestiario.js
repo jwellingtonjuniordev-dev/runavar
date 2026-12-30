@@ -196,8 +196,8 @@ for (let k = 1; k <= ANDARES; k++) mapas.push(defAndar(k));
 mapas.forEach((d) => RV.MAPS.push(Object.assign({ pvp: 'normal', mons: [], npcs: [] }, d)));
 // 1.72: os mapas dos eventos entram aqui, antes dos andares sem fim (41+), que andaram `by` posições na lista.
 // Quem salvou num desses andares antes da 1.72 é levado ao mapa certo por RV.mapaDoSave.
-RV.MAP_SHIFT = { from: RV.MAPS.length, by: (RV.EVENTO_MAPAS || []).length };
-(RV.EVENTO_MAPAS || []).forEach((d) => RV.MAPS.push(d));
+RV.MAP_SHIFT = { from: RV.MAPS.length, by: (RV.EVENTO_MAPAS || []).length + (RV.MAPAS_EXTRA || []).length };
+(RV.EVENTO_MAPAS || []).forEach((d) => RV.MAPS.push(d)); (RV.MAPAS_EXTRA || []).forEach((d) => RV.MAPS.push(d));
 RV.mapaDoSave = (save) => {
   let mi = save.map;
   if (save.mapId) { const n = /^abismo_(\d+)$/.exec(save.mapId); if (n && RV.abismoAte) RV.abismoAte(+n[1]); mi = RV.MAP_INDEX[save.mapId]; }
@@ -205,7 +205,7 @@ RV.mapaDoSave = (save) => {
   return RV.MAPS[mi] && RV.MAPS[mi].evento ? undefined : mi; // quem saiu no meio de um evento volta para casa
 };
 RV.MAPS.forEach((m, i) => (RV.MAP_INDEX[m.id] = i));
-RV.LINKS.push(['vila_brasa', 'portal', 'abismo_1', 'up']);
+RV.LINKS.push(['vila_brasa', 'portal', 'abismo_1', 'up']); RV.LINKS.push(...(RV.LINKS_EXTRA || []));
 // criaturas antigas também ganham uma descrição no Bestiário, a partir do que já fazem
 const FAM_T = { rat: 'roedor', snake: 'serpe', quad: 'fera', hum: 'saqueador', spider: 'aracnideo', ent: 'planta', wing: 'alado', golem: 'golem', blob: 'lodo', crab: 'crustaceo', scorp: 'escorpiao', skel: 'osso', ghost: 'espectro', dragon: 'draco' };
 for (const md of Object.values(RV.MONSTERS)) { if (md.desc) continue; const t = [];

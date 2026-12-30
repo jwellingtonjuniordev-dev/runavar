@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.86.1';
+RV.VERSION = '1.87.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -88,6 +88,8 @@ RV.OBJECTS = [
   { k: 'sealed_portal', b: 0, exit: 1, light: 5, lc: '#ff3040' },
   { k: 'lamp', b: 1, light: 5, lc: '#ffd890' }, { k: 'bed', b: 1 }, { k: 'anvil', b: 1 }, { k: 'skullpile', b: 1 },
   { k: 'banner', b: 1 }, { k: 'tent', b: 1, big: 1 }, { k: 'moonflower', b: 0, light: 2, lc: '#9ad8ff' }, { k: 'lavarock', b: 1, nat: 1, light: 2, lc: '#ff6020' },
+  // móveis (1.87)
+  { k: 'chair', b: 0 }, { k: 'rug', b: 0 }, { k: 'plant', b: 1 }, { k: 'dummy', b: 1, use: 'boneco' },
 ];
 RV.O = {}; RV.OBJECTS.forEach((o, i) => { if (o) RV.O[o.k] = i; });
 
@@ -666,6 +668,12 @@ RV.MAPS = [
   MAP({ id: 'cripta_brasa_2', name: 'Cripta da Chama Velha, Piso 2', kind: 'dungeon', z: -2, w: 48, h: 48, base: 'darkstone', wall: 'w_ruin', light: 32, deco: ['tomb', 'skullpile', 'brazier', 'bones', 'statue'], density: 0.05,
         mons: [['esqueleto', 6], ['acolito_cinza', 7], ['sentinela_ossea', 4], ['boss_oco', 1]], desc: 'O fundo da cripta. O Guardião Oco segura a Chama Fria entre as costelas.' }),
 ];
+// 1.87: mapas novos entram aqui; bestiario.js os coloca depois dos mapas de evento
+RV.MAPAS_EXTRA = [
+  MAP({ id: 'bairro_lareiras', name: 'Bairro das Lareiras', kind: 'town', bairro: 1, w: 66, h: 60, pvp: 'safe', base: 'grass', alt: ['dirt'], wall: 'w_wood', floor: 'wood', deco: ['tree', 'flowers', 'tuft', 'bush'],
+        npcs: [['corretor', 'plaza']], desc: 'Ruas calmas ao sul da Vila de Brasa. Aqui os Marcados têm casa própria.' }),
+];
+RV.LINKS_EXTRA = [['vila_brasa', 's', 'bairro_lareiras', 'n']];
 RV.MAP_INDEX = {}; RV.MAPS.forEach((m, i) => (RV.MAP_INDEX[m.id] = i));
 
 // ligações entre mapas: [mapaA, saídaA, mapaB, saídaB]. n/s/e/w = borda; down/up/boat/portal = interior.
@@ -746,7 +754,7 @@ RV.FAQ = [
   { p: 'Como instalo no celular?', r: 'No iPhone, abra runavar.com/jogar no Safari, toque em Compartilhar e em Adicionar à Tela de Início. No Android, abra no Chrome, toque no menu e em Instalar app.' },
   { p: 'O jogo atualizou e continua igual no meu celular. E agora?', r: 'Feche o jogo por completo e abra de novo. Se não mudar, espere alguns minutos e repita.' },
   { p: 'Qual vocação devo escolher?', r: 'Guardião aguenta mais dano e luta de perto. Batedor ataca de longe e corre mais. Arcanista causa muito dano com magia. Ritualista cura a si e ao grupo. Você pode ter até 5 personagens na mesma conta e testar todas.' },
-  { p: 'O que eu perco quando morro?', r: 'Você nunca perde nível. Perde uma parte da experiência do nível atual (10%, ou 5% com a bênção do Ancião Teodric) e, do nível 8 em diante, 1 ou 2 itens da mochila. A bênção evita a perda de itens. Quem está com a Marca Rubra perde tudo.' },
+  { p: 'O que eu perco quando morro?', r: 'Você nunca perde nível. Perde uma parte da experiência do nível atual (10%, ou até 5% com as cinco bênçãos dos templos) e, do nível 8 em diante, 1 ou 2 itens da mochila. As cinco juntas evitam a perda de itens. Quem está com a Marca Rubra perde tudo.' },
   { p: 'Outros jogadores podem me atacar?', r: 'Só do nível 8 em diante e fora das cidades e das regiões seguras. Deixe o modo Seguro ligado para não atacar um inocente por engano.' },
   { p: 'Como funciona a caça automática?', r: 'Numa região de caça, toque em Auto (ou em Caça auto no computador). O herói procura criaturas, usa magias, cura-se e bebe poções sozinho. Ela se desliga quando você sai da região.' },
   { p: 'Quando posso mudar de classe?', r: 'No nível 30. Toque em Menu, Guias e Mudança de classe para ver os materiais, onde eles caem e o que falta.' },
@@ -760,6 +768,7 @@ RV.FAQ = [
   { p: 'Como uso as runas?', r: 'Compre com Yara das Runas, escolha uma criatura e toque na runa. Arcanistas e Ritualistas também gravam as próprias runas em Magias, usando Runas em Branco e mana.' },
   { p: 'O que são as Presas do dia?', r: 'Quatro criaturas por dia, uma para cada faixa de nível, dão 50% mais experiência e saque. O nome delas aparece dourado, com uma estrela. Veja quais são em Eventos.' },
   { p: 'Para que serve o bestiário?', r: 'Derrotar a mesma criatura muitas vezes completa o estudo dela e dá pontos. Com os pontos você aprende Marcas de Caçador, que ajudam contra uma criatura já estudada.' },
+  { p: 'Como compro uma casa?', r: 'A partir do nível 20, vá ao Bairro das Lareiras, ao sul da Vila de Brasa. Toque na porta de uma casa com placa verde. O aluguel é semanal e sai sozinho quando você está no jogo. Baltazar, na praça, mostra a lista e vende móveis.' },
   { p: 'Esqueci minha senha. O que faço?', r: 'Na tela de entrada, use o link de recuperar a senha. Ele depende de um e-mail confirmado, então cadastre o seu em Opções antes de precisar.' },
   { p: 'O jogo não abre. O que aconteceu?', r: 'O servidor pode estar em manutenção. Espere alguns minutos e tente de novo. Seu personagem fica salvo.' },
   { p: 'Como faço uma reclamação ou dou uma ideia?', r: 'Dentro do jogo, toque em Menu e em Ajuda e opinião. Escolha o tipo, escreva e envie. Para denunciar um jogador, toque nele e escolha Denunciar.' },

@@ -226,6 +226,19 @@ function genDungeon(m, r, def) {
   m._rooms = rooms;
 }
 
+// 1.87: bairro de casas. Três ruas, 24 casas de três tamanhos e 4 casas de guilda; a praça fica no cruzamento do meio.
+function genBairro(m, r, def) {
+  const n1 = fbm(r, m.w, m.h), rua = G().road; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.setG(x, y, n1(x, y) > 0.68 ? G().dirt : G().grass);
+  ringBorder(m, r, ['tree'], 1); for (const y of [14, 30, 46]) fillRect(m, 2, y, m.w - 3, y + 1, rua, 0); fillRect(m, 32, 0, 34, m.h - 3, rua, 0); fillRect(m, 28, 27, 38, 34, rua, 0);
+  m.setO(33, 30, O().fountain); m.setO(33, 31, 0); for (const [x, y] of [[28, 27], [38, 27], [28, 34], [38, 34]]) m.setO(x, y, O().lamp); m.setO(30, 27, O().depot); m.setO(31, 27, O().depot);
+  m._townCenter = [33, 30]; m.temple = [33, 32]; m.npcSpots.push({ tag: 'plaza', x: 36, y: 29 }); m.casas = [];
+  const casa = (x, y, w, h, lado, wall, guilda) => { const b = building(m, x, y, w, h, wall, guilda ? 'stone' : 'wood', lado); b.id = 'c' + (m.casas.length + 1); b.area = (w - 2) * (h - 2); b.guilda = guilda ? 1 : 0; b.n = (guilda ? 'Salão ' : 'Casa ') + (guilda ? m.casas.filter((c) => c.guilda).length + 1 : m.casas.filter((c) => !c.guilda).length + 1); m.casas.push(b); };
+  const g = [2, 12, 22, 37, 47], p = [3, 12, 21, 37, 46, 55];
+  g.forEach((x) => casa(x, 7, 9, 7, 's', 'w_wood')); casa(57, 7, 7, 7, 's', 'w_wood');
+  p.forEach((x) => casa(x, 16, 7, 6, 'n', 'w_brick')); [[3, 7], [12, 7], [20, 6], [41, 6], [48, 7], [57, 7]].forEach(([x, w]) => casa(x, 24, w, 6, 's', 'w_stone'));
+  [[2, 13], [16, 11], [40, 11], [52, 12]].forEach(([x, w]) => casa(x, 32, w, 12, 'n', 'w_brick', 1));
+  g.forEach((x) => casa(x, 48, 9, 7, 'n', 'w_wood')); casa(57, 48, 7, 7, 'n', 'w_wood');
+}
 function genTown(m, r, def, linkSides) {
   const base = G()[def.base], alts = (def.alt || []).map((a) => G()[a]).filter(Boolean), n1 = fbm(r, m.w, m.h);
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.setG(x, y, alts.length && n1(x, y) > 0.64 ? alts[0] : base);
@@ -330,6 +343,7 @@ RV.generateMap = function (idx) {
   if (def.kind === 'outdoor') genOutdoor(m, r, def, links);
   else if (def.kind === 'cave') genCave(m, r, def);
   else if (def.kind === 'dungeon') genDungeon(m, r, def);
+  else if (def.bairro) genBairro(m, r, def);
   else if (def.kind === 'town') genTown(m, r, def, links);
   else if (def.kind === 'arena') genArena(m, r, def);
   else if (def.kind === 'throne') genThrone(m, r, def);

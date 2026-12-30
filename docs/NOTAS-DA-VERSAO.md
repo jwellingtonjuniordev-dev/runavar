@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.87 (casas e bênçãos)**
+
+- **Bairro das Lareiras**, ao sul da Vila de Brasa: 24 casas e 4 salões de guilda, com preço, aluguel semanal, convidados e móveis. Itens largados no chão da casa ficam guardados.
+- **Móveis:** Baltazar vende 13, entre eles baú, bigorna e boneco de treino.
+- **Bênçãos:** uma em cada templo e uma com o Ermitão. Cada uma tira 1 ponto da perda de experiência e 20% da chance de perder itens.
+
 **Novidades da 1.86 (mundo mais bonito)**
 
 - **Telhados:** vistas de fora, as casas têm telhado e chaminé. Ao chegar à porta ou entrar, o telhado some. Lojas têm placa.
