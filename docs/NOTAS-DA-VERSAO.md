@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.1 — Forja destravada, heróis alongados e magias no estilo clássico**
+
+- **Forja:** a subida de nível travava no 3. O ferro só abria no 5, e até lá era preciso fundir uns 30 lingotes de cobre (90 minérios). Agora o ferro abre no 3, a prata no 10, o mitril no 18 e a obsidiana no 28, e as peças acompanham. Quem já tem nível maior continua com ele.
+- A experiência da Forja acompanha o material: lingote de cobre 8, ferro 20, prata 60, mitril 150 e obsidiana 350. Peças prontas também dão mais.
+- A janela da Forja mostra a barra de experiência, a próxima receita, quanto cada uma rende e **por que** um botão está apagado. Botão novo para forjar várias de uma vez.
+- **Heróis mais altos e esguios**, com a cabeça do mesmo tamanho e corpo e pernas alongados. Vale para trajes, acessórios, cavaleiros, moradores e criaturas em forma de gente.
+- **Magias no estilo clássico:** cada casa atingida ganha a sua própria animação, cheia e ao mesmo tempo. São 26 animações novas e 10 projéteis novos: fogo, brasa, cinza, gelo, nevasca, raio, trovão, espinhos, abalo, corte, chuva de flechas, rede, luz, morte, cura e outras. A arte é própria.
+- As **palavras da magia** sobem em laranja sobre quem lança, também na caça automática.
+
 **Novidades da 2.0 — mundo contínuo e andares**
 
 - **O mundo virou um mapa só.** Quem anda até a borda de uma região passa para a outra sem troca de tela: do Vale dos Ventos à Costa dos Naufrágios, da Vila de Brasa às Ruínas de Aldrath, é tudo chão corrido. O mesmo vale para o deserto e o Oásis de Ammar. Dá para atravessar pela estrada ou pelo meio da mata, em qualquer ponto da borda.

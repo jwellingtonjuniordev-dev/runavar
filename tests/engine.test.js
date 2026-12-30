@@ -621,7 +621,7 @@ test('evento de combate informa a direção da magia e o movimento da habilidade
     p.target = mon.id;
     p.dir = 3;
     w.castSpell(p, spell, true);
-    assert.deepEqual(p.outbox.find((event) => event[0] === 'cs')?.slice(3), [1, style], voc);
+    assert.deepEqual(p.outbox.find((event) => event[0] === 'cs')?.slice(3), [1, style, spell], voc);
     assert.equal(p.dir, 3, 'a direção visual não altera a direção no motor');
   }
 });
@@ -890,7 +890,7 @@ test('1.14: cura só da Ritualista (individual e em grupo), mana menor para guar
   for (const p of [r, g]) {
     w.flush(p);
     const events = p.inbox.flatMap((m) => m.ev || []);
-    assert.deepEqual(events.filter(([type]) => type === 'cs'), [['cs', r.id, 'heal', 1, 'magic']]);
+    assert.deepEqual(events.filter(([type]) => type === 'cs'), [['cs', r.id, 'heal', 1, 'magic', 'sana vel']]);
     assert.deepEqual(events.filter(([type]) => type === 'fx'), [['fx', g.x, g.y, 'heal', 'recovery']]);
   }
   // cura do grupo
@@ -943,7 +943,7 @@ test('1.34: impacto e controle chegam aos dois jogadores e o bloqueio expira', (
     w.flush(p);
     const snapshots = p.inbox.filter((m) => m.t === 's');
     const onTarget = snapshots.flatMap((m) => m.ev || []).filter(([type, x, y]) => type === 'fx' && x === victim.x && y === victim.y);
-    assert.deepEqual(onTarget, [['fx', victim.x, victim.y, 'energy', 'impact']]);
+    assert.deepEqual(onTarget, [['fx', victim.x, victim.y, 'trovao', 'impact']]);
     assert.equal(snapshots.flatMap((m) => m.a || []).find((row) => row[0] === victim.id)?.[12], RV.COMBAT_STATUS.rooted);
     p.inbox.length = 0;
   }
@@ -1206,7 +1206,7 @@ test('1.18: ofícios — minerar, pescar e forjar na bigorna', () => {
   // forja
   const v = w.maps[0]; const [ax, ay] = v.anvil; const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [ax + a, ay + b]).find(([x, y]) => w.free(0, x, y)); w.changeMap(p, 0, ...spot);
   w.addItem(p, 'minerio_cobre', 3); const g0 = p.gold = 1000; w.handle(p, { t: 'craft', k: 'barra_cobre' }); assert.equal(w.count(p, 'barra_cobre'), 1); assert.equal(p.gold, g0 - 10);
-  w.handle(p, { t: 'craft', k: 'barra_ferro' }); assert.match(p.last(), /Forja nível 5/); assert.ok(p.craft.forge.xp > 0);
+  w.handle(p, { t: 'craft', k: 'barra_ferro' }); assert.match(p.last(), /Forja nível 3/); assert.ok(p.craft.forge.xp > 0);
   p.craft.forge.lv = 10; w.handle(p, { t: 'craft', k: 'espada_longa' }); assert.match(p.last(), /Faltam materiais/);
 });
 

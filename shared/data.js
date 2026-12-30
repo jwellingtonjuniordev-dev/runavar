@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '2.0.0';
+RV.VERSION = '2.1.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -292,6 +292,9 @@ RV.SPELLS = {
   'gelu aeternum': { name: 'Inverno Eterno', kind: 'aoe', el: 'ice', lvl: 180, mana: 850, cd: 10000, r: 4, f: [4.4, 46, 7.4, 80], voc: ['ritualista'] },
   'sagitta vor': { name: 'Chuva de Flechas', kind: 'ball', el: 'phys', lvl: 10, mana: 90, cd: 4000, range: 6, r: 2, dist: 1, f: [0.8, 15, 1.5, 30], voc: ['batedor'] },
 };
+
+// 2.1: animação que cada magia mostra nas casas atingidas (sem isto vale a do elemento)
+for (const [fx, l] of Object.entries({ corte: ['kor ash', 'kor vor', 'kor orbis', 'kor cinis orbis'], abalo: ['terra kor', 'terra kor vor'], brasa: ['ignis orbis', 'sagitta ignis', 'cinis kor', 'ignis cadens', 'cinis solis'], cinza: ['cinis vor'], nevasca: ['gelu orbis', 'gelu aeternum'], trovao: ['fulgor kor', 'fulgor vor', 'fulgor nexus', 'sagitta fulgor'], flechas: ['sagitta vor', 'sagitta orbis'], rede: ['sagitta laqueus'], estrela: ['sagitta astra'], hit: ['sagitta gemina'] })) for (const w of l) RV.SPELLS[w].fx = fx;
 
 // explicação curta de cada magia, usada no Grimório
 RV.spellInfo = (sp) => {

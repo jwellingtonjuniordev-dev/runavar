@@ -3,6 +3,20 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.1
+"de experiência": "experience",
+"Forjar, aprimorar e encantar dão experiência. Materiais mais raros dão mais.": "Forging, upgrading and enchanting give experience. Rarer materials give more.",
+"Próxima receita:": "Next recipe:",
+", no nível {}.": ", at level {}.",
+"{}/{} de experiência": "{}/{} experience",
+"Abre na Forja nível {}": "Unlocks at Forge level {}",
+"Falta material": "Missing material",
+"Faltam moedas": "Not enough coins",
+"+{} exp.": "+{} exp.",
+"Forjar {}×": "Forge {}×",
+"Forja nível {}": "Forge level {}",
+"Faltam Fragmentos Abissais (só esta pedra aprimora)": "Missing Abyssal Fragments (only this stone upgrades)",
+"Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).": "Stand next to the anvil. Materials come from mining (Pickaxe on cave rocks) and fishing (Fishing Rod on water).",
 // 2.0
 "Telhados da Vila de Brasa": "Ember Village Rooftops",
 "Telhados de Porto Salgado": "Salt Harbor Rooftops",

@@ -95,11 +95,12 @@ const camada = (k, dir, f, c) => { const id = k + dir + f + c; if (!cam.has(id))
 const prontos = new Map(); let base = null;
 SP.montado = (heroi, k, dir, passo) => {
   if (!M[k]) return null; let por = prontos.get(heroi); if (!por) prontos.set(heroi, (por = {})); const id = k + dir + passo; if (por[id]) return por[id];
-  const c = SP.mkCanvas(W, CH), g = c.getContext('2d'), y = 142 - M[k].alt, H = 74, ox = X - 60 + (dir === 1 ? -2 : dir === 3 ? 2 : 0), oy = y - H + 3 + (passo ? 1 : 0); g.imageSmoothingEnabled = false;
+  { const b = SP.mkCanvas(120, 116), q = b.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(heroi, 0, 0, heroi.width, heroi.height, 0, 0, 120, 116); heroi = b; } // sentado, o tronco fica mais curto
+  const c = SP.mkCanvas(W, CH), g = c.getContext('2d'), y = 142 - M[k].alt, H = 76, P = heroi.height - H, ox = X - 60 + (dir === 1 ? -2 : dir === 3 ? 2 : 0), oy = y - H + 3 + (passo ? 1 : 0); g.imageSmoothingEnabled = false;
   g.drawImage(camada(k, dir, passo, 0), 0, 0);
-  if (dir === 1 || dir === 3) { g.drawImage(heroi, 0, H, 120, 28, ox + 16 + (dir === 1 ? 3 : -3), oy + H, 88, 25); g.drawImage(heroi, 0, 0, 120, H, ox, oy, 120, H); }
+  if (dir === 1 || dir === 3) { g.drawImage(heroi, 0, H, 120, P, ox + 16 + (dir === 1 ? 3 : -3), oy + H, 88, 31); g.drawImage(heroi, 0, 0, 120, H, ox, oy, 120, H); }
   else if (dir === 0) g.drawImage(heroi, 0, 0, 120, H + 26, ox, oy, 120, H + 26);
-  else { const ab = 7; g.drawImage(heroi, 0, H, 43, 34, ox, oy + H, 43, 34); g.drawImage(heroi, 77, H, 43, 34, ox + 77, oy + H, 43, 34); g.drawImage(heroi, 43, H, 17, 28, ox + 43 - ab, oy + H, 17, 25); g.drawImage(heroi, 60, H, 17, 28, ox + 60 + ab, oy + H, 17, 25); g.drawImage(heroi, 0, 0, 120, H, ox, oy, 120, H); }
+  else { const ab = 7, h = 31; g.drawImage(heroi, 0, H, 43, P, ox, oy + H, 43, P); g.drawImage(heroi, 77, H, 43, P, ox + 77, oy + H, 43, P); g.drawImage(heroi, 43, H, 17, P, ox + 43 - ab, oy + H, 17, h); g.drawImage(heroi, 60, H, 17, P, ox + 60 + ab, oy + H, 17, h); g.drawImage(heroi, 0, 0, 120, H, ox, oy, 120, H); }
   g.drawImage(camada(k, dir, passo, 1), 0, 0); c._q = 3; if (prontos.size > 260) prontos.delete(prontos.keys().next().value); return (por[id] = c);
 };
 SP.limpaMontados = () => prontos.clear();
