@@ -268,3 +268,8 @@ body.mobile.telaCheia #tutBox{top:calc(168px + var(--st))} /* 1.79: não tampa o
 
 /* 1.80 */.divino{color:#ffe27a}.evc.fen{border-color:#5a8ad0}.evc.fen canvas{float:right;width:72px;height:72px;image-rendering:pixelated}
 /* 1.81: anúncio mundial da administração */#evBanner.adm{border:2px solid #ffd040;background:rgba(60,24,8,.97);font-size:14px;padding:10px 14px;box-shadow:0 0 18px #ffb02088}#evBanner.adm b{color:#ffe060;font-size:15px}#evBanner.adm span{overflow-wrap:anywhere}
+
+/* 1.83 a 1.85 */
+.filtros{display:flex;gap:2px;margin-bottom:4px;flex-wrap:wrap}.filtros button{flex:1;padding:2px 3px;font-size:10px;white-space:nowrap}.filtros button.on{color:#ffd860}
+.slot.apagado{opacity:.22}.carga{display:flex;align-items:center;gap:5px;font-size:10px;margin-bottom:4px}.carga i{flex:1;height:5px;background:#0008;display:block}.carga b{display:block;height:100%}
+.evl canvas[data-presa]{width:32px;height:32px;margin-right:5px;flex:none;image-rendering:pixelated}

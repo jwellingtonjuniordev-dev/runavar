@@ -144,12 +144,13 @@ class World {
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (this.sendFriends) this.sendFriends(p);
     if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
+    if (this.classicoEntra) this.classicoEntra(p);
     if (this.payCredits) this.payCredits(p); p.loginAt = Date.now(); if (this.metric) this.metric('login', p);
     if ((p.overflow || []).length) this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) });
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
   }
-  resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentM = null; p.sentWarnings = null; }
+  resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentF = '[]'; p.sentM = null; p.sentWarnings = null; }
   reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
@@ -159,8 +160,8 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting'];
-    const o = {}; keys.forEach((k) => (o[k] = p[k])); o.z = RV.mapZ(p.map); o.mapId = RV.MAPS[p.map].id; return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk'];
+    const o = {}; keys.forEach((k) => (o[k] = p[k])); o.saiu = this.now || Date.now(); o.z = RV.mapZ(p.map); o.mapId = RV.MAPS[p.map].id; return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
     const v = RV.VOCATIONS[p.voc];
@@ -217,8 +218,8 @@ class World {
       case 'chase': p.chase = !!m.v; break;
       case 'bpFull': this.overflowAnswer(p, m); break;
       case 'tp': this.teleport(p, m.map | 0); break;
-      case 'bestiary': this.sendTo(p, { t: 'bestiary', b: p.bestiary || {} }); break;
-      default: if (this.handleSys) this.handleSys(p, m); break;
+      case 'bestiary': this.sendTo(p, this.bestiarioMsg ? this.bestiarioMsg(p) : { t: 'bestiary', b: p.bestiary || {} }); break;
+      default: if (this.handleClassico && this.handleClassico(p, m)) break; if (this.handleSys) this.handleSys(p, m); break;
       case 'autoBau': p.opts = p.opts || {}; p.opts.autoBau = m.v ? 1 : 0; p.dirty.inv = 1; break;
       case 'travel': this.setTravel(p, m); break;
       case 'autohunt': this.setHunt(p, !!m.v); break;
@@ -468,6 +469,7 @@ class World {
       if (md.res && md.res[el]) dmg = Math.floor(dmg * (1 - md.res[el]));
       if (md.reflect && src && src.kind === 'player' && el === 'phys' && dmg > 0 && !opts.reflected) { const back = Math.min(Math.floor(dmg * md.reflect), Math.ceil(src.maxHp * RV.CONFIG.reflectCap)); if (back > 0 && this.now >= (src.reflAt || 0)) { src.reflAt = this.now + 1000; this.damage(t, src, back, 'phys', { pierce: 1, reflected: 1 }); } }
     }
+    if (dmg > 0 && !opts.marca && t.kind === 'player' && src && src.kind === 'mon' && this.marcaDefesa && this.marcaDefesa(src, t, dmg)) return 0;
     if (dmg <= 0) { this.fx(t.map, t.x, t.y, el === 'phys' ? 'block' : 'puff'); return 0; }
     if (t.kind === 'mon') t.revealUntil = this.now + 4000; if (src && src.kind === 'mon') src.revealUntil = this.now + 4000;
     t.hp -= dmg; this.fx(t.map, t.x, t.y, el === 'phys' && t.kind === 'mon' && (RV.MONSTERS[t.key].spr.t === 'golem' || RV.MONSTERS[t.key].spr.t === 'skel' || RV.MONSTERS[t.key].ghost) ? 'hit' : ELFX[el] || 'blood', 'impact');
@@ -476,6 +478,7 @@ class World {
     if (t.kind === 'player') { t.dirty.stats = 1; if (src) t.hitAt = this.now; if (src) this.msg(t, 'log', `Você perdeu ${dmg} de vida por um ataque de ${src.kind === 'player' ? src.name : 'um(a) ' + src.name}.`); }
     if (t.kind === 'mon' && src && src.kind === 'player' && !t.target) t.target = src.id;
     if (t.hp <= 0) this.die(t, src, opts.manualSpell);
+    else if (t.kind === 'mon' && src && src.kind === 'player' && !opts.marca && !opts.campo && this.marcaAtaque) this.marcaAtaque(src, t, dmg);
     return dmg;
   }
   // ------------------------------------------------------------ efeitos por tempo (1.75)
@@ -516,8 +519,8 @@ class World {
         this.text(t.map, t.x, t.y, 'vai explodir!', '#ff4040');
       }
       if (md.split && !t.splitChild) for (let i = 0; i < md.split; i++) { const [x, y] = this.findFree(t.map, t.x + (i ? 1 : -1), t.y); const c = this.spawnMonster(t.map, { m: t.key, x, y, summon: 1 }); c.summoned = 1; c.splitChild = 1; c.maxHp = c.hp = Math.max(1, Math.floor(md.hp * 0.4)); this.fx(t.map, x, y, 'poison'); }
-      const items = []; let gold = 0;
-      if (!t.semPremio) md.loot.forEach(([k, ch, max]) => { if (!RV.ITEMS[k]?.mount && (!RV.ITEMS[k]?.quest || !killer?.autoHunt || md.boss) && Math.random() < RV.admDrop(k, ch) * (RV.CONFIG.lootRate)) { if (k === '$') gold += rnd(1, max); else { const o = { k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }; if (RV.canRarity(k)) { const r = RV.rollRarity(md.boss ? 4 : 1); if (r) o.r = r; } items.push(o); } } });
+      const items = []; let gold = 0; const extra = this.saqueDaCaca ? this.saqueDaCaca(killer, t.key) : 1; // presa do dia e Marca da Fartura
+      if (!t.semPremio) md.loot.forEach(([k, ch, max]) => { if (!RV.ITEMS[k]?.mount && (!RV.ITEMS[k]?.quest || !killer?.autoHunt || md.boss) && Math.random() < RV.admDrop(k, ch) * (RV.CONFIG.lootRate) * extra) { if (k === '$') gold += rnd(1, max); else { const o = { k, n: RV.ITEMS[k] && RV.ITEMS[k].stack ? rnd(1, max) : 1 }; if (RV.canRarity(k)) { const r = RV.rollRarity(md.boss ? 4 : 1); if (r) o.r = r; } items.push(o); } } });
       // XP dividida por dano
       let total = 0; t.dmgBy.forEach((v) => (total += v.d));
       let top = null, topD = -1;
@@ -528,7 +531,7 @@ class World {
         const vocs = new Set(near.map((x) => x.voc)).size;
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
         near.forEach((x) => { xpOf.set(x, (xpOf.get(x) || 0) + each); credited.add(x); }); });
-      const zone = RV.mapXpBonus(t.map); const night = RV.mapZ(t.map) === 0 && RV.isNight(Date.now()) ? (RV.CONFIG.nightXp ?? 1.15) : 1; xpOf.forEach((xp, p) => this.gainExp(p, xp * night * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
+      const zone = RV.mapXpBonus(t.map); const night = RV.mapZ(t.map) === 0 && RV.isNight(Date.now()) ? (RV.CONFIG.nightXp ?? 1.15) : 1; xpOf.forEach((xp, p) => this.gainExp(p, xp * (this.xpDaCaca ? this.xpDaCaca(p, t.key) : 1) * night * (RV.CONFIG.farmXp || 1) * zone * (RV.CONFIG.lowLevelXp === false ? 1 : RV.lowLevelXp(p.level)) * (p.xpBoostUntil > this.now ? 1.5 : 1)));
       credited.forEach((p) => {
         this.sideKill(p, t.key, manualSpell && p === killer);
         // Contratos de caça também contam abates automáticos nas áreas de farm.
@@ -840,7 +843,7 @@ class World {
     const npc = this.shopNpc(p); if (!npc) return; const d = RV.NPCS[npc.key], it = own(RV.ITEMS, k); if (!it || !d.shop.buy.includes(k) || !it.buy) return;
     if (!it.stack) n = Math.min(n, 10);
     const cost = it.buy * n; if (p.gold < cost) { this.npcSay(npc, p, 'Você não tem moedas suficientes.'); return; }
-    if (!this.canAdd(p, k, n)) { this.msg(p, 'log', 'Sua mochila está cheia.'); return; }
+    if (!this.canAdd(p, k, n)) { this.msg(p, 'log', this.cabePeso && !this.cabePeso(p, k, n) ? 'É peso demais para você carregar.' : 'Sua mochila está cheia.'); return; }
     p.gold -= cost; this.addItem(p, k, n); this.msg(p, 'log', `Comprou ${n}x ${it.name} por ${cost} moedas.`);
   }
   sell(p, k, n) {
@@ -877,14 +880,14 @@ class World {
 
   // ------------------------------------------------------------ inventário
   count(p, k) { let n = 0; p.bp.forEach((it) => { if (it.k === k) n += it.n; }); return n; }
-  canAdd(p, k, n, r) {
+  canAdd(p, k, n, r, peso) { // peso === false: troca de equipamento, não conta a carga
     return !!RV.own(RV.ITEMS, k) && Number.isSafeInteger(n) && n > 0 &&
-      (p.bp.length < RV.bpCap() || !!RV.backpackStack(p.bp, k, r));
+      (peso === false || !this.cabePeso || this.cabePeso(p, k, n)) && (p.bp.length < RV.bpCap(p) || !!RV.backpackStack(p.bp, k, r));
   }
-  addItem(p, k, n, dropIfFull, r) {
+  addItem(p, k, n, dropIfFull, r, peso) {
     if (!RV.own(RV.ITEMS, k) || !Number.isSafeInteger(n) || n <= 0) return false;
     const item = r ? { k, n, r: r | 0 } : { k, n };
-    if (!this.canAdd(p, k, n, r)) {
+    if (!this.canAdd(p, k, n, r, peso)) {
       if (dropIfFull) this.overflow(p, [item]);
       return false;
     }
@@ -921,6 +924,7 @@ class World {
   useInv(p, i) {
     const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it) return;
     if (it.mount) { this.msg(p, 'log', 'Montarias estão desativadas.'); return; }
+    if (it.use === 'runa' && this.usaRuna) return this.usaRuna(p, i, it);
     if (it.use === 'gift' && this.useSeasonItem) return this.useSeasonItem(p, i, it);
     if (it.use) {
       // a recarga é por efeito (vida, mana, comida, pergaminho): duas poções de vida ainda esperam uma pela outra
@@ -942,6 +946,7 @@ class World {
     if (it.lvl && p.level < it.lvl) { this.msg(p, 'log', `Você precisa do nível ${it.lvl} para usar ${it.name}.`); return; }
     if (it.voc && !it.voc.includes(p.voc)) { this.msg(p, 'log', 'Sua vocação não pode usar este item.'); return; }
     const slot = it.slot; const cur = p.eq[slot];
+    if (slot === 'back' && p.bp.length > RV.bpCap({ eq: { back: s } })) { this.msg(p, 'log', 'Suas coisas não cabem nessa mochila.'); return; }
     const same = cur?.k === s.k && (cur.r | 0) === (s.r | 0);
     const amount = it.stack ? Math.min(Math.max(0, 100 - (same ? cur.n : 0)), s.n) : 1;
     if (!amount) return;
@@ -949,7 +954,7 @@ class World {
       if (!it.stack) return;
       cur.n += amount;
     } else {
-      if (cur && s.n > amount && !this.canAdd(p, cur.k, cur.n, cur.r)) {
+      if (cur && s.n > amount && !this.canAdd(p, cur.k, cur.n, cur.r, false)) {
         this.msg(p, 'log', 'Mochila cheia.');
         return;
       }
@@ -960,7 +965,7 @@ class World {
     if (cur && p.eq[slot] !== cur) RV.mergeBackpackItem(p.bp, cur);
     this.recalc(p); p.dirty.inv = 1; p.dirty.stats = 1;
   }
-  unequip(p, slot) { const cur = own(p.eq, slot); if (!cur || !cur.k) return; if (slot === 'back') { this.msg(p, 'log', 'Você não pode tirar a mochila.'); return; } if (!this.canAdd(p, cur.k, cur.n, cur.r)) { this.msg(p, 'log', 'Mochila cheia.'); return; } delete p.eq[slot]; this.addItem(p, cur.k, cur.n, false, cur.r); this.recalc(p); p.dirty.stats = 1; }
+  unequip(p, slot) { const cur = own(p.eq, slot); if (!cur || !cur.k) return; if (slot === 'back') { this.msg(p, 'log', 'Você não pode tirar a mochila.'); return; } if (!this.canAdd(p, cur.k, cur.n, cur.r, false)) { this.msg(p, 'log', 'Mochila cheia.'); return; } delete p.eq[slot]; this.addItem(p, cur.k, cur.n, false, cur.r, false); this.recalc(p); p.dirty.stats = 1; }
   takeBackpackAmount(p, i, amount) {
     const stack = p.bp[i];
     if (!stack) return null;
@@ -1179,7 +1184,8 @@ class World {
     }
   }
   chargeHit(e, c) { const m = this.maps[e.map], s = c.s; const fxName = ELFX[s.el] === 'blood' ? 'hit' : ELFX[s.el] || 'hit';
-    for (const [x, y] of c.tiles) { if (!m.inb(x, y)) continue; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); } }
+    for (const [x, y] of c.tiles) { if (!m.inb(x, y)) continue; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); }
+    if (this.campoDoChefe && RV.MONSTERS[e.key]?.boss) this.campoDoChefe(e, c.tiles, s.el, s.d); }
   // ------------------------------------------------------------ laço principal
   tick(now) {
     this.now = now || Date.now();
@@ -1189,6 +1195,7 @@ class World {
   }
   tickAll() {
     if (this.sysTick) this.sysTick(this.now);
+    if (this.classicoTick) this.classicoTick(this.now);
     if (this.blasts && this.blasts.length) { const due = this.blasts.filter((b) => b.at <= this.now); this.blasts = this.blasts.filter((b) => b.at > this.now); for (const b of due) this.chargeHit({ map: b.map, kind: 'mon', name: b.name, id: -1 }, b); }
     const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
     for (const e of this.ents.values()) {
@@ -1268,7 +1275,7 @@ class World {
       if (pick.choice) { const key = own(pick.choice, choice) ? choice : null; if (!key) { this.npcSay(npc, p, pick.choiceAsk || 'O que você decide?', Object.entries(pick.choice).map(([k, c]) => [c.label, `entregar ${pick.id} ${k}`])); return; }
         const c = pick.choice[key]; st[pick.id] = { s: 2, choice: key }; p.faction = c.faction || p.faction; this.gainExp(p, pick.xp); p.gold += pick.gold; if (c.item) this.addItem(p, c.item, 1, true, 2); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
         this.npcSay(npc, p, c.say.replace('{name}', p.name)); this.msg(p, 'log', `Sua escolha em ${pick.name}: ${c.label}. ${c.efeito || ''}`); return; }
-      if (pick.rewardsBy && RV.compactBackpack([...p.bp, ...rewards(pick).map(item => ({ ...item, n: 1 }))]).length > RV.bpCap()) {
+      if (pick.rewardsBy && RV.compactBackpack([...p.bp, ...rewards(pick).map(item => ({ ...item, n: 1 }))]).length > RV.bpCap(p)) {
         this.npcSay(npc, p, `Libere ${rewards(pick).length} espaços na mochila para receber o equipamento.`);
         return;
       }
@@ -1502,6 +1509,7 @@ class World {
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > RV.VISTA[0] || Math.abs(y - p.y) > RV.VISTA[1]) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, rooted: p.cond.paralyze > this.now ? 1 : 0, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', explored: p.explored || {}, promotion: p.quests.promotion || '', className: p.quests.promotion === 'done' ? RV.PROMOTIONS[p.voc].title : RV.VOCATIONS[p.voc].name, achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
+      vg: Math.floor(p.vigor ?? 0), tr: p.treino || '',
       bf: p.buffs ? Object.keys(p.buffs) : [], xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
@@ -1511,14 +1519,15 @@ class World {
     if (a.length) msg.a = a; if (r.length) msg.r = r;
     const gs = JSON.stringify(g); if (gs !== p.sentG) { p.sentG = gs; msg.g = g; }
     const ms = JSON.stringify(me); if (ms !== p.sentM) { p.sentM = ms; msg.m = me; }
+    if (this.camposDe) { const f = this.camposDe(p), fs = JSON.stringify(f); if (fs !== p.sentF) { p.sentF = fs; msg.f = f; } }
     const warningKey = JSON.stringify(warnings);
     if (warningKey !== p.sentWarnings) {
       p.sentWarnings = warningKey;
       msg.aw = [this.now, warnings];
     }
     if (p.outbox.length) msg.ev = p.outbox.splice(0);
-    if (msg.a || msg.r || msg.g || msg.m || msg.ev || msg.aw) this.sendTo(p, msg);
-    if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, gold: p.gold, cap: RV.bpCap(), of: (p.overflow || []).length, autoBau: !!(p.opts && p.opts.autoBau) }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
+    if (msg.a || msg.r || msg.g || msg.m || msg.ev || msg.aw || msg.f) this.sendTo(p, msg);
+    if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, gold: p.gold, cap: RV.bpCap(p), kg: this.cabePeso ? [Math.round(RV.cargaDe(p.bp)), RV.cargaMax(p)] : null, of: (p.overflow || []).length, autoBau: !!(p.opts && p.opts.autoBau) }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
   }
 }
 RV.World = World;

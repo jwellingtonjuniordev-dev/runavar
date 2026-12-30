@@ -13,6 +13,19 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.82 à 1.85 (o jeito clássico de MMORPG)**
+
+- **Tela (1.82):** no computador e no celular de lado, o mapa preenche a área toda, sem faixas pretas. A calçada das cidades é contínua, sem quadriculado. Nomes de criaturas e heróis não ficam mais uns por cima dos outros.
+- **Servidor (1.82):** cada ciclo gasta cerca de metade do tempo com 200 jogadores.
+- **Runas (1.83):** nove runas de ataque, cura e campo, à venda com Yara. Arcanistas e Ritualistas gravam as próprias em Magias. Em duelo entre jogadores elas valem 40%.
+- **Campos no chão (1.83):** brasa, musgo e raio ferem quem pisa. Golpes preparados dos chefes também deixam o chão ferindo por 4 segundos.
+- **Fôlego (1.83):** 42 horas de caça. Descansado (acima de 39 h), +20% de experiência; exausto (abaixo de 14 h), metade. Volta 1 minuto a cada 2 fora do jogo ou parado numa cidade. Vale igual para a caça manual e a automática.
+- **Presas do dia (1.83):** quatro criaturas por dia, uma por faixa de nível, com +50% de experiência e saque.
+- **Treino longe do jogo (1.83):** escolha em Habilidades o que treinar enquanto estiver fora (até 12 h por vez).
+- **Roupa conforme o equipamento (1.84):** peito, calças e botas mudam a cor da roupa do herói. Em Tela dá para voltar ao traje original.
+- **Bestiário com recompensas (1.85):** três etapas de estudo por criatura, pontos e nove Marcas de Caçador. O que já foi caçado conta.
+- **Mochilas e carga (1.85):** mochilas de 48, 56 e 64 espaços, filtro por tipo de item e limite de peso conforme a vocação, o nível e a Força.
+
 **Novidades da 1.81 (anúncio mundial da administração)**
 
 - **Anúncio mundial:** a administração envia avisos, eventos, atualizações e manutenções pelo painel `/admin`. Aparecem em destaque no topo da tela e no chat.
