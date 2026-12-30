@@ -109,6 +109,7 @@ W.handleSys = function (p, m) {
     case 'opiniao': return this.opiniao(p, String(m.tipo || ''), String(m.txt || ''));
     case 'opMinhas': return this.opMinhas(p);
     case 'forgeOpen': return this.sendTo(p, { t: 'forge', upgrade: true });
+    case 'encanta': return this.encanta(p, m);
     case 'upgrade': return this.doUpgrade(p, m.w === 'eq' ? 'eq' : 'bp', m.w === 'eq' ? String(m.s || '') : m.s | 0, m.k === undefined ? null : [String(m.k), m.r | 0]);
     case 'mount': return this.toggleMount(p, m.k);
     case 'title': p.title = (RV.ACHIEVEMENTS.find((a) => a.titulo === m.v && (p.ach || {})[a.id]) || {}).titulo || ''; p.dirty.stats = 1; return;
@@ -170,6 +171,16 @@ W.useSys = function (p, x, y, od) {
 };
 W.nearAnvil = function (p) { const m = this.maps[p.map]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = m.inb(p.x + dx, p.y + dy) && m.o(p.x + dx, p.y + dy); if (o && RV.OBJECTS[o].k === 'anvil') return true; } return false; };
 // aprimorar na bigorna: Fragmentos Abissais + moedas; até +5 nunca falha, depois a chance cai (mínimo 30%); falhar só gasta o material
+// 1.90: encantar na bigorna. Troca o encantamento anterior; nunca falha.
+W.encanta = function (p, m) {
+  const onde = m.w === 'eq' ? 'eq' : 'bp', inst = onde === 'eq' ? (Object.hasOwn(p.eq, String(m.s)) ? p.eq[String(m.s)] : null) : p.bp[m.s | 0], id = String(m.id), g = m.g | 0, diz = (t) => { this.msg(p, 'log', t); this.sendTo(p, { t: 'upRes' }); };
+  if (!inst || inst.k !== String(m.k) || (inst.r | 0) !== (m.r | 0)) return diz('A mochila mudou. Escolha o item de novo.'); if (!Object.hasOwn(RV.ENC, id) || g < 1 || g > 3) return; const e = RV.ENC[id], it = RV.ITEMS[inst.k]; if (!RV.canRarity(inst.k) || it.slot !== e.slot) return diz('Esse encantamento não serve nesta peça.');
+  if (!this.nearAnvil(p)) return diz('Fique ao lado de uma bigorna para encantar.'); const c = RV.encCusto(id, g), at = RV.encDe(inst); if (at && at.id === id && at.g === g) return diz('Esta peça já tem esse encantamento.'); if (p.level < c.lvl) return diz(`Requer nível ${c.lvl}.`);
+  if (this.count(p, c.k) < c.n) return diz(`Faltam materiais: ${c.n}x ${RV.ITEMS[c.k].name}.`); if (c.ess && this.count(p, 'essencia') < c.ess) return diz(`Faltam materiais: ${c.ess}x ${RV.ITEMS.essencia.name}.`); if (p.gold < c.gold) return diz(`Faltam moedas: ${c.gold}.`);
+  const r = (inst.r | 0) % 1000 + 1000 * (10 * e.n + g); if (onde === 'bp' && inst.n > 1 && !this.canAdd(p, inst.k, 1, r, false)) return diz('Libere um espaço para separar o item aprimorado.');
+  this.removeItem(p, c.k, c.n); if (c.ess) this.removeItem(p, 'essencia', c.ess); p.gold -= c.gold; const novo = { ...inst, n: 1, r }; if (onde === 'eq') inst.r = r; else { if (--inst.n === 0) p.bp.splice(p.bp.indexOf(inst), 1); RV.mergeBackpackItem(p.bp, novo); }
+  p.dirty.inv = 1; p.dirty.stats = 1; this.recalc(p); this.craftXp(p, 'forge', 15 * g); this.fx(p.map, p.x, p.y, 'holy'); diz(`Encantado: ${RV.itemName(novo)}.`); this.onSave(this.serialize(p));
+};
 W.doUpgrade = function (p, where, s, want) {
   const inst = where === 'eq' ? (Object.prototype.hasOwnProperty.call(p.eq, s) ? p.eq[s] : null) : p.bp[s];
   // a mochila pode ter mudado entre o toque e o pedido: só aprimora se ainda for o item que o jogador viu (1.76)
@@ -179,7 +190,7 @@ W.doUpgrade = function (p, where, s, want) {
   const u = RV.upOf(inst); if (u >= RV.UP_MAX) { this.msg(p, 'log', `${RV.itemName(inst)} já está no máximo (+${RV.UP_MAX}).`); return; }
   const c = RV.upCost(inst); if (this.count(p, 'fragmento_abissal') < c.frag) { this.msg(p, 'log', `Faltam Fragmentos Abissais: precisa de ${c.frag}. Veja onde achar em Guias, Pedras e minerais.`); return; }
   if (p.gold < c.gold) { this.msg(p, 'log', `Faltam moedas: ${c.gold}.`); return; }
-  const nextRarity = RV.rarIdx(inst.r) + 10 * (u + 1);
+  const nextRarity = (Math.floor((inst.r | 0) / 1000) * 1000) + RV.rarIdx(inst.r) + 10 * (u + 1); // mantém o encantamento
   const split = where === 'bp' && inst.n > 1;
   if (split && !this.canAdd(p, inst.k, 1, nextRarity)) {
     this.msg(p, 'log', 'Libere um espaço para separar o item aprimorado.');

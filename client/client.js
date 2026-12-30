@@ -1217,6 +1217,7 @@ function itemStats(it) {
   const slot = d.slot === 'ring' || d.slot === 'neck' || d.slot ? d.slot : null; const cur = slot && S.inv && S.inv.eq[slot] && S.inv.eq[slot] !== it ? S.inv.eq[slot] : null; const out = [];
   for (const f of Object.keys(STAT_LABEL)) { if (!d[f]) continue; const v = RV.itemStat(it, f); const txt = Array.isArray(v) ? v.join('–') : (f === 'range' ? v + ' casas' : '+' + v); const diff = slot && slot !== 'ammo' && f !== 'range' && S.inv && S.inv.eq[slot] !== it ? st(it, f) - st(cur, f) : 0; out.push([STAT_LABEL[f], txt, Math.round(diff)]); }
   const rr = RV.rarityOf(it); const ub = RV.upBonus(it); if (rr.hp || ub) out.push(['Vida e mana', `+${rr.hp + ub} / +${rr.mp + ub}`, 0]);
+  { const ec = RV.encDe(it); if (ec) out.push(['Encantamento', RV.tr(ec.e.nome) + ' ' + ['I', 'II', 'III'][ec.g - 1] + ': ' + RV.tr(ec.e.d).replace('{}', String(ec.v).replace('.', ',')), 0]); }
   if (d.resist) for (const [el, v] of Object.entries(d.resist)) out.push(['Resistência a ' + ({ fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', holy: 'sagrado', poison: 'veneno' }[el] || el), Math.round(v * 100) + '%', 0]);
   if (d.cap) out.push(['Espaços', '+' + d.cap, 0]);
   if (d.runa) { const r = d.runa, st = S.st; if (st) { const [a, b] = RV.runaDano({ ml: st.ml, level: st.lv, skills: { melee: { lv: st.sk[0] }, dist: { lv: st.sk[1] } } }, r); out.push([r.tipo === 'cura' ? 'Recupera vida' : r.tipo === 'campo' ? 'Dano por pisada' : 'Dano', a + '–' + b, 0]); } if (r.r) out.push(['Área', `${2 * r.r + 1}×${2 * r.r + 1} casas`, 0]); if (r.dur) out.push(['Fica no chão', r.dur + ' s', 0]); if (r.slow) out.push(['Deixa lento', r.slow / 1000 + ' s', 0]); out.push(['Requer nível', d.lvl, 0]); }
@@ -1834,6 +1835,14 @@ function forgeFilter(key) {
   if (filter === 'common') return !vocations;
   return !!vocations?.includes(filter);
 }
+// 1.90: encantar armas e armaduras
+function renderEncanta(b, tabs) {
+  const L = []; for (const [sl, it] of Object.entries(S.inv.eq || {})) if (it && RV.canRarity(it.k)) L.push(['eq', sl, it]); S.inv.bp.forEach((it, i) => { if (RV.canRarity(it.k)) L.push(['bp', i, it]); }); const l = L.filter(([, , it]) => Object.values(RV.ENC).some((e) => e.slot === RV.ITEMS[it.k].slot) && canUseItem(it.k)), chave = ([w, s, it]) => `${w}:${s}:${it.k}`, sel = l.find((x) => chave(x) === S.encSel) || l[0], g = S.encG || 1;
+  if (!sel) { b.innerHTML = tabs + '<p>Nenhuma peça para encantar.</p>'; forgeTabs(b); return; } const [w, sl, it] = sel, atual = RV.encDe(it), D = (e, v) => RV.tr(e.d).replace('{}', String(v).replace('.', ','));
+  b.innerHTML = tabs + `<div class="dim">Um encantamento por peça. Ele nunca falha, não se perde e troca o anterior.</div><label>Peça <select data-enc-p>${l.map((x) => `<option value="${esc(chave(x))}" ${x === sel ? 'selected' : ''}>${x[0] === 'eq' ? '● ' : ''}${esc(RV.itemName(x[2]))}</option>`).join('')}</select></label><div class="filtros" style="margin-top:4px">${[1, 2, 3].map((q) => `<button data-enc-g="${q}" class="${g === q ? 'on' : ''}">Grau ${['I', 'II', 'III'][q - 1]} · nv ${RV.ENC_GRAU[q - 1].lvl}</button>`).join('')}</div>` + Object.entries(RV.ENC).filter(([, e]) => e.slot === RV.ITEMS[it.k].slot).map(([id, e]) => { const c = RV.encCusto(id, g), tem = atual && atual.id === id && atual.g === g, cor = (ok) => (ok ? '#80e080' : '#ff8070'), ok = have(c.k) >= c.n && (!c.ess || have('essencia') >= c.ess) && S.inv.gold >= c.gold && S.st.lv >= c.lvl;
+    return `<div class="evc"><b style="color:#c8a0ff">✦ ${esc(RV.tr(e.nome))} ${['I', 'II', 'III'][g - 1]}</b>${tem ? ' <span class="ok">ativo</span>' : ''}<br><span>${esc(D(e, e.v[g - 1]))}</span><br><small><span style="color:${cor(have(c.k) >= c.n)}">${c.n}× ${iname(c.k)} (${have(c.k)})</span>${c.ess ? `, <span style="color:${cor(have('essencia') >= c.ess)}">${c.ess}× ${iname('essencia')} (${have('essencia')})</span>` : ''} + <span style="color:${cor(S.inv.gold >= c.gold)}">${c.gold.toLocaleString('pt-BR')} ${esc(RV.tr('moedas'))}</span></small><br>${tem ? '' : `<button data-enc="${id}" ${ok && pertoDaBigorna() ? '' : 'disabled'}>Encantar</button>`}</div>`; }).join('');
+  b.querySelector('[data-enc-p]').onchange = (ev) => { S.encSel = ev.target.value; renderForge(b); }; b.querySelectorAll('[data-enc-g]').forEach((x) => (x.onclick = () => { S.encG = +x.dataset.encG; renderForge(b); })); b.querySelectorAll('[data-enc]').forEach((x) => (x.onclick = () => S.net.send({ t: 'encanta', w, s: sl, k: it.k, r: it.r | 0, id: x.dataset.enc, g }))); forgeTabs(b);
+}
 function renderForge(b) {
   const lv = ((S.st && S.st.craft && S.st.craft.forge) || {}).lv || 1; const tab = S.fgTab || 'make';
   const location = forgeLocation();
@@ -1841,8 +1850,8 @@ function renderForge(b) {
     .map(([key, voc]) => [key, voc.name]), ['common', 'Todas as vocações'], ['all', 'Todos os itens']];
   const tabs = `${pertoDaBigorna() ? '<div class="ok" style="color:#70e070">Você está na bigorna.</div>' : '<div style="color:#ff9070">Você está longe da bigorna: dá para consultar, mas não para forjar.</div>'}<button data-forge-guia style="width:100%;margin:3px 0">Onde achar pedras e minerais</button><div class="forgeLocation">${location ? `<span>${esc(location.title)} · perto da praça</span> <button data-forge-go>Ir à bigorna</button>` : 'Nenhuma bigorna acessível.'}</div>
     <label>Vocação <select data-forge-voc>${filters.map(([key, label]) => `<option value="${key}" ${key === (S.forgeVoc || 'own') ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
-    <div class="parts" style="margin-bottom:4px"><button data-ft="make" class="${tab === 'make' ? 'on' : ''}">Forjar</button><button data-ft="up" class="${tab === 'up' ? 'on' : ''}">Aprimorar</button></div>`;
-  if (tab === 'up') { renderUpgrade(b, tabs); return; }
+    <div class="parts" style="margin-bottom:4px"><button data-ft="make" class="${tab === 'make' ? 'on' : ''}">Forjar</button><button data-ft="up" class="${tab === 'up' ? 'on' : ''}">Aprimorar</button><button data-ft="enc" class="${tab === 'enc' ? 'on' : ''}">Encantar</button></div>`;
+  if (tab === 'up') { renderUpgrade(b, tabs); return; } if (tab === 'enc') { renderEncanta(b, tabs); return; }
   const longe = !pertoDaBigorna();
   b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Forja nível ${lv}. Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).</div>` + RV.RECIPES.filter((r) => forgeFilter(r.k)).map((r) => {
     const ok = lv >= r.lvl && r.need.every(([k, n]) => have(k) >= n) && (S.inv ? S.inv.gold : 0) >= r.gold;

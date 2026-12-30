@@ -22,6 +22,9 @@ RV.CONFIG = {
   huntBonus: { guardiao: 1.35, ritualista: 1.25 }, // dano extra só contra monstros: as duas vocações caçavam mais devagar (1.72 e 1.73)
   // 1.72: um golpe de outro jogador tira no máximo esta parte da vida total de quem apanha (por vocação)
   // Um valor para cada nível de pvpCapLevels; entre eles, muda em linha reta (1.73)
+  // 1.90: acerto fino por dupla de vocações. Positivo: a primeira da dupla bate mais forte na segunda (e apanha menos dela). Medido com robôs até perto de 50% de vitórias.
+  pvpParLevels: [30, 40, 50, 65, 72, 80, 90, 95, 100, 110, 120, 150, 200],
+  pvpPar: { 'guardiao>batedor': [0.07, 0.07, 0.056, 0.042, 0.056, 0.056, 0.056, 0.07, 0.021, 0, 0, 0.021, 0], 'guardiao>ritualista': [-0.028, -0.127, -0.098, -0.105, -0.091, -0.07, -0.028, -0.007, -0.056, -0.049, -0.021, -0.014, 0.007], 'guardiao>arcanista': [0, 0, 0.021, -0.014, -0.042, 0.014, 0.042, 0.056, 0.021, 0.014, 0.014, 0, -0.007], 'batedor>arcanista': [0.056, 0.049, 0.042, -0.028, -0.07, 0, 0, 0, 0, 0, 0, -0.021, -0.007], 'batedor>ritualista': [-0.007, -0.07, 0, 0, -0.007, 0.021, 0.035, 0.035, 0.021, 0.014, 0, 0, 0], 'arcanista>ritualista': [0.098, 0.098, 0.098, 0.113, 0.098, 0.014, 0.028, 0.028, 0.028, 0.014, 0, 0.014, 0] },
   pvpCapLevels: [30, 50, 80, 100, 120, 150, 200],
   pvpHitCap: { guardiao: [0.115, 0.13, 0.116, 0.13, 0.13, 0.128, 0.122], batedor: [0.2, 0.162, 0.13, 0.127, 0.13, 0.125, 0.125], arcanista: [0.13, 0.15, 0.165, 0.165, 0.17, 0.17, 0.165], ritualista: [0.124, 0.162, 0.2, 0.2, 0.21, 0.23, 0.23] }, // refeito na 1.75, com as magias novas
   reflectCap: 0.03,          // 1.73: criatura Espelhada devolve no máximo esta parte da vida do herói, uma vez por segundo
@@ -37,6 +40,10 @@ RV.CONFIG = {
 };
 
 // teto por golpe entre jogadores, pelo nível e pela vocação de quem apanha
+RV.pvpPar = (a, t) => {
+  const P = RV.CONFIG.pvpPar, k = a.voc + '>' + t.voc, inv = P[t.voc + '>' + a.voc], v = P[k] || inv; if (!v) return 1; const at = RV.CONFIG.pvpParLevels, L = Math.min(200, (a.level + t.level) / 2); let f;
+  if (!Array.isArray(v)) f = v; else if (L <= at[0]) f = v[0]; else { const i = Math.max(1, at.findIndex((q) => L <= q)), u = (L - at[i - 1]) / (at[i] - at[i - 1]); f = v[i - 1] + (v[i] - v[i - 1]) * u; } return 1 + (P[k] ? f : -f);
+};
 RV.pvpCap = (t) => {
   const c = RV.CONFIG.pvpHitCap[t.voc], at = RV.CONFIG.pvpCapLevels, L = t.level; if (c === undefined) return 0.2; if (!Array.isArray(c)) return c;
   const i = at.findIndex((x) => L < x); if (i === 0) return c[0]; if (i < 0) return c[c.length - 1];
@@ -167,8 +174,9 @@ class World {
   recalc(p) {
     const v = RV.VOCATIONS[p.voc];
     const at = p.attrs || newAttrs(); p.maxHp = 150 + (p.level - 1) * v.hpLv + at.vig * 8; p.maxMp = 50 + (p.level - 1) * v.mpLv + at.esp * 6;
-    let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {};
-    let rHp = 0, rMp = 0; for (const s in p.eq) { const inst = p.eq[s], it = inst && RV.ITEMS[inst.k]; if (!it) continue; arm += RV.itemStat(inst, 'arm') || 0; if (s === 'lhand') def += RV.itemStat(inst, 'def') || 0; const rr = RV.rarityOf(inst); rHp += rr.hp + RV.upBonus(inst); rMp += rr.mp + RV.upBonus(inst); speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k]; }
+    let arm = 0, def = 0, speed = 0, mlv = 0, hpR = 0, mpR = 0; const res = {}, enc = {};
+    let rHp = 0, rMp = 0; for (const s in p.eq) { const inst = p.eq[s], it = inst && RV.ITEMS[inst.k]; if (!it) continue; arm += RV.itemStat(inst, 'arm') || 0; if (s === 'lhand') def += RV.itemStat(inst, 'def') || 0; const rr = RV.rarityOf(inst); rHp += rr.hp + RV.upBonus(inst); rMp += rr.mp + RV.upBonus(inst); speed += it.speed || 0; mlv += it.mlv || 0; hpR += it.hpRegen || 0; mpR += it.mpRegen || 0; if (it.resist) for (const k in it.resist) res[k] = (res[k] || 0) + it.resist[k];
+      const ec = RV.encDe && RV.encDe(inst); if (ec) { const v = ec.v; if (ec.e.res) res[ec.e.res] = (res[ec.e.res] || 0) + v / 100; else if (ec.id === 'passo') speed += v; else if (ec.id === 'mente') mlv += v; else if (ec.id === 'muralha') enc.muralha = v; else enc[ec.id] = v; } }
     for (const [id, count] of RV.equippedQuestSets(p.voc, p.level, p.eq)) {
       const set = RV.QUEST_SETS[id];
       if (count < 3) continue;
@@ -176,7 +184,7 @@ class World {
       rHp += set.hp * multiplier;
       rMp += set.mp * multiplier;
     }
-    p.maxHp += rHp; p.maxMp += rMp; p.arm = arm; p.def = def; p.bonusMl = mlv; p.hpR = hpR; p.mpR = mpR; p.res = res;
+    p.maxHp += rHp; p.maxMp += rMp; p.arm = arm; p.def = def; p.bonusMl = mlv; p.hpR = hpR; p.mpR = mpR; p.res = res; p.enc = enc;
     p.speed = Math.floor((260 + 2 * (p.level - 1) + speed) * (p.hasteUntil > this.now ? 1.35 : 1));
   }
   // ------------------------------------------------------------ comunicação
@@ -453,6 +461,7 @@ class World {
     if (t.kind === 'npc') return 0;
     if (src && src.forca) amount *= src.forca; // chefe da Fenda ajustado ao nível de quem entrou
     const bf = src && src.kind === 'player' && this.buffOf(src, 'might'); if (bf) amount *= 1 + bf.v;
+    const en = src && src.kind === 'player' && !opts.marca && !opts.campo && src.enc; if (en && en.critico && Math.random() < 0.1) { amount *= 1 + en.critico / 100; opts = { ...opts, critico: 1 }; }
     let dmg = Math.max(0, Math.floor(amount));
     if (t.kind === 'player') {
       if (el === 'phys' && !opts.pierce) {
@@ -461,8 +470,9 @@ class World {
         dmg -= rnd(Math.floor(t.arm / 2), t.arm);
       }
       if (el !== 'phys' && t.arm) dmg -= rnd(0, Math.floor(t.arm / 3)); // 1.72: a armadura também amortece magia, um terço do que faz contra golpes
+      if (t.enc && t.enc.muralha && el === 'phys') dmg = Math.floor(dmg * (1 - t.enc.muralha / 100));
       if (t.res && t.res[el]) dmg = Math.floor(dmg * (1 - t.res[el]));
-      if (src && src.kind === 'player' && t.kind === 'player') { const cap = t.maxHp * RV.pvpCap(t); dmg = Math.floor(dmg * 0.6); if (dmg > cap) dmg = Math.ceil(cap * (0.6 + Math.random() * 0.4)); t.pvpHitAt = this.now; this.onPvpAggression(src, t); }
+      if (src && src.kind === 'player' && t.kind === 'player') { const par = RV.pvpPar(src, t), cap = t.maxHp * RV.pvpCap(t) * par; dmg = Math.floor(dmg * 0.6 * par); if (dmg > cap) dmg = Math.ceil(cap * (0.6 + Math.random() * 0.4)); t.pvpHitAt = this.now; this.onPvpAggression(src, t); }
       // 1.75: efeitos de proteção; em duelo valem metade, porque o golpe já tem teto
       const half = src && src.kind === 'player' ? 0.5 : 1, guard = this.buffOf(t, 'guard'), ward = this.buffOf(t, 'ward');
       if (guard) dmg = Math.floor(dmg * (1 - guard.v * half));
@@ -476,7 +486,8 @@ class World {
     if (dmg <= 0) { this.fx(t.map, t.x, t.y, el === 'phys' ? 'block' : 'puff'); return 0; }
     if (t.kind === 'mon') t.revealUntil = this.now + 4000; if (src && src.kind === 'mon') src.revealUntil = this.now + 4000;
     t.hp -= dmg; this.fx(t.map, t.x, t.y, el === 'phys' && t.kind === 'mon' && (RV.MONSTERS[t.key].spr.t === 'golem' || RV.MONSTERS[t.key].spr.t === 'skel' || RV.MONSTERS[t.key].ghost) ? 'hit' : ELFX[el] || 'blood', 'impact');
-    this.text(t.map, t.x, t.y, dmg, ELCOL[el] || '#e02020');
+    this.text(t.map, t.x, t.y, opts.critico ? dmg + '!' : dmg, opts.critico ? '#fff060' : ELCOL[el] || '#e02020');
+    if (en && !opts.reflected) { const meio = t.kind === 'player' ? 0.5 : 1; if (en.sangue && src.hp < src.maxHp && !(src.pvpHitAt && this.now - src.pvpHitAt < RV.CONFIG.pvpHealMs)) { src.hp = Math.min(src.maxHp, src.hp + Math.ceil(dmg * meio * en.sangue / 100)); src.dirty.stats = 1; } if (en.manancial && src.mp < src.maxMp) { src.mp = Math.min(src.maxMp, src.mp + Math.ceil(dmg * meio * en.manancial / 100)); src.dirty.stats = 1; } }
     if (src) { const k = src.kind === 'player' ? src.id : -1; const prev = t.dmgBy.get(k) || { d: 0, t: 0, p: src.kind === 'player' }; prev.d += dmg; prev.t = this.now; t.dmgBy.set(k, prev); }
     if (t.kind === 'player') { t.dirty.stats = 1; if (src) t.hitAt = this.now; if (src) this.msg(t, 'log', `Você perdeu ${dmg} de vida por um ataque de ${src.kind === 'player' ? src.name : 'um(a) ' + src.name}.`); }
     if (t.kind === 'mon' && src && src.kind === 'player' && !t.target) t.target = src.id;
