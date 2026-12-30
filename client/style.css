@@ -278,3 +278,5 @@ body:not(.mobile) .hk .hkMove{font-size:8px;line-height:10px;min-width:0;min-hei
 body:not(.mobile) .hk span{padding-top:9px}
 /* 1.86 */
 .paleta{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.paleta button{width:28px;height:28px;padding:0;min-width:0;border:2px solid #0008;color:#ccc}.paleta button.on{outline:2px solid #ffd860;outline-offset:0}
+/* 1.89 */
+#view.mira{cursor:crosshair!important}body.arrastando,body.arrastando *{cursor:grabbing!important}

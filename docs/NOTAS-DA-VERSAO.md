@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.89 (itens na mão)**
+
+- **Arrastar com o mouse:** itens da mochila para o mapa, de uma casa para outra e do chão para a mochila.
+- **Empurrar:** criaturas comuns em qualquer lugar e heróis nas cidades. No celular, toque longo e Empurrar.
+- **Bolsas:** até quatro, presas à mochila, cada uma na sua janela. Uma bolsa pode receber sozinha materiais, runas, equipamentos ou poções.
+- **Mira de runa:** sem alvo escolhido, a runa cai onde você tocar. Em Magias dá para mirar sempre.
+
 **Novidades da 1.88 (lugares secretos)**
 
 - **Sete lugares secretos** debaixo de terra remexida, do nível 8 ao 70. Cava-se com Pá, corta-se mato com Facão e sobe-se com Corda (Mirela vende).

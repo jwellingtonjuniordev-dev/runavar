@@ -151,7 +151,7 @@ W.useSys = function (p, x, y, od) {
   const m = this.maps[p.map], now = this.now, key = `${p.map}:${x},${y}`; this.nodes = this.nodes || new Map();
   if (od && od.k === 'anvil') { this.sendTo(p, { t: 'forge', recipes: RV.RECIPES.map((r) => r.k) }); this.msg(p, 'log', 'Bigorna: escolha o que forjar.'); return true; }
   if (RV.isMineable(m, od)) {
-    if (!p.bp.some((s) => s.k === 'picareta')) { this.msg(p, 'log', 'Para minerar, leve uma Picareta (vende na Mercadora Mirela e no ferreiro Borin).'); return true; }
+    if (!this.count(p, 'picareta')) { this.msg(p, 'log', 'Para minerar, leve uma Picareta (vende na Mercadora Mirela e no ferreiro Borin).'); return true; }
     if (now < (p.toolAt || 0)) return true; p.toolAt = now + 1500;
     if ((this.nodes.get(key) || 0) > now) { this.msg(p, 'log', 'Este veio está esgotado. Volte mais tarde.'); return true; }
     const lv = craft(p, 'mine'), ml = RV.mapLevel(p.map) || 1; const pool = RV.oresAt(p.map, lv);
@@ -160,7 +160,7 @@ W.useSys = function (p, x, y, od) {
     this.fx(p.map, x, y, 'hit'); return true;
   }
   const g = RV.GROUNDS[m.g(x, y)]; if (g && (g.k === 'water' || g.k === 'deepwater')) {
-    if (!p.bp.some((s) => s.k === 'vara_pesca')) { this.msg(p, 'log', 'Para pescar, leve uma Vara de Pesca (vende na Mercadora Mirela).'); return true; }
+    if (!this.count(p, 'vara_pesca')) { this.msg(p, 'log', 'Para pescar, leve uma Vara de Pesca (vende na Mercadora Mirela).'); return true; }
     if (now < (p.toolAt || 0)) return true; p.toolAt = now + 2000; const lv = craft(p, 'fish');
     if (Math.random() < 0.3 + Math.min(0.4, lv / 80)) { const roll = Math.random() * (1 + lv / 25); const k = roll > 1.6 && Math.random() < 0.3 ? 'perola' : roll > 1.2 ? 'enguia_brilhante' : roll > 0.8 ? 'peixe_dourado' : 'peixe'; this.addItem(p, k, 1, true); this.msg(p, 'log', `Você pescou ${RV.ITEMS[k].name}!`); this.craftXp(p, 'fish', { peixe: 4, peixe_dourado: 8, enguia_brilhante: 12, perola: 20 }[k]); }
     else { this.msg(p, 'log', 'Nada mordeu a isca.'); this.craftXp(p, 'fish', 1); }

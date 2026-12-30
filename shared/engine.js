@@ -161,7 +161,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk', 'bencaos'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk', 'bencaos', 'bolsas'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.saiu = this.now || Date.now(); o.z = RV.mapZ(p.map); o.mapId = RV.MAPS[p.map].id; return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -221,7 +221,7 @@ class World {
       case 'tp': this.teleport(p, m.map | 0); break;
       case 'bestiary': this.sendTo(p, this.bestiarioMsg ? this.bestiarioMsg(p) : { t: 'bestiary', b: p.bestiary || {} }); break;
       case 'casa': if (this.casaAcao) this.casaAcao(p, m); break;
-      default: if (this.handleClassico && this.handleClassico(p, m)) break; if (this.handleSys) this.handleSys(p, m); break;
+      default: if (this.handleBolsas && this.handleBolsas(p, m)) break; if (this.handleClassico && this.handleClassico(p, m)) break; if (this.handleSys) this.handleSys(p, m); break;
       case 'autoBau': p.opts = p.opts || {}; p.opts.autoBau = m.v ? 1 : 0; p.dirty.inv = 1; break;
       case 'travel': this.setTravel(p, m); break;
       case 'autohunt': this.setHunt(p, !!m.v); break;
@@ -246,7 +246,7 @@ class World {
       case 'pkick': this.partyKick(p, this.ents.get(m.id | 0)); break;
       case 'plead': this.partyLead(p, this.ents.get(m.id | 0)); break;
       case 'logout': if (p.pzLock > this.now) { this.msg(p, 'log', 'Você não pode sair logo após lutar contra um Marcado. Aguarde o bloqueio de combate acabar.'); break; } this.sendTo(p, { t: 'bye' }); this.removePlayer(p, true); break;
-      case 'hotkeyItem': { const i = p.bp.findIndex((it) => it.k === m.k); if (i >= 0) this.useInv(p, i); else this.msg(p, 'log', 'Você não tem esse item.'); break; }
+      case 'hotkeyItem': { const i = this.achaItem ? this.achaItem(p, m.k) : p.bp.findIndex((it) => it.k === m.k); if (i >= 0) this.useInv(p, i); else this.msg(p, 'log', 'Você não tem esse item.'); break; }
     }
   }
   missionActive(p) {
@@ -593,7 +593,7 @@ class World {
     const lost = Math.max(0, Math.min(p.exp - floorXp, Math.floor(span * lossPct))); p.exp -= lost; const lvDown = false;
     // itens
     const dropped = [];
-    if (red) { for (const s in p.eq) { dropped.push(p.eq[s]); } p.eq = {}; dropped.push(...p.bp); p.bp = []; }
+    if (red) { for (const s in p.eq) { dropped.push(p.eq[s]); } p.eq = {}; dropped.push(...p.bp); p.bp = []; for (const b of p.bolsas || []) dropped.push(...b.itens.splice(0)); }
     else if (!blessed && p.level >= 8 && Math.random() >= nb * 0.2) {
       // equipamento só cai em morte para outro jogador; da mochila caem 1 ou 2 itens (antes: 10% de chance de perder tudo)
       if (pkillers.length) for (const s of Object.keys(p.eq)) if (s !== 'back' && Math.random() < 0.05) { dropped.push(p.eq[s]); delete p.eq[s]; }
@@ -856,7 +856,7 @@ class World {
   sell(p, k, n) {
     const npc = this.shopNpc(p); if (!npc) return; const it = own(RV.ITEMS, k); if (!it || !it.sell || it.quest) { this.npcSay(npc, p, 'Isso eu não compro.'); return; } // todo mercador compra qualquer item que tenha preço de venda
     let have = this.count(p, k); n = Math.min(n, have); if (n <= 0) { this.npcSay(npc, p, 'Você não tem isso.'); return; }
-    let total = 0, sold = 0; while (sold < n) { let bi = -1; p.bp.forEach((s2, j) => { if (s2.k === k && (bi < 0 || (s2.r | 0) < (p.bp[bi].r | 0))) bi = j; }); if (bi < 0) break; const s2 = p.bp[bi]; const q = Math.min(s2.n, n - sold);
+    let total = 0, sold = 0; while (sold < n) { let bi = -1; p.bp.forEach((s2, j) => { if (s2.k === k && (bi < 0 || (s2.r | 0) < (p.bp[bi].r | 0))) bi = j; }); if (bi < 0) bi = this.achaItem(p, k); if (bi < 0) break; const s2 = p.bp[bi]; const q = Math.min(s2.n, n - sold);
       total += it.sell * RV.rarityOf(s2).sell * q; sold += q; s2.n -= q; if (s2.n <= 0) p.bp.splice(bi, 1); }
     p.gold += total; p.dirty.inv = 1; this.msg(p, 'log', `Vendeu ${sold}x ${it.name} por ${total} moedas.`);
   }
@@ -886,10 +886,10 @@ class World {
   }
 
   // ------------------------------------------------------------ inventário
-  count(p, k) { let n = 0; p.bp.forEach((it) => { if (it.k === k) n += it.n; }); return n; }
+  count(p, k) { let n = 0; p.bp.forEach((it) => { if (it.k === k) n += it.n; }); if (p.bolsas) for (const b of p.bolsas) for (const it of b.itens) if (it.k === k) n += it.n; return n; }
   canAdd(p, k, n, r, peso) { // peso === false: troca de equipamento, não conta a carga
     return !!RV.own(RV.ITEMS, k) && Number.isSafeInteger(n) && n > 0 &&
-      (peso === false || !this.cabePeso || this.cabePeso(p, k, n)) && (p.bp.length < RV.bpCap(p) || !!RV.backpackStack(p.bp, k, r));
+      (peso === false || !this.cabePeso || this.cabePeso(p, k, n)) && (p.bp.length < RV.bpCap(p) || !!RV.backpackStack(p.bp, k, r) || !!(p.bolsas && this.bolsaPara(p, k, r)));
   }
   addItem(p, k, n, dropIfFull, r, peso) {
     if (!RV.own(RV.ITEMS, k) || !Number.isSafeInteger(n) || n <= 0) return false;
@@ -898,7 +898,7 @@ class World {
       if (dropIfFull) this.overflow(p, [item]);
       return false;
     }
-    RV.mergeBackpackItem(p.bp, item);
+    const bolsa = p.bolsas && !RV.backpackStack(p.bp, k, r) && this.bolsaPara(p, k, r); RV.mergeBackpackItem(bolsa ? bolsa.itens : p.bp, item);
     p.dirty.inv = 1;
     if (r === 4 && RV.canRarity(k)) {
       this.broadcast({ t: 'msg', ch: 'world', text: `${p.name} encontrou ${RV.itemName(item)}!`, sys: 1 });
@@ -927,10 +927,11 @@ class World {
     this.msg(p, 'log', sent === items.length ? `Enviado ao baú: ${items.map((o) => RV.itemName(o)).join(', ')}.` : 'O baú também está cheio: o que não coube caiu no chão.'); p.dirty.inv = 1; }
   overflowAnswer(p, m) { const items = p.overflow || []; p.overflow = []; if (!items.length) return; if (m.always) { p.opts = p.opts || {}; p.opts.autoBau = 1; }
     if (m.to === 'bau') this.toDepot(p, items); else { this.addCorpse(p.map, p.x, p.y, { items, gold: 0, loose: 1 }); this.msg(p, 'log', 'Os itens ficaram no chão.'); } p.dirty.inv = 1; }
-  removeItem(p, k, n) { for (let i = p.bp.length - 1; i >= 0 && n > 0; i--) { const s = p.bp[i]; if (s.k !== k) continue; const r = Math.min(s.n, n); s.n -= r; n -= r; if (s.n <= 0) p.bp.splice(i, 1); } p.dirty.inv = 1; }
+  removeItem(p, k, n) { for (let i = p.bp.length - 1; i >= 0 && n > 0; i--) { const s = p.bp[i]; if (s.k !== k) continue; const r = Math.min(s.n, n); s.n -= r; n -= r; if (s.n <= 0) p.bp.splice(i, 1); } if (n > 0 && p.bolsas) this.tiraDasBolsas(p, k, n); p.dirty.inv = 1; }
   useInv(p, i) {
     const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it) return;
     if (it.mount) { this.msg(p, 'log', 'Montarias estão desativadas.'); return; }
+    if (it.use === 'bolsa' && this.bolsaAbre) return this.bolsaAbre(p, i);
     if (it.use === 'movel' && this.casaMobilia) return this.casaMobilia(p, i, it);
     if (it.use === 'runa' && this.usaRuna) return this.usaRuna(p, i, it);
     if (it.use === 'gift' && this.useSeasonItem) return this.useSeasonItem(p, i, it);
@@ -1326,7 +1327,7 @@ class World {
   autoHuntTick(p) {
     const now = this.now; if (!p.autoHunt || now < (p.nextHunt || 0)) return; p.nextHunt = now + 300;
     const m = this.maps[p.map]; if (!this.isFarmZone(p.map)) { p.autoHunt = false; p.dirty.stats = 1; this.msg(p, 'log', 'Caça automática desligada: você saiu da zona de caça.'); return; }
-    const voc = p.voc; const have = (k) => ((RV.ITEMS[k].lvl || 0) > p.level ? -1 : p.bp.findIndex((s) => s.k === k));
+    const voc = p.voc; const have = (k) => ((RV.ITEMS[k].lvl || 0) > p.level ? -1 : this.achaItem(p, k));
     if (p.hp < p.maxHp * 0.45 && now >= (p.itemCd.heal || 0)) { const i = [have('pocao_vida_suprema'), have('pocao_vida_forte'), have('pocao_vida')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
     if (p.voc === 'ritualista' && p.party) { const hurt = this.partyNear(this.partyOf(p) || { members: new Set() }, p).filter((x) => x !== p && cheb(x, p) <= 7 && x.hp < x.maxHp * 0.5); if (hurt.length && this.canCast(p, 'sana grex')) { this.castSpell(p, 'sana grex'); return; } }
     if (p.hp < p.maxHp * 0.6) { const heal = ['sana kor', 'sana vel', 'sana'].find((w) => this.canCast(p, w)); if (heal) { this.castSpell(p, heal); return; } }
@@ -1540,7 +1541,7 @@ class World {
     }
     if (p.outbox.length) msg.ev = p.outbox.splice(0);
     if (msg.a || msg.r || msg.g || msg.m || msg.ev || msg.aw || msg.f) this.sendTo(p, msg);
-    if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, gold: p.gold, cap: RV.bpCap(p), kg: this.cabePeso ? [Math.round(RV.cargaDe(p.bp)), RV.cargaMax(p)] : null, of: (p.overflow || []).length, autoBau: !!(p.opts && p.opts.autoBau) }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
+    if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, bolsas: (p.bolsas || []).map((b) => [b.k, b.tipo, b.itens]), gold: p.gold, cap: RV.bpCap(p), kg: this.cabePeso ? [Math.round(RV.cargaTotal(p)), RV.cargaMax(p)] : null, of: (p.overflow || []).length, autoBau: !!(p.opts && p.opts.autoBau) }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
   }
 }
 RV.World = World;

@@ -299,7 +299,7 @@ RV.fenrirVida = (L, n) => Math.round(5 * Math.pow(L, 1.15) * (FEN_BASE + L * FEN
 RV.divinoRaridade = (L) => (L >= 200 ? 4 : L >= 140 ? 3 : 2);
 const FEN_BASE = 200, FEN_NIVEL = 0.6, FEN_GOLPE = 4, FEN_MIN = 15; // medido com robôs na 1.80: sozinho no 200, 3 a 7 min e 30 a 60 poções
 // maior raridade que o herói já tem de uma peça (mochila, corpo, baú ou esperando espaço); -1 = não tem
-const temPeca = (p, k) => [...p.bp, ...(p.depot || []), ...(p.overflow || []), ...Object.values(p.eq)].reduce((m, i) => (i && i.k === k ? Math.max(m, RV.rarIdx(i.r)) : m), -1);
+const temPeca = (p, k) => [...p.bp, ...(p.bolsas || []).flatMap((b) => b.itens), ...(p.depot || []), ...(p.overflow || []), ...Object.values(p.eq)].reduce((m, i) => (i && i.k === k ? Math.max(m, RV.rarIdx(i.r)) : m), -1);
 RV.divinosQueTem = (p) => (RV.DIVINOS[p.voc] || []).filter((k) => temPeca(p, k) >= 0).length;
 W.divinoPremio = function (p, L) {
   const r = RV.divinoRaridade(L), falta = RV.DIVINOS[p.voc].map((k) => [k, temPeca(p, k)]).filter(([, t]) => t < r), novas = [];
