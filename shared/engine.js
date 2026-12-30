@@ -121,7 +121,7 @@ class World {
     const om = this.maps[e.map]; const oi = om.i(e.x, e.y); if (this.occ[e.map][oi] === e.id) this.occ[e.map][oi] = 0; e.map = mi; e.x = x; e.y = y; this.occ[mi][this.maps[mi].i(x, y)] = e.id; }
   spawnMonster(mi, s) {
     const d = RV.MONSTERS[s.m]; const [x, y] = this.findFree(mi, s.x, s.y);
-    return this.addEnt({ kind: 'mon', key: s.m, name: d.name, map: mi, x, y, hp: d.hp, maxHp: d.hp, speed: d.speed, spawn: s, dmgBy: new Map(), summoned: s.summon });
+    return this.addEnt({ kind: 'mon', key: s.m, name: s.guarda ? 'Guardião da Chave' : d.name, map: mi, x, y, hp: d.hp * (s.hpx || 1), maxHp: d.hp * (s.hpx || 1), speed: d.speed, spawn: s, dmgBy: new Map(), summoned: s.summon });
   }
   // ------------------------------------------------------------ jogadores
   addPlayer(save, send) {
@@ -145,14 +145,14 @@ class World {
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (this.sendFriends) this.sendFriends(p);
     if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
-    if (this.classicoEntra) this.classicoEntra(p); if (this.casaRecebe) { this.casaRecebe(p); this.casaEntrou(p); }
+    if (this.classicoEntra) this.classicoEntra(p); if (this.casaRecebe) { this.casaRecebe(p); this.casaEntrou(p); } if (this.tilesManda) this.tilesManda(p);
     if (this.payCredits) this.payCredits(p); p.loginAt = Date.now(); if (this.metric) this.metric('login', p);
     if ((p.overflow || []).length) this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) });
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
   }
   resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentF = '[]'; p.sentM = null; p.sentWarnings = null; }
-  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); if (this.casaEntrou) this.casaEntrou(p); return p; }
+  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); if (this.casaEntrou) this.casaEntrou(p); if (this.tilesManda) this.tilesManda(p); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
@@ -338,7 +338,7 @@ class World {
     const m = this.maps[p.map], nx = p.x + DX[d], ny = p.y + DY[d];
     p.dir = FACE[d];
     if (!m.walkable(nx, ny, true)) return;
-    if (this.casaBarra && this.casaBarra(p, nx, ny)) return;
+    if (this.casaBarra && this.casaBarra(p, nx, ny)) return; if (this.portaBarra && this.portaBarra(p, nx, ny)) return;
     const other = this.at(p.map, nx, ny);
     // viajando pelo guia: o herói passa pelo monstro trocando de lugar com ele (chefes não saem do caminho)
     if (other && p.traveling && other.kind === 'mon' && !RV.MONSTERS[other.key].boss && !m.isPZ(p.x, p.y) && m.walkable(p.x, p.y) && !m.exitAt(p.x, p.y)) { this.place(other, p.map, p.x, p.y); other.nextMove = this.now + 600; } // o place do herói logo abaixo não apaga a casa, que agora é do monstro
@@ -347,7 +347,7 @@ class World {
     const ms = this.stepMs(p, d);
     this.place(p, p.map, nx, ny); this.explore(p); p.lastStep = ms; p.nextMove = Math.max(this.now, p.nextMove) + ms; p.walkSince = this.now;
     if (p.open && p.open.type !== 'npc' && (Math.abs(p.open.x - p.x) > 1 || Math.abs(p.open.y - p.y) > 1)) { p.open = null; this.sendTo(p, { t: 'cont', close: 1 }); }
-    const ex = m.exitAt(nx, ny); if (ex) this.useExit(p, ex);
+    const ex = m.exitAt(nx, ny); if (ex) this.useExit(p, ex); else if (this.pisaCova) this.pisaCova(p);
   }
   useExit(e, ex) {
     if (ex.sealed && e.kind === 'player' && (e.quests.main || 0) < 2) { this.msg(e, 'log', 'O Portal Selado queima sua pele. Só quem foi coroado com a Coroa de Cinza pode passar.'); this.fx(e.map, e.x, e.y, 'fire'); this.damage(null, e, 20, 'fire'); const [bx, by] = this.findFree(e.map, e.x, e.y + 2); this.place(e, e.map, bx, by); return; }
@@ -373,7 +373,7 @@ class World {
     this.msg(p, 'log', `Você entrou em: ${def.name}. ${def.desc}`); if (RV.mapXpBonus(mi) > 1 && def.kind !== 'town') this.msg(p, 'log', `Bônus de experiência desta região: +${Math.round((RV.mapXpBonus(mi) - 1) * 100)}%.`);
     if (def.pvp === 'open') this.msg(p, 'log', 'ATENÇÃO: Terra sem Lei. Aqui matar Marcados não mancha a Marca.');
     if (def.pvp === 'safe' && !def.evento) this.msg(p, 'log', 'Zona protegida: combate entre Marcados é impossível aqui.');
-    this.fx(mi, x, y, 'teleport'); if (this.casaEntrou) this.casaEntrou(p);
+    this.fx(mi, x, y, 'teleport'); if (this.casaEntrou) this.casaEntrou(p); if (this.tilesManda) this.tilesManda(p);
   }
   // ------------------------------------------------------------ PvP e combate
   skullOf(p) { if (p.kind !== 'player') return 0; if (p.redUntil > this.now) return 2; if (p.whiteUntil > this.now) return 1; return 0; }
@@ -497,7 +497,7 @@ class World {
   dash(p, sp) {
     const m = this.maps[p.map]; let foe = this.ents.get(p.target); if (!foe || foe.map !== p.map || foe.dead || cheb(p, foe) > 8) foe = this.entsOn(p.map).filter((e) => this.isFoe(p, e) && cheb(p, e) <= 6).sort((a, b) => cheb(p, a) - cheb(p, b))[0];
     const dirs = sp.back && foe ? [0, 1, 2, 3].sort((a, b) => (DX[b] * (p.x - foe.x) + DY[b] * (p.y - foe.y)) - (DX[a] * (p.x - foe.x) + DY[a] * (p.y - foe.y))).slice(0, 3) : sp.back ? [(p.dir + 2) % 4] : [p.dir];
-    let best = null; for (const d of dirs) { for (let i = 1; i <= sp.range; i++) { const x = p.x + DX[d] * i, y = p.y + DY[d] * i; if (!m.inb(x, y) || !m.walkable(x, y, true) || m.exitAt(x, y) || (this.casaBarra && this.casaBarra(p, x, y)) || (p.pzLock > this.now && m.isPZ(x, y))) break; if (this.free(p.map, x, y, true) && i > (best ? best.i : 0)) best = { x, y, i }; } if (best && best.i > 1) break; }
+    let best = null; for (const d of dirs) { for (let i = 1; i <= sp.range; i++) { const x = p.x + DX[d] * i, y = p.y + DY[d] * i; if (!m.inb(x, y) || !m.walkable(x, y, true) || m.exitAt(x, y) || (this.casaBarra && this.casaBarra(p, x, y)) || (this.portaBarra && this.portaBarra(p, x, y)) || (p.pzLock > this.now && m.isPZ(x, y))) break; if (this.free(p.map, x, y, true) && i > (best ? best.i : 0)) best = { x, y, i }; } if (best && best.i > 1) break; }
     if (!best) return false;
     this.fx(p.map, p.x, p.y, 'puff'); this.place(p, p.map, best.x, best.y); this.fx(p.map, p.x, p.y, 'wind'); p.nextMove = this.now + 150; this.setTravel(p, { v: 0 }); this.sendTo(p, { t: 'warp', x: p.x, y: p.y }); return true;
   }
@@ -548,6 +548,7 @@ class World {
       credited.forEach((x) => { x.bestiary = x.bestiary || {}; const first = !x.bestiary[t.key]; x.bestiary[t.key] = (x.bestiary[t.key] | 0) + 1; if (first) { x.dirty.stats = 1; if (RV.MONSTERS[t.key].desc) this.msg(x, 'log', `Bestiário: nova criatura registrada, ${md.name}.`); } });
       // chefes: quem é do grupo e está no mesmo mapa também conta a morte para as missões (mesmo longe da luta)
       if (md.boss) { const pts = new Set([...credited].map((x) => this.partyOf(x)).filter(Boolean)); pts.forEach((pt) => pt.members.forEach((id) => { const x = this.ents.get(id); if (x && x.map === t.map && !credited.has(x)) this.sideKill(x, t.key); })); }
+      if (t.spawn && t.spawn.guarda && this.chaveCai) this.chaveCai(t, credited);
       if (this.eventReward) this.eventReward(t); if (this.onMonsterKill) this.onMonsterKill(t, credited);
       if (this.metric && killer && killer.kind === 'player') this.metric('kill', killer);
       if (md.boss) this.broadcast({ t: 'msg', ch: 'world', text: `${md.name} foi derrotado(a) por ${top ? top.name : 'alguém'}!`, sys: 1 });
@@ -905,7 +906,7 @@ class World {
     return true;
   }
   // teleporte: cidades (e andares do Abismo já alcançados) — fora de combate; o resto do caminho é a pé
-  tpDest(p, mi) { const d = RV.MAPS[mi]; if (!d) return null; if (d.kind === 'town') return 'town'; if (d.kind === 'throne' || d.evento) return null; if (d.abyss && d.abyss <= (p.depth || 0)) return 'abyss'; if (this.isFarmZone(mi) && p.explored?.[d.id]) return 'farm'; return null; }
+  tpDest(p, mi) { const d = RV.MAPS[mi]; if (!d) return null; if (d.kind === 'town') return 'town'; if (d.kind === 'throne' || d.evento || d.segredo) return null; if (d.abyss && d.abyss <= (p.depth || 0)) return 'abyss'; if (this.isFarmZone(mi) && p.explored?.[d.id]) return 'farm'; return null; }
   teleport(p, mi) {
     if (!this.ensureMap(mi)) return;
     const kind = this.tpDest(p, mi), now = this.now; if (!kind) { this.msg(p, 'log', 'Explore a região antes de se teletransportar até ela.'); return; }
@@ -1023,6 +1024,7 @@ class World {
       this.sendOpen(p); return;
     }
     const ob = m.o(x, y); const od = ob && RV.OBJECTS[ob];
+    if (od && od.use === 'seg' && this.usaSegredo) return this.usaSegredo(p, x, y, od);
     if (this.useSys && this.useSys(p, x, y, od)) return;
     if (od && od.use === 'depot') { if (!m.isPZ(p.x, p.y) && !m.isPZ(x, y + 1)) {} p.open = { type: 'depot', x, y }; this.sendOpen(p); this.msg(p, 'log', 'Depósito aberto. Use "Guardar" no menu de um item da mochila.'); return; }
     if (od && od.use === 'chest') {
@@ -1099,7 +1101,7 @@ class World {
     if (e.kind === 'player' && e.cond.paralyze > this.now) return false;
     const m = this.maps[e.map], nx = e.x + DX[d], ny = e.y + DY[d];
     if (!this.free(e.map, nx, ny, e.kind === 'player') || m.exitAt(nx, ny)) return false;
-    if (e.kind === 'mon' && m.isPZ(nx, ny)) return false; if (e.kind === 'player' && this.casaBarra && this.casaBarra(e, nx, ny)) return false;
+    if (e.kind === 'mon' && m.isPZ(nx, ny)) return false; if (e.kind === 'player' && this.casaBarra && this.casaBarra(e, nx, ny)) return false; if (e.kind === 'player' && this.portaBarra && this.portaBarra(e, nx, ny)) return false;
     const ms = Math.floor(this.stepMs(e, d) * (e.kind === 'mon' && e.slowUntil > this.now ? 1.9 : 1)); this.place(e, e.map, nx, ny); if (e.kind === 'player') this.explore(e); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
   }
   monsterThink(e) {
@@ -1206,7 +1208,7 @@ class World {
   }
   tickAll() {
     if (this.sysTick) this.sysTick(this.now);
-    if (this.classicoTick) this.classicoTick(this.now); if (this.casasTick) this.casasTick(this.now);
+    if (this.classicoTick) this.classicoTick(this.now); if (this.casasTick) this.casasTick(this.now); if (this.tilesTick) this.tilesTick(this.now);
     if (this.blasts && this.blasts.length) { const due = this.blasts.filter((b) => b.at <= this.now); this.blasts = this.blasts.filter((b) => b.at > this.now); for (const b of due) this.chargeHit({ map: b.map, kind: 'mon', name: b.name, id: -1 }, b); }
     const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
     for (const e of this.ents.values()) {
@@ -1545,6 +1547,6 @@ RV.World = World;
 
 RV.OBJ_NAMES = { tree: 'uma árvore', pine: 'um pinheiro', palm: 'uma palmeira', deadtree: 'uma árvore morta', bush: 'um arbusto', rock: 'pedras', boulder: 'uma rocha', cactus: 'um cacto', crystal: 'um cristal pulsante', mushroom: 'cogumelos', flowers: 'flores', tuft: 'capim',
   stalagmite: 'uma estalagmite', bones: 'ossos', torch: 'uma tocha', fountain: 'uma fonte', barrel: 'um barril', crate: 'um caixote', table: 'uma mesa', chest: 'um baú', statue: 'uma estátua antiga', column: 'uma coluna', tomb: 'um túmulo', coral: 'corais', reed: 'juncos', icicle: 'um pingente de gelo',
-  altar: 'o altar da Chama (use para se restaurar)', depot: 'um baú de depósito', bookshelf: 'uma estante', brazier: 'um braseiro', web: 'uma teia', door: 'uma porta', lamp: 'um lampião', bed: 'uma cama', anvil: 'uma bigorna', skullpile: 'uma pilha de crânios', banner: 'um estandarte', tent: 'uma tenda', moonflower: 'uma flor lunar', chair: 'uma cadeira', rug: 'um tapete', plant: 'um vaso de planta', dummy: 'um boneco de treino', lavarock: 'rocha incandescente' };
+  altar: 'o altar da Chama (use para se restaurar)', depot: 'um baú de depósito', bookshelf: 'uma estante', brazier: 'um braseiro', web: 'uma teia', door: 'uma porta', lamp: 'um lampião', bed: 'uma cama', anvil: 'uma bigorna', skullpile: 'uma pilha de crânios', banner: 'um estandarte', tent: 'uma tenda', moonflower: 'uma flor lunar', chair: 'uma cadeira', rug: 'um tapete', plant: 'um vaso de planta', dummy: 'um boneco de treino', mato: 'mato fechado (corte com um Facão)', monte: 'terra remexida (cave com uma Pá)', cova: 'um buraco', ponto_corda: 'uma argola no teto (suba com uma Corda)', grade: 'uma grade de ferro', porta_chave: 'uma porta trancada', porta_nivel: 'uma porta de luz', alav_azul: 'uma alavanca azul', alav_vermelha: 'uma alavanca vermelha', alav_verde: 'uma alavanca verde', arca: 'uma arca antiga', lavarock: 'rocha incandescente' };
 RV.GROUND_NAMES = { grass: 'grama', dirt: 'terra', road: 'uma estrada', sand: 'areia', water: 'água', wood: 'tábuas de madeira', stone: 'piso de pedra', marble: 'mármore', snow: 'neve', ice: 'gelo', swamp: 'lodo', cave: 'chão de caverna', lava: 'lava', ash: 'cinzas', crystal: 'cristal', jungle: 'mato denso', mud: 'lama', darkstone: 'pedra negra', moon: 'grama lunar', deepwater: 'água funda', sandstone: 'arenito', void: 'o vazio' };
 })();

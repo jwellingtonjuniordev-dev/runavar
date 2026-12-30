@@ -139,7 +139,7 @@ RV.ORE_MAPS = { minerio_cobre: ['campos_aurora', 'costa_naufragios'], minerio: [
 // criaturas que deixam cair um item, com o mapa mais fácil de cada uma: [{ m, name, map, lvl, ch, n }]
 const fontes = {};
 RV.sourcesOf = (k) => fontes[k] ||= (() => {
-  const out = []; RV.MAPS.forEach((d, map) => { if (d.evento || (d.abyss || 0) > 40) return; for (const [m] of d.mons || []) { const md = RV.MONSTERS[m], l = md && (md.loot || []).find((x) => x[0] === k); if (l) out.push({ m, name: md.name, boss: md.boss ? 1 : 0, map, lvl: RV.mapLevel(map) || 1, get ch() { return RV.admDrop(k, l[1]); }, n: l[2] || 1 }); } });
+  const out = []; RV.MAPS.forEach((d, map) => { if (d.evento || d.segredo || (d.abyss || 0) > 40) return; for (const [m] of d.mons || []) { const md = RV.MONSTERS[m], l = md && (md.loot || []).find((x) => x[0] === k); if (l) out.push({ m, name: md.name, boss: md.boss ? 1 : 0, map, lvl: RV.mapLevel(map) || 1, get ch() { return RV.admDrop(k, l[1]); }, n: l[2] || 1 }); } });
   return out.sort((a, b) => a.lvl - b.lvl || b.ch * b.n - a.ch * a.n);
 })();
 // a melhor região para o nível do herói: entre as permitidas, a que rende mais por criatura

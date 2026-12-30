@@ -14,7 +14,7 @@ test('mundo tem pelo menos 25 mapas e todos geram de forma determinística', () 
 
 test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
   for (let i = 0, n = RV.MAPS.length; i < n; i++) {
-    const m = RV.generateMap(i); if (m.def.evento) { assert.ok(m.walkable(...m.temple)); continue; } // arenas de evento não têm saída no mapa
+    const m = RV.generateMap(i); if (m.def.evento || m.def.segredo) { assert.ok(m.walkable(...m.temple)); continue; } // arenas de evento não têm saída no mapa
     const [sx, sy] = RV.arrivalTile(m, m.exits[0].x, m.exits[0].y);
     const seen = new Uint8Array(m.w * m.h); const q = [[sx, sy]]; seen[m.i(sx, sy)] = 1;
     while (q.length) { const [x, y] = q.pop(); for (let d = 0; d < 8; d++) { const nx = x + RV.DX[d], ny = y + RV.DY[d]; if (!m.inb(nx, ny) || seen[m.i(nx, ny)]) continue; if (m.exitAt(nx, ny)) { seen[m.i(nx, ny)] = 2; continue; } if (!m.walkable(nx, ny)) continue; seen[m.i(nx, ny)] = 1; q.push([nx, ny]); } }

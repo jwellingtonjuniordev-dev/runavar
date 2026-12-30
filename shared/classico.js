@@ -44,11 +44,11 @@ RV.nivelCriatura = (k) => { const md = RV.MONSTERS[k]; return md.lvl || Math.max
 let candidatas = null, presaDia = '', presas = [];
 RV.presasDoDia = (agora) => {
   const dia = new Date(agora || Date.now()).toISOString().slice(0, 10); if (dia === presaDia) return presas;
-  if (!candidatas) { const ks = new Set(); for (const d of RV.MAPS) if (!d.evento && !d.throne && ['outdoor', 'cave', 'dungeon'].includes(d.kind) && !(d.abyss > 20)) for (const [k] of d.mons || []) { const md = RV.MONSTERS[k]; if (md && !md.boss && !md.passive && md.xp > 0) ks.add(k); } candidatas = RV.PRESA.faixas.map(([a, b]) => [...ks].filter((k) => { const l = RV.nivelCriatura(k); return l >= a && l <= b; }).sort()); }
+  if (!candidatas) { const ks = new Set(); for (const d of RV.MAPS) if (!d.evento && !d.throne && ['outdoor', 'cave', 'dungeon'].includes(d.kind) && !(d.abyss > 20) && !d.segredo) for (const [k] of d.mons || []) { const md = RV.MONSTERS[k]; if (md && !md.boss && !md.passive && md.xp > 0) ks.add(k); } candidatas = RV.PRESA.faixas.map(([a, b]) => [...ks].filter((k) => { const l = RV.nivelCriatura(k); return l >= a && l <= b; }).sort()); }
   let h = 2166136261; for (const c of 'runavar' + dia) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   presaDia = dia; presas = candidatas.map((l, i) => { const r = RV.rng ? RV.rng((h ^ (i * 7919)) >>> 0) : Math.random; r(); r(); return l[Math.floor(r() * l.length)]; }).filter(Boolean); return presas;
 };
-RV.mapasDaCriatura = (k) => RV.MAPS.filter((d) => !d.evento && (d.mons || []).some((x) => x[0] === k));
+RV.mapasDaCriatura = (k) => RV.MAPS.filter((d) => !d.evento && !d.segredo && (d.mons || []).some((x) => x[0] === k));
 
 // --- estudo do bestiário
 RV.ESTUDO = { comum: [25, 150, 500], chefe: [1, 5, 15] };

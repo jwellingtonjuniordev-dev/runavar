@@ -151,6 +151,7 @@ function onMsg(m) {
     case 'casa': mostraCasa(m.c); break;
     case 'casas': listaCasas(m.l); break;
     case 'moveis': aplicaMoveis(m); break;
+    case 'tiles': { const mp = m.map === S.mapIdx ? S.map : null; if (!mp) break; const t = (mp._til ||= new Map()); if (m.tudo) { for (const [k, o] of t) { const [x, y] = k.split(',').map(Number); mp.setO(x, y, o); } t.clear(); } for (const [x, y, o] of m.l) { const k = x + ',' + y; if (!t.has(k)) t.set(k, mp.o(x, y)); mp.setO(x, y, o); } break; }
     case 'evErr': status(m.text); break;
     case 'opOk': opResposta(m); break;
     case 'opMinhas': S.opMinhas = m.l; m.l.filter((o) => o.nova).forEach((o) => eventBanner({ title: 'Resposta da administração', text: o.resp })); if ($('opLista')) opLista(); break;
@@ -347,7 +348,8 @@ function extraGoal(q, state) {
   if (q.type === 'steps') {
     const index = state.step | 0, current = q.steps[index], title = q.name + ' (' + (index + 1) + '/' + q.steps.length + ')';
     if (!current) return turnIn();
-    const map = RV.MAP_INDEX[current.map];
+    const map = RV.MAP_INDEX[current.map], sg = RV.MAPS[map] && RV.MAPS[map].segredo;
+    if (sg && S.mapIdx !== map && current.t !== 'talk') { const rm = RV.MAP_INDEX[sg.regiao], q0 = gmap(rm).segredo; return { id, title, desc: current.d, map: rm, x: q0.x, y: q0.y, near: 2 }; } // lugar secreto: leva até a terra remexida (1.88)
     if (current.t === 'reach') return { id, title, desc: current.d, map, x: -1, y: -1 };
     if (current.t === 'kill') {
       const spawn = gmap(map).spawns.find((s) => s.m === current.m);
@@ -2075,7 +2077,7 @@ function renderAtlas(b) {
   b.innerHTML = `<div class="parts" style="margin-bottom:4px">${[['all', 'Todos'], ['town', 'Cidades'], ['hunt', 'Caça'], ['abyss', 'Abismo']].map(([k, n]) => `<button data-af="${k}" class="${f === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="atl"></div>`;
   b.querySelectorAll('[data-af]').forEach((x) => (x.onclick = () => { S.atlasF = x.dataset.af; renderAtlas(b); }));
   const list = b.querySelector('.atl'); let q = [];
-  RV.MAPS.forEach((d, i) => { if (d.evento) return; const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return; if ((f === 'abyss') !== !!d.abyss) return; if (d.abyss && d.abyss > ((S.st && S.st.depth) || 0) + 1) return;
+  RV.MAPS.forEach((d, i) => { if (d.evento || d.segredo) return; const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return; if ((f === 'abyss') !== !!d.abyss) return; if (d.abyss && d.abyss > ((S.st && S.st.depth) || 0) + 1) return;
     const need = RV.mapLevel(i), ok = lvl >= need; const bonus = Math.round((RV.mapXpBonus(i) - 1) * 100);
     const it = document.createElement('div'); it.className = 'atlas-it' + (i === S.mapIdx ? ' here' : '');
     it.innerHTML = `<canvas width="64" height="64"></canvas><div><b>${esc(d.name)}</b>${i === S.mapIdx ? ' <span class="dim">(você está aqui)</span>' : ''}<br><span class="dim">${ATLAS_KIND[d.kind]}</span> · ${S.st?.explored?.[d.id] ? 'Explorado · ' : ''} ${PVP_TXT[d.pvp] || ''}<br>${town ? '<span style="color:#60e060">Aberta a todos</span>' : `<span style="color:${ok ? '#60e060' : '#ff6060'}">${ok ? 'Caça liberada' : 'Bloqueado'} · nível ${need}+</span>${bonus ? ` · <span style="color:#e0c060">${bonus > 0 ? '+' : ''}${bonus}% XP</span>` : ''}`}
@@ -2119,7 +2121,7 @@ function drawMapOverview() {
     ctx.fillRect(x * width / image.width - 2, y * height / image.height - 2, 5, 5);
   }
 }
-function showWorld() { const rows = RV.MAPS.filter((m) => !m.evento).map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
+function showWorld() { const rows = RV.MAPS.filter((m) => !m.evento && !m.segredo).map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
 // ---------------------------------------------------------------- casas (1.87)
 const RUAS = ['Rua do Norte', 'Rua do Meio', 'Rua do Sul'], ruaDe = (y) => RUAS[y < 22 ? 0 : y < 40 ? 1 : 2];

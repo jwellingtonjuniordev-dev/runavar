@@ -183,4 +183,21 @@ RV.EVENTO_MAPAS = [
   ...RV.PACTOS.flatMap((p) => ['a', 'b'].map((s) => Object.assign(mapa(p.id + s, p.nome, 'pacto', p.min, p.tema, 'Só um grupo atravessa. ' + p.desc), { prova: p.prova }))),
   ...RV.FENRIR.mapas.map((id) => Object.assign(mapa(id, RV.FENRIR.nome, 'pacto', RV.FENRIR.min, TEMA.cristal, 'A última corrente dos deuses se partiu aqui. Só entra quem leva o convite.'), { prova: 'fenrir', light: 110 })),
 ];
+
+// ---------------------------------------------------------------- 1.88: LUGARES SECRETOS
+// Cada um fica embaixo de um monte de terra escondido na região. Chega-se com Pá (alguns também pedem Facão) e sai-se com Corda.
+// enigmas, na ordem das salas: chave (o guardião a carrega), alavancas (a placa diz a ordem), nivel (só passa quem tem o nível)
+const seg = (id, name, regiao, L, enigmas, guarda, mons, tema, desc, mato) => ({ id, name, kind: 'cave', segredo: { regiao, L, enigmas, guarda, mato: mato ? 1 : 0 }, w: 6 + (enigmas.length + 2) * 14, h: 19, z: -1, pvp: 'normal', light: 120, density: 0, mons, npcs: [], deco: [], desc, ...tema });
+const T1 = { base: 'cave', wall: 'w_cave' }, T2 = { base: 'sandstone', wall: 'w_sand' }, T3 = { base: 'ice', wall: 'w_ice' }, T4 = { base: 'mud', wall: 'w_jungle' }, T5 = { base: 'ash', wall: 'w_obsidian' }, T6 = { base: 'moon', wall: 'w_crystal' };
+RV.SEGREDOS = [
+  seg('segredo_raizes', 'Cripta das Raízes', 'bosque_sussurrante', 8, ['chave'], 'ent_jovem', [['aranha', 8], ['goblin', 6]], T1, 'Raízes grossas seguram o teto. Alguém enterrou algo aqui e plantou árvores por cima.', 1),
+  seg('segredo_mares', 'Gruta do Contrabandista', 'costa_naufragios', 16, ['alavancas'], 'pirata', [['pirata', 9], ['pirata_atirador', 6]], T1, 'Cheiro de sal e rum. As alavancas ainda têm graxa.'),
+  seg('segredo_areia', 'Câmara da Areia Muda', 'deserto_kahrsun', 26, ['alavancas', 'chave'], 'guardiao_tumba', [['escorpiao', 8], ['mumia', 9]], T2, 'Nenhum som volta destas paredes.'),
+  seg('segredo_neve', 'Cofre do Jarl', 'picos_gelo', 36, ['nivel', 'alavancas'], 'elemental_gelo', [['lobo_gelido', 8], ['guerreiro_gelo', 8]], T3, 'O Jarl guardava aqui o que não confiava nem aos irmãos.'),
+  seg('segredo_selva', 'Poço da Serpente', 'selva_ixtal', 46, ['chave', 'alavancas'], 'serpentiforme', [['cobra_venenosa', 9], ['guerreiro_ixtal', 9]], T4, 'O ar é quente e úmido. Algo rasteja longe da luz.', 1),
+  seg('segredo_cinza', 'Forja Esquecida', 'ermos_cinza', 58, ['nivel', 'chave'], 'elemental_fogo', [['cinzento', 10], ['cao_infernal', 8]], T5, 'As bigornas estão frias, mas a cinza ainda é nova.'),
+  seg('segredo_lua', 'Santuário da Lua Nova', 'floresta_lunar', 70, ['alavancas', 'nivel', 'chave'], 'ent_anciao', [['fada_sombria', 10], ['lobo_lunar', 10]], T6, 'Só na lua nova a porta deste lugar era vista.', 1),
+];
+for (const d of RV.SEGREDOS) RV.MAP_LEVEL[d.id] = d.segredo.L;
+RV.MAPAS_EXTRA = (RV.MAPAS_EXTRA || []).concat(RV.SEGREDOS);
 })();
