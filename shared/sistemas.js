@@ -275,6 +275,7 @@ W.guildCreate = function (p, name, tag) {
   const M = metaInit(this); name = name.trim().replace(/\s+/g, ' '); tag = tag.trim().toUpperCase();
   if (p.guild) { this.msg(p, 'log', 'Você já está numa guilda.'); return; }
   if (!/^[A-Za-zÀ-ÿ' ]{3,24}$/.test(name) || !/^[A-Z0-9]{2,4}$/.test(tag)) { this.msg(p, 'log', 'Nome de 3 a 24 letras e sigla de 2 a 4 letras ou números.'); return; }
+  if (RV.nomeReservado(name) || RV.nomeReservado(tag)) { this.msg(p, 'log', 'Esse nome é reservado à administração. Escolha outro.'); return; }
   if (Object.values(M.guilds).some((g) => low(g.name) === low(name) || g.tag === tag)) { this.msg(p, 'log', 'Já existe uma guilda com esse nome ou sigla.'); return; }
   const cost = RV.CONFIG.guildCost ?? 10000; if (p.gold < cost) { this.msg(p, 'log', `Fundar uma guilda custa ${cost} moedas.`); return; }
   p.gold -= cost; p.dirty.inv = 1; const id = M.nextId++; M.guilds[id] = { id, name, tag, members: { [p.name]: 2 }, created: Date.now(), wins: 0 }; p.guild = id; touch(this); p.dirty.stats = 1;

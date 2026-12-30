@@ -55,7 +55,7 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
     const anota = (txt) => { (M.admHist = M.admHist || []).unshift({ at: Date.now(), txt }); M.admHist.length = Math.min(M.admHist.length, 100); world.metaDirty = 1; log('painel:', txt); };
     if (act === 'gestao') {
       const mapas = RV.MAPS.map((d, i) => ({ id: d.id, nome: d.name, nivel: RV.mapLevel(i), abismo: d.abyss || 0, caca: !d.evento && !['town', 'arena'].includes(d.kind) && (d.mons || []).length > 0 })).filter((d) => d.caca && d.abismo <= 40).sort((a, c) => a.abismo - c.abismo || a.nivel - c.nivel);
-      return { status: 200, body: { adm: RV.ADM, mapas, hist: M.admHist || [], maxChars: maxChars(), raridades: RV.RARITY.slice(0, 5).map((r) => r.name), upMax: RV.UP_MAX, vocs: Object.entries(RV.VOCATIONS).map(([k, v]) => [k, v.name]),
+      return { status: 200, body: { adm: RV.ADM, anuncios: ((world.meta || {}).anuncios || []).filter((a) => a.ate > world.now), tiposAnuncio: RV.ANUNCIOS, testes: RV.CONFIG.testCommands ? 1 : 0, mapas, hist: M.admHist || [], maxChars: maxChars(), raridades: RV.RARITY.slice(0, 5).map((r) => r.name), upMax: RV.UP_MAX, vocs: Object.entries(RV.VOCATIONS).map(([k, v]) => [k, v.name]),
         itens: Object.entries(RV.ITEMS).filter(([k, i]) => !i.mount && k !== 'minerio_ferro').map(([k, i]) => ({ k, nome: i.name, lvl: i.lvl || 0, voc: i.voc || [], junta: i.stack ? 1 : 0, rar: RV.canRarity(k) ? 1 : 0 })) } };
     }
     if (act === 'contas') {
@@ -63,9 +63,24 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
       const nomes = (await store.accountNames()).filter((n) => n.toLowerCase().includes(q)).sort().slice(0, 15); const contas = (await Promise.all(nomes.map((n) => store.loadAccount(n)))).filter(Boolean);
       return ok({ contas: contas.map((a) => ({ acc: a.acc, chars: a.chars || [] })) });
     }
-    if (act === 'xp') { if (!world.admSet({ maps: b.maps, mult: b.mult }) || !b.maps.length) return erro(400, 'Escolha ao menos um mapa e um valor de 0,1 a 20.'); anota(`Experiência ×${b.mult} em ${b.maps.length > 4 ? b.maps.length + ' mapas' : b.maps.map((id) => (RV.MAPS[RV.MAP_INDEX[id]] || {}).name || '?').join(', ')}`); return ok({ adm: RV.ADM }); }
-    if (act === 'quedas') { if (!world.admSet({ raro: b.raro, sorte: b.sorte, pecas: b.pecas })) return erro(400, 'Valor inválido.'); anota(`Itens raros ×${RV.ADM.raro}, sorte ×${RV.ADM.sorte}, ${RV.ADM.pecas} peça(s) divina(s) por vitória`); return ok({ adm: RV.ADM }); }
-    if (act === 'queda-item') { if (!world.admSet({ item: String(b.k || ''), mult: b.mult })) return erro(400, 'Escolha um item e um valor de 0 a 100.'); anota(`Chance de ${RV.ITEMS[b.k].name} ×${b.mult}`); return ok({ adm: RV.ADM }); }
+    if (act === 'aviso') {
+      const a = world.anuncio({ text: b.text, tipo: String(b.tipo || 'aviso'), horas: b.horas, repete: b.repete }); if (!a) return erro(400, 'Escreva pelo menos 3 letras e escolha o tipo.');
+      const n = world.players.size; anota(`Anúncio mundial (${RV.ANUNCIOS[a.tipo]}): ${a.text}`); return ok({ msg: `Anúncio enviado para ${n} jogador${n === 1 ? '' : 'es'} online${a.ate ? ' e para quem entrar no prazo' : ''}.` });
+    }
+    if (act === 'aviso-parar') { if (!world.anuncioParar(b.id | 0)) return erro(404, 'Esse anúncio já terminou.'); anota('Anúncio mundial encerrado'); return ok({ msg: 'Anúncio encerrado.' }); }
+    // anúncio automático de uma mudança: o novo substitui o anterior do mesmo assunto; "voltou ao normal" aparece uma vez só
+    const conta1 = (chave, text, normal) => { if (b.anunciar) world.anuncio({ text, tipo: 'evento', horas: normal ? 0 : 24, chave }); else if (world.meta.anuncios) world.meta.anuncios = world.meta.anuncios.filter((x) => x.chave !== chave); };
+    const vezes = (x) => String(x).replace('.', ',');
+    if (act === 'xp') { if (!world.admSet({ maps: b.maps, mult: b.mult }) || !b.maps.length) return erro(400, 'Escolha ao menos um mapa e um valor de 0,1 a 20.');
+      { // o texto mostra tudo o que está alterado agora, para quem entrar depois não ler um valor antigo
+        const nomes = (ids) => (ids.length > 4 ? `${ids.length} mapas de caça` : ids.map((id) => RV.MAPS[RV.MAP_INDEX[id]].name).join(', ')), grupos = {}; for (const [id, x] of Object.entries(RV.ADM.xp)) if (RV.own(RV.MAP_INDEX, id) != null) (grupos[x] ||= []).push(id);
+        const t = Object.entries(grupos).sort((x, y) => y[0] - x[0]).map(([x, ids]) => `×${vezes(x)} em ${nomes(ids)}`).join('; '), mexeu = b.maps.filter((id) => RV.own(RV.MAP_INDEX, id) != null);
+        if (mexeu.length) conta1('xp', t ? `Experiência ${t}!` : `A experiência voltou ao normal em ${nomes(mexeu)}.`, !t); }
+      anota(`Experiência ×${b.mult} em ${b.maps.length > 4 ? b.maps.length + ' mapas' : b.maps.map((id) => (RV.MAPS[RV.MAP_INDEX[id]] || {}).name || '?').join(', ')}`); return ok({ adm: RV.ADM }); }
+    if (act === 'quedas') { if (!world.admSet({ raro: b.raro, sorte: b.sorte, pecas: b.pecas })) return erro(400, 'Valor inválido.'); { const A = RV.ADM, t = [A.raro !== 1 && `chance de itens raros ×${vezes(A.raro)}`, A.sorte !== 1 && `sorte na raridade ×${vezes(A.sorte)}`, A.pecas > 1 && `${A.pecas} peças divinas por vitória contra Fenrir`].filter(Boolean).join(', '); conta1('quedas', t ? t[0].toUpperCase() + t.slice(1) + '!' : 'A chance de itens raros voltou ao normal.', !t); }
+      anota(`Itens raros ×${RV.ADM.raro}, sorte ×${RV.ADM.sorte}, ${RV.ADM.pecas} peça(s) divina(s) por vitória`); return ok({ adm: RV.ADM }); }
+    if (act === 'queda-item') { if (!world.admSet({ item: String(b.k || ''), mult: b.mult })) return erro(400, 'Escolha um item e um valor de 0 a 100.'); { const x = RV.ADM.itens[b.k] || 1, nm = RV.ITEMS[b.k].name; conta1('item:' + b.k, x === 1 ? `A chance de ${nm} voltou ao normal.` : `Chance de encontrar ${nm} ×${vezes(x)}!`, x === 1); }
+      anota(`Chance de ${RV.ITEMS[b.k].name} ×${b.mult}`); return ok({ adm: RV.ADM }); }
     if (act === 'dar-item') {
       const nome = String(b.name || '').trim(), it = RV.own(RV.ITEMS, String(b.k || '')), n = Math.floor(+b.n || 1); if (!validName(nome)) return erro(400, 'Nome de personagem inválido.'); if (!it || it.mount) return erro(400, 'Escolha um item da lista.');
       if (n < 1 || n > (it.stack ? 1000 : 10)) return erro(400, it.stack ? 'Quantidade de 1 a 1000.' : 'Equipamentos: de 1 a 10 por vez.');
@@ -81,7 +96,7 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
     if (act === 'personagem') {
       const acc = String(b.acc || '').trim(); if (!validName(acc)) return erro(400, 'Nome de conta inválido.'); const a = await store.loadAccount(acc); if (!a) return erro(404, 'Conta não encontrada. Escolha uma da pesquisa.');
       if (!RV.own(RV.VOCATIONS, String(b.voc || ''))) return erro(400, 'Escolha a vocação.'); const nv = Math.floor(+b.level || 1); if (nv < 1 || nv > 5000) return erro(400, 'Nível de 1 a 5000.');
-      const rr = await addChar(a, b.name, b.voc, { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: b.sex === 'f' ? 'f' : 'm' }); if (rr.error) return erro(400, rr.error); const s = rr.save;
+      const rr = await addChar(a, b.name, b.voc, { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: b.sex === 'f' ? 'f' : 'm' }, true); if (rr.error) return erro(400, rr.error); const s = rr.save;
       if (nv > 1) { s.level = nv; s.exp = RV.expForLevel(nv); s.points = (s.points || 0) + (nv - 1) * RV.POINTS_PER_LEVEL; await store.writeNow(s); }
       anota(`Personagem ${s.name} (${RV.VOCATIONS[s.voc].name}, nível ${nv}) na conta ${a.acc}`); return ok({ msg: `${s.name} foi criado na conta ${a.acc}. Ele já aparece na lista de personagens do jogador.` });
     }
@@ -124,7 +139,6 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
     { const g = await gestao(act, b, url); if (g) { send(res, g.status, g.body); return true; } }
     if (act === 'estado') { const files = fs.existsSync(BDIR) ? fs.readdirSync(BDIR).filter((f) => f.endsWith('.json.gz')).sort().reverse() : [];
       send(res, 200, { metrics: (world.meta && world.meta.metrics) || null, version: RV.VERSION, online: online(), tickMs: world.lastTickMs || 0, ents: world.ents.size, bans, backups: files, offsite: offsite.status, storage: store.kind, uptime: process.uptime() }); return true; }
-    if (act === 'aviso' && b.text) { world.broadcast({ t: 'msg', ch: 'world', text: '[Aviso] ' + String(b.text).slice(0, 300), sys: 1 }); log('aviso do administrador:', b.text); send(res, 200, { ok: true }); return true; }
     if (act === 'expulsar' && b.name) { const on = world.findOnline(b.name); if (on && on.send) { world.msg(on, 'log', 'Você foi desconectado por um administrador.'); on.send({ t: 'bye', kicked: 1 }); world.removePlayer(on, true); } send(res, 200, { ok: !!on }); return true; }
     if (act === 'banir' && (b.name || b.acc)) { if (b.name && !bans.names.includes(low(b.name))) bans.names.push(low(b.name)); if (b.acc && !bans.accs.includes(low(b.acc))) bans.accs.push(low(b.acc)); await saveBans();
       const on = b.name && world.findOnline(b.name); if (on && on.send) { on.send({ t: 'bye', kicked: 1 }); world.removePlayer(on, true); } log('banido', b.name || '', b.acc || ''); send(res, 200, { ok: true, bans }); return true; }

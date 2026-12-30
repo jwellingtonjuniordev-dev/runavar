@@ -80,9 +80,10 @@ function start(opts = {}) {
       return { a };
     });
   }
-  async function addChar(a, name, voc, outfit) {
+  async function addChar(a, name, voc, outfit, livre) { // livre: o administrador pode usar nomes reservados
     name = cleanName(name);
     if (!NAME_RE.test(name)) return { error: 'Nome inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
+    if (!livre && RV.nomeReservado(name)) return { error: 'Esse nome é reservado à administração. Escolha outro.' };
     return withAcc(a.acc, async () => {
       const fresh = (await store.loadAccount(a.acc)) || a; if (fresh.chars.length >= MAX_CHARS()) return { error: `Esta conta já tem ${MAX_CHARS()} personagens (o máximo).` };
       if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
@@ -97,6 +98,7 @@ function start(opts = {}) {
   async function createChar(name, pass, voc, outfit, accName, email) {
     name = cleanName(name); pass = String(pass || ''); const acc = cleanName(accName) || name;
     if (!NAME_RE.test(name)) return { error: 'Nome inválido: use de 3 a 18 letras (espaços e apóstrofo são permitidos).' };
+    if (RV.nomeReservado(name)) return { error: 'Esse nome é reservado à administração. Escolha outro.' };
     if (pass.length < 6 || pass.length > 64) return { error: 'A senha precisa ter de 6 a 64 caracteres.' };
     if (world.findOnline(name) || (await store.load(name))) return { error: 'Esse nome já pertence a outro Marcado.' };
     let r = await store.loadAccount(acc) ? await authAccount(acc, pass) : await createAccount(acc, pass, email); if (r.error) return r;
