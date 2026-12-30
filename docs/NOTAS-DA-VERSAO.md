@@ -13,6 +13,17 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.0 — mundo contínuo e andares**
+
+- **O mundo virou um mapa só.** Quem anda até a borda de uma região passa para a outra sem troca de tela: do Vale dos Ventos à Costa dos Naufrágios, da Vila de Brasa às Ruínas de Aldrath, é tudo chão corrido. O mesmo vale para o deserto e o Oásis de Ammar. Dá para atravessar pela estrada ou pelo meio da mata, em qualquer ponto da borda.
+- Você **vê quem está do outro lado** antes de chegar: heróis, criaturas, corpos no chão, efeitos e falas. O minimapa também mostra as regiões vizinhas que você já conhece. O combate continua dentro de cada região: não dá para atacar alguém por cima da linha.
+- Tocar no chão da região ao lado leva o herói até lá sozinho.
+- **Andares de cima**: 32 prédios das cidades têm escada para o telhado. Lá em cima você vê a rua embaixo, com quem está nela, e passa de um telhado a outro por pranchas. Quem está na rua vê você no telhado.
+- **Quatro torres de vigia** com três andares: Campos de Aurora, Vale dos Ventos, Deserto de Kahrsun e Ermos de Cinza. Do alto, o mapa da região inteira é revelado. Cada torre e cada cidade tem um baú, aberto uma vez por personagem.
+- Conquista nova: Olhos do Alto, para quem subir às quatro torres.
+- **Caça automática** acha o caminho até qualquer grupo de criaturas da região, mesmo do outro lado do mapa. As estradas e os grupos mudaram de lugar em algumas regiões para as bordas se encaixarem.
+- Corrigido: prédios do mesmo tamanho dividiam a posição do telhado, e alguns apareciam sem ele.
+
 **Novidades da 1.91 — trajes, acessórios e montarias**
 
 - **Quinze trajes novos**: três só de cada vocação e três para todos. Cada um tem tecido próprio (faixa, xadrez, escamas, listras…) e dois acessórios, um para a cabeça e outro para as costas: chapéus, chifres, coroas, asas, estandarte, mochila, cristais, livros e mais. Nenhum dá força: é só aparência, e todos os jogadores veem.

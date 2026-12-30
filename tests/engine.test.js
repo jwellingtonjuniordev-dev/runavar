@@ -15,6 +15,7 @@ test('mundo tem pelo menos 25 mapas e todos geram de forma determinística', () 
 test('todas as saídas, NPCs, chefes e baús são alcançáveis', () => {
   for (let i = 0, n = RV.MAPS.length; i < n; i++) {
     const m = RV.generateMap(i); if (m.def.evento || m.def.segredo) { assert.ok(m.walkable(...m.temple)); continue; } // arenas de evento não têm saída no mapa
+    if (m.def.sobre) { const viz = (x, y) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([a, b]) => m.walkable(x + a, y + b)); assert.ok(m.exits.length, m.id); for (const e of [...m.exits, ...m.chests]) assert.ok(viz(e.x, e.y), `${m.id}: ${e.x},${e.y}`); continue; } // 2.0: telhados podem ser separados, cada um com a sua escada
     const [sx, sy] = RV.arrivalTile(m, m.exits[0].x, m.exits[0].y);
     const seen = new Uint8Array(m.w * m.h); const q = [[sx, sy]]; seen[m.i(sx, sy)] = 1;
     while (q.length) { const [x, y] = q.pop(); for (let d = 0; d < 8; d++) { const nx = x + RV.DX[d], ny = y + RV.DY[d]; if (!m.inb(nx, ny) || seen[m.i(nx, ny)]) continue; if (m.exitAt(nx, ny)) { seen[m.i(nx, ny)] = 2; continue; } if (!m.walkable(nx, ny)) continue; seen[m.i(nx, ny)] = 1; q.push([nx, ny]); } }

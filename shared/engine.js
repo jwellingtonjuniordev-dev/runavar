@@ -158,7 +158,7 @@ class World {
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
   }
-  resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentF = '[]'; p.sentM = null; p.sentWarnings = null; }
+  resetView(p) { p.sentE = new Map(); p.sentV = new Map(); p.sentVG = ''; p.sentG = null; p.sentF = '[]'; p.sentM = null; p.sentWarnings = null; }
   reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); if (this.casaEntrou) this.casaEntrou(p); if (this.tilesManda) this.tilesManda(p); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
@@ -360,7 +360,7 @@ class World {
   useExit(e, ex) {
     if (ex.sealed && e.kind === 'player' && (e.quests.main || 0) < 2) { this.msg(e, 'log', 'O Portal Selado queima sua pele. Só quem foi coroado com a Coroa de Cinza pode passar.'); this.fx(e.map, e.x, e.y, 'fire'); this.damage(null, e, 20, 'fire'); const [bx, by] = this.findFree(e.map, e.x, e.y + 2); this.place(e, e.map, bx, by); return; }
     if (e.kind !== 'player') return;
-    if (!this.ensureMap(ex.to)) return;
+    if (!this.ensureMap(ex.to)) return; if (this.atravessa && this.atravessa(e, ex)) return; // 2.0: borda sem corte e andares de cima
     const need = RV.mapLevel(ex.to); if (e.level < need) { const [bx, by] = this.findFree(e.map, ...RV.arrivalTile(this.maps[e.map], ex.x, ex.y)); this.place(e, e.map, bx, by); e.nextMove = this.now + 300; this.sendTo(e, { t: 'map', map: e.map, x: bx, y: by }); this.msg(e, 'log', `${RV.MAPS[ex.to].name} exige nível ${need} para entrar e caçar. Você está no nível ${e.level}.`); this.sendTo(e, { t: 'gate', name: RV.MAPS[ex.to].name, need, lv: e.level }); return; }
     // 1.64: passagem de barco paga a partir do nível 20 (3 moedas por nível); novatos viajam de graça
     const fare = /^boat/.test(ex.side || '') ? RV.boatFare(e.level) : 0;
@@ -371,17 +371,17 @@ class World {
     this.fx(e.map, e.x, e.y, 'teleport');
     this.changeMap(e, ex.to, ax, ay);
   }
-  changeMap(p, mi, x, y) {
+  changeMap(p, mi, x, y, modo) { // modo: 1 = borda contínua, 2 = troca de andar
     this.ensureMap(mi);
     if (p.map !== mi) p.quests.routeMap = null;
     this.place(p, mi, x, y); this.explore(p); if (!this.isFarmZone(mi)) p.autoHunt = false; p.target = 0; p.open = null; p.nextMove = this.now + 200; this.resetView(p);
     const def = this.maps[mi].def; if (def.temple) p.home = mi;
     const ab = RV.MAPS[mi].abyss; if (ab && ab > (p.depth || 0)) { p.depth = ab; p.dirty.stats = 1; if (ab > 1) this.msg(p, 'log', `Novo recorde no Abismo das Eras: andar ${ab}. Você pode se teletransportar até ele pelo Atlas.`); }
-    this.sendTo(p, { t: 'map', map: mi, x, y, z: RV.mapZ(mi) }); this.sendTo(p, { t: 'cont', close: 1 }); this.sideReach(p, mi);
+    this.sendTo(p, { t: 'map', map: mi, x, y, z: RV.mapZ(mi), c: modo || 0 }); this.sendTo(p, { t: 'cont', close: 1 }); this.sideReach(p, mi);
     this.msg(p, 'log', `Você entrou em: ${def.name}. ${def.desc}`); if (RV.mapXpBonus(mi) > 1 && def.kind !== 'town') this.msg(p, 'log', `Bônus de experiência desta região: +${Math.round((RV.mapXpBonus(mi) - 1) * 100)}%.`);
     if (def.pvp === 'open') this.msg(p, 'log', 'ATENÇÃO: Terra sem Lei. Aqui matar Marcados não mancha a Marca.');
     if (def.pvp === 'safe' && !def.evento) this.msg(p, 'log', 'Zona protegida: combate entre Marcados é impossível aqui.');
-    this.fx(mi, x, y, 'teleport'); if (this.casaEntrou) this.casaEntrou(p); if (this.tilesManda) this.tilesManda(p);
+    if (!modo) this.fx(mi, x, y, 'teleport'); if (this.casaEntrou) this.casaEntrou(p); if (this.tilesManda) this.tilesManda(p);
   }
   // ------------------------------------------------------------ PvP e combate
   skullOf(p) { if (p.kind !== 'player') return 0; if (p.redUntil > this.now) return 2; if (p.whiteUntil > this.now) return 1; return 0; }
@@ -1041,6 +1041,7 @@ class World {
     if (od && od.use === 'seg' && this.usaSegredo) return this.usaSegredo(p, x, y, od);
     if (this.useSys && this.useSys(p, x, y, od)) return;
     if (od && od.use === 'depot') { if (!m.isPZ(p.x, p.y) && !m.isPZ(x, y + 1)) {} p.open = { type: 'depot', x, y }; this.sendOpen(p); this.msg(p, 'log', 'Depósito aberto. Use "Guardar" no menu de um item da mochila.'); return; }
+    if (od && od.use === 'chest' && m.def.sobre && this.bauAlto) return this.bauAlto(p, m);
     if (od && od.use === 'chest') {
       const id = m.id; if (p.quests.chests[id]) { this.msg(p, 'log', 'O baú está vazio.'); return; }
       p.quests.chests[id] = 1; const loot = CHEST_LOOT[id] || [['pocao_vida', 5]]; loot.forEach(([k, n]) => this.addItem(p, k, n, true)); p.gold += 500;
@@ -1105,6 +1106,15 @@ class World {
     if (!found) return firingRange ? -1 : this.greedyStep(e, tx, ty);
     let [cx, cy] = found, lastD = -1; while (!(cx === sx && cy === sy)) { const d = came[idx(cx, cy)]; if (d < 0) return -1; lastD = d; cx -= DX[d]; cy -= DY[d]; }
     return lastD;
+  }
+  // caminho até um spot de caça, de qualquer lugar do mapa: a distância de cada casa até o spot é calculada uma vez e guardada (2.0)
+  spotStep(p, m, k, goal) {
+    const F = (m._ate = m._ate || []); let f = F[k];
+    if (!f) { f = F[k] = new Int16Array(m.w * m.h).fill(-1); let q = []; for (let r = 0; r <= 3 && !q.length; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (m.walkable(goal[0] + a, goal[1] + b, true)) q.push([goal[0] + a, goal[1] + b]); q = q.slice(0, 1); for (const [x, y] of q) f[m.i(x, y)] = 0;
+      for (let h = 0; h < q.length; h++) { const [x, y] = q[h]; for (let d = 0; d < 4; d++) { const a = x + DX[d], b = y + DY[d]; if (!m.walkable(a, b, true) || f[m.i(a, b)] >= 0 || m.exitAt(a, b)) continue; f[m.i(a, b)] = f[m.i(x, y)] + 1; q.push([a, b]); } } }
+    const aqui = f[m.i(p.x, p.y)]; if (aqui < 0) return this.pathStep(p, goal[0], goal[1], true); let best = -1, bv = aqui + 1;
+    for (let d = 0; d < 8; d++) { const a = p.x + DX[d], b = p.y + DY[d]; if (!m.inb(a, b) || f[m.i(a, b)] < 0 || !this.free(p.map, a, b, true) || m.exitAt(a, b)) continue; if (d >= 4 && (!m.walkable(p.x + DX[d], p.y, true) || !m.walkable(p.x, p.y + DY[d], true))) continue; const v = f[m.i(a, b)] + (d >= 4 ? 1.5 : 1); if (v < bv) { bv = v; best = d; } }
+    return best >= 0 ? best : this.pathStep(p, goal[0], goal[1], true);
   }
   greedyStep(e, tx, ty) {
     const dx = Math.sign(tx - e.x), dy = Math.sign(ty - e.y); const cands = [];
@@ -1385,7 +1395,7 @@ class World {
       if (goal && Math.max(Math.abs(goal[0] - p.x), Math.abs(goal[1] - p.y)) <= 2) { p.spotSeen[p.huntSpot] = now; goal = null; p.huntSpot = null; }
       if (!goal) { let bi = -1, bs = -1e9; m.spots.forEach(([x, y], k) => { const d = Math.abs(x - p.x) + Math.abs(y - p.y); if (d <= 2) { p.spotSeen[k] = now; return; } const fresh = !(p.spotSeen[k] > now - 40000); const n = alive(x, y); const score = (n ? 1000 + n * 10 : fresh ? 500 : 0) - d; if (score > bs) { bs = score; bi = k; } });
         if (bi >= 0) { p.huntSpot = bi; p.huntSpotMap = p.map; goal = m.spots[bi]; } }
-      if (goal) { const d = this.pathStep(p, goal[0], goal[1], true); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } else { p.spotSeen[p.huntSpot] = now; p.huntSpot = null; } }
+      if (goal) { const d = this.spotStep(p, m, p.huntSpot, goal); if (d >= 0) { this.moveEnt(p, d); p.nextMove = now + p.lastStep; } else { p.spotSeen[p.huntSpot] = now; p.huntSpot = null; } }
     }
   }
   // usado só pela caça automática, que segue lançando no máximo uma magia por segundo (autoCd)
@@ -1553,7 +1563,8 @@ class World {
       msg.aw = [this.now, warnings];
     }
     if (p.outbox.length) msg.ev = p.outbox.splice(0);
-    if (msg.a || msg.r || msg.g || msg.m || msg.ev || msg.aw || msg.f) this.sendTo(p, msg);
+    if (this.vizinhosManda) this.vizinhosManda(p, msg);
+    if (msg.va || msg.vr || msg.vg || msg.a || msg.r || msg.g || msg.m || msg.ev || msg.aw || msg.f) this.sendTo(p, msg);
     if (p.dirty.inv) { p.dirty.inv = 0; this.sendTo(p, { t: 'inv', eq: p.eq, bp: p.bp, bolsas: (p.bolsas || []).map((b) => [b.k, b.tipo, b.itens]), gold: p.gold, cap: RV.bpCap(p), kg: this.cabePeso ? [Math.round(RV.cargaTotal(p)), RV.cargaMax(p)] : null, of: (p.overflow || []).length, autoBau: !!(p.opts && p.opts.autoBau) }); if (p.open && p.open.type === 'tile') this.sendOpen(p); }
   }
 }

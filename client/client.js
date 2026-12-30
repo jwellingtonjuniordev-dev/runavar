@@ -69,12 +69,59 @@ class LocalNet {
 function loadMap(idx) { if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx]) SP.setMap(RV.MAPS[idx].id);
   if (!S.maps[idx]) S.maps[idx] = RV.generateMap(idx);
   S.mapIdx = idx; S.map = S.maps[idx]; S.ents.clear(); S.ground = []; S.fx = []; S.projs = []; S.texts = []; S.speech = []; S.dying = []; S.path = null; S.onArrive = null; S.pendingExit = 0; S.warns = []; S.syncedWarnings = false;
-  buildMiniBase(); const m = S.map; { const z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
-  showCenter(m.name, m.def.evento ? 'Evento: cair aqui não custa nada' : m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas');
+  S.viz = new Map(); S.vizG = []; S.poda = 0; S.depois = null; S.mapa3d = mundoDe(idx);
+  buildMiniBase(); nomeDoMapa(); avisoRegiao();
 }
 const MINI_COL = {};
-function buildMiniBase() { const m = S.map; if (m._mini) return; m._mini = miniOf(m);
-  const ex = SP.mkCanvas(m.w, m.h); m._exp = ex; const saved = store.get('exp_' + S.name + '_' + m.id, null) || store.get('exp_' + m.id, null);
+// ---------------------------------------------------------------- 2.0: mundo contínuo
+// As regiões de um continente são desenhadas num mapa só, em coordenadas do mundo. O resto do jogo (andar, clicar, minimapa)
+// continua nas coordenadas da região; só o desenho soma o canto dela. As vizinhas são geradas aos poucos, sem travar.
+class Mundo {
+  constructor(idx) {
+    this.pos = RV.continenteDe(idx); this.regs = [...this.pos].map(([i, p]) => ({ i, x: p.x, y: p.y, w: RV.MAPS[i].w, h: RV.MAPS[i].h, d: RV.MAPS[i], m: null }));
+    const X = this.regs.map((q) => q.x), Y = this.regs.map((q) => q.y); this.bx = Math.min(...X); this.by = Math.min(...Y); this.gw = Math.max(...this.regs.map((q) => q.x + q.w)) - this.bx; this.gh = Math.max(...this.regs.map((q) => q.y + q.h)) - this.by;
+    this.dono = new Uint8Array(this.gw * this.gh); this.regs.forEach((q, n) => { for (let y = 0; y < q.h; y++) { const o = (q.y + y - this.by) * this.gw + q.x - this.bx; for (let x = 0; x < q.w; x++) if (!this.dono[o + x]) this.dono[o + x] = n + 1; } });
+    this.id = 'mundo'; this.buildings = []; this.lights = []; this.exits = []; this.npcs = []; this.signs = {}; this.def = RV.MAPS[idx];
+  }
+  em(x, y) { const a = x - this.bx, b = y - this.by; if (a < 0 || b < 0 || a >= this.gw || b >= this.gh) return null; const n = this.dono[b * this.gw + a]; return n ? this.regs[n - 1] : null; }
+  inb(x, y) { const q = this.em(x, y); return !!(q && q.m); }
+  g(x, y) { const q = this.em(x, y); return q.m.g(x - q.x, y - q.y); }
+  o(x, y) { const q = this.em(x, y); return q.m.o(x - q.x, y - q.y); }
+  isPZ(x, y) { const q = this.em(x, y); return !!(q && q.m && q.d.pvp !== 'safe' && q.m.isPZ(x - q.x, y - q.y)); }
+  walkable(x, y, h) { const q = this.em(x, y); return !!(q && q.m && q.m.walkable(x - q.x, y - q.y, h)); }
+  exitAt(x, y) { const q = this.em(x, y); return q && q.m ? q.m.exitAt(x - q.x, y - q.y) : undefined; }
+  // região mais próxima: dá o chão e a mata do que fica fora do mapa
+  fora(x, y) { let b = this.regs[0], d = 1e9; for (const q of this.regs) { const e = Math.max(q.x - x, x - q.x - q.w + 1, q.y - y, y - q.y - q.h + 1); if (e < d) { d = e; b = q; } } return b; }
+  poe(i) {
+    const q = this.regs.find((r) => r.i === i); if (!q || q.m) return; q.m = gmap(i);
+    for (const b of q.m.buildings || []) this.buildings.push(Object.assign({}, b, { x0: b.x0 + q.x, y0: b.y0 + q.y, cx: b.cx + q.x, cy: b.cy + q.y, door: [b.door[0] + q.x, b.door[1] + q.y] }));
+    for (const [x, y, ...l] of q.m.lights) this.lights.push([x + q.x, y + q.y, ...l]); for (const n of q.m.npcs || []) this.npcs.push(Object.assign({}, n, { x: n.x + q.x, y: n.y + q.y }));
+    if (groundCache.map === this) for (const k of [...groundCache.chunks.keys()]) { const [x, y] = k.split(',').map(Number), n = GROUND_CHUNK; if (x + n >= q.x - 1 && x <= q.x + q.w && y + n >= q.y - 1 && y <= q.y + q.h) groundCache.chunks.delete(k); }
+  }
+}
+function mundoDe(idx) {
+  const d = RV.MAPS[idx], base = d.sobre ? RV.MAP_INDEX[d.sobre] : idx; if (!RV.continenteDe || !RV.costurasDe(RV.MAPS[base].id).length) return null;
+  let M = (S.mundos ||= []).find((q) => q.pos.has(base)); if (!M) S.mundos.push((M = new Mundo(base))); M.poe(base); const p = M.pos.get(base);
+  const falta = RV.costurasDe(RV.MAPS[base].id).map((c) => c.to).filter((i) => !M.regs.find((r) => r.i === i).m); clearTimeout(S._mundoT); const vai = () => { const i = falta.shift(); if (i == null) return; M.poe(i); S._mundoT = setTimeout(vai, 120); }; S._mundoT = setTimeout(vai, 60);
+  return { M, x: p.x, y: p.y };
+}
+// passa tudo o que está na tela para as coordenadas da região nova (dx, dy): quem anda não vê corte nenhum
+function deslocaTela(dx, dy) {
+  const e2 = (e) => { if (!e) return; e.x += dx; e.y += dy; if (e.fx != null) { e.fx += dx; e.fy += dy; } if (e.swTx != null) { e.swTx += dx; e.swTy += dy; } }; for (const e of S.ents.values()) e2(e); for (const e of S.viz.values()) e2(e); e2(S.me);
+  for (const l of [S.ground, S.vizG, S.campos || []]) for (const g of l) { g[0] += dx; g[1] += dy; } for (const l of [S.fx, S.texts, S.speech, S.dying, S.warns || []]) for (const f of l) if (f.x != null) { f.x += dx; f.y += dy; } for (const p of S.projs) { p.x0 += dx; p.x1 += dx; p.y0 += dy; p.y1 += dy; } if (S.mira && S.mira.xy) { S.mira.xy[0] += dx; S.mira.xy[1] += dy; }
+}
+// mesma tela, outra região: quem estava nela vira gente daqui, e quem ficou para trás passa a ser vizinho
+function atravessaMapa(m) {
+  const c = S.map && S.map.costuras && S.map.costuras.find((q) => q.to === m.map); if (!c || !S.mapa3d) return false;
+  const antes = S.mapIdx; deslocaTela(c.ox, c.oy); const eu = S.ents.get(S.myId), fica = new Map(); for (const [id, e] of S.viz) if (e.nv === 1) { fica.set(id, e); } const sai = new Map(); for (const [id, e] of S.ents) if (id !== S.myId) { e.nv = 1; sai.set(id, e); }
+  S.ents = fica; if (eu) S.ents.set(S.myId, eu); S.viz = sai; for (const g of S.ground) S.vizG.push(g); S.ground = []; S.poda = 1; if (RV.garanteMapa) RV.garanteMapa(m.map); S.mapIdx = m.map; S.map = gmap(m.map); if (!SP.HD) { SP.setMap(RV.MAPS[m.map].id); groundCache.map = null; } S.mapa3d = mundoDe(m.map); S.path = null; S.onArrive = null; S.pendingExit = 0; S.target = 0;
+  buildMiniBase(); nomeDoMapa(); if (S.mapIdx !== antes) avisoRegiao(); if (m.x !== S.me.x || m.y !== S.me.y) { S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; }
+  const d = S.depois; S.depois = null; if (d && d.map === m.map) walkTo(d.x, d.y); else if (S.travel) S.path = null; reveal(); return true;
+}
+function nomeDoMapa() { const m = S.map, z = RV.mapZ(S.mapIdx); $('mapName').textContent = m.name + (z ? ` · andar ${z > 0 ? '+' : ''}${z}` : ''); $('mapName').title = `Posição salva como mapa ${m.id}, X/Y e Z = ${z} (0 = superfície)`; }
+function avisoRegiao() { const m = S.map; showCenter(m.name, m.def.evento ? 'Evento: cair aqui não custa nada' : m.def.pvp === 'safe' ? 'Zona protegida' : m.def.pvp === 'open' ? 'Terra sem Lei — PvP sem penalidade' : m.def.pvp === 'arena' ? 'Arena — sem perdas' : 'PvP com Marcas'); }
+function buildMiniBase(m = S.map) { if (m._mini) return; m._mini = miniOf(m);
+  const ex = SP.mkCanvas(m.w, m.h); m._exp = ex; const saved = store.get('exp2_' + S.name + '_' + m.id, null);
   if (saved) { const img = new Image(); img.onload = () => ex.getContext('2d').drawImage(img, 0, 0); img.src = saved; } }
 function miniOf(m) {
   const c = SP.mkCanvas(m.w, m.h), ctx = c.getContext('2d'); const id = ctx.createImageData(m.w, m.h);
@@ -86,10 +133,11 @@ function miniOf(m) {
 function reveal() { const m = S.map; if (!m || !m._exp) return; const ctx = m._exp.getContext('2d');
   if (S.st?.explored?.[m.id]) { ctx.drawImage(m._mini, 0, 0); return; }
   const x0 = Math.max(0, S.me.x - 8), y0 = Math.max(0, S.me.y - 6), w = Math.min(m.w - x0, 17), h = Math.min(m.h - y0, 13); ctx.drawImage(m._mini, x0, y0, w, h, x0, y0, w, h);
-  if (!S._expSave || Date.now() - S._expSave > 5000) { S._expSave = Date.now(); try { store.set('exp_' + S.name + '_' + m.id, m._exp.toDataURL()); } catch (e) {} } }
+  if (!S._expSave || Date.now() - S._expSave > 5000) { S._expSave = Date.now(); try { store.set('exp2_' + S.name + '_' + m.id, m._exp.toDataURL()); } catch (e) {} } }
 function drawMini() {
   const c = $('mini'), ctx = c.getContext('2d'), m = S.map; if (!m) return; ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
   const z = S.miniZ || 1, vw = c.width / z, vh = c.height / z; const sx = S.me.x - vw / 2, sy = S.me.y - vh / 2;
+  if (S.mapa3d && m.costuras) for (const q of m.costuras) { const v = S.maps[q.to]; if (!v || S.me.x + q.ox < -vw / 2 || S.me.y + q.oy < -vh / 2 || S.me.x + q.ox > q.w + vw / 2 || S.me.y + q.oy > q.h + vh / 2) continue; buildMiniBase(v); if (S.st?.explored?.[v.id] && !v._expT) { v._expT = 1; v._exp.getContext('2d').drawImage(v._mini, 0, 0); } ctx.drawImage(v._exp, sx + q.ox, sy + q.oy, vw, vh, 0, 0, c.width, c.height); }
   ctx.drawImage(m._exp, sx, sy, vw, vh, 0, 0, c.width, c.height);
   ctx.fillStyle = '#fff'; ctx.fillRect(c.width / 2 - 3, c.height / 2, 7, 1); ctx.fillRect(c.width / 2, c.height / 2 - 3, 1, 7);
   const tg = trackTarget(); if (tg && !tg.here) { let px = (tg.x - sx) * z, py = (tg.y - sy) * z; px = Math.max(3, Math.min(c.width - 4, px)); py = Math.max(3, Math.min(c.height - 4, py)); ctx.fillStyle = '#000'; ctx.fillRect(px - 3, py - 3, 7, 7); ctx.fillStyle = (performance.now() / 300 | 0) % 2 ? '#ffd040' : '#ff8020'; ctx.fillRect(px - 2, py - 2, 5, 5); }
@@ -137,7 +185,8 @@ function onMsg(m) {
     case 'email': if (m.msg) status(m.msg); updateRecoveryEmail(m); break;
     case 'created': setTimeout(showLore, 600); break;
     case 'welcome': if (m.adm) RV.ADM = Object.assign(RV.ADM_PADRAO(), m.adm); if (m.now) S.timeOff = m.now - Date.now(); if (m.season != null) S.season = m.season; SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => S.net && S.net.send({ t: 'opMinhas' }), 5000); setTimeout(() => { if (store.get('semTutorial')) return; /* só os testes automáticos */ if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) return; if (S.st && S.st.lv > 5) { guideDone(); return; } startTutorial(); }, 1500); break;
-    case 'map': if (!RV.MAPS[m.map]?.evento) eventHud({}); S.travelTeleportUntil = 0; showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
+    case 'map': if (m.c === 1 && atravessaMapa(m)) { SFX.music(RV.musicOf(RV.MAPS[m.map])); S.travelTeleportUntil = 0; showNpc({ close: 1 }); break; }
+      if (!RV.MAPS[m.map]?.evento) eventHud({}); S.travelTeleportUntil = 0; showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
     case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge || S.wins.quest || S.wins.spells) renderSide(); if (S.shop && S._shopRedraw && $('sl')) S._shopRedraw(); break;
     case 'msg': onChat(m); break;
@@ -197,13 +246,14 @@ function onMsg(m) {
 }
 function onSnap(msg) {
   const now = performance.now(); const ev = msg.ev;
-  for (const row of msg.a || []) { const [id, kind, name, x, y, dir, hp, look, skull, step, lvl, xt, conditions = 0] = row;
-    let e = S.ents.get(id);
-    if (!e) { e = { id, x, y, fx: x, fy: y, ws: 0, wd: 0, frame: 0 }; S.ents.set(id, e); }
+  if (S.poda && (msg.a || msg.m)) { S.poda = 0; const a = new Set((msg.a || []).map((q) => q[0])), v = new Set((msg.va || []).map((q) => q[0])); for (const id of [...S.ents.keys()]) if (!a.has(id) && id !== S.myId) S.ents.delete(id); for (const id of [...S.viz.keys()]) if (!v.has(id)) S.viz.delete(id); if (!msg.vg) S.vizG = []; } // logo depois de atravessar chega a lista inteira
+  for (const row of [...(msg.a || []), ...(msg.va || [])]) { const [id, kind, name, x, y, dir, hp, look, skull, step, lvl, xt, conditions = 0, nv = 0] = row; const casa = nv ? S.viz : S.ents, outra = nv ? S.ents : S.viz;
+    let e = casa.get(id); if (outra.has(id)) { if (!e) { e = outra.get(id); casa.set(id, e); } outra.delete(id); }
+    if (!e) { e = { id, x, y, fx: x, fy: y, ws: 0, wd: 0, frame: 0 }; casa.set(id, e); }
     else if (e.x !== x || e.y !== y) { if (Math.abs(e.x - x) <= 1 && Math.abs(e.y - y) <= 1) { [e.fx, e.fy] = rpos(e, now); e.ws = now; e.wd = step || 300; e.frame = e.frame === 1 ? 2 : 1; } else e.ws = 0; e.x = x; e.y = y; }
-    Object.assign(e, { kind, name, dir, hp, look: kind === 2 ? (RV.NPCS[look.slice(2)] || {}).traje || look : look, skull, step, lvl, conditions }); if (kind === 0) { const [mt, gt, ti, eq] = String(xt || '').split('|'); e.mt = mt; e.gtag = gt; e.title = ti; e.eq = eq || ''; } }
-  for (const id of msg.r || []) S.ents.delete(id);
-  if (msg.g) S.ground = msg.g;
+    Object.assign(e, { nv, kind, name, dir, hp, look: kind === 2 ? (RV.NPCS[look.slice(2)] || {}).traje || look : look, skull, step, lvl, conditions }); if (kind === 0) { const [mt, gt, ti, eq] = String(xt || '').split('|'); e.mt = mt; e.gtag = gt; e.title = ti; e.eq = eq || ''; } }
+  const veio = new Set((msg.va || []).map((q) => q[0])), foi = new Set((msg.a || []).map((q) => q[0])); for (const id of msg.r || []) if (!veio.has(id)) S.ents.delete(id); for (const id of msg.vr || []) if (!foi.has(id)) S.viz.delete(id);
+  if (msg.g) S.ground = msg.g; if (msg.vg) S.vizG = msg.vg;
   if (msg.f) S.campos = msg.f;
   if (msg.aw) syncWarnings(msg.aw, now);
   if (!msg.m) { onEvents(ev, now); return; }
@@ -319,10 +369,17 @@ function findPath(tx, ty, adj, ignoreEnts) {
       const k = key(nx, ny); const ng = g[ck] + (d >= 4 ? 1.6 : 1); if (ng < g[k]) { g[k] = ng; came[k] = ck; cdir[k] = d; push(ng + Math.max(Math.abs(nx - tx), Math.abs(ny - ty)), k); } } }
   return null;
 }
-function walkTo(x, y, adj, then) { if (x === S.me.x && y === S.me.y && !adj) return; if (adj && Math.max(Math.abs(x - S.me.x), Math.abs(y - S.me.y)) <= 1) { then && then(); return; } const p = findPath(x, y, adj); if (!p) { status('Não há caminho.'); return; } S.path = p; S.onArrive = then || null; }
+// toque numa casa da região ao lado: anda até a borda, atravessa e continua até lá
+function andaVizinha(x, y) {
+  const m = S.map, c = (m.costuras || []).find((q) => (q.lado === 'w' ? x < 1 : q.lado === 'e' ? x > m.w - 2 : q.lado === 'n' ? y < 1 : y > m.h - 2) && x + q.ox >= 0 && y + q.oy >= 0 && x + q.ox < q.w && y + q.oy < q.h); if (!c) return false; const v = c.lado === 'n' || c.lado === 's', L = v ? m.w : m.h, fixo = { n: 1, w: 1, s: m.h - 2, e: m.w - 2 }[c.lado], alvo = v ? x : y;
+  for (let k = 0; k < 14; k++) for (const t of k ? [alvo - k, alvo + k] : [alvo]) { if (t < 2 || t > L - 3) continue; const a = v ? t : fixo, b = v ? fixo : t; if (!m.exitAt(a, b)) continue; const p = findPath(a, b); if (p) { S.path = p; S.onArrive = null; S.depois = { map: c.to, x: x + c.ox, y: y + c.oy }; return true; } }
+  return false;
+}
+function walkTo(x, y, adj, then) { S.depois = null; if (S.mapa3d && !adj && (x < 1 || y < 1 || x > S.map.w - 2 || y > S.map.h - 2) && andaVizinha(x, y)) return; if (x === S.me.x && y === S.me.y && !adj) return; if (adj && Math.max(Math.abs(x - S.me.x), Math.abs(y - S.me.y)) <= 1) { then && then(); return; } const p = findPath(x, y, adj); if (!p) { status('Não há caminho.'); return; } S.path = p; S.onArrive = then || null; }
 
 // ------------------------------------------------------------------ guia de missões
 const LINKG = {}; RV.LINKS.forEach(([a, , b]) => { (LINKG[a] = LINKG[a] || []).push(b); (LINKG[b] = LINKG[b] || []).push(a); });
+for (const d of RV.ANDARES || []) { const b = d.z > 1 ? RV.ANDARES.find((q) => q.sobre === d.sobre && q.z === d.z - 1).id : d.sobre; (LINKG[b] = LINKG[b] || []).push(d.id); (LINKG[d.id] = LINKG[d.id] || []).push(b); }
 function routeMaps(fi, ti) { const from = RV.MAPS[fi].id, to = RV.MAPS[ti].id; const prev = { [from]: null }; const q = [from];
   while (q.length) { const c = q.shift(); if (c === to) break; for (const nb of LINKG[c] || []) if (!(nb in prev)) { prev[nb] = c; q.push(nb); } }
   if (!(to in prev)) return null; const r = []; let c = to; while (c) { r.unshift(RV.MAP_INDEX[c]); c = prev[c]; } return r; }
@@ -414,7 +471,7 @@ function tracked() { if (!S.st) return null; const list = objectives(); if (!lis
 function trackTarget() {
   const o = S.travelGoal || S._obj; if (!o || !S.map) return null;
   if (o.map === S.mapIdx) return { final: 1, x: o.x, y: o.y, near: o.near, here: o.x < 0, label: o.title };
-  const r = routeMaps(S.mapIdx, o.map); if (!r) return null; const next = r[1]; const ex = S.map.exits.find((e) => e.to === next); if (!ex) return null;
+  const r = routeMaps(S.mapIdx, o.map); if (!r) return null; const next = r[1]; const ex = S.map.exits.filter((e) => e.to === next).sort((a, b) => Math.hypot(a.x - S.me.x, a.y - S.me.y) - Math.hypot(b.x - S.me.x, b.y - S.me.y))[0]; if (!ex) return null;
   return { final: 0, x: ex.x, y: ex.y, label: 'Rumo a ' + RV.MAPS[next].name, via: SIDE_TXT(ex), route: r };
 }
 function updateTracker() {
@@ -718,6 +775,8 @@ function winterScene(m, ox, oy, tms) {
 }
 const GROUND_CHUNK = 8;
 let groundCache = { map: null, quality: 0, detailed: false, chunks: new Map() };
+const foraG = (m, x, y, g) => (m.fora ? RV.G[m.fora(x, y).d.base] || g : g);
+function foraO(d) { if (d.wall && d.kind !== 'town') return d.wall; const big = (d.deco || []).find((k) => RV.OBJECTS[RV.O[k]].big); return big || 'boulder'; }
 function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
   if (SP.HD && (m.id === 'minas_ferro' || m.id === 'abismo_cristal')) {
     const art = m.id === 'minas_ferro' ? SP.ironMineArt : SP.crystalCaveArt;
@@ -728,7 +787,7 @@ function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
     }
     return;
   }
-  if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(outG, x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py); if (SP.HD && RV.GROUNDS[g].pat === 'water') { const sub = SP.subaqua && SP.subaqua(RV.GROUNDS[g].k === 'deepwater', SP.hash2(x * 5 + 2, y * 11 + 9)); if (sub) SP.draw(ctx, sub, px, py); waterShallow(ctx, m, x, y, px, py); }
+  if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(foraG(m, x, y, outG), x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py); if (SP.HD && RV.GROUNDS[g].pat === 'water') { const sub = SP.subaqua && SP.subaqua(RV.GROUNDS[g].k === 'deepwater', SP.hash2(x * 5 + 2, y * 11 + 9)); if (sub) SP.draw(ctx, sub, px, py); waterShallow(ctx, m, x, y, px, py); }
     const p = GP(g); const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
     for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p && !(SP.HD && RV.GROUNDS[g2].k === 'wood')) { const bd = SP.border(g2, sd, x + dx, y + dy); SP.draw(ctx, SP.HD && RV.GROUNDS[g].pat === 'water' && NATURAL_SHORE.has(RV.GROUNDS[g2].k) ? wetBorder(bd, sd) : bd, px, py); } }
     if (SP.HD) hdGroundExtras(ctx, m, x, y, g, p, px, py, tms);
@@ -751,7 +810,7 @@ function terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG) {
         ctx.scale(SP.Q, SP.Q); ctx.imageSmoothingEnabled = false;
         const animated = [];
         for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
-          const x = bx + dx, y = by + dy, ground = RV.GROUNDS[m.inb(x, y) ? m.g(x, y) : outG];
+          const x = bx + dx, y = by + dy, ground = RV.GROUNDS[m.inb(x, y) ? m.g(x, y) : foraG(m, x, y, outG)];
           if (ground.anim || ground.pat === 'water') animated.push([x, y]);
           else paintGroundTile(ctx, m, x, y, dx * T, dy * T, 0, outG);
         }
@@ -763,7 +822,7 @@ function terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG) {
       nctx.drawImage(chunk.canvas, bx * T - ox, by * T - oy, pixels, pixels);
       for (const [x, y] of chunk.animated) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
         paintGroundTile(nctx, m, x, y, x * T - ox, y * T - oy, tms, outG);
-        if (RV.GROUNDS[m.inb(x, y) ? m.g(x, y) : outG].pat === 'water') waterTiles.push(x * T - ox, y * T - oy);
+        if (RV.GROUNDS[m.inb(x, y) ? m.g(x, y) : foraG(m, x, y, outG)].pat === 'water') waterTiles.push(x * T - ox, y * T - oy);
       }
     }
   }
@@ -773,11 +832,15 @@ function terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG) {
 // ficam à mostra. É desenhado depois da última fileira que cobre: quem passa na frente aparece por cima.
 const TELHADO = { w_wood: ['#7a4a2a', '#8f5a34', '#5c3620', '#a87044'], w_brick: ['#a0402c', '#b8523a', '#782c20', '#cf6e50'], w_stone: ['#56606e', '#66717f', '#3e4652', '#7f8b99'], w_sand: ['#c08a4e', '#d09c60', '#96683a', '#e4b87c'], w_obsidian: ['#3c3648', '#4a4358', '#282431', '#625a74'] };
 const telhadoArte = new Map();
+const topoTelhado = (b) => (b.lado === 'n' ? b.y0 + 1 : b.y0); // não vem do desenho guardado: prédios iguais dividem a mesma arte
 function telhadoImg(b, m) {
-  const y0 = b.lado === 'n' ? b.y0 + 1 : b.y0, y1 = b.y0 + b.h - 2, W = b.w * T + 8, H = (y1 - y0 + 1) * T + 6, id = [b.wall, b.w, H, SP.Q, b.x0 & 1].join(':'); let t = telhadoArte.get(id); if (t) return t;
+  const y0 = b.lado === 'n' ? b.y0 + 1 : b.y0, y1 = b.y0 + b.h - 2, W = b.w * T + 8, H = (y1 - y0 + 1) * T + 6, id = [b.wall, b.w, H, SP.Q, b.x0 & 1, b.torre | 0].join(':'); let t = telhadoArte.get(id); if (t) return t;
   const [c, l, d, h] = TELHADO[b.wall] || TELHADO.w_wood, cv = SP.mkCanvas(W, H), g = cv.getContext('2d'), meio = Math.round(H * 0.46), rn = RV.rng(b.w * 31 + H);
   g.fillStyle = c; g.fillRect(0, 0, W, H);
-  if (b.wall === 'w_sand') { // terraço de barro, com mureta e viga
+  if (b.torre) { // alto da torre: lajes e ameias
+    for (let y = 0; y < H; y += 32) for (let x = 0; x < W; x += 32) { g.fillStyle = (x + y) & 32 ? '#8a8f96' : '#7e838a'; g.fillRect(x, y, 31, 31); } const R = (x, y, w, h, q) => { g.fillStyle = q; g.fillRect(x, y, w, h); };
+    for (const y of [0, H - 26]) { R(0, y, W, 26, '#565e6a'); for (let x = 0; x < W; x += 18) { R(x, y, 13, 15, '#6c7583'); R(x, y, 13, 3, '#a4adba'); } } for (const x of [0, W - 26]) for (let y = 0; y < H; y += 20) { R(x, y, 26, 15, '#6c7583'); R(x, y, 26, 3, '#a4adba'); R(x, y + 15, 26, 5, '#454c57'); }
+  } else if (b.wall === 'w_sand') { // terraço de barro, com mureta e viga
     g.fillStyle = l; g.fillRect(5, 5, W - 10, H - 10); g.fillStyle = h; g.fillRect(0, 0, W, 3); g.fillRect(0, 0, 3, H); g.fillStyle = d; g.fillRect(0, H - 4, W, 4); g.fillRect(W - 3, 0, 3, H); g.fillRect(5, 5, W - 10, 2); g.fillRect(5, 5, 2, H - 10);
     for (let i = 0; i < W * H / 260; i++) { g.fillStyle = rn() < 0.5 ? c : h; g.fillRect(6 + Math.floor(rn() * (W - 14)), 7 + Math.floor(rn() * (H - 16)), 2 + Math.floor(rn() * 3), 1); }
     for (let x = 14; x < W - 10; x += 22) { g.fillStyle = '#6a4424'; g.fillRect(x, H - 6, 5, 6); g.fillStyle = '#8f6236'; g.fillRect(x, H - 6, 5, 2); }
@@ -789,20 +852,23 @@ function telhadoImg(b, m) {
     if (b.w >= 7) { const x = b.x0 & 1 ? 26 : W - 42; g.fillStyle = '#0005'; g.fillRect(x + 4, 22, 18, 8); g.fillStyle = '#6a625c'; g.fillRect(x, 8, 16, 20); g.fillStyle = '#8a827a'; g.fillRect(x, 8, 16, 4); g.fillRect(x, 8, 3, 20); g.fillStyle = '#1c1816'; g.fillRect(x + 4, 10, 8, 4); g.fillStyle = '#4a443f'; for (const [a, e] of [[3, 16], [9, 19], [4, 23]]) g.fillRect(x + a, e, 5, 1); }
   }
   g.fillStyle = '#100c0a'; g.fillRect(0, 0, W, 1); g.fillRect(0, H - 1, W, 1); g.fillRect(0, 0, 1, H); g.fillRect(W - 1, 0, 1, H);
-  t = { img: cv, y0, W, H, chamine: b.w >= 7 && b.wall !== 'w_sand' ? [b.x0 & 1 ? 34 : W - 34, 9] : null }; if (telhadoArte.size > 60) telhadoArte.clear(); telhadoArte.set(id, t); return t;
+  t = { img: cv, W, H, chamine: b.w >= 7 && !b.torre && b.wall !== 'w_sand' ? [b.x0 & 1 ? 34 : W - 34, 9] : null }; if (telhadoArte.size > 60) telhadoArte.clear(); telhadoArte.set(id, t); return t;
+}
+function placas(m, y, ox, oy) {
+  if (m._donos) for (const c of m.casas) { if (c.door[1] !== y - 1) continue; const X = (c.door[0] + 1) * T - ox + 7, Y = c.door[1] * T - oy + 3, dono = m._donos[c.id]; nctx.fillStyle = '#1a120c'; nctx.fillRect(X - 1, Y - 1, 18, 14); nctx.fillStyle = dono ? '#8a5f34' : '#2f7a3a'; nctx.fillRect(X, Y, 16, 12); nctx.fillStyle = dono ? '#b08048' : '#5ac06a'; nctx.fillRect(X, Y, 16, 2); nctx.fillStyle = '#f4e8c0'; if (dono) { nctx.fillRect(X + 3, Y + 5, 10, 1); nctx.fillRect(X + 3, Y + 8, 7, 1); } else { nctx.fillRect(X + 7, Y + 3, 2, 8); nctx.fillRect(X + 5, Y + 4, 6, 1); nctx.fillRect(X + 5, Y + 7, 6, 1); nctx.fillRect(X + 5, Y + 9, 6, 1); } }
 }
 const PLACA = { mirela: 'pocao_vida', borin: 'espada_longa', yara: 'runa_clarao', 'caçadora': 'arco_longo', ermitao: 'pocao_mana' };
 function desenhaTelhados(m, y, ox, oy, now, ultima) {
   if (!SP.HD) return;
   for (const b of m.buildings) {
     if (Math.min(b.y0 + b.h - 1, ultima) !== y || b.y0 > ultima || b.x0 * T - ox > nat.width / SP.Q + T || (b.x0 + b.w) * T - ox < -T) continue;
-    const dentro = S.me.x >= b.x0 && S.me.x < b.x0 + b.w && S.me.y >= b.y0 && S.me.y < b.y0 + b.h, porta = Math.max(Math.abs(S.me.x - b.door[0]), Math.abs(S.me.y - b.door[1])) <= 1, alvo = dentro || porta ? 0 : 1;
-    if (b._m !== S.mapIdx) { b._m = S.mapIdx; b._a = alvo; } b._a += Math.max(-1, Math.min(1, alvo - b._a)) * Math.min(1, (now - (b._t || now)) / 160); b._t = now; if (b._a < 0.02) continue; if (b._a > 0.98) b._a = 1;
-    const t = telhadoImg(b, m), px = b.x0 * T - ox - 4, py = t.y0 * T - oy - 4; nctx.save(); nctx.globalAlpha = b._a; nctx.drawImage(t.img, px, py); const s = nctx.createLinearGradient(0, py + t.H, 0, py + t.H + 9); s.addColorStop(0, '#0007'); s.addColorStop(1, '#0000'); nctx.fillStyle = s; nctx.fillRect(px + 4, py + t.H, t.W - 8, 9);
+    const dentro = S.me.x >= b.x0 && S.me.x < b.x0 + b.w && S.me.y >= b.y0 && S.me.y < b.y0 + b.h, porta = Math.max(Math.abs(S.me.x - b.door[0]), Math.abs(S.me.y - b.door[1])) <= 1, alvo = !S.noAlto && (dentro || porta) ? 0 : 1;
+    const onde = S.local ? 'mundo' : S.mapIdx; if (b._m !== onde) { b._m = onde; b._a = alvo; } b._a += Math.max(-1, Math.min(1, alvo - b._a)) * Math.min(1, (now - (b._t || now)) / 160); b._t = now; if (b._a < 0.02) continue; if (b._a > 0.98) b._a = 1;
+    const t = telhadoImg(b, m), px = b.x0 * T - ox - 4, py = topoTelhado(b) * T - oy - 4; nctx.save(); nctx.globalAlpha = b._a; nctx.drawImage(t.img, px, py); const s = nctx.createLinearGradient(0, py + t.H, 0, py + t.H + 9); s.addColorStop(0, '#0007'); s.addColorStop(1, '#0000'); nctx.fillStyle = s; nctx.fillRect(px + 4, py + t.H, t.W - 8, 9);
     if (t.chamine && !S.lowFx) for (let i = 0; i < 4; i++) { const f = ((now / 3400 + i / 4 + b.x0 * 0.13) % 1), r = 2 + f * 6; nctx.globalAlpha = b._a * 0.34 * (1 - f); nctx.fillStyle = '#d8d4d0'; nctx.beginPath(); nctx.arc(px + t.chamine[0] + Math.sin(f * 5 + i) * 3 + f * 9, py + t.chamine[1] - f * 26, r, 0, 7); nctx.fill(); }
     nctx.restore();
   }
-  if (m._donos) for (const c of m.casas) { if (c.door[1] !== y - 1) continue; const X = (c.door[0] + 1) * T - ox + 7, Y = c.door[1] * T - oy + 3, dono = m._donos[c.id]; nctx.fillStyle = '#1a120c'; nctx.fillRect(X - 1, Y - 1, 18, 14); nctx.fillStyle = dono ? '#8a5f34' : '#2f7a3a'; nctx.fillRect(X, Y, 16, 12); nctx.fillStyle = dono ? '#b08048' : '#5ac06a'; nctx.fillRect(X, Y, 16, 2); nctx.fillStyle = '#f4e8c0'; if (dono) { nctx.fillRect(X + 3, Y + 5, 10, 1); nctx.fillRect(X + 3, Y + 8, 7, 1); } else { nctx.fillRect(X + 7, Y + 3, 2, 8); nctx.fillRect(X + 5, Y + 4, 6, 1); nctx.fillRect(X + 5, Y + 7, 6, 1); nctx.fillRect(X + 5, Y + 9, 6, 1); } }
+  if (S.local) { S.local((dx, dy) => { if (S.map._donos) placas(S.map, y - dy, ox - dx * T, oy - dy * T); }); } else if (m._donos) placas(m, y, ox, oy);
   for (const b of m.buildings) { if (b.door[1] !== y - 1) continue; if (b._p === undefined) { const n = (m.npcs || []).find((q) => PLACA[q.key] && q.x > b.x0 && q.x < b.x0 + b.w && q.y > b.y0 && q.y < b.y0 + b.h); b._p = n ? PLACA[n.key] : ''; } if (!b._p) continue;
     const X = (b.door[0] + 1) * T - ox + 7, Y = b.door[1] * T - oy + 2; nctx.fillStyle = '#1a120c'; nctx.fillRect(X - 1, Y - 1, 22, 22); nctx.fillStyle = '#8a5f34'; nctx.fillRect(X, Y, 20, 20); nctx.fillStyle = '#b08048'; nctx.fillRect(X, Y, 20, 2); nctx.fillStyle = '#d8b880'; nctx.fillRect(X + 2, Y + 3, 16, 15); nctx.drawImage(SP.item(b._p), X + 2, Y + 3, 16, 16); }
 }
@@ -837,43 +903,32 @@ function desenhaCampo(el, px, py, x, y, tms) {
   nctx.restore();
 }
 function render(now) {
-  const m = S.map; if (!m || !S.st) return;
+  if (!S.map || !S.st) return; const q = S.mapa3d; if (!q) return desenha(now, S.map, null);
+  const M = q.M, real = S.map, alto = real.sobre != null ? real : null; M.def = alto ? M.pos.has(real.sobre) ? RV.MAPS[real.sobre] : real.def : real.def;
+  deslocaTela(q.x, q.y); S.map = M; S.noAlto = !!alto; S.local = (f) => { deslocaTela(-q.x, -q.y); S.map = real; try { f(q.x, q.y); } finally { deslocaTela(q.x, q.y); S.map = M; } };
+  try { desenha(now, M, alto, q); } finally { deslocaTela(-q.x, -q.y); S.map = real; S.local = null; }
+}
+function desenha(now, m, alto, desl) {
   const [cx, cy] = rpos(S.me, now); const ox = Math.round((cx - HX) * T), oy = Math.round((cy - HY) * T);
   nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.imageSmoothingEnabled = false; nctx.fillStyle = '#000'; nctx.fillRect(0, 0, nat.width, nat.height); nctx.setTransform(SP.Q, 0, 0, SP.Q, 0, 0);
   const x0 = Math.floor(cx) - HX - 1, y0 = Math.floor(cy) - HY - 1, x1 = x0 + VW + 3, y1 = y0 + VH + 3; const tms = Date.now();
-  const outG = RV.G[m.def.base] || 1, outO = m._outO || (m._outO = (() => { if (m.def.wall && m.def.kind !== 'town') return m.def.wall; const big = (m.def.deco || []).find((d) => RV.OBJECTS[RV.O[d]].big); return big || 'boulder'; })());
-  terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG);
+  const outG = RV.G[m.def.base] || 1, outOm = m._outO || (m._outO = foraO(m.def));
+  terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG); const altos = new Map();
   if (SP.HD && !S.lowFx && SP.waterGlint && waterTiles.length) SP.waterGlint(nctx, waterTiles, ox, oy, tms);
   if (SP.HD && !S.lowFx && SP.macro) SP.macro(nctx, ox, oy, nat.width / SP.Q, nat.height / SP.Q);
   // criaturas por tile
   const byTile = new Map(); const add = (k, e) => { const a = byTile.get(k); a ? a.push(e) : byTile.set(k, [e]); };
-  for (const e of S.ents.values()) if (e.id !== S.myId) add(e.x + ',' + e.y, e);
-  const meEnt = S.ents.get(S.myId); if (meEnt) add(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
-  const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
+  const addAlto = (k, e) => { const a = altos.get(k); a ? a.push(e) : altos.set(k, [e]); }, meu = alto ? addAlto : add; for (const e of S.viz.values()) (e.nv === 2 ? addAlto : add)(e.x + ',' + e.y, e);
+  for (const e of S.ents.values()) if (e.id !== S.myId) meu(e.x + ',' + e.y, e);
+  const meEnt = S.ents.get(S.myId); if (meEnt) meu(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
+  const gi = new Map(); for (const [x, y, k, big, loot] of alto ? S.vizG : [...S.vizG, ...S.ground]) gi.set(x + ',' + y, [k, big, loot]);
   const campos = new Map(); for (const [x, y, el] of S.campos || []) campos.set(x + ',' + y, el);
   const labels = [], swings = [];
   const ironMine = m.id === 'minas_ferro';
   const crystalCave = m.id === 'abismo_cristal';
   const caveArt = ironMine ? SP.ironMineArt : crystalCave ? SP.crystalCaveArt : null;
-  SP.emCidade = m.def.kind === 'town'; if (m.buildings) fauna(m, ox, oy, now);
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { if (x === x0 && m.buildings) desenhaTelhados(m, y, ox, oy, now, y1 + 1); const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (caveArt && SP.HD) { SP.draw(nctx, caveArt('wall', x, y), px, py); continue; } const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
-    if (campos.size && campos.has(k)) desenhaCampo(campos.get(k), px, py, x, y, tms);
-    const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
-    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
-      if (ironMine && RV.isMineable(m, od)) SP.draw(nctx, SP.ironMineArt('vein', x, y), px, py);
-      else if (ironMine && SP.HD && od.k === 'w_cave') SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py);
-      else if (crystalCave && SP.HD && od.k === 'w_crystal') SP.draw(nctx, SP.crystalCaveArt('wall', x, y), px, py);
-      else if (crystalCave && SP.HD && od.k === 'crystal') SP.draw(nctx, SP.crystalCaveArt('crystal', x, y), px, py);
-      else if (SP.HD && SP.boatHD && od.k === 'boat') drawBoat(m, x, y, px, py, tms);
-      else {
-      let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
-        m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
-      if (od.w && SP.HD && SP.rochaBorda) SP.rochaBorda(nctx, od.k, px + dx, py + dy, (a, b) => { const v = m.inb(x + a, y + b) ? RV.OBJECTS[m.o(x + a, y + b)] : od; return !!(v && v.w); }, x, y);
-      }
-      if (ironMine && SP.HD && od.k === 'stairs_up') SP.draw(nctx, SP.ironMineArt('entry', x, y), px, py);
-      if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
-      if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
-    const cs = byTile.get(k); if (cs) for (const e of cs) {
+  SP.emCidade = m.def.kind === 'town'; if (S.local) { if (!alto) S.local((dx, dy) => { if (S.map.buildings) fauna(S.map, ox - dx * T, oy - dy * T, now); }); } else if (m.buildings) fauna(m, ox, oy, now);
+  const pinta = (cs) => { for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
       const swT = e.swing ? now - e.swing : 1e9;
       const castT = e.castAt ? now - e.castAt : Infinity;
@@ -936,7 +991,26 @@ function render(now) {
       nctx.drawImage(sprite.img, drawX, drawY - lift, sprite.w, sprite.h + lift);
       if (hurtT < HURT_MS) { nctx.save(); nctx.globalAlpha = 0.62 * (1 - hurtT / HURT_MS); nctx.drawImage(hurtTint(sprite.img), px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h); nctx.restore(); }
       labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });
-    } }
+    } };
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { if (x === x0 && m.buildings) desenhaTelhados(m, y, ox, oy, now, y1 + 1); const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (caveArt && SP.HD) { SP.draw(nctx, caveArt('wall', x, y), px, py); continue; } const outO = m.fora ? foraO(m.fora(x, y).d) : outOm, od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
+    if (campos.size && campos.has(k)) desenhaCampo(campos.get(k), px, py, x, y, tms);
+    const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
+    const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
+      if (ironMine && RV.isMineable(m, od)) SP.draw(nctx, SP.ironMineArt('vein', x, y), px, py);
+      else if (ironMine && SP.HD && od.k === 'w_cave') SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py);
+      else if (crystalCave && SP.HD && od.k === 'w_crystal') SP.draw(nctx, SP.crystalCaveArt('wall', x, y), px, py);
+      else if (crystalCave && SP.HD && od.k === 'crystal') SP.draw(nctx, SP.crystalCaveArt('crystal', x, y), px, py);
+      else if (SP.HD && SP.boatHD && od.k === 'boat') drawBoat(m, x, y, px, py, tms);
+      else {
+      let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
+        m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
+      if (od.w && SP.HD && SP.rochaBorda) SP.rochaBorda(nctx, od.k, px + dx, py + dy, (a, b) => { const v = m.inb(x + a, y + b) ? RV.OBJECTS[m.o(x + a, y + b)] : od; return !!(v && v.w); }, x, y);
+      }
+      if (ironMine && SP.HD && od.k === 'stairs_up') SP.draw(nctx, SP.ironMineArt('entry', x, y), px, py);
+      if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
+      if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
+    const cs = byTile.get(k); if (cs) pinta(cs); }
+  if (alto || altos.size) desenhaAltos(m, alto, altos, pinta, x0, y0, x1, y1, ox, oy, tms, desl);
   for (const [img, bx, by] of lateBoats) nctx.drawImage(img, bx, by, 56, 52); lateBoats.length = 0;
   for (const sw of swings) drawSwing(...sw);
   // A morte encolhe a silhueta a partir do mesmo ponto em que ela estava apoiada.
@@ -984,11 +1058,11 @@ function render(now) {
     }
     nctx.drawImage(SP.proj(p.t), -8, -8); nctx.restore(); }
   // temporada: Inverno das Luzes (neve na superfície e uma árvore enfeitada perto do templo de cada cidade)
-  if (S.season === 'natal' && RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena') winterScene(m, ox, oy, tms);
+  if (S.season === 'natal' && RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena') { if (S.local) S.local((dx, dy) => winterScene(S.map, ox - dx * T, oy - dy * T, tms)); else winterScene(m, ox, oy, tms); }
   if (S.mira && S.mira.xy) { const [mx, my] = S.mira.xy, q = RV.ITEMS[S.mira.k].runa.r || 0, longe = Math.max(Math.abs(mx - S.me.x), Math.abs(my - S.me.y)) > 7; nctx.save(); nctx.globalAlpha = 0.28; nctx.fillStyle = longe ? '#ff3020' : '#ffe070'; nctx.fillRect((mx - q) * T - ox, (my - q) * T - oy, (2 * q + 1) * T, (2 * q + 1) * T); nctx.globalAlpha = 0.9; nctx.strokeStyle = nctx.fillStyle; nctx.lineWidth = 1; nctx.strokeRect((mx - q) * T - ox + 0.5, (my - q) * T - oy + 0.5, (2 * q + 1) * T - 1, (2 * q + 1) * T - 1); nctx.restore(); }
   // luz
   const caveAmbient = ironMine ? 76 : 94;
-  const surf = RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena'; const amb = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : (SP.HD && caveArt ? caveAmbient : m.def.light); if (S.opts.light && amb < 250) {
+  const surf = RV.mapZ(S.mapIdx) >= 0 && m.def.kind !== 'arena'; const ambQ = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : (SP.HD && caveArt ? caveAmbient : m.def.light); const amb = S.local && S._amb != null ? (Math.abs(ambQ - S._amb) < 1.5 ? ambQ : S._amb + (ambQ - S._amb) * 0.04) : ambQ; S._amb = amb; /* de uma região para outra a luz muda aos poucos */ if (S.opts.light && amb < 250) {
     lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, light.width, light.height); lctx.fillStyle = `rgba(4,2,10,${(1 - amb / 255) * 0.96})`; lctx.fillRect(0, 0, light.width, light.height);
     lctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { const g = lctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = g; lctx.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -1071,12 +1145,28 @@ function render(now) {
   }
   S.texts = S.texts.filter((q) => now - q.s < 1100); vctx.font = `bold ${fs}px Verdana`;
   for (const q of S.texts) { if (now < q.s) continue; const t = (now - q.s) / 1100; const X = (q.x * T - ox + 16) * sc, Y = (q.y * T - oy - 4 - t * 26) * sc; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; vctx.strokeText(q.txt, X, Y); vctx.fillStyle = q.c; vctx.fillText(q.txt, X, Y); }
-  if (S.opts.tracker !== 0) drawGuide(now, ox, oy, sc);
+  if (S.opts.tracker !== 0) { if (S.local) S.local((dx, dy) => drawGuide(now, ox - dx * T, oy - dy * T, sc)); else drawGuide(now, ox, oy, sc); }
   S.speech = S.speech.filter((q) => now - q.s < q.d);
   for (const q of S.speech) { const e = q.id && S.ents.get(q.id); let wx = q.x, wy = q.y; if (e) { const [rx, ry] = e.id === S.myId ? rpos(S.me, now) : rpos(e, now); wx = rx; wy = ry; }
     const X = (wx * T - ox + 16) * sc, Y = (wy * T - oy - 30) * sc; const lines = wrap(q.txt, 34); vctx.font = `bold ${fs}px Verdana`; const all = [q.who + (q.who ? ':' : ''), ...lines].filter(Boolean);
     all.forEach((ln, i) => { const yy = Y - (all.length - 1 - i) * (fs + 2); vctx.lineWidth = 3; vctx.strokeStyle = '#000'; vctx.strokeText(ln, X, yy); vctx.fillStyle = q.c; vctx.fillText(ln, X, yy); }); }
 }
+// andar de cima: a região de baixo já está na tela; ela escurece um pouco e o piso, os objetos e quem está aqui em cima vêm por cima
+function desenhaAltos(m, alto, altos, pinta, x0, y0, x1, y1, ox, oy, tms, desl) {
+  if (alto) { nctx.fillStyle = `rgba(10,16,34,${alto.def.z > 1 ? 0.42 : 0.3})`; nctx.fillRect(0, 0, nat.width / SP.Q, nat.height / SP.Q); for (const b of m.buildings) if (b.alt !== 0 && noAlto(alto, b, desl)) telhadoDe(b, m, ox, oy); }
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) {
+    const px = x * T - ox, py = y * T - oy, a = x - desl.x, b = y - desl.y;
+    if (alto && alto.inb(a, b)) { const g = RV.GROUNDS[alto.g(a, b)]; if (g.k === 'prancha') pranchaArt(alto, a, b, px, py); else if (g.k !== 'ceu' && g.k !== 'telha') { SP.draw(nctx, SP.ground(alto.g(a, b), x, y, tms), px, py); nctx.fillStyle = '#0006'; if (RV.GROUNDS[alto.inb(a, b + 1) ? alto.g(a, b + 1) : 0]?.k === 'ceu') nctx.fillRect(px, py + T, T, 10); } }
+    const ob = alto && alto.inb(a, b) && alto.o(a, b); if (ob) { const od = RV.OBJECTS[ob], [dx, dy] = SP.objOffset(od.k); if (od.k === 'ameia') ameiaArt(px, py); else if (od.k === 'stairs_down') alcapaoArt(px, py); else SP.draw(nctx, SP.obj(od.k, x, y, tms, false), px + dx, py + dy); if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4)); }
+    const cs = altos.get(x + ',' + y); if (cs) { const q = alto ? cs : cs.filter((e) => { const p = m.buildings.find((p) => x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h); return !p || p._a === 1; }); if (q.length) pinta(q); }
+  }
+}
+const noAlto = (alto, b, d) => { const x = b.x0 - d.x, y = b.cy - d.y; return alto.inb(x, y) && RV.GROUNDS[alto.g(x, y)].k === 'telha'; };
+function telhadoDe(b, m, ox, oy) { const t = telhadoImg(b, m); nctx.drawImage(t.img, b.x0 * T - ox - 4, topoTelhado(b) * T - oy - 4); }
+function pranchaArt(m, a, b, px, py) { const cima = [[0, -1], [0, 1]].some(([i, j]) => m.inb(a + i, b + j) && ['prancha', 'telha'].includes(RV.GROUNDS[m.g(a + i, b + j)].k)) && !(RV.GROUNDS[m.g(a - 1, b)].k === 'prancha' || RV.GROUNDS[m.g(a + 1, b)].k === 'prancha'), R = (x, y, w, h, c) => { nctx.fillStyle = c; if (cima) nctx.fillRect(px + y, py + x, h, w); else nctx.fillRect(px + x, py + y, w, h); };
+  R(0, 5, 32, 24, '#0005'); for (let i = 0; i < 4; i++) { R(i * 8, 4, 7, 21, i % 2 ? '#94663a' : '#a27444'); R(i * 8, 4, 7, 2, '#bd8f5a'); R(i * 8 + 7, 4, 1, 21, '#3c2614'); R(i * 8 + 2, 7, 1, 1, '#2a1a10'); R(i * 8 + 2, 21, 1, 1, '#2a1a10'); } R(0, 2, 32, 2, '#5e4126'); R(0, 25, 32, 3, '#5e4126'); }
+function ameiaArt(px, py) { const R = (x, y, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + x, py + y, w, h); }; R(0, 8, 32, 24, '#565e6a'); R(0, 8, 32, 3, '#8b94a2'); for (const x of [0, 18]) { R(x, -2, 14, 14, '#6c7583'); R(x, -2, 14, 3, '#a4adba'); R(x, -2, 2, 14, '#8b94a2'); R(x + 12, -2, 2, 14, '#454c57'); } R(0, 20, 32, 1, '#3e444e'); R(9, 11, 1, 9, '#3e444e'); R(24, 21, 1, 11, '#3e444e'); R(0, 31, 32, 1, '#1c1f25'); }
+function alcapaoArt(px, py) { const R = (x, y, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + x, py + y, w, h); }; R(3, 4, 26, 25, '#3a2614'); R(5, 6, 22, 21, '#0d0a0a'); for (let i = 0; i < 4; i++) { R(9, 8 + i * 5, 14, 2, `rgba(176,128,72,${1 - i * 0.2})`); } R(8, 6, 2, 21, '#8a5f34'); R(22, 6, 2, 21, '#8a5f34'); R(3, 4, 26, 2, '#a87848'); R(3, 4, 2, 25, '#8a5f34'); }
 function wrap(t, n) { const out = []; let line = ''; for (const w of t.split(' ')) { if ((line + ' ' + w).trim().length > n) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out.slice(0, 5); }
 
 // ------------------------------------------------------------------ laço do jogo
@@ -2102,7 +2192,7 @@ function renderAtlas(b) {
   b.innerHTML = `<div class="parts" style="margin-bottom:4px">${[['all', 'Todos'], ['town', 'Cidades'], ['hunt', 'Caça'], ['abyss', 'Abismo']].map(([k, n]) => `<button data-af="${k}" class="${f === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="atl"></div>`;
   b.querySelectorAll('[data-af]').forEach((x) => (x.onclick = () => { S.atlasF = x.dataset.af; renderAtlas(b); }));
   const list = b.querySelector('.atl'); let q = [];
-  RV.MAPS.forEach((d, i) => { if (d.evento || d.segredo) return; const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return; if ((f === 'abyss') !== !!d.abyss) return; if (d.abyss && d.abyss > ((S.st && S.st.depth) || 0) + 1) return;
+  RV.MAPS.forEach((d, i) => { if (d.evento || d.segredo || d.andar) return; const town = d.kind === 'town' || d.kind === 'arena'; if (f === 'town' && !town) return; if (f === 'hunt' && town) return; if ((f === 'abyss') !== !!d.abyss) return; if (d.abyss && d.abyss > ((S.st && S.st.depth) || 0) + 1) return;
     const need = RV.mapLevel(i), ok = lvl >= need; const bonus = Math.round((RV.mapXpBonus(i) - 1) * 100);
     const it = document.createElement('div'); it.className = 'atlas-it' + (i === S.mapIdx ? ' here' : '');
     it.innerHTML = `<canvas width="64" height="64"></canvas><div><b>${esc(d.name)}</b>${i === S.mapIdx ? ' <span class="dim">(você está aqui)</span>' : ''}<br><span class="dim">${ATLAS_KIND[d.kind]}</span> · ${S.st?.explored?.[d.id] ? 'Explorado · ' : ''} ${PVP_TXT[d.pvp] || ''}<br>${town ? '<span style="color:#60e060">Aberta a todos</span>' : `<span style="color:${ok ? '#60e060' : '#ff6060'}">${ok ? 'Caça liberada' : 'Bloqueado'} · nível ${need}+</span>${bonus ? ` · <span style="color:#e0c060">${bonus > 0 ? '+' : ''}${bonus}% XP</span>` : ''}`}
@@ -2146,7 +2236,7 @@ function drawMapOverview() {
     ctx.fillRect(x * width / image.width - 2, y * height / image.height - 2, 5, 5);
   }
 }
-function showWorld() { const rows = RV.MAPS.filter((m) => !m.evento && !m.segredo).map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
+function showWorld() { const rows = RV.MAPS.filter((m) => !m.evento && !m.segredo && !m.andar).map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
 // ---------------------------------------------------------------- casas (1.87)
 const RUAS = ['Rua do Norte', 'Rua do Meio', 'Rua do Sul'], ruaDe = (y) => RUAS[y < 22 ? 0 : y < 40 ? 1 : 2];
