@@ -1065,7 +1065,7 @@ function onChat1(m) {
   if (m.ch === 'local' || m.ch === 'npc') { const isSpell = RV.SPELLS[String(m.text).toLowerCase()]; const c = m.npc ? '#5ff7f7' : isSpell ? '#fe6500' : '#ffff00';
     addLine(m.npc ? 'npc' : 'default', `${m.from}${m.lvl ? ' [' + m.lvl + ']' : ''}: ${m.text}`, c); if (m.npc) addLine('default', `${m.from}: ${m.text}`, c);
     const e = [...S.ents.values()].find((x) => x.name === m.from); S.speech = S.speech.filter((q) => q.who !== m.from || isSpell); S.speech.push({ id: e && e.id, x: m.x, y: m.y, who: isSpell ? '' : m.from + (m.npc ? '' : RV.LANG === 'en' ? ' says' : ' diz'), txt: m.text, c, s: performance.now(), d: 2500 + m.text.length * 60 }); return; }
-  if (m.ch === 'world' || m.ch === 'trade') { addLine(m.ch, m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#ffa040' : m.ch === 'trade' ? '#c0e0ff' : '#f0f0a0'); if (m.sys) addLine('log', m.text, '#ffa040'); return; }
+  if (m.ch === 'world' || m.ch === 'trade') { addLine(m.ch, m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.adm ? '#ffe060' : m.sys ? '#ffa040' : m.ch === 'trade' ? '#c0e0ff' : '#f0f0a0'); if (m.sys) addLine('log', m.text, m.adm ? '#ffe060' : '#ffa040'); if (m.adm) addLine('default', m.text, '#ffe060'); return; }
   if (m.ch === 'guild') { addLine('guild', m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, '#e0c070'); addLine('default', m.sys ? '[Guilda] ' + m.text : `[Guilda] ${m.from}: ${m.text}`, '#e0c070'); return; }
   if (m.ch === 'party') { addLine('party', m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#80ff80' : '#a0ffa0'); addLine('default', m.sys ? m.text : `[Grupo] ${m.from}: ${m.text}`, '#a0ffa0'); if (m.sys) status(m.text); return; }
   if (m.ch === 'pm') { const k = 'pm:' + m.peer; if (!S.tabs[k]) { S.tabs[k] = { name: m.peer, lines: [], unread: 0 }; renderTabs(); } addLine(k, `${m.from}: ${m.text}`, '#9ad0ff'); if (m.from !== S.name) status(`${m.from}: ${m.text}`); }
@@ -1919,10 +1919,13 @@ function guiaPedras() {
 // ------------------------------------------------------------------ eventos (1.72)
 const relogio = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
 let bannerQ = [], bannerT = 0;
-function eventBanner(m) { bannerQ.push(m); if (bannerQ.length > 4) bannerQ.splice(1, 1); if (!bannerT) nextBanner(); }
+function eventBanner(m) { // o anúncio da administração passa à frente e nunca é descartado
+  if (m.adm) { let i = Math.min(1, bannerQ.length); while (bannerQ[i] && bannerQ[i].adm) i++; bannerQ.splice(i, 0, m); } else bannerQ.push(m);
+  if (bannerQ.length > 4) { const i = bannerQ.findIndex((x, n) => n > 0 && !x.adm); if (i > 0) bannerQ.splice(i, 1); } if (!bannerT) nextBanner();
+}
 function nextBanner() {
   const m = bannerQ[0], el = $('evBanner'); if (!m) { bannerT = 0; el.classList.remove('on'); return; }
-  el.innerHTML = `<b>${esc(RV.tr(m.title))}</b><span>${esc(RV.tr(m.text))}</span>`; el.classList.add('on'); const ir = /Fenda|grupo|diária/.test(m.title); el.onclick = () => { clearTimeout(bannerT); bannerQ.shift(); nextBanner(); if (ir && !S.wins.events && !RV.MAPS[S.mapIdx]?.evento) $('evBtn').click(); };
+  el.innerHTML = `<b>${esc(RV.tr(m.title))}</b><span>${esc(RV.tr(m.text))}</span>`; el.classList.toggle('adm', !!m.adm); el.classList.add('on'); const ir = !m.adm && /Fenda|grupo|diária/.test(m.title); el.onclick = () => { clearTimeout(bannerT); bannerQ.shift(); nextBanner(); if (ir && !S.wins.events && !RV.MAPS[S.mapIdx]?.evento) $('evBtn').click(); };
   bannerT = setTimeout(() => { bannerQ.shift(); nextBanner(); }, Math.max(3500, 1500 + m.text.length * 55));
 }
 function eventHud(m) { const el = $('evHud'); if (!m.title) { el.classList.remove('on'); document.body.classList.remove('emEvento'); return; } el.innerHTML = `<b>${esc(RV.tr(m.title))}</b> <span>${esc(RV.tr(m.sub || ''))}</span> <i>${relogio(m.left)}</i>`; el.classList.add('on'); document.body.classList.add('emEvento'); }

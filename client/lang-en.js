@@ -3,6 +3,17 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 1.81
+"Administração · Aviso": "Administration · Notice",
+"Administração · Evento": "Administration · Event",
+"Administração · Atualização": "Administration · Update",
+"Administração · Manutenção": "Administration · Maintenance",
+"Esse nome é reservado à administração. Escolha outro.": "That name is reserved for the administration. Choose another.",
+"Experiência ×{} em {}!": "Experience ×{} in {}!",
+"A experiência voltou ao normal em {}.": "Experience is back to normal in {}.",
+"A chance de itens raros voltou ao normal.": "The rare item chance is back to normal.",
+"A chance de {} voltou ao normal.": "The chance of {} is back to normal.",
+"Chance de encontrar {} ×{}!": "Chance to find {} ×{}!",
 // 1.80
 "Convite pronto. A luta gasta um.": "Invitation ready. The fight uses one.",
 "Elmo do Juramento Divino": "Divine Oath Helm",

@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.81 (anúncio mundial da administração)**
+
+- **Anúncio mundial:** a administração envia avisos, eventos, atualizações e manutenções pelo painel `/admin`. Aparecem em destaque no topo da tela e no chat.
+- Quem entrar depois também vê, pelo prazo escolhido, e o anúncio pode se repetir.
+- Mudanças de experiência e de itens raros podem ser anunciadas na hora.
+- **Contra imitação:** nomes como Administração, GM e Suporte ficam reservados para heróis e guildas, e "[Aviso]" escrito por jogador perde os colchetes.
+
 **Novidades da 1.80 (Fenrir, conjunto divino e painel de gestão)**
 
 - **O Covil de Fenrir:** desafio novo, sozinho a partir do nível 200 ou em grupo com todos no nível 80. A força do Fenrir segue a média do grupo.

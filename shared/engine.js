@@ -734,7 +734,7 @@ class World {
   }
   // ------------------------------------------------------------ fala, NPCs
   onSay(p, text, ch, to) {
-    text = text.trim(); if (!text) return;
+    text = RV.limpaFala(text); if (!text) return;
     if (!['local', 'world', 'trade', 'guild', 'party', 'pm'].includes(ch)) ch = 'local'; // canal desconhecido vira local
     // anti-flood: no máximo 6 falas a cada 5 s (feitiços e comandos não contam)
     if (!text.startsWith('/') && !own(RV.SPELLS, text.toLowerCase())) { const fl = (p._flood = p._flood || []); while (fl.length && this.now - fl[0] > 5000) fl.shift(); if (fl.length >= 6) { this.msg(p, 'log', 'Calma! Você está mandando mensagens rápido demais.'); return; } fl.push(this.now); }

@@ -39,6 +39,28 @@ W.noticeTick = function (now) {
   if (now >= this.nextNotice) { this.nextNotice = now + every; this.alerta(C().noticeText, 'Balanceamento'); }
 };
 
+// ---------------------------------------------------------------- 1b. anúncio mundial da administração (1.81)
+// Só o painel /admin chama estas funções: nenhuma mensagem de jogador chega aqui.
+// horas > 0: quem entrar nesse prazo também recebe · repete > 0: volta para todos a cada N minutos · chave: um novo com a mesma chave troca o anterior
+const mandaAnuncio = (w, p, a) => { const title = 'Administração · ' + RV.ANUNCIOS[a.tipo]; w.sendTo(p, { t: 'msg', ch: 'world', text: `[${RV.ANUNCIOS[a.tipo]}] ${a.text}`, sys: 1, adm: 1 }); w.sendTo(p, { t: 'banner', title, text: a.text, adm: 1 }); };
+const anuncios = (w) => { const M = (w.meta = w.meta || {}); return (M.anuncios = M.anuncios || []); };
+W.anuncio = function ({ text, tipo = 'aviso', horas = 0, repete = 0, chave = '' }) {
+  text = RV.semDisfarce(text).replace(/\s+/g, ' ').trim().slice(0, 300); if (text.length < 3 || !RV.own(RV.ANUNCIOS, tipo)) return null;
+  horas = Math.max(0, Math.min(720, +horas || 0)); repete = repete > 0 ? Math.max(5, Math.min(1440, Math.round(+repete) || 0)) : 0; if (repete && !horas) horas = 24;
+  const M = (this.meta = this.meta || {}), l = anuncios(this), a = { id: (M.anuncioN = (M.anuncioN | 0) + 1), at: this.now, tipo, text, ate: horas ? this.now + horas * 60 * MIN : 0, repete, prox: this.now + repete * MIN, chave };
+  if (chave) M.anuncios = l.filter((x) => x.chave !== chave); if (a.ate) { M.anuncios.push(a); M.anuncios = M.anuncios.slice(-10); }
+  for (const p of this.players.values()) { (p._anVistos = p._anVistos || {})[a.id] = 1; mandaAnuncio(this, p, a); }
+  touch(this); return a;
+};
+W.anuncioParar = function (id) { const l = anuncios(this), n = l.length; this.meta.anuncios = l.filter((a) => a.id !== id); if (this.meta.anuncios.length === n) return false; touch(this); return true; };
+W.anuncioTick = function (now) {
+  const l = anuncios(this); if (!l.length) return; if (l.some((a) => a.ate <= now)) { this.meta.anuncios = l.filter((a) => a.ate > now); touch(this); }
+  for (const a of this.meta.anuncios) {
+    const volta = a.repete && now >= a.prox; if (volta) a.prox = now + a.repete * MIN;
+    for (const p of this.players.values()) { p._anT = p._anT || now; const v = (p._anVistos = p._anVistos || {}); if (volta || (!v[a.id] && now - p._anT >= 6000)) { v[a.id] = 1; mandaAnuncio(this, p, a); } }
+  }
+};
+
 // ---------------------------------------------------------------- 2. missões diárias
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const premio = (p, xp, ouro, frag) => ({ xp: Math.floor(span(p.lvl) * xp), gold: Math.round(p.lvl * ouro), frag: p.lvl >= 80 ? frag : 0 });
@@ -427,7 +449,7 @@ W.handleSys = function (p, m) {
 const tick0 = W.sysTick;
 W.sysTick = function (now) {
   tick0.call(this, now); if (now < (this.nextEv || 0)) return; this.nextEv = now + 1000;
-  this.noticeTick(now); this.fendaTick(now); this.pactoTick(now); this.mercTick(now);
+  this.noticeTick(now); this.anuncioTick(now); this.fendaTick(now); this.pactoTick(now); this.mercTick(now);
   // 1.75: quem já tinha nível para as magias novas é avisado uma vez
   for (const p of this.players.values()) if (p.level >= 50 && !(p.flags || {}).magias175) { (p.flags ||= {}).magias175 = 1; const n = Object.values(RV.SPELLS).filter((s) => s.voc && s.voc.includes(p.voc) && s.lvl >= 50 && s.lvl <= p.level).length; this.msg(p, 'log', `Você já domina ${n} magia(s) nova(s). Abra Magias para usar ou pôr na barra.`); this.sendTo(p, { t: 'banner', title: 'Magias novas', text: `Você já domina ${n} magia(s) nova(s). Abra Magias para usar ou pôr na barra.` }); }
   for (const p of this.players.values()) if (p.evDirty && p.evWatch > now) { p.evDirty = 0; this.sendTo(p, this.evView(p)); }

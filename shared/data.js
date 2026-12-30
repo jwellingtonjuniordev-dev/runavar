@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.80.0';
+RV.VERSION = '1.81.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -754,6 +754,17 @@ RV.FAQ = [
   { p: 'O jogo não abre. O que aconteceu?', r: 'O servidor pode estar em manutenção. Espere alguns minutos e tente de novo. Seu personagem fica salvo.' },
   { p: 'Como faço uma reclamação ou dou uma ideia?', r: 'Dentro do jogo, toque em Menu e em Ajuda e opinião. Escolha o tipo, escreva e envie. Para denunciar um jogador, toque nele e escolha Denunciar.' },
 ];
+
+// 1.81: ninguém se passa pela administração. Vale para nome de herói, de guilda e para "[Aviso]" escrito no chat.
+RV.semDisfarce = (t) => String(t || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ');
+RV.nomeReservado = (nome) => {
+  const t = RV.semDisfarce(nome).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), junto = t.replace(/[^a-z]/g, '');
+  if (/admin|moderador|suporte|gamemaster|runavar/.test(junto)) return true;
+  const palavras = ['adm', 'gm', 'aviso', 'avisos', 'anuncio', 'evento', 'sistema', 'servidor', 'oficial', 'equipe', 'staff', 'system', 'server', 'notice', 'event', 'atualizacao', 'manutencao', 'balanceamento'];
+  return t.split(/[^a-z]+/).some((w) => palavras.includes(w)) || palavras.includes(junto);
+};
+RV.limpaFala = (t) => RV.semDisfarce(t).normalize('NFC').replace(/[[【［〔(（{<]\s*([^\]】］〕)）}>]{1,40}?)\s*[\]】］〕)）}>]/g, (tudo, x) => (RV.nomeReservado(x) ? x : tudo)).trim();
+RV.ANUNCIOS = { aviso: 'Aviso', evento: 'Evento', novidade: 'Atualização', manutencao: 'Manutenção' };
 
 RV.INTRO = [
   'Há mil anos, sete deuses esquecidos forjaram a Coroa de Cinza para manter Runavar inteira.',

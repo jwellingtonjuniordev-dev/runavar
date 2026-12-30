@@ -147,17 +147,17 @@ test('1.17: painel de administração, backup, ranking, nível e banimento', asy
   let r = await fetch(base + '/api/admin/estado'); assert.equal(r.status, 401, 'sem token não entra');
   r = await fetch(base + '/admin'); assert.equal(r.status, 200); assert.match(await r.text(), /administração/);
   const a = await client(); a.send({ t: 'login', acc: 'Conta Admin Teste', pass: 'segredo9', newAcc: 1 }); await a.wait((m) => m.t === 'chars');
-  a.send({ t: 'newchar', name: 'Alvo Do Admin', voc: 'batedor' }); await a.wait((m) => m.t === 'welcome');
-  r = await fetch(base + '/api/admin/estado', { headers: H }); const st = await r.json(); assert.ok(st.online.some((p) => p.name === 'Alvo Do Admin' && p.z === 0));
-  r = await fetch(base + '/api/admin/nivel', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Admin', level: 33 }) }); assert.equal(r.status, 200);
+  a.send({ t: 'newchar', name: 'Alvo Do Painel', voc: 'batedor' }); await a.wait((m) => m.t === 'welcome');
+  r = await fetch(base + '/api/admin/estado', { headers: H }); const st = await r.json(); assert.ok(st.online.some((p) => p.name === 'Alvo Do Painel' && p.z === 0));
+  r = await fetch(base + '/api/admin/nivel', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Painel', level: 33 }) }); assert.equal(r.status, 200);
   await a.wait((m) => m.t === 's' && m.m && m.m.lv === 33);
   r = await fetch(base + '/api/admin/aviso', { method: 'POST', headers: H, body: JSON.stringify({ text: 'Manutenção às 22h' }) }); await a.wait((m) => m.t === 'msg' && /Manutenção/.test(m.text));
   r = await fetch(base + '/api/admin/backup', { method: 'POST', headers: H, body: '{}' }); const bk = await r.json(); assert.ok(bk.file && bk.players >= 1 && bk.accounts >= 1, JSON.stringify(bk));
-  r = await fetch(base + '/api/admin/baixar?f=' + bk.file, { headers: H }); const gz = Buffer.from(await r.arrayBuffer()); const dump = JSON.parse(require('zlib').gunzipSync(gz)); assert.ok(dump.players.some((p) => p.name === 'Alvo Do Admin'));
+  r = await fetch(base + '/api/admin/baixar?f=' + bk.file, { headers: H }); const gz = Buffer.from(await r.arrayBuffer()); const dump = JSON.parse(require('zlib').gunzipSync(gz)); assert.ok(dump.players.some((p) => p.name === 'Alvo Do Painel'));
   r = await fetch(base + '/api/admin/ranking', { method: 'POST', headers: H, body: '{}' }); assert.ok((await r.json()).total >= 1);
-  r = await fetch(base + '/api/admin/banir', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Admin' }) }); assert.equal(r.status, 200); await a.wait((m) => m.t === 'bye');
-  const b = await client(); b.send({ t: 'login', acc: 'Conta Admin Teste', pass: 'segredo9' }); await b.wait((m) => m.t === 'chars'); b.send({ t: 'play', name: 'Alvo Do Admin' }); await b.wait((m) => m.t === 'loginErr' && /banido/.test(m.msg)); b.ws.close();
-  r = await fetch(base + '/api/admin/desbanir', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Admin' }) }); assert.equal((await r.json()).bans.names.length, 0);
+  r = await fetch(base + '/api/admin/banir', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Painel' }) }); assert.equal(r.status, 200); await a.wait((m) => m.t === 'bye');
+  const b = await client(); b.send({ t: 'login', acc: 'Conta Admin Teste', pass: 'segredo9' }); await b.wait((m) => m.t === 'chars'); b.send({ t: 'play', name: 'Alvo Do Painel' }); await b.wait((m) => m.t === 'loginErr' && /banido/.test(m.msg)); b.ws.close();
+  r = await fetch(base + '/api/admin/desbanir', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Alvo Do Painel' }) }); assert.equal((await r.json()).bans.names.length, 0);
 });
 
 test('1.20: e-mail da conta e recuperação de senha por link de uso único', async () => {

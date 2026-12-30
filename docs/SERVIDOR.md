@@ -196,3 +196,9 @@ No topo de `/admin`:
 - **Criar personagem:** só em conta que já existe e com vaga.
 
 Tudo vale na hora e fica salvo nos dados do mundo (`meta.adm`). As últimas 100 mudanças ficam no histórico do painel.
+
+### Anúncio mundial (1.81)
+
+Em `/admin`, Anúncio mundial: mensagem de até 300 letras, tipo, prazo para quem entrar depois (até 7 dias) e repetição (de 15 minutos a 3 horas). Os ativos aparecem na lista e podem ser encerrados. Em Experiência e Itens raros, "Anunciar para todos" avisa a mudança. Só o painel envia: o jogo ignora qualquer tentativa vinda de jogador.
+
+Se o painel mostrar um alerta vermelho sobre comandos de teste, deixe `"testCommands": false` na configuração do servidor.
