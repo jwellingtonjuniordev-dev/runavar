@@ -231,6 +231,38 @@ function drawHeroBody(ctx, source, top, stride, dir) {
   ctx.drawImage(source, 0, top, 120, seam, 0, -3, 120, seam);
 }
 
+// ---------------------------------------------------------------- TRAJE COM CORES ESCOLHIDAS (1.86)
+// A folha de referência não muda: em memória, o peito, as pernas e os pés recebem a cor que o jogador escolheu,
+// mantendo a luz e a sombra do desenho. Rosto, cabelo, mãos, contorno, capa e bordados ficam como estão.
+const TRAJE_ZONAS = { guardiao: [45, 68, 89], batedor: [46, 69, 91], arcanista: [46, 89, 95], ritualista: [46, 89, 95] };
+const matiz = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return [0, 0]; const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, d / mx]; };
+const claro = (r, g, b) => r * 0.3 + g * 0.59 + b * 0.11;
+const pele = (r, g, b) => { const [h, sat] = matiz(r, g, b); return h >= 8 && h <= 34 && sat > 0.2 && sat < 0.68 && r > 150 && claro(r, g, b) > 105; };
+// partes que não são roupa vestida: barba, capa e bordado
+const TRAJE_FORA = {
+  guardiao_m: (h, sat) => (h < 15 || h > 340) && sat > 0.5,
+  arcanista_m: (h, sat, l, y) => (y < 62 && sat < 0.2 && l > 120) || (h > 32 && h < 56 && sat > 0.35),
+  arcanista_f: (h, sat, l, y) => (y < 56 && h > 235 && h < 268 && sat < 0.5) || (h > 25 && h < 56 && sat > 0.35),
+  ritualista_m: (h, sat) => h > 25 && h < 56 && sat > 0.35, ritualista_f: (h, sat, l, y) => (y < 58 && h > 225 && l < 85) || (h > 25 && h < 56 && sat > 0.35),
+  batedor_f: (h, sat, l, y) => (h > 90 && h < 170 && sat > 0.3 && y > 60) || (y < 56 && h > 30 && h < 52 && l > 95), guardiao_f: (h, sat, l, y) => (h > 200 && h < 250 && sat > 0.4) || (y < 52 && h < 34),
+};
+function corDoTraje(i) {
+  const h = i && RV.TRAJE_CORES[i]; if (!h) return null; const c = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)), l = claro(...c), cor = c.map((v) => v / l); cor.claro = Math.max(40, Math.min(150, l)); cor.metal = false; return cor;
+}
+const trajes = new Map();
+function vestir(source, costume, pecas, mundo) {
+  const key = costume + ':' + mundo + ':' + pecas.join(':'); if (trajes.has(key)) return trajes.get(key);
+  const cores = pecas.map(corDoTraje), [z0, z1, z2] = TRAJE_ZONAS[costume.split('_')[0]], fora = TRAJE_FORA[costume];
+  if (z1 === 89 && !cores[1]) cores[1] = cores[0]; // no manto, a barra acompanha a peça do corpo
+  const c = SP.mkCanvas(120, 432), g = c.getContext('2d'); g.drawImage(source, 0, 0); let img; try { img = g.getImageData(0, 0, 120, 432); } catch { return source; }
+  const d = img.data, soma = [0, 0, 0], n = [0, 0, 0], onde = new Int8Array(120 * 432).fill(-1);
+  for (let y = 0; y < 432; y++) for (let x = 0; x < 120; x++) { const i = (y * 120 + x) * 4, yy = y % 108; if (d[i + 3] < 40 || yy < z0) continue; const z = yy < z1 ? 0 : yy < z2 ? 1 : 2; if (!cores[z]) continue;
+    const l = claro(d[i], d[i + 1], d[i + 2]); if (l < 26 || pele(d[i], d[i + 1], d[i + 2])) continue; const [h, sat] = matiz(d[i], d[i + 1], d[i + 2]); if (fora && fora(h, sat, l, yy)) continue; onde[y * 120 + x] = z; soma[z] += l; n[z]++; }
+  for (let p = 0; p < onde.length; p++) { const z = onde[p]; if (z < 0) continue; const i = p * 4, cor = cores[z], med = Math.max(45, soma[z] / n[z]), l = claro(d[i], d[i + 1], d[i + 2]), luz = l * (0.25 + 0.75 * Math.max(0.35, Math.min(1.6, cor.claro / med))), f = Math.min(228, cor.metal && l > med ? luz * 1.06 : luz * 0.96);
+    for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * 0.1 + Math.min(255, cor[k] * f) * 0.9; }
+  g.putImageData(img, 0, 0); if (trajes.size > 160) trajes.delete(trajes.keys().next().value); trajes.set(key, c); return c;
+}
+SP.limpaTrajes = () => { trajes.clear(); heroFrames.clear(); };
 // contorno dourado em volta do herói, por baixo do desenho
 function luzDivina(c) {
   const f = SP.mkCanvas(c.width, c.height), g = f.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffd860'; g.fillRect(0, 0, c.width, c.height);
@@ -241,20 +273,21 @@ function luzDivina(c) {
 SP.creature = (look, dir, frame, q) => {
   if (!look.startsWith('p:')) return fallbackCreature(look, dir, frame, q);
   const [base, equipment] = look.split('|');
-  const [, voc, appearance = ''] = base.split(':');
+  const [, voc, appearance = '', cores = ''] = base.split(':'), pecas = RV.coresDoTraje(cores.split('.').map(Number));
   const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
   const costume = voc + '_' + sex;
   // O equipamento não muda o desenho do herói (decisão do dono, 1.85). SP.vitrine liga o desenho das peças; hoje nada usa.
   const inWorld = !!SP.vitrine && equipment !== undefined;
-  const source = (inWorld && referenceHeroes[costume + '-world']) || referenceHeroes[costume];
+  let source = (inWorld && referenceHeroes[costume + '-world']) || referenceHeroes[costume];
   if (!source) return fallbackCreature(base, dir, frame, q);
   dir &= 3;
 
   const { weapon, shield, helmet } = heroGear(inWorld ? equipment : '');
   const top = dir * 108;
   const divino = (String(equipment || '').match(/divino_/g) || []).length >= 3; // 1.80: contorno de luz com 3 peças divinas
-  const key = [costume, inWorld, dir, frame, weapon, shield, helmet, divino].join(':');
+  const key = [costume, inWorld, dir, frame, weapon, shield, helmet, divino, ...pecas].join(':');
   if (heroFrames.has(key)) return heroFrames.get(key);
+  if (pecas.some(Boolean)) source = vestir(source, costume, pecas, inWorld);
   const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const stride = [0, -3, 0, 3, 0][frame] || 0;
@@ -408,6 +441,7 @@ SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
     if (!objectCache[key]) objectCache[key] = biomeTree(k, variant);
     return objectCache[key];
   }
+  const rocha = !facade && SP.rochaTopo && SP.rochaTopo(k, x, y); if (rocha) return rocha;
   const tiles = D.objetos[k];
   if (!atlas || !tiles) return originalObj(k, x, y, time, facade);
   const index = ANIMATED[k] ? Math.floor(time / ANIMATED[k]) + SP.hash2(x, y) : SP.hash2(x, y);

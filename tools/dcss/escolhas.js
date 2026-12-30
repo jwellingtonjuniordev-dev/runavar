@@ -208,7 +208,7 @@ function monFile(k, m) {
   const base = hit[0], ep = EL_POOL[base]; if (ep && ep[m.el]) return ep[m.el];
   return pick(BASE_POOL[base], k);
 }
-const NPC_FIX = { teodric: H + 'humans/arcanist', mirela: H + 'humans/human2', borin: H + 'dwarf', yara: DH + 'naga/naga_ritualist', capitao: H + 'humans/vault_warden', 'caçadora': H + 'elves/deep_elf_master_archer', sentinela: H + 'humans/vault_guard', oraculo: H + 'humans/occultist', ermitao: H + 'humans/ragged_hierophant', lucena: H + 'elves/elf', mercador: H + 'humans/ironbound_convoker' };
+const NPC_FIX = { teodric: H + 'humans/arcanist', mirela: H + 'humans/human2', borin: H + 'dwarf', yara: DH + 'naga/naga_ritualist', capitao: H + 'humans/vault_warden', 'caçadora': H + 'elves/deep_elf_master_archer', sentinela: H + 'humans/vault_guard', oraculo: H + 'humans/occultist', ermitao: H + 'humans/ragged_hierophant', lucena: H + 'elves/elf', mercador: H + 'humans/ironbound_convoker', padeira: H + 'humans/human3', pescador: H + 'humans/slave_freed', guarda: H + 'humans/imperial_myrmidon', andarilha: H + 'humans/servant_of_whispers' };
 const MOUNT_FIX = { montaria_lobo: A + 'wolf', montaria_javali: A + 'hog', montaria_lagarto: A + 'komodo_dragon', montaria_urso: A + 'black_bear', montaria_draco: D + 'wyvern', montaria_abissal: A + 'hell_hound', montaria_rena: A + 'yak' };
 
 // ------------------------------------------------------------------ HERÓIS (peças do boneco)

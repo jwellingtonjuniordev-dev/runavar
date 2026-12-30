@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.85.0';
+RV.VERSION = '1.86.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -712,6 +712,9 @@ RV.appearanceOf = (outfit) => {
   }
   return appearance;
 };
+// 1.86: traje escolhido pelo jogador (peito, pernas, pés); 0 = cor original da vocação
+RV.TRAJE_CORES = ['', '#e8e4dc', '#a8a8a8', '#5c5c66', '#2c2a34', '#7a4a2a', '#a87840', '#d8b878', '#e0b030', '#d07020', '#c03020', '#7a1a20', '#d06a90', '#a04aa8', '#5a3490', '#3a4ab0', '#3a7ad0', '#50b0d8', '#2a8a8a', '#2a7a4a', '#5a9a30', '#8a9a40', '#4a5a30', '#8a6a7a', '#c8a0c0'];
+RV.coresDoTraje = (c) => [0, 1, 2].map((i) => (Array.isArray(c) && Number.isInteger(c[i]) && c[i] > 0 && c[i] < RV.TRAJE_CORES.length ? c[i] : 0));
 RV.lookOf = (voc, o) => {
   const parts = [o.head, o.body, o.legs, o.feet, o.sex === 'f' ? 'f' : 'm'];
   const { skin, hair, beard } = RV.appearanceOf(o);
@@ -719,7 +722,8 @@ RV.lookOf = (voc, o) => {
   if (skin || hair || beard || dyes) parts.push(skin, hair, beard);
   if (dyes) parts.push('custom', dyes);
   else if (!(skin || hair || beard) && o.sex !== 'f') parts.pop();
-  return 'p:' + voc + ':' + parts.join(',');
+  const cores = RV.coresDoTraje(o.cores);
+  return 'p:' + voc + ':' + parts.join(',') + (cores.some(Boolean) ? ':' + cores.join('.') : '');
 };
 RV.equipmentLook = (eq) => ['head', 'body', 'legs', 'feet', 'rhand', 'lhand']
   .map((slot) => eq?.[slot]?.k || '').join('.');

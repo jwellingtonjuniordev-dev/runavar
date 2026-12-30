@@ -97,6 +97,7 @@ class World {
     this.maps.forEach((m) => {
       m.spawns.forEach((s) => this.spawnMonster(m.idx, s));
       (m.npcs || []).forEach((n) => { const d = RV.NPCS[n.key]; const e = this.addEnt({ kind: 'npc', key: n.key, name: d.name, map: m.idx, x: n.x, y: n.y, dir: 2, hp: 100, maxHp: 100, speed: 0, home: [n.x, n.y] }); });
+      if (this.poeMoradores) this.poeMoradores(m);
     });
   }
   // andares do Abismo sem fim são gerados na primeira visita

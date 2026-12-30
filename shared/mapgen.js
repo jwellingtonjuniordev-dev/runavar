@@ -102,6 +102,25 @@ function ringBorder(m, r, objs, thick) {
     if (d < thick || (d === thick && r() < 0.5)) { m.setO(x, y, O()[objs[Math.floor(r() * objs.length)]]); const gd = RV.GROUNDS[m.g(x, y)]; if (gd.block && d >= 1) m.setG(x, y, G().dirt); }
   }
 }
+// 1.86: cidades mais cheias. Roda no fim, com sorteio próprio, para não mudar nada do que já existia no mapa.
+// Só enfeita casas vazias, longe de portas e saídas, e nunca corta uma passagem.
+function enfeitaCidade(m, def) {
+  const r = RV.rng([...def.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 186)), o = O(), portas = (m.buildings || []).map((b) => b.door), rua = new Set([G().road, G().darkstone]);
+  const longe = (l, x, y, d) => l.every(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) > d), saidas = m.exits.map((e) => [e.x, e.y]), gente = (m.npcs || []).map((n) => [n.x, n.y]);
+  const vaga = (x, y) => m.inb(x, y) && m.walkable(x, y) && !m.o(x, y) && !(m.flags[m.i(x, y)] & 5) && longe(portas, x, y, 1) && longe(saidas, x, y, 3) && longe(gente, x, y, 1) && !(m.temple[0] === x && m.temple[1] === y);
+  // em volta da casa, as passagens livres formam um trecho só: fechar esta casa não separa nada
+  const naoFecha = (x, y) => { const v = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]].map(([a, b]) => m.walkable(x + a, y + b)); let t = 0; for (let i = 0; i < 8; i++) if (v[i] && !v[(i + 1) % 8]) t++; return t <= 1; };
+  const poe = (x, y, k, livre) => { if (!vaga(x, y) || (!livre && !naoFecha(x, y))) return false; m.setO(x, y, o[k]); return true; };
+  const flor = { sand: 'tuft', sandstone: 'tuft', darkstone: 'mushroom', ash: 'mushroom' }[def.base] || 'flowers';
+  for (const b of m.buildings || []) {
+    const borda = []; for (let x = b.x0 - 1; x <= b.x0 + b.w; x++) borda.push([x, b.y0 - 1], [x, b.y0 + b.h]); for (let y = b.y0; y < b.y0 + b.h; y++) borda.push([b.x0 - 1, y], [b.x0 + b.w, y]);
+    let coisas = 0; for (const [x, y] of borda) { if (!vaga(x, y) || rua.has(m.g(x, y))) continue; const d = r(); if (d < 0.3) poe(x, y, flor, 1); else if (d < 0.42 && coisas < 4 && poe(x, y, ['barrel', 'crate', 'bush'][Math.floor(r() * 3)])) coisas++; }
+  }
+  // lampiões ao longo das ruas principais e estandartes na praça
+  const cx = m.w >> 1, cy = m.h >> 1;
+  for (let d = 9; d < Math.max(m.w, m.h) / 2 - 4; d += 6) for (const s of [-1, 1]) { poe(cx + s * d, cy - 2, 'lamp'); poe(cx + (s > 0 ? 2 : -2), cy + s * d, 'lamp'); }
+  for (const [x, y] of [[cx - 3, cy - 5], [cx + 3, cy - 5], [cx - 3, cy + 5], [cx + 3, cy + 5]]) poe(x, y, 'banner');
+}
 function building(m, x0, y0, w, h, wall, floor, doorSide) {
   fillRect(m, x0, y0, x0 + w - 1, y0 + h - 1, G()[floor], 0);
   for (let x = x0; x < x0 + w; x++) { m.setO(x, y0, O()[wall]); m.setO(x, y0 + h - 1, O()[wall]); }
@@ -109,7 +128,8 @@ function building(m, x0, y0, w, h, wall, floor, doorSide) {
   let dx, dy; if (doorSide === 's') { dx = x0 + (w >> 1); dy = y0 + h - 1; } else if (doorSide === 'n') { dx = x0 + (w >> 1); dy = y0; } else if (doorSide === 'e') { dx = x0 + w - 1; dy = y0 + (h >> 1); } else { dx = x0; dy = y0 + (h >> 1); }
   m.setO(dx, dy, O().door);
   for (let y = y0 + 1; y < y0 + h - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) m.flags[m.i(x, y)] |= 4;
-  return { x0, y0, w, h, door: [dx, dy], cx: x0 + (w >> 1), cy: y0 + (h >> 1) };
+  const b = { x0, y0, w, h, door: [dx, dy], lado: doorSide, wall, cx: x0 + (w >> 1), cy: y0 + (h >> 1) }; (m.buildings = m.buildings || []).push(b); // o cliente desenha os telhados (1.86)
+  return b;
 }
 
 // -------------------------------------------------------------- tipos de mapa
@@ -387,6 +407,7 @@ RV.generateMap = function (idx) {
   if (def.kind === 'town' && m._townCenter) { const [cx, cy] = m._townCenter; const npcAt = (x, y) => (m.npcs || []).some((n) => n.x === x && n.y === y);
     for (const [dx, dy] of [[6, -2], [6, -1], [-6, -2], [-6, 2], [5, 2], [-5, -2], [0, 4], [2, 4], [-2, 4]]) { const x = cx + dx, y = cy + dy; if (m.inb(x, y) && m.walkable(x, y) && !m.o(x, y) && !m.exitAt(x, y) && !npcAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => m.walkable(x + a, y + b)).length >= 3) { m.setO(x, y, O().anvil); m.anvil = [x, y]; break; } } }
   if (RV.SOFT_WATER !== false) softenWater(m);
+  if (def.kind === 'town') enfeitaCidade(m, def);
   // zona segura no mapa inteiro, se for o caso
   if (def.pvp === 'safe') for (let i = 0; i < m.flags.length; i++) m.flags[i] |= 2;
   // fontes de luz

@@ -76,6 +76,17 @@ RV.cargaDe = (bp) => (bp || []).reduce((a, s) => a + (s ? RV.peso(s.k) * s.n : 0
 RV.CARGA = { guardiao: [600, 28], batedor: [550, 22], arcanista: [500, 16], ritualista: [500, 16] };
 RV.cargaMax = (p) => { const [a, b] = RV.CARGA[p.voc] || [500, 16]; return Math.round(a + b * (p.level - 1) + 10 * ((p.attrs || {}).forca || 0)); };
 
+// --- moradores (1.86): gente que passeia pelas cidades e dá dicas
+Object.assign(RV.NPCS, {
+  padeira: { name: 'Marta, a Padeira', anda: 1, traje: 'p:batedor:#8a5a2a,#c8a878,#7a5a3a,#3a2a1a,f:7.6.5', look: { skin: '#e8c0a0', hk: 'hair', head: '#8a5a2a', body: '#c8a878', legs: '#7a5a3a', feet: '#3a2a1a' }, greet: 'Bom dia, {name}! O forno acabou de abrir. Quer uma dica sobre {fôlego} ou {mochila}?',
+    keys: { 'fôlego': 'Quem caça descansado aprende mais. Durma bem, ou fique um pouco aqui na cidade: seu fôlego volta aos poucos.', mochila: 'Mirela vende a Mochila do Viajante, com oito espaços a mais. As maiores a gente faz na bigorna.' } },
+  pescador: { name: 'Nilo, o Pescador', anda: 1, traje: 'p:batedor:#8a7a4a,#3a5a6a,#4a4a3a,#2a2a1a:17.6.5', look: { skin: '#d0a070', hk: 'hat', head: '#8a7a4a', body: '#3a5a6a', legs: '#4a4a3a', feet: '#2a2a1a' }, greet: 'Eh, {name}. Os peixes hoje estão quietos. Conhece as {presas} do dia? E a {pesca}?',
+    keys: { presas: 'Todo dia quatro criaturas rendem mais. O nome delas brilha em dourado. Abra Eventos para ver quais são.', pesca: 'Leve uma Vara de Pesca na mochila e toque na água. Peixe assado devolve vida.' } },
+  guarda: { name: 'Guarda Edric', anda: 1, traje: 'p:guardiao:#a0a0a8,#5a5a6a,#4a4a50,#2a2a30:15.0.0', look: { skin: '#d8a878', hk: 'helm', head: '#a0a0a8', body: '#5a5a6a', legs: '#4a4a50', feet: '#2a2a30' }, greet: 'Ande em paz, {name}. Dentro da cidade ninguém fere ninguém. Posso falar das {runas} ou do {bestiário}.',
+    keys: { runas: 'Pedra gravada não pede dom: qualquer vocação usa. Fale com Yara das Runas.', 'bestiário': 'Estude bem uma criatura e você aprende uma marca contra ela. Está tudo no Bestiário.' } },
+  andarilha: { name: 'Lia, a Andarilha', anda: 1, traje: 'p:arcanista:#6a3a5a,#7a4a6a,#4a3a4a,#2a1a2a,f:18.18.0', look: { skin: '#b07848', hk: 'hood', head: '#6a3a5a', body: '#7a4a6a', legs: '#4a3a4a', feet: '#2a1a2a' }, greet: 'Já andei Runavar inteira, {name}. Quer saber de {trajes} ou de {grupo}?',
+    keys: { trajes: 'Cansou das suas roupas? Toque em Traje, ao lado do seu equipamento, e escolha as cores que quiser.', grupo: 'Em Eventos há missões que só dois ou mais conseguem abrir. O prêmio compensa a companhia.' } },
+});
 const W = RV.World && RV.World.prototype; if (!W) return;
 // receitas das mochilas (bigorna)
 if (RV.RECIPES) RV.RECIPES.push({ k: 'mochila_cacador', n: 1, need: [['pele_lobo', 40], ['seda_aranha', 25], ['escama', 20]], gold: 30000, lvl: 3 }, { k: 'mochila_explorador', n: 1, need: [['mochila_cacador', 1], ['escama', 60], ['essencia', 5]], gold: 150000, lvl: 6 });
@@ -104,6 +115,7 @@ W.treinoFora = function (p, min) {
 };
 W.classicoTick = function (now) {
   if (this.campos) this.camposTick(now);
+  this.moradoresTick(now);
   if (now < (this._vigT || 0)) return; const dt = this._vigT ? 5000 : 0; this._vigT = now + 5000;
   for (const p of this.players.values()) if (p.vigor < RV.VIGOR.max && this.maps[p.map].isPZ(p.x, p.y)) { p.vigor = Math.min(RV.VIGOR.max, p.vigor + dt / MIN / RV.VIGOR.folga); p.dirty.stats = 1; }
 };
@@ -201,11 +213,28 @@ W.usaMarca = function (p, id, k) {
 };
 W.bestiarioMsg = function (p) { return { t: 'bestiary', b: p.bestiary || {}, mk: p.marcas || {}, ok: p.marcasOk || [] }; };
 
+// ---------------------------------------------------------------- moradores
+W.poeMoradores = function (m) {
+  if (m.def.kind !== 'town') return; const r = RV.rng(m.w * 977 + m.idx * 131 + 7), cx = m.w >> 1, cy = m.h >> 1;
+  ['padeira', 'pescador', 'guarda', 'andarilha'].forEach((key) => { for (let t = 0; t < 200; t++) { const x = cx - 9 + Math.floor(r() * 19), y = cy - 7 + Math.floor(r() * 15); if (!this.moradorPode(m, x, y)) continue; this.addEnt({ kind: 'npc', key, name: RV.NPCS[key].name, map: m.idx, x, y, dir: 2, hp: 100, maxHp: 100, speed: 160, home: [x, y], anda: 1 }); break; } });
+};
+W.moradorPode = function (m, x, y) { return this.free(m.idx, x, y) && !m.exitAt(x, y) && !(m.flags[m.i(x, y)] & 5) && (m.buildings || []).every((b) => Math.max(Math.abs(b.door[0] - x), Math.abs(b.door[1] - y)) > 1) && m.exits.every((e) => Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) > 2); };
+W.moradoresTick = function (now) {
+  if (now < (this._morT || 0)) return; this._morT = now + 500;
+  if (!this._mor) this._mor = [...this.ents.values()].filter((e) => e.anda);
+  for (const e of this._mor) {
+    if (now < (e.nextPasso || 0)) continue; const ps = this.playersOn(e.map); let perto = false, alguem = false; for (const p of ps) { if (p.map !== e.map) continue; alguem = true; if (p.talk === e.id && cheb(p, e) <= 4) perto = true; }
+    e.nextPasso = now + 1500 + Math.random() * 3500; if (!alguem || perto) continue;
+    const d = Math.floor(Math.random() * 4), x = e.x + [0, 1, 0, -1][d], y = e.y + [-1, 0, 1, 0][d]; e.dir = d; if (Math.abs(x - e.home[0]) > 7 || Math.abs(y - e.home[1]) > 7 || !this.moradorPode(this.maps[e.map], x, y)) continue;
+    this.place(e, e.map, x, y); e.lastStep = 650;
+  }
+};
 // ---------------------------------------------------------------- pedidos do jogador
 W.handleClassico = function (p, m) {
   switch (m.t) {
     case 'runaFaz': this.gravaRuna(p, String(m.k)); return true;
     case 'marca': this.usaMarca(p, String(m.id), m.k ? String(m.k) : ''); return true;
+    case 'traje': if (this.now < (p.trajeT || 0)) return true; p.trajeT = this.now + 1000; p.outfit = Object.assign({}, p.outfit, { cores: RV.coresDoTraje(m.c) }); return true;
     case 'treino': p.treino = ['melee', 'dist', 'shield', 'magia'].includes(m.v) ? m.v : ''; p.dirty.stats = 1; return true;
   }
   return false;
