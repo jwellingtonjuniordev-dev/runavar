@@ -186,10 +186,52 @@ function ruaHD(x, y) {
   const q = SP.Q, i = ((x % RUA_N) + RUA_N) % RUA_N, j = ((y % RUA_N) + RUA_N) % RUA_N, k = q + ':' + i + ':' + j; if (ruaCorte[k]) return ruaCorte[k];
   const c = mk(32 * q, 32 * q), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(ruaMapa(), i * 32, j * 32, 32, 32, 0, 0, 32 * q, 32 * q); c._q = q; return (ruaCorte[k] = c);
 }
+// 1.86: lava, cinza, lama, caverna, neve e grama lunar também são um desenho só, que se repete a cada 6 casas sem emenda.
+const CONT = new Set(['lava', 'ash', 'mud', 'cave', 'snow', 'moon']), contTex = {}, contCorte = {};
+function ruidoPer(S, n, semente) { const r = RV.rng(semente), g = Float32Array.from({ length: n * n }, () => r()), f = n / S; return (x, y) => { const fx = (((x % S) + S) % S) * f, fy = (((y % S) + S) % S) * f, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), at = (i, j) => g[(j % n) * n + (i % n)]; const a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * sx, b = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * sx; return a + (b - a) * sy; }; }
+function contMapa(k, fr) {
+  const id = k + fr; if (contTex[id]) return contTex[id]; const S = RUA_N * 32, d = new Uint32Array(S * S), s0 = k.length * 97 + k.charCodeAt(0) * 13, A = ruidoPer(S, 9, s0 + 1), B = ruidoPer(S, 21, s0 + 2), D = ruidoPer(S, 48, s0 + 3), F = ruidoPer(S, 13, s0 + 4), r = RV.rng(s0 + 5);
+  const put = (x, y, c) => { d[((y % S + S) % S) * S + ((x % S + S) % S)] = c; };
+  const P = { ash: ['#383433', '#453f3d', '#524b48', '#231f20', '#6a615c'], mud: ['#4e3d2a', '#5a4631', '#66503a', '#38291c', '#786046'], cave: ['#2f2a27', '#3a342f', '#463f38', '#1d1a19', '#5a5148'], snow: ['#dfe9f1', '#eaf1f6', '#f6fafc', '#c6d6e3', '#ffffff'], moon: ['#2b4757', '#335264', '#3c5e70', '#21394a', '#5f8c9a'] }[k];
+  if (k === 'lava') { const cores = ['#5a1406', '#8f260a', '#c43c0e', '#e85a14', '#f98a24', '#ffc044', '#ffe98a'].map((h) => C(h)), a = (fr / 8) * Math.PI * 2, ox = Math.cos(a) * 5, oy = Math.sin(a) * 5;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = A(x + ox, y + oy) * 0.5 + B(x - oy, y + ox) * 0.32 + D(x + oy * 0.5, y) * 0.18, veia = 1 - Math.abs(F(x + oy, y - ox) - 0.5) * 7; let q = (v - 0.24) * 7.4; if (veia > 0.35) q += veia * 1.9; d[y * S + x] = cores[Math.max(0, Math.min(6, Math.floor(q)))]; } }
+  else { const c = P.map((h) => C(h));
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = A(x, y) * 0.5 + B(x, y) * 0.3 + D(x, y) * 0.2 + BAYER[(y & 3) * 4 + (x & 3)] * 0.07; d[y * S + x] = v < 0.4 ? c[3] === c[0] ? c[0] : mix(c[0], c[3], 0.45) : v < 0.52 ? c[0] : v < 0.64 ? c[1] : c[2]; }
+    const pedra = (x, y, q) => { for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) if (i * i + j * j <= q * q + 0.6) put(x + i, y + j, i + j < -q * 0.4 ? c[4] : i + j > q * 0.5 ? c[3] : c[2]); for (let i = -q + 1; i <= q + 1; i++) put(x + i, y + q + 1, c[3]); };
+    if (k === 'snow') { for (let i = 0; i < 26; i++) { let x = Math.floor(r() * S), y = Math.floor(r() * S); const n = 5 + Math.floor(r() * 10); for (let j = 0; j < n; j++) { put(x + j, y + Math.round(Math.sin(j / n * 3) * -1.6), c[3]); put(x + j, y + 1 + Math.round(Math.sin(j / n * 3) * -1.6), c[4]); } } for (let i = 0; i < 70; i++) put(Math.floor(r() * S), Math.floor(r() * S), c[4]); }
+    else if (k === 'moon') { for (let i = 0; i < 150; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S), h = 2 + Math.floor(r() * 3); for (let j = 0; j < h; j++) put(x + (j > 1 ? 1 : 0), y - j, j === h - 1 ? c[4] : c[2]); } for (let i = 0; i < 24; i++) put(Math.floor(r() * S), Math.floor(r() * S), C('#b8e6f0')); }
+    else { const n = { ash: 95, mud: 34, cave: 60 }[k]; for (let i = 0; i < n; i++) pedra(Math.floor(r() * S), Math.floor(r() * S), r() < 0.25 ? 2 : 1);
+      for (let i = 0; i < (k === 'mud' ? 8 : 16); i++) { let x = r() * S, y = r() * S, a = r() * 6.3; for (let j = 0; j < 14 + r() * 16; j++) { put(Math.round(x), Math.round(y), c[3]); a += (r() - 0.5) * 0.9; x += Math.cos(a); y += Math.sin(a); } }
+      if (k === 'mud') for (let i = 0; i < 9; i++) { const X = r() * S, Y = r() * S, rx = 5 + r() * 7, ry = 3 + r() * 3; for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const e = (x * x) / (rx * rx) + (y * y) / (ry * ry); if (e < 1) put(Math.round(X + x), Math.round(Y + y), e > 0.72 ? c[3] : y < -ry * 0.3 && x < 0 ? C('#7f8a86') : C('#4c5450')); } } } }
+  return (contTex[id] = toCanvas(d, S, S, 1));
+}
+// 1.86: rocha contínua no alto das paredes naturais (antes era um quadrado por casa)
+const ROCHA = { w_cave: ['#5a4a3a', '#6b5946', '#7d6a54', '#94806a', '#33281e'], w_obsidian: ['#2c2834', '#383242', '#474052', '#5f566c', '#15121a'], w_ice: ['#6f9fd0', '#8ab8e2', '#a9d2f0', '#d2ecfb', '#3f6da4'], w_sand: ['#a88448', '#bd9858', '#cfac6c', '#e6ca92', '#74562c'], w_crystal: ['#4a3a86', '#5c4a9e', '#7563ba', '#a596e6', '#281e50'], w_jungle: ['#2f5a2a', '#3d6c34', '#4f8042', '#74a45c', '#183618'] };
+function rochaMapa(k) {
+  const id = 'r' + k; if (contTex[id]) return contTex[id]; const S = RUA_N * 32, G = 8, passo = S / G, sem = k.length * 311 + k.charCodeAt(2), r = RV.rng(sem), p = ROCHA[k].map((h) => C(h)), pts = [], B = ruidoPer(S, 40, sem + 1), A = ruidoPer(S, 12, sem + 2), d = new Uint32Array(S * S);
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) pts.push([(i + 0.5 + (r() - 0.5) * 0.9) * passo, (j + 0.5 + (r() - 0.5) * 0.9) * passo, r(), r() * 0.8 - 0.4]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const wx = x + (A(x, y) - 0.5) * 14, wy = y + (A(x + 50, y + 90) - 0.5) * 14; let b1 = 1e9, b2 = 1e9, bp = null, bx = 0, by = 0; const ci = Math.floor(wx / passo), cj = Math.floor(wy / passo);
+    for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) { const q = pts[((j % G + G) % G) * G + ((i % G + G) % G)], dx = wx - q[0] - Math.floor(i / G) * S, dy = wy - q[1] - Math.floor(j / G) * S, dd = Math.hypot(dx, dy); if (dd < b1) { b2 = b1; b1 = dd; bp = q; bx = dx; by = dy; } else if (dd < b2) b2 = dd; }
+    const e = b2 - b1, luz = -(bx * (0.7 + bp[3]) + by * (1 - bp[3])) / passo + (B(x, y) - 0.5) * 0.9 + (bp[2] - 0.5) * 0.5 + BAYER[(y & 3) * 4 + (x & 3)] * 0.12; d[y * S + x] = e < 1.3 ? p[4] : e < 2.6 && bx + by > 0 ? mix(p[0], p[4], 0.5) : luz < -0.42 ? mix(p[0], p[4], 0.35) : luz < -0.08 ? p[0] : luz < 0.3 ? p[1] : luz < 0.66 ? p[2] : p[3]; }
+  return (contTex[id] = toCanvas(d, S, S, 1));
+}
+SP.rochaTopo = (k, x, y) => { if (!ROCHA[k] || (SP.emCidade && k === 'w_sand')) return null; const q = SP.Q, i = ((x % RUA_N) + RUA_N) % RUA_N, j = ((y % RUA_N) + RUA_N) % RUA_N, id = 'r' + k + ':' + q + ':' + i + ':' + j; if (contCorte[id]) return contCorte[id]; const c = mk(32 * q, 32 * q), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(rochaMapa(k), i * 32, j * 32, 32, 32, 0, 0, 32 * q, 32 * q); c._q = q; return (contCorte[id] = c); };
+// beira irregular da rocha: luz em cima e à esquerda, sombra embaixo e à direita
+SP.rochaBorda = (g, k, px, py, parede, x, y) => {
+  if (!ROCHA[k] || (SP.emCidade && k === 'w_sand')) return; const [, , , h, d] = ROCHA[k], s = SP.hash2(x, y), on = (i) => 1 + ((s >> (i % 13)) & 1) + ((s >> ((i * 3) % 17)) & 1);
+  const lado = (a, b) => !parede(a, b), t = (cor, v, i, n) => { g.fillStyle = cor; if (v) g.fillRect(px + i * 4, py + n[0], 4, n[1]); else g.fillRect(px + n[0], py + i * 4, n[1], 4); };
+  const N = lado(0, -1), O2 = lado(-1, 0), L = lado(1, 0), U = lado(0, 1); if (!(N || O2 || L || U)) return;
+  for (let i = 0; i < 8; i++) { const q = on(i); if (N) { t(d, 1, i, [0, 1]); t(h, 1, i, [1, q]); } if (O2) { t(d, 0, i, [0, 1]); t(h, 0, i, [1, q]); } if (L) { t(d, 0, i, [32 - q - 1, q + 1]); } if (U) { t(h, 1, i, [32 - q - 4, 1]); t(d, 1, i, [32 - q - 2, q + 2]); } }
+};
+function contHD(k, x, y, fr) {
+  const q = SP.Q, i = ((x % RUA_N) + RUA_N) % RUA_N, j = ((y % RUA_N) + RUA_N) % RUA_N, id = k + fr + ':' + q + ':' + i + ':' + j; if (contCorte[id]) return contCorte[id];
+  const c = mk(32 * q, 32 * q), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(contMapa(k, fr), i * 32, j * 32, 32, 32, 0, 0, 32 * q, 32 * q); c._q = q; return (contCorte[id] = c);
+}
 SP.ground = (gi, x, y, t) => {
   const gd = RV.GROUNDS[gi];
   if (!gd) return _ground(gi, x, y, t);
   if (gd.k === 'road') return ruaHD(x, y);
+  if (CONT.has(gd.k)) return contHD(gd.k, x, y, gd.k === 'lava' ? Math.floor(t / 180) % 8 : 0);
   const variant = groundVariant(x, y);
   return groundHD(gi, variant, gd.anim ? Math.floor(t / 180) % 8 : 0);
 };

@@ -196,7 +196,7 @@ function onSnap(msg) {
     let e = S.ents.get(id);
     if (!e) { e = { id, x, y, fx: x, fy: y, ws: 0, wd: 0, frame: 0 }; S.ents.set(id, e); }
     else if (e.x !== x || e.y !== y) { if (Math.abs(e.x - x) <= 1 && Math.abs(e.y - y) <= 1) { [e.fx, e.fy] = rpos(e, now); e.ws = now; e.wd = step || 300; e.frame = e.frame === 1 ? 2 : 1; } else e.ws = 0; e.x = x; e.y = y; }
-    Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl, conditions }); if (kind === 0) { const [, gt, ti, eq] = String(xt || '').split('|'); e.gtag = gt; e.title = ti; e.eq = eq || ''; } }
+    Object.assign(e, { kind, name, dir, hp, look: kind === 2 ? (RV.NPCS[look.slice(2)] || {}).traje || look : look, skull, step, lvl, conditions }); if (kind === 0) { const [, gt, ti, eq] = String(xt || '').split('|'); e.gtag = gt; e.title = ti; e.eq = eq || ''; } }
   for (const id of msg.r || []) S.ents.delete(id);
   if (msg.g) S.ground = msg.g;
   if (msg.f) S.campos = msg.f;
@@ -762,6 +762,63 @@ function terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG) {
     }
   }
 }
+// ---------------------------------------------------------------- 1.86: telhados, placas das lojas e bichos da cidade
+// O telhado cobre o prédio visto de fora e some quando o herói entra ou chega à porta. As fileiras com porta e a fachada
+// ficam à mostra. É desenhado depois da última fileira que cobre: quem passa na frente aparece por cima.
+const TELHADO = { w_wood: ['#7a4a2a', '#8f5a34', '#5c3620', '#a87044'], w_brick: ['#a0402c', '#b8523a', '#782c20', '#cf6e50'], w_stone: ['#56606e', '#66717f', '#3e4652', '#7f8b99'], w_sand: ['#c08a4e', '#d09c60', '#96683a', '#e4b87c'], w_obsidian: ['#3c3648', '#4a4358', '#282431', '#625a74'] };
+const telhadoArte = new Map();
+function telhadoImg(b, m) {
+  const y0 = b.lado === 'n' ? b.y0 + 1 : b.y0, y1 = b.y0 + b.h - 2, W = b.w * T + 8, H = (y1 - y0 + 1) * T + 6, id = [b.wall, b.w, H, SP.Q, b.x0 & 1].join(':'); let t = telhadoArte.get(id); if (t) return t;
+  const [c, l, d, h] = TELHADO[b.wall] || TELHADO.w_wood, cv = SP.mkCanvas(W, H), g = cv.getContext('2d'), meio = Math.round(H * 0.46), rn = RV.rng(b.w * 31 + H);
+  g.fillStyle = c; g.fillRect(0, 0, W, H);
+  if (b.wall === 'w_sand') { // terraço de barro, com mureta e viga
+    g.fillStyle = l; g.fillRect(5, 5, W - 10, H - 10); g.fillStyle = h; g.fillRect(0, 0, W, 3); g.fillRect(0, 0, 3, H); g.fillStyle = d; g.fillRect(0, H - 4, W, 4); g.fillRect(W - 3, 0, 3, H); g.fillRect(5, 5, W - 10, 2); g.fillRect(5, 5, 2, H - 10);
+    for (let i = 0; i < W * H / 260; i++) { g.fillStyle = rn() < 0.5 ? c : h; g.fillRect(6 + Math.floor(rn() * (W - 14)), 7 + Math.floor(rn() * (H - 16)), 2 + Math.floor(rn() * 3), 1); }
+    for (let x = 14; x < W - 10; x += 22) { g.fillStyle = '#6a4424'; g.fillRect(x, H - 6, 5, 6); g.fillStyle = '#8f6236'; g.fillRect(x, H - 6, 5, 2); }
+  } else { // telhas em fileiras, com cumeeira: a água de trás recebe menos luz
+    const passo = 8, larg = 10; for (let y = 0, i = 0; y < H; y += passo, i++) for (let x = -(i % 2) * (larg / 2); x < W; x += larg) { const frente = y >= meio, v = rn(); g.fillStyle = frente ? (v < 0.25 ? h : v < 0.7 ? l : c) : (v < 0.3 ? d : c); g.fillRect(x + 1, y, larg - 1, passo - 1); g.fillStyle = frente ? h : l; g.globalAlpha = 0.5; g.fillRect(x + 1, y, larg - 1, 1); g.globalAlpha = 1; g.fillStyle = d; g.fillRect(x, y, 1, passo); g.fillRect(x + 1, y + passo - 2, 1, 1); g.fillRect(x + larg - 1, y + passo - 2, 1, 1); }
+    g.fillStyle = '#0006'; for (let y = passo - 1; y < H; y += passo) g.fillRect(0, y, W, 1);
+    g.fillStyle = h; g.fillRect(0, meio - 3, W, 2); g.fillStyle = l; g.fillRect(0, meio - 1, W, 3); g.fillStyle = d; g.fillRect(0, meio + 2, W, 2); for (let x = 6; x < W; x += 12) g.fillRect(x, meio - 3, 1, 5);
+    g.fillStyle = d; g.fillRect(0, 0, 2, H); g.fillRect(W - 2, 0, 2, H); g.fillStyle = '#0008'; g.fillRect(0, H - 2, W, 2);
+    if (b.w >= 7) { const x = b.x0 & 1 ? 26 : W - 42; g.fillStyle = '#0005'; g.fillRect(x + 4, 22, 18, 8); g.fillStyle = '#6a625c'; g.fillRect(x, 8, 16, 20); g.fillStyle = '#8a827a'; g.fillRect(x, 8, 16, 4); g.fillRect(x, 8, 3, 20); g.fillStyle = '#1c1816'; g.fillRect(x + 4, 10, 8, 4); g.fillStyle = '#4a443f'; for (const [a, e] of [[3, 16], [9, 19], [4, 23]]) g.fillRect(x + a, e, 5, 1); }
+  }
+  g.fillStyle = '#100c0a'; g.fillRect(0, 0, W, 1); g.fillRect(0, H - 1, W, 1); g.fillRect(0, 0, 1, H); g.fillRect(W - 1, 0, 1, H);
+  t = { img: cv, y0, W, H, chamine: b.w >= 7 && b.wall !== 'w_sand' ? [b.x0 & 1 ? 34 : W - 34, 9] : null }; if (telhadoArte.size > 60) telhadoArte.clear(); telhadoArte.set(id, t); return t;
+}
+const PLACA = { mirela: 'pocao_vida', borin: 'espada_longa', yara: 'runa_clarao', 'caçadora': 'arco_longo', ermitao: 'pocao_mana' };
+function desenhaTelhados(m, y, ox, oy, now) {
+  if (!SP.HD) return;
+  for (const b of m.buildings) {
+    if (b.y0 + b.h - 1 !== y || b.x0 * T - ox > nat.width / SP.Q + T || (b.x0 + b.w) * T - ox < -T) continue;
+    const dentro = S.me.x >= b.x0 && S.me.x < b.x0 + b.w && S.me.y >= b.y0 && S.me.y < b.y0 + b.h, porta = Math.max(Math.abs(S.me.x - b.door[0]), Math.abs(S.me.y - b.door[1])) <= 1, alvo = dentro || porta ? 0 : 1;
+    if (b._m !== S.mapIdx) { b._m = S.mapIdx; b._a = alvo; } b._a += Math.max(-1, Math.min(1, alvo - b._a)) * Math.min(1, (now - (b._t || now)) / 160); b._t = now; if (b._a < 0.02) continue; if (b._a > 0.98) b._a = 1;
+    const t = telhadoImg(b, m), px = b.x0 * T - ox - 4, py = t.y0 * T - oy - 4; nctx.save(); nctx.globalAlpha = b._a; nctx.drawImage(t.img, px, py); const s = nctx.createLinearGradient(0, py + t.H, 0, py + t.H + 9); s.addColorStop(0, '#0007'); s.addColorStop(1, '#0000'); nctx.fillStyle = s; nctx.fillRect(px + 4, py + t.H, t.W - 8, 9);
+    if (t.chamine && !S.lowFx) for (let i = 0; i < 4; i++) { const f = ((now / 3400 + i / 4 + b.x0 * 0.13) % 1), r = 2 + f * 6; nctx.globalAlpha = b._a * 0.34 * (1 - f); nctx.fillStyle = '#d8d4d0'; nctx.beginPath(); nctx.arc(px + t.chamine[0] + Math.sin(f * 5 + i) * 3 + f * 9, py + t.chamine[1] - f * 26, r, 0, 7); nctx.fill(); }
+    nctx.restore();
+  }
+  for (const b of m.buildings) { if (b.door[1] !== y - 1) continue; if (b._p === undefined) { const n = (m.npcs || []).find((q) => PLACA[q.key] && q.x > b.x0 && q.x < b.x0 + b.w && q.y > b.y0 && q.y < b.y0 + b.h); b._p = n ? PLACA[n.key] : ''; } if (!b._p) continue;
+    const X = (b.door[0] + 1) * T - ox + 7, Y = b.door[1] * T - oy + 2; nctx.fillStyle = '#1a120c'; nctx.fillRect(X - 1, Y - 1, 22, 22); nctx.fillStyle = '#8a5f34'; nctx.fillRect(X, Y, 20, 20); nctx.fillStyle = '#b08048'; nctx.fillRect(X, Y, 20, 2); nctx.fillStyle = '#d8b880'; nctx.fillRect(X + 2, Y + 3, 16, 15); nctx.drawImage(SP.item(b._p), X + 2, Y + 3, 16, 16); }
+}
+// galinhas, gatos e pombos: só enfeite, desenhados neste aparelho; não ocupam lugar e fogem de quem chega perto
+const BICHO = { galinha: [['..ww....', '.orww..w', '..wwwwww', '..wwwwww', '...wwww.', '...o.o..'], { w: '#f2ece0', o: '#e8902a', r: '#c83028' }], galo: [['..rr....', '.obbb..k', '..bbbbkk', '..bbbbbk', '...bbb..', '...o.o..'], { b: '#a8562a', o: '#e8b02a', r: '#d03028', k: '#2a3a4a' }], gato: [['k.k....k', 'kkk...k.', 'gkg...k.', 'kkkkkkk.', '.kkkkkk.', '.k.k.k.k'], { k: '#3a3440', g: '#a8e060' }], gato2: [['l.l....l', 'lll...l.', 'glg...d.', 'llldldl.', '.lldldl.', '.l.l.l.l'], { l: '#d88a3a', d: '#a85a20', g: '#4a7a30' }], pombo: [['.pp.....', 'opgg....', '.ggggg..', '..gggppp', '...r.r..'], { p: '#6a7088', g: '#a8aec0', o: '#e0a040', r: '#c86050' }], pombo2: [['pp....pp', '.ppggpp.', 'o.gggg..', '...ggpp.', '........'], { p: '#6a7088', g: '#a8aec0', o: '#e0a040' }] };
+const bichoArte = {};
+function bichoImg(k, v) { const id = k + v; if (bichoArte[id]) return bichoArte[id]; const [l, c] = BICHO[k], cv = SP.mkCanvas(16, 12), g = cv.getContext('2d'); if (v) { g.translate(16, 0); g.scale(-1, 1); } l.forEach((r, y) => [...r].forEach((p, x) => { if (c[p]) { g.fillStyle = c[p]; g.fillRect(x * 2, y * 2, 2, 2); } })); return (bichoArte[id] = cv); }
+function fauna(m, ox, oy, now) {
+  if (!SP.HD || m.def.kind !== 'town' || S.lowFx) return;
+  if (!m._bichos) { m._bichos = []; const r = RV.rng(m.w * 31 + S.mapIdx * 977 + 3), cx = m.w >> 1, cy = m.h >> 1, livre = (x, y) => m.inb(x, y) && m.walkable(x, y) && !m.o(x, y) && !(m.flags[m.i(x, y)] & 5);
+    const poe = (k, n, dx, dy, fx, fy) => { for (let i = 0; i < n; i++) for (let t = 0; t < 60; t++) { const x = dx + Math.floor((r() - 0.5) * fx), y = dy + Math.floor((r() - 0.5) * fy); if (livre(x, y)) { m._bichos.push({ k, x: x + 0.5, y: y + 0.5, tx: x + 0.5, ty: y + 0.5, h: [x + 0.5, y + 0.5], ate: 0, v: 0, voa: 0 }); break; } } }; poe('pombo', 7, cx, cy, 11, 9); m._livre = livre;
+    for (const b of (m.buildings || []).slice(0, 7)) { const d = r(); if (d < 0.55) poe(r() < 0.25 ? 'galo' : 'galinha', 2 + Math.floor(r() * 2), b.cx, b.y0 + b.h + 2, 8, 4); else poe(r() < 0.5 ? 'gato' : 'gato2', 1, b.x0 - 1, b.cy, 4, 8); } }
+  const dt = Math.min(0.1, (now - (m._bT || now)) / 1000); m._bT = now;
+  for (const b of m._bichos) {
+    const perto = Math.hypot(S.me.x + 0.5 - b.x, S.me.y + 0.5 - b.y);
+    if (b.voa) { const f = (now - b.voa) / 1100; if (f > 9 && perto > 4) { b.voa = 0; b.x = b.tx = b.h[0]; b.y = b.ty = b.h[1]; } else { if (f < 1) { nctx.globalAlpha = 1 - f; nctx.drawImage(bichoImg(Math.floor(now / 90) % 2 ? 'pombo2' : 'pombo', b.v), b.x * T - ox - 8 + (b.v ? 1 : -1) * f * 60, b.y * T - oy - 8 - f * 90); nctx.globalAlpha = 1; } continue; } }
+    if (perto < 1.9) { if (b.k === 'pombo') { b.voa = now; b.v = b.x > S.me.x ? 1 : 0; continue; } const a = Math.atan2(b.y - S.me.y - 0.5, b.x - S.me.x - 0.5), x = b.x + Math.cos(a) * 1.5, y = b.y + Math.sin(a) * 1.5; if (m._livre(Math.floor(x), Math.floor(y))) { b.tx = x; b.ty = y; b.ate = now + 900; b.corre = 1; } }
+    else if (now > b.ate) { b.ate = now + 1200 + ((b.h[0] * 7919 + now) % 4200); b.corre = 0; const x = b.h[0] + (Math.random() - 0.5) * 5, y = b.h[1] + (Math.random() - 0.5) * 4; if (Math.random() < 0.6 && m._livre(Math.floor(x), Math.floor(y)) && m._livre(Math.floor((x + b.x) / 2), Math.floor((y + b.y) / 2))) { b.tx = x; b.ty = y; } }
+    const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy), v = (b.corre ? 3.2 : 0.9) * dt; if (d > 0.04) { b.x += dx / d * Math.min(d, v); b.y += dy / d * Math.min(d, v); if (Math.abs(dx) > 0.05) b.v = dx > 0 ? 1 : 0; }
+    const px = Math.round(b.x * T - ox - 8), py = Math.round(b.y * T - oy - 8), pulo = d > 0.04 && b.k !== 'pombo' ? Math.abs(Math.sin(now / 70)) * 1.5 : 0, bica = d <= 0.04 && b.k !== 'gato' && b.k !== 'gato2' && Math.floor(now / 260 + b.h[0] * 3) % 7 === 0 ? 1 : 0;
+    nctx.fillStyle = '#0004'; nctx.fillRect(px + 3, py + 11, 10, 2); nctx.drawImage(bichoImg(b.k, b.v), px, py - pulo + bica);
+  }
+}
 // 1.83: brasa, musgo e raio no chão
 const CAMPO_COR = { fire: '#ff7a20', earth: '#6ec040', energy: '#b48aff' };
 function desenhaCampo(el, px, py, x, y, tms) {
@@ -791,7 +848,8 @@ function render(now) {
   const ironMine = m.id === 'minas_ferro';
   const crystalCave = m.id === 'abismo_cristal';
   const caveArt = ironMine ? SP.ironMineArt : crystalCave ? SP.crystalCaveArt : null;
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (caveArt && SP.HD) { SP.draw(nctx, caveArt('wall', x, y), px, py); continue; } const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
+  SP.emCidade = m.def.kind === 'town'; if (m.buildings) fauna(m, ox, oy, now);
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { if (x === x0 && m.buildings) desenhaTelhados(m, y, ox, oy, now); const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (caveArt && SP.HD) { SP.draw(nctx, caveArt('wall', x, y), px, py); continue; } const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
     if (campos.size && campos.has(k)) desenhaCampo(campos.get(k), px, py, x, y, tms);
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
     const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
@@ -803,6 +861,7 @@ function render(now) {
       else {
       let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
         m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
+      if (od.w && SP.HD && SP.rochaBorda) SP.rochaBorda(nctx, od.k, px + dx, py + dy, (a, b) => { const v = m.inb(x + a, y + b) ? RV.OBJECTS[m.o(x + a, y + b)] : od; return !!(v && v.w); }, x, y);
       }
       if (ironMine && SP.HD && od.k === 'stairs_up') SP.draw(nctx, SP.ironMineArt('entry', x, y), px, py);
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
@@ -2058,6 +2117,13 @@ function drawMapOverview() {
 }
 function showWorld() { const rows = RV.MAPS.filter((m) => !m.evento).map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
+// 1.86: o jogador escolhe as cores do próprio traje; o equipamento não muda o desenho
+function mostraTraje() {
+  const self = S.ents.get(S.myId); if (!self) return; const base = self.look.split(':'); let c = RV.coresDoTraje((base[3] || '').split('.').map(Number)), dir = 2; const partes = ['Peito', 'Pernas', 'Pés'];
+  const pinta = () => { const cv = $('trajePv'); if (!cv) return; const im = SP.creature([...base.slice(0, 3), c.join('.')].join(':'), dir, 0), g = cv.getContext('2d'); g.clearRect(0, 0, 120, 108); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, 120, 108); document.querySelectorAll('[data-tc]').forEach((b) => { const [p, i] = b.dataset.tc.split(':').map(Number); b.classList.toggle('on', c[p] === i); }); };
+  showModal('Traje', `<div style="text-align:center"><canvas id="trajePv" width="120" height="108" class="inset" style="width:180px;height:162px;image-rendering:pixelated;cursor:pointer" title="Toque para girar"></canvas><div class="dim">Toque no herói para girar. Todos os jogadores veem as suas cores.</div></div>${partes.map((n, p) => `<div style="margin-top:6px"><b>${n}</b><div class="paleta">${RV.TRAJE_CORES.map((h, i) => `<button data-tc="${p}:${i}" aria-label="${n} ${i}" ${i ? `style="background:${h}"` : ''}>${i ? '' : '✕'}</button>`).join('')}</div></div>`).join('')}`, [['Original', () => { c = [0, 0, 0]; pinta(); }], ['Cancelar', closeModal], ['Usar', () => { S.net.send({ t: 'traje', c }); closeModal(); }]]);
+  $('trajePv').onclick = () => { dir = (dir + 1) % 4; pinta(); }; document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { const [p, i] = b.dataset.tc.split(':').map(Number); c[p] = i; pinta(); })); pinta();
+}
 function setScreen(k, v) { S.opts.screen = Object.assign(screenOpts(), { [k]: v }); store.set('opts', S.opts); applyScreen(); }
 function showScreen() {
   const o = screenOpts(); const mob = document.body.classList.contains('mobile');
@@ -2177,7 +2243,7 @@ window.addEventListener('blur', () => (S.keys = {}));
 function enterGame() {
   $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); S.wins = !IS_MOBILE && innerHeight >= 860 ? { battle: 1 } : {}; S.campos = []; applyScreen(); initHotbar(); renderInv();
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
-  $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
+  $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('trajeBtn').onclick = mostraTraje; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel(w)); }));
   $('optBtn').onclick = showOptions; $('screenBtn').onclick = showScreen; $('sideShow').onclick = () => setScreen('side', 1); $('loreBtn').onclick = showLore; $('ajudaBtn').onclick = () => showAjuda(); const openW = (id, msg) => { S.wins[id] = S.wins[id] ? 0 : 1; if (S.wins[id]) { S.topWin = id; soloWin(id); if (msg) S.net.send(msg); } renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel(id)); };
   $('forgeBtn').onclick = () => S.net.send({ t: 'forgeOpen' });

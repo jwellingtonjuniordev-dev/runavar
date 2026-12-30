@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.86 (mundo mais bonito)**
+
+- **Telhados:** vistas de fora, as casas têm telhado e chaminé. Ao chegar à porta ou entrar, o telhado some. Lojas têm placa.
+- **Cidades mais cheias:** quatro moradores que passeiam e dão dicas, flores, barris, lampiões e estandartes, além de pombos, galinhas e gatos.
+- **Rocha e chão contínuos:** paredes de caverna, gelo, obsidiana, areia e cristal deixaram de ser quadriculadas. Lava, cinza, lama, caverna, neve e grama lunar também.
+- **Traje:** cada jogador escolhe as cores do peito, das pernas e dos pés no botão Traje. O equipamento não muda o desenho.
+
 **Novidades da 1.82 à 1.85 (o jeito clássico de MMORPG)**
 
 - **Tela (1.82):** no computador e no celular de lado, o mapa preenche a área toda, sem faixas pretas. A calçada das cidades é contínua, sem quadriculado. Nomes de criaturas e heróis não ficam mais uns por cima dos outros.

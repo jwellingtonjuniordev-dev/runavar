@@ -936,7 +936,11 @@
   "oraculo": "mon/humanoids/humans/occultist",
   "ermitao": "mon/humanoids/humans/ragged_hierophant",
   "lucena": "mon/humanoids/elves/elf",
-  "mercador": "mon/humanoids/humans/ironbound_convoker"
+  "mercador": "mon/humanoids/humans/ironbound_convoker",
+  "padeira": "mon/humanoids/humans/human3",
+  "pescador": "mon/humanoids/humans/slave_freed",
+  "guarda": "mon/humanoids/humans/imperial_myrmidon",
+  "andarilha": "mon/humanoids/humans/servant_of_whispers"
  },
  "montarias": {
   "montaria_lobo": "mon/animals/wolf",
