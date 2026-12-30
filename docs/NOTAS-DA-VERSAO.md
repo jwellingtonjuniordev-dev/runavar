@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.91 — trajes, acessórios e montarias**
+
+- **Quinze trajes novos**: três só de cada vocação e três para todos. Cada um tem tecido próprio (faixa, xadrez, escamas, listras…) e dois acessórios, um para a cabeça e outro para as costas: chapéus, chifres, coroas, asas, estandarte, mochila, cristais, livros e mais. Nenhum dá força: é só aparência, e todos os jogadores veem.
+- **Odila, a Alfaiate**, está em todas as cidades. Cada traje é uma missão: derrotar certas criaturas, trazer material e pagar a costura. Os acessórios são ganhos depois, um de cada vez. As cores continuam livres por cima de qualquer traje.
+- **As montarias voltaram**, com oito animais desenhados nas quatro direções e o herói sentado na sela: cavalo, lobo, javali, lagarto, urso, rena, draco e o corcel do Abismo. **Juvenal, o Estribeiro**, está em todas as cidades e diz o que cada uma pede.
+- Botão **Montar** ao lado do equipamento. A montaria só dá velocidade de andar. Se outro jogador acertar você, o animal foge e só volta quando a briga acabar.
+- Quem tinha montaria antiga guardada pode usar o item na mochila para aprender a montar.
+- Três conquistas novas, com títulos.
+
 **Novidades da 1.90 (encantamentos e duelos)**
 
 - **Encantar na bigorna:** onze encantamentos em três graus (níveis 30, 70 e 120), como vida ou mana por golpe, crítico, proteção contra um elemento e mobilidade. Um por peça, sem falha e permanente.

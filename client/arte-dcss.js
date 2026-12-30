@@ -250,17 +250,24 @@ function corDoTraje(i) {
   const h = i && RV.TRAJE_CORES[i]; if (!h) return null; const c = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)), l = claro(...c), cor = c.map((v) => v / l); cor.claro = Math.max(40, Math.min(150, l)); cor.metal = false; return cor;
 }
 const trajes = new Map();
-function vestir(source, costume, pecas, mundo) {
-  const key = costume + ':' + mundo + ':' + pecas.join(':'); if (trajes.has(key)) return trajes.get(key);
-  const cores = pecas.map(corDoTraje), [z0, z1, z2] = TRAJE_ZONAS[costume.split('_')[0]], fora = TRAJE_FORA[costume];
+function vestir(source, costume, pecas, mundo, traje) {
+  const key = costume + ':' + mundo + ':' + pecas.join(':') + ':' + (traje ? traje.id : ''); if (trajes.has(key)) return trajes.get(key);
+  const cores = pecas.map(corDoTraje), [z0, z1, z2] = TRAJE_ZONAS[costume.split('_')[0]], fora = TRAJE_FORA[costume], pad = traje && SP.PADRAO && SP.PADRAO[traje.pad], detalhe = pad && corDoTraje(traje.d);
   if (z1 === 89 && !cores[1]) cores[1] = cores[0]; // no manto, a barra acompanha a peça do corpo
   const c = SP.mkCanvas(120, 432), g = c.getContext('2d'); g.drawImage(source, 0, 0); let img; try { img = g.getImageData(0, 0, 120, 432); } catch { return source; }
   const d = img.data, soma = [0, 0, 0], n = [0, 0, 0], onde = new Int8Array(120 * 432).fill(-1);
   for (let y = 0; y < 432; y++) for (let x = 0; x < 120; x++) { const i = (y * 120 + x) * 4, yy = y % 108; if (d[i + 3] < 40 || yy < z0) continue; const z = yy < z1 ? 0 : yy < z2 ? 1 : 2; if (!cores[z]) continue;
     const l = claro(d[i], d[i + 1], d[i + 2]); if (l < 26 || pele(d[i], d[i + 1], d[i + 2])) continue; const [h, sat] = matiz(d[i], d[i + 1], d[i + 2]); if (fora && fora(h, sat, l, yy)) continue; onde[y * 120 + x] = z; soma[z] += l; n[z]++; }
-  for (let p = 0; p < onde.length; p++) { const z = onde[p]; if (z < 0) continue; const i = p * 4, cor = cores[z], med = Math.max(45, soma[z] / n[z]), l = claro(d[i], d[i + 1], d[i + 2]), luz = l * (0.25 + 0.75 * Math.max(0.35, Math.min(1.6, cor.claro / med))), f = Math.min(228, cor.metal && l > med ? luz * 1.06 : luz * 0.96);
+  for (let p = 0; p < onde.length; p++) { const z = onde[p]; if (z < 0) continue; const i = p * 4, py = Math.floor(p / 120), cor = pad && pad(p % 120, py % 108, z, z1, z2, Math.floor(py / 108)) ? detalhe : cores[z], med = Math.max(45, soma[z] / n[z]), l = claro(d[i], d[i + 1], d[i + 2]), luz = l * (0.25 + 0.75 * Math.max(0.35, Math.min(1.6, cor.claro / med))), f = Math.min(228, cor.metal && l > med ? luz * 1.06 : luz * 0.96);
     for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * 0.1 + Math.min(255, cor[k] * f) * 0.9; }
   g.putImageData(img, 0, 0); if (trajes.size > 160) trajes.delete(trajes.keys().next().value); trajes.set(key, c); return c;
+}
+// onde fica a cabeça em cada direção da folha: centro, topo e meia largura
+const cabecas = new Map();
+function cabecaDe(costume, dir) {
+  const k = costume + dir; if (cabecas.has(k)) return cabecas.get(k); const c = SP.mkCanvas(120, 108), g = c.getContext('2d'); g.drawImage(referenceHeroes[costume], 0, dir * 108, 120, 108, 0, 0, 120, 108); const d = g.getImageData(0, 0, 120, 108).data;
+  const linha = (y) => { let a = 120, b = -1; for (let x = 36; x < 80; x++) if (d[(y * 120 + x) * 4 + 3] > 100) { a = Math.min(a, x); b = Math.max(b, x); } return [a, b]; };
+  let y = 0; while (y < 60 && linha(y)[1] - linha(y)[0] < 6) y++; const [a, b] = linha(y + 12), h = { x: Math.round((a + b) / 2), y, r: Math.max(11, Math.min(15, Math.round((b - a) / 2))) }; cabecas.set(k, h); return h;
 }
 SP.limpaTrajes = () => { trajes.clear(); heroFrames.clear(); };
 // contorno dourado em volta do herói, por baixo do desenho
@@ -273,7 +280,7 @@ function luzDivina(c) {
 SP.creature = (look, dir, frame, q) => {
   if (!look.startsWith('p:')) return fallbackCreature(look, dir, frame, q);
   const [base, equipment] = look.split('|');
-  const [, voc, appearance = '', cores = ''] = base.split(':'), pecas = RV.coresDoTraje(cores.split('.').map(Number));
+  const [, voc, appearance = '', cores = ''] = base.split(':'), seg = cores.split('.').map(Number), traje = (RV.trajeDe && RV.trajeDe(seg[3])) || null, ace = traje ? seg[4] & 6 : 0, pecas = RV.coresDoTraje(seg).map((c, i) => c || (traje ? traje.c[i] : 0));
   const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
   const costume = voc + '_' + sex;
   // O equipamento não muda o desenho do herói (decisão do dono, 1.85). SP.vitrine liga o desenho das peças; hoje nada usa.
@@ -285,9 +292,9 @@ SP.creature = (look, dir, frame, q) => {
   const { weapon, shield, helmet } = heroGear(inWorld ? equipment : '');
   const top = dir * 108;
   const divino = (String(equipment || '').match(/divino_/g) || []).length >= 3; // 1.80: contorno de luz com 3 peças divinas
-  const key = [costume, inWorld, dir, frame, weapon, shield, helmet, divino, ...pecas].join(':');
+  const key = [costume, inWorld, dir, frame, weapon, shield, helmet, divino, traje ? traje.id + ace : '', ...pecas].join(':');
   if (heroFrames.has(key)) return heroFrames.get(key);
-  if (pecas.some(Boolean)) source = vestir(source, costume, pecas, inWorld);
+  if (pecas.some(Boolean)) source = vestir(source, costume, pecas, inWorld, traje);
   const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const stride = [0, -3, 0, 3, 0][frame] || 0;
@@ -306,7 +313,10 @@ SP.creature = (look, dir, frame, q) => {
   // camadas atrás do corpo: arma e escudo de costas, escudo de perfil (braço mais afastado)
   if (shield && dir !== 2) carry();
   if (weapon && dir === 0) wield();
+  const extra = ace && SP.acessorio ? SP.acessorio(costume, traje, ace, dir, cabecaDe(costume, dir), RV.TRAJE_CORES[pecas[0]]) : null, sobe = stride ? -3 : 0;
+  if (extra) ctx.drawImage(extra[0], 0, sobe);
   drawHeroBody(ctx, source, top, stride, dir);
+  if (extra) ctx.drawImage(extra[1], 0, sobe);
   const helmetLayer = helmet && helmetSheet(costume, helmet);
   if (helmetLayer) drawHeroBody(ctx, helmetLayer, top, stride, dir); // mesmo recorte e passo do corpo
   if (shield && dir === 2) carry();

@@ -218,7 +218,7 @@ W.bestiarioMsg = function (p) { return { t: 'bestiary', b: p.bestiary || {}, mk:
 // ---------------------------------------------------------------- moradores
 W.poeMoradores = function (m) {
   if (m.def.kind !== 'town') return; const r = RV.rng(m.w * 977 + m.idx * 131 + 7), cx = m.w >> 1, cy = m.h >> 1;
-  ['padeira', 'pescador', 'guarda', 'andarilha'].forEach((key) => { for (let t = 0; t < 200; t++) { const x = cx - 9 + Math.floor(r() * 19), y = cy - 7 + Math.floor(r() * 15); if (!this.moradorPode(m, x, y)) continue; this.addEnt({ kind: 'npc', key, name: RV.NPCS[key].name, map: m.idx, x, y, dir: 2, hp: 100, maxHp: 100, speed: 160, home: [x, y], anda: 1 }); break; } });
+  ['padeira', 'pescador', 'guarda', 'andarilha', 'alfaiate', 'estribeiro'].filter((k) => RV.NPCS[k]).forEach((key) => { for (let t = 0; t < 200; t++) { const x = cx - 9 + Math.floor(r() * 19), y = cy - 7 + Math.floor(r() * 15); if (!this.moradorPode(m, x, y)) continue; this.addEnt({ kind: 'npc', key, name: RV.NPCS[key].name, map: m.idx, x, y, dir: 2, hp: 100, maxHp: 100, speed: 160, home: [x, y], anda: key === 'alfaiate' || key === 'estribeiro' ? 0 : 1 }); break; } });
 };
 W.moradorPode = function (m, x, y) { return this.free(m.idx, x, y) && !m.exitAt(x, y) && !(m.flags[m.i(x, y)] & 5) && (m.buildings || []).every((b) => Math.max(Math.abs(b.door[0] - x), Math.abs(b.door[1] - y)) > 1) && m.exits.every((e) => Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) > 2); };
 W.moradoresTick = function (now) {

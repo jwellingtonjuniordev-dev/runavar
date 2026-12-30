@@ -1234,20 +1234,16 @@ test('1.18: guildas, chat e guerra sem marca', () => {
   w.handle(b, { t: 'gLeave' }); assert.ok(!b.guild); assert.ok(!Object.keys(w.meta.guilds[a.guild].members).includes('Recruta'));
 });
 
-test('chefes e conquistas continuam disponíveis com montarias desativadas', () => {
+test('chefes e conquistas continuam disponíveis e a montaria antiga vale', () => {
   const w = world(); const p = player(w, 'Heroína', { level: 120 }); p.send = () => {}; p.inbox.length = 0;
   const boss = w.startEvent('campos_aurora'); assert.ok(boss && boss.eventBoss); w.changeMap(p, boss.map, ...w.findFree(boss.map, boss.x + 1, boss.y)); const g0 = p.gold;
   w.damage(p, boss, 1e7, 'phys', { pierce: 1 }); assert.equal(p.stats.events, 1); assert.ok(p.gold >= g0 + 1500);
   w.run(3500); assert.ok(p.ach.evento && p.ach.nivel_100, 'conquistas'); w.handle(p, { t: 'title', v: 'Centenário' }); assert.equal(p.title, 'Centenário');
   w.handle(p, { t: 'title', v: 'o Eterno' }); assert.equal(p.title, '', 'título não conquistado não vale');
-  const speed = p.speed;
-  p.mounts = ['montaria_lobo'];
-  p.bp.push({ k: 'montaria_lobo', n: 1 });
-  w.handle(p, { t: 'useInv', i: p.bp.length - 1 });
-  w.handle(p, { t: 'mount', k: 'montaria_lobo' });
-  assert.equal(p.mount, '');
-  assert.equal(p.speed, speed);
-  assert.equal(w.count(p, 'montaria_lobo'), 1);
+  // 1.91: as montarias voltaram; o item antigo na mochila ensina a montaria
+  const speed = p.speed; p.mounts = []; p.bp.push({ k: 'montaria_lobo', n: 1 });
+  w.handle(p, { t: 'useInv', i: p.bp.length - 1 }); assert.equal(w.count(p, 'montaria_lobo'), 0); assert.deepEqual(p.mounts, ['montaria_lobo']);
+  w.handle(p, { t: 'monta', k: 'montaria_lobo' }); assert.equal(p.mount, 'montaria_lobo'); assert.equal(p.speed, speed + RV.MOUNTS.montaria_lobo.speed);
   assert.deepEqual(w.serialize(p).mounts, ['montaria_lobo']);
 });
 
