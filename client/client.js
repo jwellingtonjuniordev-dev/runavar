@@ -139,7 +139,7 @@ function onMsg(m) {
     case 'welcome': if (m.adm) RV.ADM = Object.assign(RV.ADM_PADRAO(), m.adm); if (m.now) S.timeOff = m.now - Date.now(); if (m.season != null) S.season = m.season; SFX.music(RV.musicOf(RV.MAPS[m.map])); S.myId = m.id; S.name = m.name; S.voc = m.voc; enterGame(); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; reveal(); setTimeout(() => S.net && S.net.send({ t: 'opMinhas' }), 5000); setTimeout(() => { if (store.get('semTutorial')) return; /* só os testes automáticos */ if (S.st && S.st.fl && (S.st.fl.tut || S.st.fl.guia)) return; if (S.st && S.st.lv > 5) { guideDone(); return; } startTutorial(); }, 1500); break;
     case 'map': if (!RV.MAPS[m.map]?.evento) eventHud({}); S.travelTeleportUntil = 0; showNpc({ close: 1 }); SFX.play('stairs'); SFX.music(RV.musicOf(RV.MAPS[m.map])); loadMap(m.map); S.me.x = m.x; S.me.y = m.y; S.me.ws = 0; S.walkEnd = 0; reveal(); break;
     case 's': onSnap(m); break;
-    case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge || S.wins.quest) renderSide(); if (S.shop && S._shopRedraw && $('sl')) S._shopRedraw(); break;
+    case 'inv': if (S.inv) { if (m.gold > S.inv.gold) SFX.play('coin'); else if (m.bp.length > S.inv.bp.length) SFX.play('loot'); } S.inv = m; renderInv(); if (S.wins.forge || S.wins.quest || S.wins.spells) renderSide(); if (S.shop && S._shopRedraw && $('sl')) S._shopRedraw(); break;
     case 'msg': onChat(m); break;
     case 'cont': if (m.close) { S.cont = null; } else S.cont = m; renderSide(); break;
     case 'shop': if (m.close) { if (S.shop) closeModal(); S.shop = null; } else openShop(m); break;
@@ -168,7 +168,7 @@ function onMsg(m) {
     case 'death': S.travel = false; S.travelGoal = null; SFX.play('death'); showModal(m.arena ? (/Quedas:|levado para fora/.test(m.text) ? 'Você caiu' : 'Derrota na Arena') : 'Você morreu', `<p>${esc(m.text)}</p>${m.arena || !m.lost ? '' : '<p class="dim">A Chama do templo refez seu corpo. Volte até ele para recuperar o que ficou lá.</p>'}`, [['Ok', closeModal]]); S.path = null; break;
     case 'bye': location.reload(); break;
     case 'travelOff': if (S.travel) { S.travel = false; S.travelGoal = null; S.path = null; updateTracker(); status('Viagem encerrada: caça automática ligada.'); } break;
-    case 'bestiary': S.bestiary = m.b; renderSide(); break;
+    case 'bestiary': S.bestiary = m.b; S.marcas = m.mk || {}; S.marcasOk = m.ok || []; renderSide(); break;
     case 'forge': S.wins.forge = 1; S.topWin = 'forge'; if (IS_MOBILE && !floatingPanel('forge')) $('right').classList.add('open'); S.fgTab = m.upgrade ? 'up' : 'make'; soloWin('forge'); renderSide(); break;
     case 'market': S.market = m; renderSide(); break;
     case 'guild': S.guild = m.g; renderSide(); break;
@@ -199,6 +199,7 @@ function onSnap(msg) {
     Object.assign(e, { kind, name, dir, hp, look, skull, step, lvl, conditions }); if (kind === 0) { const [, gt, ti, eq] = String(xt || '').split('|'); e.gtag = gt; e.title = ti; e.eq = eq || ''; } }
   for (const id of msg.r || []) S.ents.delete(id);
   if (msg.g) S.ground = msg.g;
+  if (msg.f) S.campos = msg.f;
   if (msg.aw) syncWarnings(msg.aw, now);
   if (!msg.m) { onEvents(ev, now); return; }
   const me = msg.m;
@@ -454,7 +455,7 @@ function toggleTravel(on, arrived = false) {
 
 $('tracker').addEventListener('click', (ev) => { const a = ev.target.dataset.tr; if (a === 'go') toggleTravel(); if (a === 'list') { S.wins.quest = 1; store.set('wins', S.wins); renderSide(); } if (a === 'hide') { S.opts.tracker = 0; store.set('opts', S.opts); updateTracker(); status('Guia oculto. Reative em Opções ou no Diário de Missões.'); } });
 function drawGuide(now, ox, oy, sc) {
-  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2, ex = S.cover ? Math.max(0, (W - $('viewWrap').clientWidth) / 2) : 0, ey = S.cover ? 150 : 0; // em tela cheia sobra mapa fora da tela e há botões por cima
+  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2, ex = S.cover ? Math.max(0, (W - $('viewWrap').clientWidth) / 2) : 0, ey = S.cover && !S.cover.largo ? 150 : 0; // em tela cheia sobra mapa fora da tela e há botões por cima
   vctx.save();
   if (cxp > pad + ex && cxp < W - pad - ex && cyp > pad + ey / 2 && cyp < H - pad - ey / 2) { const b = Math.sin(now / 180) * 4 * sc / 2; const y = cyp - 30 * sc / 2 + b; vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(cxp - 9, y - 10); vctx.lineTo(cxp + 9, y - 10); vctx.lineTo(cxp, y + 2); vctx.closePath(); vctx.fill(); vctx.stroke(); }
   else { const mx = W / 2, my = H / 2; const ang = Math.atan2(cyp - my, cxp - mx); const rx = W / 2 - 30 - ex, ry = H / 2 - 30 - ey; const k = Math.min(Math.abs(rx / Math.cos(ang)), Math.abs(ry / Math.sin(ang))); const ax = mx + Math.cos(ang) * k, ay = my + Math.sin(ang) * k;
@@ -488,8 +489,15 @@ function fullPortrait() {
   for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= 21 && cols <= 19) { if (rows >= 15 && cols >= 8.2) k = s; break; } } // pixels exatos, se couber
   const sc = k ? k / dpr : Math.max(h / (19 * T), w / (19 * T)); return { sc, k, vw: Math.min(19, odd(w / (T * sc))), vh: Math.min(21, odd(h / (T * sc))) };
 }
+// 1.82: no computador e no celular de lado, o mapa preenche a área toda, sem faixas pretas (o que sobra fica fora da borda)
+function fullWide(view) {
+  if (VIEWS[view]) return null; const el = $('viewWrap'), w = el.clientWidth, h = el.clientHeight; if (!w || !h || w < h * 0.95) return null;
+  const dpr = Math.min(3, window.devicePixelRatio || 1), odd = (x) => 2 * Math.ceil((x - 1) / 2) + 1, MC = 2 * RV.VISTA[0] + 1, MR = 15; let k = 0, melhor = 1e9;
+  for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= MR && cols <= MC && rows >= 10 && Math.abs(rows - 11.5) < melhor) { melhor = Math.abs(rows - 11.5); k = s; } } // pixels exatos, se couber sem perder campo de visão
+  const sc = k ? k / dpr : Math.max(h / (11 * T), w / (MC * T)); return { sc, k, largo: 1, vw: Math.min(MC, odd(w / (T * sc))), vh: Math.min(MR, odd(h / (T * sc))) };
+}
 function applyScreen() {
-  const cover = fullPortrait(); S.cover = cover; document.body.classList.toggle('telaCheia', !!cover);
+  const cover = fullPortrait() || fullWide(screenOpts().view); S.cover = cover; document.body.classList.toggle('telaCheia', !!cover && !cover.largo);
   const o = screenOpts(); document.body.dataset.chat = o.chat; document.body.classList.toggle('sideOff', !o.side);
   let key = o.view; if (!VIEWS[key] || (IS_MOBILE && key === 'retrato')) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : r < 0.95 ? 'retrato' : 'normal'; }
   const [vw, vh] = cover ? [cover.vw, cover.vh] : VIEWS[key]; VW = vw; VH = vh; HX = (VW - 1) / 2; HY = (VH - 1) / 2; S.viewKey = key; resize();
@@ -754,6 +762,16 @@ function terrainLayer(m, x0, y0, x1, y1, ox, oy, tms, outG) {
     }
   }
 }
+// 1.83: brasa, musgo e raio no chão
+const CAMPO_COR = { fire: '#ff7a20', earth: '#6ec040', energy: '#b48aff' };
+function desenhaCampo(el, px, py, x, y, tms) {
+  nctx.save(); const p = 0.5 + 0.5 * Math.sin(tms / 260 + x * 2 + y * 3); nctx.globalAlpha = 0.22 + 0.14 * p; nctx.fillStyle = CAMPO_COR[el] || '#fff'; nctx.beginPath(); nctx.ellipse(px + 16, py + 19, 15, 11, 0, 0, 7); nctx.fill(); nctx.globalAlpha = 1;
+  const f = Math.floor(tms / 110) + x * 3 + y * 5;
+  if (el === 'fire') { nctx.drawImage(SP.flame(f % 6), px + 1, py + 7); nctx.drawImage(SP.flame((f + 2) % 6), px + 15, py + 5); nctx.drawImage(SP.flame((f + 4) % 6), px + 8, py + 14); }
+  else if (el === 'energy') { nctx.strokeStyle = f % 3 ? '#d8c4ff' : '#ffffff'; nctx.lineWidth = 1.5; for (let i = 0; i < 2; i++) { let lx = px + 6 + i * 14, ly = py + 5; nctx.beginPath(); nctx.moveTo(lx, ly); for (let j = 1; j < 5; j++) { const h = ((f + i * 7) * 31 + j * 17) % 11; lx += h - 5; ly += 5; nctx.lineTo(Math.max(px + 1, Math.min(px + 31, lx)), ly); } nctx.stroke(); } }
+  else { nctx.fillStyle = '#4f9a30'; for (const [a, b, c] of [[8, 12, 4], [21, 10, 3], [14, 21, 5], [25, 22, 3]]) { const q = 0.7 + 0.3 * Math.sin(tms / 300 + a + b + x); nctx.beginPath(); nctx.arc(px + a, py + b, c * q, 0, 7); nctx.fill(); } nctx.fillStyle = '#b8f080'; for (const [a, b] of [[7, 11], [20, 9], [13, 19]]) nctx.fillRect(px + a, py + b, 2, 2); }
+  nctx.restore();
+}
 function render(now) {
   const m = S.map; if (!m || !S.st) return;
   const [cx, cy] = rpos(S.me, now); const ox = Math.round((cx - HX) * T), oy = Math.round((cy - HY) * T);
@@ -768,11 +786,13 @@ function render(now) {
   for (const e of S.ents.values()) if (e.id !== S.myId) add(e.x + ',' + e.y, e);
   const meEnt = S.ents.get(S.myId); if (meEnt) add(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
   const gi = new Map(); for (const [x, y, k, big, loot] of S.ground) gi.set(x + ',' + y, [k, big, loot]);
+  const campos = new Map(); for (const [x, y, el] of S.campos || []) campos.set(x + ',' + y, el);
   const labels = [], swings = [];
   const ironMine = m.id === 'minas_ferro';
   const crystalCave = m.id === 'abismo_cristal';
   const caveArt = ironMine ? SP.ironMineArt : crystalCave ? SP.crystalCaveArt : null;
   for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (caveArt && SP.HD) { SP.draw(nctx, caveArt('wall', x, y), px, py); continue; } const od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
+    if (campos.size && campos.has(k)) desenhaCampo(campos.get(k), px, py, x, y, tms);
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
     const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
       if (ironMine && RV.isMineable(m, od)) SP.draw(nctx, SP.ironMineArt('vein', x, y), px, py);
@@ -909,10 +929,10 @@ function render(now) {
     for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { const [rx, ry] = rpos(e, now); hole(rx * T - ox + 16, ry * T - oy + 8, 2.5 * T); }
     const entry = SP.HD && caveArt ? m.exits.find(e => e.side === 'up') : null;
     const lights = entry ? [...m.lights, [entry.x, entry.y, 3.5, ironMine ? '#ffc58a' : '#a9afff']] : m.lights;
-    for (const [lx, ly, r] of lights) if (Math.abs(lx - cx) < 14 && Math.abs(ly - cy) < 11) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
+    for (const [lx, ly, r] of lights) if (Math.abs(lx - cx) < 17 && Math.abs(ly - cy) < 13) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
     for (const f of S.fx) if (f.role !== 'area') hole(f.x * T - ox + 16, f.y * T - oy + 16, 1.6 * T);
     nctx.drawImage(light, 0, 0);
-    nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of lights) if (Math.abs(lx - cx) < 12 && Math.abs(ly - cy) < 9) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
+    nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of lights) if (Math.abs(lx - cx) < 15 && Math.abs(ly - cy) < 11) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
   }
   if (SP.HD && S.warns?.length) {
     S.warns = S.warns.filter((warning) => now - warning.s < warning.d);
@@ -959,13 +979,18 @@ function render(now) {
   // compõe na tela
   nctx.setTransform(1, 0, 0, 1, 0, 0); vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.imageSmoothingEnabled = false; vctx.drawImage(nat, 0, 0, view.width, view.height);
   vctx.setTransform(S.dpr || 1, 0, 0, S.dpr || 1, 0, 0); const sc = scale; const fs = Math.round(Math.min(17, 9 + sc * 2)); vctx.textAlign = 'center'; vctx.lineJoin = 'round';
+  const presas = new Set(RV.presasDoDia(Date.now() + (S.timeOff || 0)).map((k) => 'm:' + k));
   const ptIds = new Map(); if (S.st && S.st.pt) for (const x of S.st.pt.m) ptIds.set(x[0], x[0] === S.st.pt.l);
+  // nomes sem sobreposição (1.82): o seu e os dos jogadores têm preferência; os outros sobem um degrau ou, sem lugar, ficam só com a barra
+  const caixas = [], livreNome = (X, Y, w) => { for (let n = 0; n < 4; n++) { const y = Y - n * (fs + 2), b = [X - w / 2 - 2, y - fs + 2, X + w / 2 + 2, y]; if (!caixas.some((c) => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) { caixas.push(b); return y; } } return null; };
+  labels.sort((a, b) => (b.e.id === S.myId) - (a.e.id === S.myId) || (b.e.id === S.target) - (a.e.id === S.target) || a.e.kind - b.e.kind || b.sy - a.sy);
   for (const { e, sx, sy } of labels) {
-    if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y = sy * sc; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp);
-    if (S.opts.names) { vctx.font = `bold ${fs}px Verdana`; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; const nm = e.kind === 0 ? e.name : RV.tr(e.name); vctx.strokeText(nm, X, Y - 6); vctx.fillStyle = col; vctx.fillText(nm, X, Y - 6);
-      if (e.kind === 0 && (e.gtag || e.title)) { const sub = `${e.gtag ? '[' + e.gtag + '] ' : ''}${e.title || ''}`; vctx.font = `${Math.max(8, fs - 2)}px Verdana`; vctx.strokeText(sub, X, Y - 7 - fs); vctx.fillStyle = '#e0c070'; vctx.fillText(sub, X, Y - 7 - fs); vctx.font = `bold ${fs}px Verdana`; }
-      if (e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); }
-      if (ptIds.has(e.id)) { const w = vctx.measureText(e.name).width; const cx = X - w / 2 - 8, cy = Y - 6 - fs / 2 + 1; vctx.beginPath(); vctx.arc(cx, cy, 5, 0, 7); vctx.fillStyle = ptIds.get(e.id) ? '#e0b850' : '#40c060'; vctx.fill(); vctx.lineWidth = 1.5; vctx.strokeStyle = '#000'; vctx.stroke(); } }
+    if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y0 = sy * sc; let Y = Y0; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp), presa = e.kind === 1 && presas.has(e.look);
+    if (S.opts.names) { vctx.font = `bold ${fs}px Verdana`; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; const nm = e.kind === 0 ? e.name : (presa ? '★ ' : '') + RV.tr(e.name), pos = livreNome(X, Y - 6, vctx.measureText(nm).width); if (pos != null) { Y = pos + 6; vctx.strokeText(nm, X, Y - 6); vctx.fillStyle = presa ? '#ffd860' : col; vctx.fillText(nm, X, Y - 6); }
+      if (pos != null && e.kind === 0 && (e.gtag || e.title) && livreNome(X, Y - 7 - fs, 60) === Y - 7 - fs) { const sub = `${e.gtag ? '[' + e.gtag + '] ' : ''}${e.title || ''}`; vctx.font = `${Math.max(8, fs - 2)}px Verdana`; vctx.strokeText(sub, X, Y - 7 - fs); vctx.fillStyle = '#e0c070'; vctx.fillText(sub, X, Y - 7 - fs); vctx.font = `bold ${fs}px Verdana`; }
+      if (pos != null && e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); }
+      if (pos != null && ptIds.has(e.id)) { const w = vctx.measureText(e.name).width; const cx = X - w / 2 - 8, cy = Y - 6 - fs / 2 + 1; vctx.beginPath(); vctx.arc(cx, cy, 5, 0, 7); vctx.fillStyle = ptIds.get(e.id) ? '#e0b850' : '#40c060'; vctx.fill(); vctx.lineWidth = 1.5; vctx.strokeStyle = '#000'; vctx.stroke(); } }
+    Y = Y0;
     if (e.conditions) {
       const colors = [[RV.COMBAT_STATUS.rooted, '#ffdc76'], [RV.COMBAT_STATUS.slow, '#83d6ff'], [RV.COMBAT_STATUS.poison, '#a7ed72']];
       let offset = 0;
@@ -1091,6 +1116,13 @@ function sendChat() {
 const SLOTS = [['neck', 'Amuleto'], ['head', 'Cabeça'], ['back', 'Mochila'], ['rhand', 'Arma'], ['body', 'Armadura'], ['lhand', 'Escudo'], ['ring', 'Anel'], ['legs', 'Pernas'], ['ammo', 'Munição'], [null], ['feet', 'Pés'], [null]];
 const SLOT_PH = { neck: 'amuleto_brasa', head: 'elmo_ferro', back: 'mochila', rhand: 'espada_curta', body: 'cota_malha', lhand: 'escudo_madeira', ring: 'anel_vigor', legs: 'calca_malha', ammo: 'flecha', feet: 'botas_couro' };
 function itemEl(k, n, ph, r) { const c = document.createElement('canvas'); c.width = SP.HD ? 64 : 32; c.height = c.width; c.style.width = '32px'; c.style.height = '32px'; c.className = 'it' + (ph ? ' ph' : ''); if (r) { c.style.boxShadow = `inset 0 0 0 2px ${RV.RARITY[RV.rarIdx(r)].c}, 0 0 6px ${RV.RARITY[RV.rarIdx(r)].c}`; c.style.borderRadius = '3px'; } (SP.drawIcon ? SP.drawIcon(c.getContext('2d'), k) : c.getContext('2d').drawImage(SP.item(k), 0, 0)); const f = document.createDocumentFragment(); f.appendChild(c); if (n > 1) { const i = document.createElement('i'); i.textContent = n; f.appendChild(i); } const up = RV.upOf({ r }); if (up > 0) { const b = document.createElement('b'); b.className = 'up'; b.textContent = '+' + up; f.appendChild(b); } return f; }
+// filtro da mochila (1.85): apaga o que não é do tipo escolhido, sem mudar nada de lugar
+const TIPOS_ITEM = [['', 'Tudo'], ['eq', 'Equipar'], ['uso', 'Usar'], ['runa', 'Runas'], ['mat', 'Materiais']];
+const tipoItem = (k) => { const it = RV.ITEMS[k] || {}; return it.slot ? 'eq' : it.runa || k === 'runa_branca' ? 'runa' : it.use ? 'uso' : 'mat'; };
+function filtroMochila(b) {
+  const kg = S.inv.kg; if (kg) { const d = document.createElement('div'); d.className = 'carga'; d.innerHTML = `<span>Carga</span><i><b style="width:${Math.min(100, (100 * kg[0]) / kg[1])}%;background:${kg[0] > kg[1] * 0.9 ? '#d06040' : '#8a9a5a'}"></b></i><span>${kg[0]}/${kg[1]}</span>`; b.appendChild(d); }
+  const f = document.createElement('div'); f.className = 'filtros'; for (const [k, n] of TIPOS_ITEM) { const x = document.createElement('button'); x.textContent = n; if ((S.bpFiltro || '') === k) x.className = 'on'; x.onclick = () => { S.bpFiltro = k; renderSide(); }; f.appendChild(x); } b.appendChild(f);
+}
 function renderInv() {
   const g = $('eqGrid'); g.innerHTML = '';
   for (const [s, label] of SLOTS) { const d = document.createElement('div'); if (!s) { g.appendChild(d); continue; } d.className = 'slot inset'; d.title = label; const it = S.inv.eq[s];
@@ -1108,6 +1140,8 @@ function itemStats(it) {
   for (const f of Object.keys(STAT_LABEL)) { if (!d[f]) continue; const v = RV.itemStat(it, f); const txt = Array.isArray(v) ? v.join('–') : (f === 'range' ? v + ' casas' : '+' + v); const diff = slot && slot !== 'ammo' && f !== 'range' && S.inv && S.inv.eq[slot] !== it ? st(it, f) - st(cur, f) : 0; out.push([STAT_LABEL[f], txt, Math.round(diff)]); }
   const rr = RV.rarityOf(it); const ub = RV.upBonus(it); if (rr.hp || ub) out.push(['Vida e mana', `+${rr.hp + ub} / +${rr.mp + ub}`, 0]);
   if (d.resist) for (const [el, v] of Object.entries(d.resist)) out.push(['Resistência a ' + ({ fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', holy: 'sagrado', poison: 'veneno' }[el] || el), Math.round(v * 100) + '%', 0]);
+  if (d.cap) out.push(['Espaços', '+' + d.cap, 0]);
+  if (d.runa) { const r = d.runa, st = S.st; if (st) { const [a, b] = RV.runaDano({ ml: st.ml, level: st.lv, skills: { melee: { lv: st.sk[0] }, dist: { lv: st.sk[1] } } }, r); out.push([r.tipo === 'cura' ? 'Recupera vida' : r.tipo === 'campo' ? 'Dano por pisada' : 'Dano', a + '–' + b, 0]); } if (r.r) out.push(['Área', `${2 * r.r + 1}×${2 * r.r + 1} casas`, 0]); if (r.dur) out.push(['Fica no chão', r.dur + ' s', 0]); if (r.slow) out.push(['Deixa lento', r.slow / 1000 + ' s', 0]); out.push(['Requer nível', d.lvl, 0]); }
   if (d.use === 'heal' || d.use === 'mana') out.push([d.use === 'heal' ? 'Recupera vida' : 'Recupera mana', d.val.join('–'), 0]); if (d.use === 'food') out.push(['Alimenta', Math.round(d.val / 60) + ' min', 0]); if (d.use === 'xpboost') out.push(['Experiência', '+50% por ' + d.val + ' min', 0]);
   return out;
 }
@@ -1348,8 +1382,8 @@ function renderSide() {
   if (S.wins.atlas) sw.appendChild(win('atlas', 'Atlas de Runavar', (b) => { b.style.maxHeight = '60vh'; renderAtlas(b); }));
   if (S.wins.party) sw.appendChild(win('party', 'Grupo', (b) => { b.id = 'partyBody'; S._ptKey = null; renderParty(); }));
   if (S.wins.battle) sw.appendChild(win('battle', 'Batalha', (b) => { b.id = 'battleBody'; }));
-  if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/${S.inv.cap || 40})`, (b) => { b.style.maxHeight = '60vh'; const g = document.createElement('div'); g.className = 'grid4 grid5';
-    for (let i = 0; i < (S.inv.cap || 40); i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); itemTip(d, it, 'Clique: usar/equipar. Botão direito: mais opções.');
+  if (S.wins.bp) sw.appendChild(win('bp', `Mochila (${S.inv.bp.length}/${S.inv.cap || 40})`, (b) => { b.style.maxHeight = '60vh'; filtroMochila(b); const g = document.createElement('div'); g.className = 'grid4 grid5';
+    for (let i = 0; i < (S.inv.cap || 40); i++) { const it = S.inv.bp[i]; const d = document.createElement('div'); d.className = 'slot inset'; if (it) { d.appendChild(itemEl(it.k, it.n, false, it.r)); if (RV.ITEMS[it.k] && RV.ITEMS[it.k].slot && !canUseItem(it.k)) d.classList.add('nouse'); if (S.bpFiltro && tipoItem(it.k) !== S.bpFiltro) d.classList.add('apagado'); itemTip(d, it, 'Clique: usar/equipar. Botão direito: mais opções.');
         d.onclick = () => { if (IS_MOBILE && S._bpPick !== i) { S._bpPick = i; d._tip = { it, hint: 'Toque de novo para usar/equipar.' }; showTip(d); return; } S._bpPick = -1; S.net.send({ t: 'useInv', i }); };
         d.oncontextmenu = (ev) => { ev.preventDefault(); const o = [['Usar / Equipar', () => S.net.send({ t: 'useInv', i })], ['Olhar', () => S.net.send({ t: 'lookInv', i })], ['Largar no chão', () => moveBackpackItem('drop', i)]]; if (S.cont && S.cont.kind === 'depot') o.push(['Guardar no depósito', () => moveBackpackItem('store', i)]); const d2 = RV.ITEMS[it.k]; if (d2.use || d2.slot) o.push(['Atalho de teclado…', () => pickHotkeyFor({ item: it.k })]); ctxMenu(ev, o); };
         d.draggable = true; d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'bp:' + i); }
@@ -1392,7 +1426,7 @@ function renderSide() {
         const ctl = sp.stun ? ' · atordoa ' + (sp.stun / 1000) + 's' : sp.slow ? ' · deixa lento ' + (sp.slow / 1000) + 's' : '';
         d.innerHTML = `<span><b>${esc(sp.name)}</b><br><span class="dim">"${esc(w)}" · ${esc(what)}${ctl}</span></span><span style="text-align:right">Nv ${sp.lvl}<br>${RV.spellMana(S.voc, sp)} mana</span>`; d.prepend(spellIcon(sp)); d.draggable = true;
         d.ondragstart = (ev) => ev.dataTransfer.setData('text', 'spell:' + w);
-        d.title = 'Clique para lançar ou arraste para a barra.'; d.onclick = () => castWords(w); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkeyFor({ spell: w }); }; b.appendChild(d); } }));
+        d.title = 'Clique para lançar ou arraste para a barra.'; d.onclick = () => castWords(w); d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkeyFor({ spell: w }); }; b.appendChild(d); } grimorioRunas(b); }));
   for (const panel of [...sw.children]) if (!floatingPanel(panel.dataset.id)) dock.append(panel);
   renderBattle(); renderParty(); renderSkills();
   for (const panel of [...sw.children, ...dock.children]) {
@@ -1411,13 +1445,22 @@ function countItem(k) { return S.inv ? S.inv.bp.filter((x) => x.k === k).reduce(
 function toggleHunt() { const on = !(S.st && S.st.ah); if (on && S.travel) toggleTravel(false); S.net.send({ t: 'autohunt', v: on }); }
 function renderSkills() { const b = document.getElementById('skillsBody'); if (!b || !S.st) return; const s = S.st; const rows = [['Nível', s.lv], ['Experiência', s.xp], ['Próximo nível', Math.max(0, s.xpB - s.xp)], ['Vida', `${s.hp}/${s.mhp}`], ['Mana', `${s.mp}/${s.mmp}`], ['Nível Mágico', s.ml], ['Combate', s.sk[0]], ['Distância', s.sk[1]], ['Escudo', s.sk[2]], ['Velocidade', s.speed], ['Vocação', s.className || RV.VOCATIONS[S.voc].name], ['Marca', ['Limpa', 'Branca', 'Rubra'][s.skull]]];
   let h = rows.map(([a, v]) => `<div class="sk"><span>${a}</span><b>${esc(v)}</b></div>`).join('');
+  if (s.vg != null) { const m = RV.vigorMult(s.vg), V = RV.VIGOR; h += `<div class="sk" style="margin-top:5px;border-top:1px solid #555;padding-top:4px"><span>Fôlego</span><b>${Math.floor(s.vg / 60)} h ${String(s.vg % 60).padStart(2, '0')} min</b></div><div class="evbar"><i style="width:${(100 * s.vg) / V.max}%;background:${m > 1 ? '#70c060' : m === 1 ? '#c0a040' : '#c05030'}"></i></div><div class="dim" style="font-size:9px">${m > 1 ? 'Descansado: +20% de experiência na caça.' : m === 1 ? 'Experiência normal na caça.' : 'Exausto: a caça rende metade da experiência.'} <span>Recupera fora do jogo ou parado numa cidade.</span></div>`; }
+  h += `<div class="sk" style="margin-top:4px"><span>Treinar longe do jogo</span><select data-treino>${[['', 'Nada'], ['melee', 'Combate'], ['dist', 'Distância'], ['shield', 'Escudo'], ['magia', 'Nível Mágico']].map(([k, n]) => `<option value="${k}" ${s.tr === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
   h += `<div class="sk" style="margin-top:5px;border-top:1px solid #555;padding-top:4px"><span><b style="color:${s.pts ? '#ffd040' : '#ddd'}">Pontos de atributo</b></span><b style="color:${s.pts ? '#ffd040' : '#fff'}">${s.pts}</b></div>`;
   for (const k in RV.ATTRS) h += `<div class="sk" title="${esc(RV.ATTRS[k].desc)} por ponto"><span>${RV.ATTRS[k].name} <span class="dim">(${esc(RV.ATTRS[k].desc)})</span></span><span><b>${s.at[k]}</b> <button data-attr="${k}" ${s.pts ? '' : 'disabled'} style="padding:0 5px">+</button></span></div>`;
   { const lb = RV.lowLevelXp(s.lv); if (lb > 1) h += `<div class="sk" style="color:#e0c060">Bônus de iniciante: ${lb}× experiência dos monstros (até o nível ${RV.LOW_LEVEL_XP.find(([mx]) => s.lv < mx)[0] - 1})</div>`; }
   h += `<div class="sk" style="margin-top:4px"><label style="cursor:pointer"><input type="checkbox" data-autopts ${s.ap ? 'checked' : ''}> Distribuir pontos automaticamente</label></div><div class="dim" style="font-size:9px">${esc({ guardiao: 'Guardião: 2 Vigor : 1 Força', batedor: 'Batedor: 2 Destreza : 1 Vigor', arcanista: 'Arcanista: 2 Foco : 1 Espírito', ritualista: 'Ritualista: Espírito, Foco e Vigor' }[S.voc] || '')}</div>`;
   if (!s.pts && Object.values(s.at).some(Boolean)) h += '<div class="dim" style="font-size:9px;margin-top:2px">Para redistribuir, fale "redistribuir" com Yara das Runas.</div>';
-  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (!b.onclick) b.onclick = (ev) => { const k = ev.target.dataset && ev.target.dataset.attr; if (k) S.net.send({ t: 'attr', k }); if (ev.target.dataset && 'autopts' in ev.target.dataset) S.net.send({ t: 'autopts', v: ev.target.checked }); }; }
+  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (!b.onchange) b.onchange = (ev) => { if (ev.target.dataset && 'treino' in ev.target.dataset) S.net.send({ t: 'treino', v: ev.target.value }); }; if (!b.onclick) b.onclick = (ev) => { const k = ev.target.dataset && ev.target.dataset.attr; if (k) S.net.send({ t: 'attr', k }); if (ev.target.dataset && 'autopts' in ev.target.dataset) S.net.send({ t: 'autopts', v: ev.target.checked }); }; }
 const VOC_SHORT = { guardiao: 'Gua', batedor: 'Bat', arcanista: 'Arc', ritualista: 'Rit' };
+// 1.83: runas no fim do grimório. Arcanista e Ritualista gravam; todos usam.
+function grimorioRunas(b) {
+  const grava = RV.RUNA_VOCS.includes(S.voc), h = document.createElement('div'); h.className = 'evc'; h.innerHTML = `<b>Runas</b><br><span class="dim">${grava ? 'Gravar gasta uma Runa em Branco (Yara vende) e mana.' : 'Compre com Yara das Runas. Arcanistas e Ritualistas sabem gravar.'}</span> <span class="dim">Use pela mochila ou pela barra de atalhos.</span>${grava ? `<br><span>Runas em branco:</span> <b>${countItem('runa_branca')}</b>` : ''}`; b.appendChild(h);
+  const o = { alvo: 'golpe no alvo', area: 'área em volta do alvo', campo: 'deixa o chão ferindo', cura: 'cura você ou o aliado selecionado' };
+  for (const k of RV.RUNAS) { const it = RV.ITEMS[k], r = it.runa, d = document.createElement('div'); d.className = 'spl' + (S.st.lv < it.lvl ? ' no' : ''); d.innerHTML = `<span><b>${esc(it.name)}</b> <span class="dim">× ${countItem(k)}</span><br><span class="dim">${o[r.tipo]}${r.slow ? ' · deixa lento ' + r.slow / 1000 + 's' : ''}</span></span><span style="text-align:right">Nv ${it.lvl}${grava ? `<br>${r.mana} mana<br><button data-gr ${S.st.lv < it.lvl || S.st.mp < r.mana || !countItem('runa_branca') ? 'disabled' : ''}>Gravar ${r.n}</button>` : ''}</span>`; d.prepend(itemEl(k, 1, false)); itemTip(d, { k, n: 1 }, 'Clique: usar.');
+    d.onclick = (ev) => { if (ev.target.dataset && 'gr' in ev.target.dataset) { S.net.send({ t: 'runaFaz', k }); return; } S.net.send({ t: 'hotkeyItem', k }); }; d.oncontextmenu = (ev) => { ev.preventDefault(); pickHotkeyFor({ item: k }); }; b.appendChild(d); }
+}
 // ---------------------------------------------------------------- jogador por perto: botões de grupo e negociação
 const NEAR_R = 3;
 function updateNear() {
@@ -1602,7 +1645,7 @@ function updateHotbar(force) {
 function useHot(i) { const h = S.hot[i]; if (!h) return; if (h.spell) castWords(h.spell); else if (h.item) S.net.send({ t: 'hotkeyItem', k: h.item }); }
 function pickHotkey(i) {
   const opts = Object.keys(RV.SPELLS).filter((w) => !RV.SPELLS[w].voc || RV.SPELLS[w].voc.includes(S.voc)).map((w) => `<div class="spl" data-s="${esc(w)}"><span>${esc(RV.SPELLS[w].name)} <span class="dim">"${esc(w)}"</span></span><span>Nv ${RV.SPELLS[w].lvl}</span></div>`).join('') +
-    Object.keys(RV.ITEMS).filter((k) => ['heal', 'mana', 'food'].includes(RV.ITEMS[k].use)).map((k) => `<div class="spl" data-i="${k}"><span>${esc(RV.ITEMS[k].name)}</span><span>item</span></div>`).join('') + '<div class="spl" data-c="1"><span>(limpar)</span></div>';
+    Object.keys(RV.ITEMS).filter((k) => ['heal', 'mana', 'food', 'runa'].includes(RV.ITEMS[k].use)).map((k) => `<div class="spl" data-i="${k}"><span>${esc(RV.ITEMS[k].name)}</span><span>item</span></div>`).join('') + '<div class="spl" data-c="1"><span>(limpar)</span></div>';
   showModal(`Configurar F${i + 1}`, opts, [['Fechar', closeModal]]);
   $('mBody').querySelectorAll('[data-s]').forEach((el) => el.prepend(spellIcon(RV.SPELLS[el.dataset.s])));
   $('mBody').querySelectorAll('.spl').forEach((el) => (el.onclick = () => { S.hot[i] = el.dataset.s ? { spell: el.dataset.s } : el.dataset.i ? { item: el.dataset.i } : {}; store.set('hot2_' + S.voc, S.hot); closeModal(); updateHotbar(true); }));
@@ -1838,13 +1881,24 @@ function renderAch(b) {
 }
 // Bestiário: criaturas derrotadas, com família, nível e características
 function renderBestiary(b) {
-  const all = Object.keys(RV.MONSTERS).filter((k) => !RV.MONSTERS[k].passive || true); const got = S.bestiary || {}; const seen = all.filter((k) => got[k]);
-  const q = (S.bestQ || '').toLowerCase();
-  b.innerHTML = `<div class="dim" style="margin-bottom:4px">${seen.length} de ${all.length} criaturas registradas. Olhe uma criatura (botão direito ou toque longo) para ver as características dela.</div><input id="bestQ" placeholder="Procurar..." value="${esc(S.bestQ || '')}" style="width:100%;margin-bottom:4px"><div class="bestL"></div>`;
-  const L = b.querySelector('.bestL'); const list = seen.filter((k) => !q || RV.MONSTERS[k].name.toLowerCase().includes(q)).sort((a, c) => (RV.MONSTERS[a].lvl || RV.MONSTERS[a].hp / 10) - (RV.MONSTERS[c].lvl || RV.MONSTERS[c].hp / 10));
+  const all = Object.keys(RV.MONSTERS); const got = S.bestiary || {}; const seen = all.filter((k) => got[k]);
+  const q = (S.bestQ || '').toLowerCase(), aba = S.bestAba || 'lista', total = RV.pontosDeEstudo(got), livres = total - RV.marcasPagas(S.marcasOk), prontas = seen.filter((k) => RV.estudo(k, got[k]) === 3);
+  const L0 = `<div class="filtros"><button data-ba="lista" class="${aba === 'lista' ? 'on' : ''}">Criaturas</button><button data-ba="marcas" class="${aba === 'marcas' ? 'on' : ''}">Marcas de Caçador</button></div><div class="dim" style="margin-bottom:4px"><span>${seen.length} de ${all.length} criaturas registradas.</span> <span>Estudos completos:</span> ${prontas.length} · <span>Pontos de estudo livres:</span> <b style="color:#ffd860">${livres}</b></div>`;
+  const abas = () => b.querySelectorAll('[data-ba]').forEach((x) => (x.onclick = () => { S.bestAba = x.dataset.ba; renderBestiary(b); }));
+  if (aba === 'marcas') {
+    const comuns = prontas.filter((k) => !RV.MONSTERS[k].boss).sort((x, y) => RV.tr(RV.MONSTERS[x].name).localeCompare(RV.tr(RV.MONSTERS[y].name)));
+    b.innerHTML = L0 + '<div class="dim" style="margin-bottom:4px">Complete o estudo de uma criatura (500 derrotas, ou 15 se for chefe) para ganhar pontos. Cada marca aprendida age contra uma criatura comum já estudada.</div>' + Object.entries(RV.MARCAS).map(([id, m]) => {
+      const tem = (S.marcasOk || []).includes(id), k = (S.marcas || {})[id];
+      return `<div class="evc"><b style="color:${m.cor}">◆ ${esc(m.nome)}</b> <span class="dim">${tem ? '' : `${m.custo} pontos`}</span><br><span class="dim">${esc(m.d)}</span><br>${tem ? `<select data-mk="${id}"><option value="">Sem criatura</option>${comuns.map((c) => `<option value="${c}" ${c === k ? 'selected' : ''}>${esc(RV.tr(RV.MONSTERS[c].name))}</option>`).join('')}</select>` : `<button data-ap="${id}" ${livres < m.custo ? 'disabled' : ''}>Aprender</button>`}</div>`; }).join('');
+    abas(); b.querySelectorAll('[data-ap]').forEach((x) => (x.onclick = () => S.net.send({ t: 'marca', id: x.dataset.ap }))); b.querySelectorAll('[data-mk]').forEach((x) => (x.onchange = () => S.net.send({ t: 'marca', id: x.dataset.mk, k: x.value }))); return;
+  }
+  b.innerHTML = L0 + `<input id="bestQ" placeholder="Procurar..." value="${esc(S.bestQ || '')}" style="width:100%;margin-bottom:4px"><div class="bestL"></div>`; abas();
+  const L = b.querySelector('.bestL'); const list = seen.filter((k) => !q || RV.tr(RV.MONSTERS[k].name).toLowerCase().includes(q)).sort((x, y) => RV.nivelCriatura(x) - RV.nivelCriatura(y));
   if (!list.length) L.innerHTML = '<div class="dim">Nenhuma ainda. Derrote criaturas para registrá-las aqui.</div>';
-  for (const k of list.slice(0, 120)) { const md = RV.MONSTERS[k]; const d = document.createElement('div'); d.className = 'charRow inset'; d.style.cursor = 'default';
-    const im = SP.creature('m:' + k, 2, 0); d.innerHTML = `<canvas width="${im.width}" height="${im.height}"></canvas><div><b>${esc(md.name)}</b>${md.boss ? ' <span style="color:#ff8040">chefe</span>' : ''} <span class="dim">× ${got[k]}</span><br><span class="dim" style="font-size:10px">${esc(md.desc || `Vida ${md.hp} · experiência ${md.xp}`)}</span></div>`; d.querySelector('canvas').getContext('2d').drawImage(im, 0, 0); L.appendChild(d); }
+  for (const k of list.slice(0, 120)) { const md = RV.MONSTERS[k], n = got[k], e = RV.estudo(k, n), al = RV.ESTUDO[md.boss ? 'chefe' : 'comum'], fim = al[Math.min(2, e)]; const d = document.createElement('div'); d.className = 'charRow inset'; d.style.cursor = 'default';
+    const im = SP.creature('m:' + k, 2, 0), marca = Object.entries(S.marcas || {}).find(([, c]) => c === k);
+    const saque = e >= 1 ? (md.loot || []).filter((x) => x[0] !== '$' && RV.ITEMS[x[0]]).map((x) => RV.tr(RV.ITEMS[x[0]].name)).join(', ') : '', fraco = e >= 2 ? Object.entries(md.res || {}).map(([el, v]) => `${RV.tr({ fire: 'fogo', ice: 'gelo', energy: 'energia', earth: 'terra', holy: 'sagrado', death: 'morte', poison: 'veneno', phys: 'golpes' }[el] || el)} ${v > 0 ? '−' : '+'}${Math.round(Math.abs(v) * 100)}%`).join(', ') : '';
+    d.innerHTML = `<canvas width="${im.width}" height="${im.height}"></canvas><div style="flex:1"><b>${esc(RV.tr(md.name))}</b>${md.boss ? ' <span style="color:#ff8040">chefe</span>' : ''} <span class="dim">nível ${RV.nivelCriatura(k)}</span> <span style="color:#ffd860">${'★'.repeat(e)}</span><span class="dim">${'☆'.repeat(3 - e)}</span>${marca ? ` <span style="color:${RV.MARCAS[marca[0]].cor}">◆</span>` : ''}<div class="evbar"><i style="width:${Math.min(100, (100 * n) / fim)}%"></i></div><small class="dim">${n}/${fim}${e < 3 ? ` · <span>estudo completo:</span> +${RV.estudoPontos(k)}` : ''}</small><br><span class="dim" style="font-size:10px">${esc(md.desc || `Vida ${md.hp} · experiência ${md.xp}`)}</span>${saque ? `<br><small><span class="dim">Deixa:</span> ${esc(saque)}</small>` : ''}${fraco ? `<br><small><span class="dim">Dano que recebe:</span> ${esc(fraco)}</small>` : ''}</div>`; d.querySelector('canvas').getContext('2d').drawImage(im, 0, 0); L.appendChild(d); }
   const inp = b.querySelector('#bestQ'); inp.oninput = () => { S.bestQ = inp.value; const pos = inp.selectionStart; renderBestiary(b); const ni = b.querySelector('#bestQ'); ni.focus(); ni.setSelectionRange(pos, pos); };
 }
 const ATLAS_KIND = { town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' };
@@ -1941,13 +1995,14 @@ function renderEvents(b) {
   const gone = Math.floor((Date.now() - S.evAt) / 1000), t = (s) => `<span data-t="${s}">${relogio(Math.max(0, s - gone))}</span>`; const tr = RV.tr, f = e.fenda, g = e.pacto, lv = S.st ? S.st.lv : 1;
   const premio = (r) => [`${r.xp.toLocaleString('pt-BR')} XP`, `${r.gold.toLocaleString('pt-BR')} ${tr('moedas')}`, r.frag ? `${r.frag} ${tr('fragmento(s)')}` : ''].filter(Boolean).join(' · ');
   let h = e.aqui ? '<div class="evc"><b>Você está num evento</b><br><button data-ev="sair">Sair e voltar</button></div>' : '';
+  h += `<div class="evc"><b>Presas do dia</b> <span class="dim">+50% de experiência e saque</span>` + RV.presasDoDia(Date.now() + (S.timeOff || 0)).map((k) => { const ms = RV.mapasDaCriatura(k), d = ms.find((x) => S.st && (S.st.explored || {})[x.id]) || ms[0]; return `<div class="evl"><canvas width="40" height="40" data-presa="${k}"></canvas><span style="flex:1"><b>${esc(tr(RV.MONSTERS[k].name))}</b> <span class="dim">nível ${RV.nivelCriatura(k)}</span><br><small class="dim">${esc(tr(d.name))}</small></span><button data-goto="${RV.MAP_INDEX[d.id]}">Ir até lá</button></div>`; }).join('') + '</div>';
   h += `<div class="evc"><b>Fenda das Cinzas</b> <span class="dim">${f.nome ? esc(tr(f.nome)) : `nível ${f.min}+`}</span><br><span class="dim">Cinco andares contra o tempo. Sozinho ou com amigos. Cair não custa nada.</span><br>${f.open ? `<span class="ok">Aberta! Fecha em ${t(f.open)}</span>` : `<span>Abre em</span> ${t(f.next)}`} · <span>Entradas hoje:</span> ${f.usos}/${f.max}<br>${!e.aqui && f.nome && (f.volta || f.open) ? `<button data-ev="fenda" class="go">${f.volta ? 'Voltar para a Fenda' : 'Entrar na Fenda'}</button>` : ''}</div>`;
   h += `<div class="evc"><b>Missões em grupo</b> <span class="dim">2 ou mais heróis</span><br><span class="dim">Três ondas, uma prova em dupla e um chefe.</span><br>${g.grupo ? `<span>Heróis no seu grupo:</span> ${g.grupo}` : '<span class="no">Você não está num grupo.</span>'} · <span>Entradas hoje:</span> ${g.usos}/${g.max}` + g.lista.map((q) => `<div class="evl"><span>${esc(tr(q.nome))} <span class="dim">nível ${q.min}+</span><br><small class="dim">${esc(tr(q.desc))}</small></span>${e.aqui ? '' : `<button data-ev="pacto" data-id="${q.id}" class="${q.aberta ? 'go' : ''}" ${lv < q.min || g.grupo < 2 || (!q.aberta && !g.lider) ? 'disabled' : ''}>${q.aberta ? 'Entrar' : 'Abrir'}</button>`}</div>`).join('') + (g.grupo >= 2 && !g.lider ? '<span class="dim">O líder do grupo abre a missão.</span>' : '') + '</div>';
   const w = e.fenrir; if (w) { const forte = lv >= w.solo, pode = w.aberta || (w.convites > 0 && (g.grupo >= 2 ? g.lider && lv >= w.min : forte));
     h += `<div class="evc fen"><canvas width="96" height="96" data-fen></canvas><b>O Covil de Fenrir</b> <span class="dim">sozinho ou em grupo</span><br><span class="dim">Único lugar que entrega o conjunto divino. Em grupo, todos com nível ${w.min}; sozinho, nível ${w.solo}.</span><br><span>Convites:</span> <span class="${w.convites ? 'ok' : 'no'}">${w.convites}</span> · <span>Peças divinas:</span> ${w.pecas}/5<br><span class="dim">${w.convites && !w.missao ? 'Convite pronto. A luta gasta um.' : w.missao === 1 ? 'Missão A Corrente Partida em andamento.' : w.missao === 2 ? 'Missão de hoje feita. Forje o convite na bigorna.' : 'Pegue a missão A Corrente Partida com Borin e forje o convite na bigorna.'}</span><br>${e.aqui ? '' : `<button data-ev="fenrir" class="${pode ? 'go' : ''}" ${pode ? '' : 'disabled'}>${w.aberta ? 'Entrar no covil' : 'Usar o convite'}</button>`} ${lv >= w.min && !w.missao ? goBtn(RV.MAP_INDEX.vila_brasa, 'Ir até Borin') : ''} <button data-divino>Ver o conjunto</button></div>`; }
   const m = e.merc; h += `<div class="evc"><b>Mercador das Brumas</b><br>${m.next !== undefined ? `<span>Volta em</span> ${t(m.next)}` : m.cidade ? `<span class="ok">Está em ${esc(tr(m.cidade))}</span> · <span>parte em</span> ${t(m.left)}` : `<span>Está fora das cidades.</span> <span>Parte em</span> ${t(m.left)}`}</div>`;
   h += `<div class="evc"><b>Missões do dia</b> <span class="dim">renovam às 0h (UTC); o prêmio chega sozinho</span>` + e.diarias.map((q) => `<div class="evq ${q.ok ? 'ok' : ''}"><b>${q.ok ? '✔ ' : ''}${esc(tr(q.nome))}</b> <span class="dim">${q.p}/${q.n}</span><div class="evbar"><i style="width:${Math.min(100, (100 * q.p) / q.n)}%"></i></div><span class="dim">${esc(tr(q.desc))}</span><br><small>${premio(q.r)}</small></div>`).join('') + `<span class="dim">${e.bonus ? 'Prêmio extra do dia recebido.' : 'Complete todas para um prêmio extra e a chance de uma relíquia.'}</span></div>`;
-  b.innerHTML = h; const fc = b.querySelector('[data-fen]'); if (fc) SP.draw(fc.getContext('2d'), SP.creature('m:fenrir', 1, 0), 0, 0, 96, 96); const vd = b.querySelector('[data-divino]'); if (vd) vd.onclick = showDivino;
+  b.innerHTML = h; b.querySelectorAll('[data-presa]').forEach((c) => SP.draw(c.getContext('2d'), SP.creature('m:' + c.dataset.presa, 2, 0), 0, 0, 40, 40)); const fc = b.querySelector('[data-fen]'); if (fc) SP.draw(fc.getContext('2d'), SP.creature('m:fenrir', 1, 0), 0, 0, 96, 96); const vd = b.querySelector('[data-divino]'); if (vd) vd.onclick = showDivino;
   b.querySelectorAll('[data-goto]').forEach((x) => (x.onclick = () => { S.dest = +x.dataset.goto; setTrack('dest'); toggleTravel(true); }));
   b.querySelectorAll('[data-ev]').forEach((x) => (x.onclick = () => { const k = x.dataset.ev; S.net.send(k === 'pacto' ? { t: 'evPacto', id: x.dataset.id } : { t: k === 'fenda' ? 'evFenda' : k === 'fenrir' ? 'evFenrir' : 'evSair' }); if (IS_MOBILE) { S.wins.events = 0; S.net.send({ t: 'evOff' }); renderSide(); $('right').classList.remove('open'); } else setTimeout(() => S.net.send({ t: 'ev' }), 400); }));
 }
@@ -2008,7 +2063,7 @@ function showScreen() {
   const o = screenOpts(); const mob = document.body.classList.contains('mobile');
   const row = (k, label, list) => `<div>${label}</div><div class="parts">${list.map(([v, n]) => `<button data-sk="${k}" data-sv="${v}" class="${String(o[k]) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   showModal('Tela do jogo', `<div class="scr">
-    ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ...(mob ? [] : [['retrato', 'Em pé 11×15']])])}${mob ? '<div></div><div class="dim">Vale com o celular de lado. Em pé, o mapa sempre ocupa a tela toda.</div>' : ''}
+    ${row('view', 'Área visível', [['auto', 'Tela cheia'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ...(mob ? [] : [['retrato', 'Em pé 11×15']])])}${mob ? '<div></div><div class="dim">Vale com o celular de lado. Em pé, o mapa sempre ocupa a tela toda.</div>' : ''}
     <div>Gráficos</div><div class="parts"><button data-gfx="1" class="${SP.HD ? 'on' : ''}">Detalhados</button><button data-gfx="0" class="${SP.HD ? '' : 'on'}">Clássicos</button></div>
     ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
     ${row('int', 'Escala inteira', [['auto', 'Automática'], ['1', 'Sempre'], ['0', 'Desligada']])}
@@ -2120,7 +2175,7 @@ window.addEventListener('blur', () => (S.keys = {}));
 
 // ------------------------------------------------------------------ entrar no jogo
 function enterGame() {
-  $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); S.wins = {}; applyScreen(); initHotbar(); renderInv();
+  $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); S.wins = !IS_MOBILE && innerHeight >= 860 ? { battle: 1 } : {}; S.campos = []; applyScreen(); initHotbar(); renderInv();
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel(w)); }));

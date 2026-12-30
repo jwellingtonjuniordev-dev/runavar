@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.81.0';
+RV.VERSION = '1.85.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -24,12 +24,14 @@ RV.VOCATIONS = {
 // mana de uma magia para a vocação: heróis corpo a corpo gastam menos nas magias de área
 // mochila: 40 espaços (mude em config.json com "bpSlots")
 RV.depotCap = () => (RV.CONFIG && RV.CONFIG.depotSlots) || 400; // baú: 150 espaços até a 1.74
-RV.bpCap = () => (RV.CONFIG && RV.CONFIG.bpSlots) || 40;
+RV.bpCap = () => (RV.CONFIG && RV.CONFIG.bpSlots) || 40; // shared/classico.js soma os espaços da mochila equipada (1.85)
 RV.spellMana = (voc, sp) => { const v = RV.VOCATIONS[voc]; return Math.ceil(sp.mana * (v && v.areaMana && ['aoe', 'wave', 'ball'].includes(sp.kind) ? v.areaMana : 1)); };
 RV.expForLevel = (L) => Math.floor((50 / 3) * (L * L * L - 6 * L * L + 17 * L - 12));
 
 // ---------------------------------------------------------------- CHÃOS / OBJETOS
 // p = prioridade de borda (chão de maior prioridade "invade" o vizinho), s = velocidade do chão
+// casas que o servidor envia para cada lado e para cima/baixo do herói (mapa sem faixas pretas no PC e no celular em pé)
+RV.VISTA = [11, 10];
 RV.GROUNDS = [
   null,
   { k: 'grass',   s: 110, p: 5,  c: ['#3f7a2a', '#336823', '#4d8c33', '#5a9a3c'] },        // 1
@@ -750,6 +752,10 @@ RV.FAQ = [
   { p: 'Onde pego missões para jogar sozinho?', r: 'Fale com os personagens das cidades e escolha Extras. O botão Missões mostra as que você aceitou e a seta dourada leva até lá.' },
   { p: 'A que horas abrem os eventos?', r: 'A Fenda das Cinzas abre a cada hora e o Mercador das Brumas chega a cada 2 horas. O botão Eventos mostra quanto falta.' },
   { p: 'Minha mochila encheu. Onde guardo os itens?', r: 'No baú, que fica nas cidades e tem 400 espaços.' },
+  { p: 'O que é o fôlego?', r: 'É o descanso do herói. Ele cai enquanto você caça e volta fora do jogo ou parado numa cidade. Descansado, você ganha 20% mais experiência. Depois de cerca de 28 horas de caça sem descanso, a experiência cai pela metade.' },
+  { p: 'Como uso as runas?', r: 'Compre com Yara das Runas, escolha uma criatura e toque na runa. Arcanistas e Ritualistas também gravam as próprias runas em Magias, usando Runas em Branco e mana.' },
+  { p: 'O que são as Presas do dia?', r: 'Quatro criaturas por dia, uma para cada faixa de nível, dão 50% mais experiência e saque. O nome delas aparece dourado, com uma estrela. Veja quais são em Eventos.' },
+  { p: 'Para que serve o bestiário?', r: 'Derrotar a mesma criatura muitas vezes completa o estudo dela e dá pontos. Com os pontos você aprende Marcas de Caçador, que ajudam contra uma criatura já estudada.' },
   { p: 'Esqueci minha senha. O que faço?', r: 'Na tela de entrada, use o link de recuperar a senha. Ele depende de um e-mail confirmado, então cadastre o seu em Opções antes de precisar.' },
   { p: 'O jogo não abre. O que aconteceu?', r: 'O servidor pode estar em manutenção. Espere alguns minutos e tente de novo. Seu personagem fica salvo.' },
   { p: 'Como faço uma reclamação ou dou uma ideia?', r: 'Dentro do jogo, toque em Menu e em Ajuda e opinião. Escolha o tipo, escreva e envie. Para denunciar um jogador, toque nele e escolha Denunciar.' },

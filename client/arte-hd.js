@@ -169,9 +169,27 @@ function groundVariant(x, y) {
   return ((h ^ h >>> 16) >>> 0) & 7;
 }
 SP.hash2 = (x, y) => { let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return (h ^ h >>> 16) >>> 0; };
+// 1.82: calçada contínua. Um só desenho de 6x6 casas (pedras irregulares que se repetem nas pontas), recortado pela posição no mundo:
+// nenhuma casa tem borda própria, então a grade some.
+const RUA_N = 6; let ruaTex = null; const ruaCorte = {};
+function ruaMapa() {
+  if (ruaTex) return ruaTex; const S = RUA_N * 32, G = 24, passo = S / G, r = RV.rng(4242), pts = [], cel = (i, j) => pts[((j % G + G) % G) * G + ((i % G + G) % G)];
+  const tons = ['#8c7d66', '#9a8b72', '#7d705c', '#a89a80', '#857a6a', '#94826a'].map((h) => C(h)), junta = C('#4e4538'), fundo = C('#5d5344');
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) pts.push([(i + 0.5 + (r() - 0.5) * 0.85) * passo, (j + 0.5 + (r() - 0.5) * 0.85) * passo, tons[Math.floor(r() * 6)], 0.92 + r() * 0.16, 0.75 + r() * 0.5]);
+  const d = new Uint32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let b1 = 1e9, b2 = 1e9, bp = null, bx = 0, by = 0; const ci = Math.floor(x / passo), cj = Math.floor(y / passo);
+    for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) { const p = cel(i, j), dx = x + 0.5 - p[0] - Math.floor(i / G) * S, dy = y + 0.5 - p[1] - Math.floor(j / G) * S, dd = Math.hypot(dx, dy) / p[4]; if (dd < b1) { b2 = b1; b1 = dd; bp = p; bx = dx; by = dy; } else if (dd < b2) b2 = dd; }
+    const e = b2 - b1, tom = mul(bp[2], bp[3]); d[y * S + x] = e < 0.7 ? junta : e < 1.5 ? (bx + by > 0 ? fundo : mul(tom, 0.92)) : e < 2.9 ? (bx + by < 0 ? mul(tom, 1.2) : mul(tom, 0.84)) : tom; }
+  return (ruaTex = toCanvas(d, S, S, 1));
+}
+function ruaHD(x, y) {
+  const q = SP.Q, i = ((x % RUA_N) + RUA_N) % RUA_N, j = ((y % RUA_N) + RUA_N) % RUA_N, k = q + ':' + i + ':' + j; if (ruaCorte[k]) return ruaCorte[k];
+  const c = mk(32 * q, 32 * q), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(ruaMapa(), i * 32, j * 32, 32, 32, 0, 0, 32 * q, 32 * q); c._q = q; return (ruaCorte[k] = c);
+}
 SP.ground = (gi, x, y, t) => {
   const gd = RV.GROUNDS[gi];
   if (!gd) return _ground(gi, x, y, t);
+  if (gd.k === 'road') return ruaHD(x, y);
   const variant = groundVariant(x, y);
   return groundHD(gi, variant, gd.anim ? Math.floor(t / 180) % 8 : 0);
 };

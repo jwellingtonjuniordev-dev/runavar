@@ -1,7 +1,8 @@
 // Utilitários compartilhados pelos testes
 const path = require('path');
-for (const f of ['data', 'eventos-dados', 'bestiario', 'historia', 'mapgen', 'engine', 'sistemas', 'temporadas', 'social', 'eventos']) require(path.join(__dirname, '..', 'shared', f + '.js'));
+for (const f of ['data', 'eventos-dados', 'bestiario', 'historia', 'mapgen', 'engine', 'sistemas', 'temporadas', 'social', 'eventos', 'classico']) require(path.join(__dirname, '..', 'shared', f + '.js'));
 globalThis.RV.CONFIG.nightXp = 1; // testes não dependem da hora do dia
+globalThis.RV.VIGOR.bonus = 1; globalThis.RV.PRESA.xp = globalThis.RV.PRESA.saque = 1; // nem do descanso ou das presas do dia
 const RV = globalThis.RV;
 
 function world() { const w = new RV.World({}); w._t = Date.now(); w.step = (ms = 100) => { w._t += ms; w.tick(w._t); }; w.run = (ms) => { for (let i = 0; i < ms / 100; i++) w.step(100); }; return w; }

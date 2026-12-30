@@ -244,12 +244,13 @@ SP.creature = (look, dir, frame, q) => {
   const [, voc, appearance = ''] = base.split(':');
   const sex = appearance.split(',')[4] === 'f' ? 'f' : 'm';
   const costume = voc + '_' + sex;
-  const inWorld = equipment !== undefined;
+  // O equipamento não muda o desenho do herói (decisão do dono, 1.85). SP.vitrine liga o desenho das peças; hoje nada usa.
+  const inWorld = !!SP.vitrine && equipment !== undefined;
   const source = (inWorld && referenceHeroes[costume + '-world']) || referenceHeroes[costume];
   if (!source) return fallbackCreature(base, dir, frame, q);
   dir &= 3;
 
-  const { weapon, shield, helmet } = heroGear(equipment);
+  const { weapon, shield, helmet } = heroGear(inWorld ? equipment : '');
   const top = dir * 108;
   const divino = (String(equipment || '').match(/divino_/g) || []).length >= 3; // 1.80: contorno de luz com 3 peças divinas
   const key = [costume, inWorld, dir, frame, weapon, shield, helmet, divino].join(':');
@@ -470,7 +471,9 @@ SP.item = (k) => {
   if (!atlas || !D.itens[k]) return _item(k);
   if (iCache[k]) return iCache[k];
   const sprite = cut(D.itens[k]);
-  return (iCache[k] = sprite ? outlinedIcon(sprite) : _item(k));
+  const it = RV.ITEMS[k]; let pintado = sprite;
+  if (sprite && it && it.slot === 'back' && it.cap) { pintado = mk(32, 32); const g = pintado.getContext('2d'); g.drawImage(sprite, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = it.spr.c; g.fillRect(0, 0, 32, 32); g.globalCompositeOperation = 'destination-in'; g.drawImage(sprite, 0, 0); } // mochilas maiores: mesma bolsa, outra cor
+  return (iCache[k] = pintado ? outlinedIcon(pintado) : _item(k));
 };
 
 // ------------------------------------------------------------------ criaturas e heróis
