@@ -31,6 +31,7 @@ const ITEM_FIX = {
   mochila_viajante: 'item/misc/misc_sack~h170', mochila_cacador: 'item/misc/misc_sack~h70', mochila_explorador: 'item/misc/misc_sack~h-30s150',
   movel_boneco: 'mon/statues/training_dummy', movel_vaso: 'mon/fungi_plants/plant_06',
   facao: W + 'scimitar1',
+  bolsa_couro: 'item/misc/misc_sack', bolsa_seda: 'item/misc/misc_sack', bolsa_runica: 'item/misc/misc_sack',
   runa_branca: 'item/misc/runes/generic', runa_fagulha: 'item/misc/runes/rune_gehenna', runa_alento: 'item/misc/runes/rune_elven', runa_campo_brasa: 'item/misc/runes/rune_dis', runa_campo_musgo: 'item/misc/runes/rune_swamp', runa_campo_raio: 'item/misc/runes/rune_abyss',
   runa_clarao: 'item/misc/runes/rune_cerebov', runa_raiz: 'item/misc/runes/rune_snake', runa_ocaso: 'item/misc/runes/rune_tartarus', runa_geada: 'item/misc/runes/rune_cocytus',
   pocao_vida: 'item/potion/ruby', pocao_vida_forte: 'item/potion/purple_red', pocao_vida_suprema: 'item/potion/pink',

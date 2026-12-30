@@ -537,7 +537,7 @@ SP.item = (k) => {
   if (iCache[k]) return iCache[k];
   const sprite = cut(D.itens[k]);
   const it = RV.ITEMS[k]; let pintado = sprite;
-  if (sprite && it && it.slot === 'back' && it.cap) { pintado = mk(32, 32); const g = pintado.getContext('2d'); g.drawImage(sprite, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = it.spr.c; g.fillRect(0, 0, 32, 32); g.globalCompositeOperation = 'destination-in'; g.drawImage(sprite, 0, 0); } // mochilas maiores: mesma bolsa, outra cor
+  if (sprite && it && ((it.slot === 'back' && it.cap) || it.use === 'bolsa')) { pintado = mk(32, 32); const g = pintado.getContext('2d'); g.drawImage(sprite, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = it.spr.c; g.fillRect(0, 0, 32, 32); g.globalCompositeOperation = 'destination-in'; g.drawImage(sprite, 0, 0); } // mochilas maiores: mesma bolsa, outra cor
   return (iCache[k] = pintado ? outlinedIcon(pintado) : _item(k));
 };
 

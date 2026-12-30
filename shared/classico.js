@@ -73,6 +73,7 @@ RV.bpCap = (p) => { const b = p && p.eq && p.eq.back && RV.ITEMS[p.eq.back.k]; r
 const PESO = { rhand: 40, lhand: 50, body: 90, legs: 45, head: 25, feet: 18, back: 15, neck: 3, ring: 1, ammo: 0.3 };
 RV.peso = (k) => { const it = own(RV.ITEMS, k); if (!it || it.quest) return 0; return it.slot ? PESO[it.slot] ?? 10 : it.runa || k === 'runa_branca' ? 0.6 : ['heal', 'mana'].includes(it.use) ? 0.8 : 0.5; };
 RV.cargaDe = (bp) => (bp || []).reduce((a, s) => a + (s ? RV.peso(s.k) * s.n : 0), 0);
+RV.cargaTotal = (p) => RV.cargaDe(p.bp) + (p.bolsas || []).reduce((a, b) => a + RV.cargaDe(b.itens), 0);
 RV.CARGA = { guardiao: [600, 28], batedor: [550, 22], arcanista: [500, 16], ritualista: [500, 16] };
 RV.cargaMax = (p) => { const [a, b] = RV.CARGA[p.voc] || [500, 16]; return Math.round(a + b * (p.level - 1) + 10 * ((p.attrs || {}).forca || 0)); };
 
@@ -128,18 +129,19 @@ W.xpDaCaca = function (p, k) {
 W.saqueDaCaca = function (killer, k) { return (RV.presasDoDia(this.now).includes(k) ? RV.PRESA.saque : 1) * (killer && killer.marcas && killer.marcas.fartura === k ? 1.15 : 1); };
 
 // ---------------------------------------------------------------- runas
-W.usaRuna = function (p, i, it) {
+W.usaRuna = function (p, i, it, mira) { // mira: casa escolhida pelo jogador (1.89)
   const r = it.runa, m = this.maps[p.map], now = this.now;
   if (p.level < it.lvl) { this.msg(p, 'log', `Requer nível ${it.lvl}.`); return; }
   if (now < (p.itemCd.runa || 0)) { this.msg(p, 'log', 'Você está exausto.'); return; }
-  const alvo = this.ents.get(p.target), [mn, mx] = RV.runaDano(p, r), roll = (v) => Math.ceil(rnd(mn, mx) * (v && v.kind === 'player' ? RV.RUNA_DUELO : 1)); let jogador = false;
+  if (mira && (!m.inb(mira.x, mira.y) || cheb(p, mira) > 7 || !this.los(p.map, p, mira))) { this.msg(p, 'log', 'Longe demais ou atrás de uma parede.'); return; }
+  const alvo = mira ? this.at(p.map, mira.x, mira.y) : this.ents.get(p.target), [mn, mx] = RV.runaDano(p, r), roll = (v) => Math.ceil(rnd(mn, mx) * (v && v.kind === 'player' ? RV.RUNA_DUELO : 1)); let jogador = false;
   if (r.tipo === 'cura') { const a = alvo && alvo.kind === 'player' && this.sameParty(p, alvo) && !alvo.dead && alvo.map === p.map && cheb(p, alvo) <= 7 ? alvo : p; this.heal(a, roll()); }
   else {
     if (m.isPZ(p.x, p.y)) { this.msg(p, 'log', 'Magias ofensivas não funcionam em zona de proteção.'); return; }
     const bom = alvo && !alvo.dead && alvo.map === p.map && cheb(p, alvo) <= 7 && this.los(p.map, p, alvo) && this.canAttack(p, alvo, true) ? alvo : null;
     if (bom && bom.kind === 'player' && now < p.pvpCd) { this.msg(p, 'log', 'Você está exausto.'); return; }
-    if (!bom && r.tipo !== 'campo') { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return; }
-    let c = bom; if (!c) { const d = p.dir & 3; c = { x: p.x + [0, 1, 0, -1][d] * 2, y: p.y + [-1, 0, 1, 0][d] * 2 }; if (!m.inb(c.x, c.y) || !this.los(p.map, p, c)) { this.msg(p, 'log', 'Não há espaço à sua frente.'); return; } }
+    if (!bom && r.tipo !== 'campo' && !(mira && r.tipo === 'area')) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return; }
+    let c = bom || (mira && r.tipo !== 'alvo' ? mira : null); if (!c) { const d = p.dir & 3; c = { x: p.x + [0, 1, 0, -1][d] * 2, y: p.y + [-1, 0, 1, 0][d] * 2 }; if (!m.inb(c.x, c.y) || !this.los(p.map, p, c)) { this.msg(p, 'log', 'Não há espaço à sua frente.'); return; } }
     this.proj(p.map, p, c, PJ[r.el]);
     if (r.tipo === 'alvo') { jogador = c.kind === 'player'; const hp = c.hp, d = this.damage(p, c, roll(c), r.el, { manualSpell: true }); if (r.slow && d < hp) c.slowUntil = Math.max(c.slowUntil || 0, now + (jogador ? r.slow / 2 : r.slow)); }
     else {
@@ -239,5 +241,5 @@ W.handleClassico = function (p, m) {
   }
   return false;
 };
-W.cabePeso = function (p, k, n) { return RV.cargaDe(p.bp) + RV.peso(k) * n <= RV.cargaMax(p); };
+W.cabePeso = function (p, k, n) { return RV.cargaTotal(p) + RV.peso(k) * n <= RV.cargaMax(p); };
 })();

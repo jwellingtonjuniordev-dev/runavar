@@ -15,7 +15,7 @@ if (RV.SIDEQUESTS) RV.SIDEQUESTS.push(
     steps: [{ t: 'reach', map: 'segredo_neve', d: 'Ache a terra remexida nos Picos de Gelo, cave e desça.' }, { t: 'kill', m: 'guerreiro_gelo', n: 6, map: 'segredo_neve', d: 'Derrote 6 Guerreiros Glaciais no cofre.' }, { t: 'talk', d: 'Volte a Kaia, a Caçadora.' }] });
 if (RV.NPCS.pescador) { RV.NPCS.pescador.greet = 'Eh, {name}. Os peixes hoje estão quietos. Conhece as {presas} do dia? E a {pesca}? Se quiser, conto uns {rumores}.'; RV.NPCS.pescador.keys.rumores = 'Terra remexida longe da estrada nunca é à toa: cave com uma Pá. Dizem que há sete lugares assim: no Bosque, na Costa, no Deserto, nos Picos, na Selva, nos Ermos e na Floresta Lunar. E leve Corda para sair.'; }
 const W = RV.World && RV.World.prototype; if (!W) return;
-const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), tem = (p, k) => p.bp.some((s) => s.k === k);
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), tem = (p, k) => p.bp.some((s) => s.k === k) || (p.bolsas || []).some((b) => b.itens.some((s) => s.k === k));
 // ---------------------------------------------------------------- casas do mapa que mudam por um tempo
 W.mudaTile = function (mi, x, y, k, ms) {
   const m = this.maps[mi], T = (this.tiles ||= new Map()), g = T.get(mi) || new Map(); T.set(mi, g); const key = x + ',' + y, a = g.get(key), o = k ? RV.O[k] : 0; g.set(key, { x, y, orig: a ? a.orig : m.o(x, y), ate: this.now + ms }); m.setO(x, y, o);
