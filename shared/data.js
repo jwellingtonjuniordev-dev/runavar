@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.89.0';
+RV.VERSION = '1.90.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -542,7 +542,7 @@ RV.equippedQuestSets = (voc, level, equipment = {}) => {
 
 // o campo r guarda a raridade (unidade) e o aprimoramento da bigorna (dezenas): r = 23 → Raro +2
 RV.rarIdx = (r) => Math.max(0, Math.min(RV.RARITY.length - 1, (r | 0) % 10));
-RV.upOf = (inst) => Math.floor(((inst && inst.r) | 0) / 10);
+RV.upOf = (inst) => Math.floor((((inst && inst.r) | 0) % 1000) / 10);
 RV.UP_MAX = 20;
 RV.rarityOf = (inst) => RV.RARITY[RV.rarIdx(inst && inst.r)];
 RV.canRarity = (k) => { const it = RV.ITEMS[k]; return !!(it && it.slot && !it.stack && !['ammo', 'back'].includes(it.slot) && k !== 'coroa_cinza'); };
@@ -556,9 +556,20 @@ RV.weaponPower = (p) => {
 };
 // sorte: 1 = monstro comum; chefes usam 4
 RV.rollRarity = (luck = 1) => { const x = Math.random() / (luck * RV.ADM.sorte); return x < 0.006 ? 4 : x < 0.025 ? 3 : x < 0.09 ? 2 : x < 0.28 ? 1 : 0; };
-RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = RV.rarIdx(inst.r), u = RV.upOf(inst); if (!it) return inst.k; if (RV.LANG === 'en' && RV.tr) return (r ? RV.tr(RV.RARITY[r].name) + ' ' : '') + RV.tr(it.name) + (u ? ` +${u}` : ''); return (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) + (u ? ` +${u}` : ''); };
+RV.itemName = (inst) => { const it = RV.ITEMS[inst.k]; const r = RV.rarIdx(inst.r), u = RV.upOf(inst); if (!it) return inst.k; if (RV.LANG === 'en' && RV.tr) return (r ? RV.tr(RV.RARITY[r].name) + ' ' : '') + RV.tr(it.name) + (u ? ` +${u}` : '') + (RV.encNome ? RV.encNome(inst) : ''); return (r ? `${it.name} ${RV.RARITY[r].name.toLowerCase()}` : it.name) + (u ? ` +${u}` : '') + (RV.encNome ? RV.encNome(inst) : ''); };
 // anéis e focos sem ataque, defesa nem armadura não ganhavam nada na bigorna: agora cada + dá vida e mana (1.76)
 RV.upBonus = (inst) => { const it = inst && RV.ITEMS[inst.k], u = RV.upOf(inst); return it && u && !it.atk && !it.dmg && !it.def && !it.arm ? 8 * u : 0; };
+// 1.90: encantamento, guardado no mesmo número da raridade: r = raridade + 10 x aprimoramento + 1000 x (10 x tipo + grau)
+RV.ENC = {
+  sangue: { n: 1, nome: 'Sangue', slot: 'rhand', v: [2, 3.5, 5], k: 'rubi', d: 'Cada golpe devolve {}% do dano em vida.' }, manancial: { n: 2, nome: 'Manancial', slot: 'rhand', v: [1.5, 2.5, 4], k: 'cristal_gelo', d: 'Cada golpe devolve {}% do dano em mana.' }, critico: { n: 3, nome: 'Fúria', slot: 'rhand', v: [20, 35, 50], k: 'presa', q: 4, d: '10% de chance de o golpe causar {}% mais dano.' },
+  brasa: { n: 4, nome: 'Salamandra', slot: 'body', v: [5, 8, 12], res: 'fire', k: 'escama', q: 2, d: 'Protege {}% contra fogo.' }, geada: { n: 5, nome: 'Inverno', slot: 'body', v: [5, 8, 12], res: 'ice', k: 'cristal_gelo', d: 'Protege {}% contra gelo.' }, trovao: { n: 6, nome: 'Tempestade', slot: 'body', v: [5, 8, 12], res: 'energy', k: 'ametista', d: 'Protege {}% contra energia.' }, raiz: { n: 7, nome: 'Raiz', slot: 'body', v: [5, 8, 12], res: 'earth', k: 'esmeralda', d: 'Protege {}% contra terra.' }, ocaso: { n: 8, nome: 'Ocaso', slot: 'body', v: [5, 8, 12], res: 'death', k: 'osso', q: 4, d: 'Protege {}% contra morte.' },
+  passo: { n: 9, nome: 'Passo Leve', slot: 'feet', v: [8, 14, 22], k: 'pele_lobo', q: 3, d: 'Mobilidade +{}.' }, mente: { n: 10, nome: 'Mente Clara', slot: 'head', v: [1, 2, 3], k: 'seda_aranha', q: 3, d: 'Nível mágico +{}.' }, muralha: { n: 11, nome: 'Muralha', slot: 'lhand', v: [2, 3.5, 5], k: 'minerio', q: 2, d: 'Golpes físicos causam {}% menos dano.' },
+};
+RV.ENC_GRAU = [{ lvl: 30, mat: 5, ess: 0, gold: 20000 }, { lvl: 70, mat: 12, ess: 2, gold: 90000 }, { lvl: 120, mat: 25, ess: 8, gold: 350000 }];
+const ENC_POR_N = Object.fromEntries(Object.entries(RV.ENC).map(([id, e]) => [e.n, id]));
+RV.encDe = (inst) => { const c = Math.floor(((inst && inst.r) | 0) / 1000); if (c <= 0) return null; const id = ENC_POR_N[Math.floor(c / 10)], g = c % 10, it = RV.ITEMS[inst.k]; return id && g >= 1 && g <= 3 && it && it.slot === RV.ENC[id].slot ? { id, g, e: RV.ENC[id], v: RV.ENC[id].v[g - 1] } : null; };
+RV.encNome = (inst) => { const e = RV.encDe(inst); return e ? ` · ${RV.LANG === 'en' && RV.tr ? RV.tr(e.e.nome) : e.e.nome} ${['I', 'II', 'III'][e.g - 1]}` : ''; };
+RV.encCusto = (id, g) => { const e = RV.ENC[id], c = RV.ENC_GRAU[g - 1]; return { k: e.k, n: c.mat * (e.q || 1), ess: c.ess, gold: c.gold, lvl: c.lvl }; };
 // custo e chance de aprimorar de +u para +u+1
 RV.boatFare = (lv) => (lv >= 20 ? lv * 3 : 0); // 1.64: ralo de ouro leve, grátis para novatos
 RV.upCost = (inst) => { const u = RV.upOf(inst), it = RV.ITEMS[inst.k] || {}; return { frag: 1 + u, gold: Math.round((u + 1) * (u + 1) * Math.max(20, it.lvl || 20) * 60), /* 1.64: cresce ao quadrado, para drenar ouro no fim de jogo */ chance: u < 5 ? 1 : Math.max(0.3, 1 - (u - 4) * 0.08) }; };

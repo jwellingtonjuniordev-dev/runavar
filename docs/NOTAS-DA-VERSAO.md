@@ -13,6 +13,11 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.90 (encantamentos e duelos)**
+
+- **Encantar na bigorna:** onze encantamentos em três graus (níveis 30, 70 e 120), como vida ou mana por golpe, crítico, proteção contra um elemento e mobilidade. Um por peça, sem falha e permanente.
+- **Duelos equilibrados:** cada dupla de vocações foi medida em nove níveis e ajustada para perto de metade das vitórias para cada lado. O Guardião era quem mais perdia, entre os níveis 80 e 95.
+
 **Novidades da 1.89 (itens na mão)**
 
 - **Arrastar com o mouse:** itens da mochila para o mapa, de uma casa para outra e do chão para a mochila.
