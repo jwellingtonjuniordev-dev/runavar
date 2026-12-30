@@ -250,9 +250,12 @@ const TRAJE_FORA = {
 const corDaPeca = new Map();
 function corPeca(k) {
   if (corDaPeca.has(k)) return corDaPeca.get(k); let cor = null;
-  try { const im = SP.item(k), d = im.getContext('2d').getImageData(0, 0, im.width, im.height).data; let R = 0, G = 0, B = 0, W = 0;
-    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const l = claro(d[i], d[i + 1], d[i + 2]); if (l < 45) continue; const w = 0.35 + matiz(d[i], d[i + 1], d[i + 2])[1]; R += d[i] * w; G += d[i + 1] * w; B += d[i + 2] * w; W += w; }
+  try { const im = SP.item(k), d = im.getContext('2d').getImageData(0, 0, im.width, im.height).data; let R = 0, G = 0, B = 0, W = 0; const px = [], tons = new Float32Array(12); let cinza = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const l = claro(d[i], d[i + 1], d[i + 2]); if (l < 40) continue; const [h, sat] = matiz(d[i], d[i + 1], d[i + 2]), t = sat > 0.25 ? Math.floor(((h + 15) % 360) / 30) : -1; px.push([d[i], d[i + 1], d[i + 2], t, 0.35 + sat]); if (t < 0) cinza++; else tons[t] += sat; }
+    const top = tons.indexOf(Math.max(...tons)), soCinza = cinza > px.length * 0.62; // a peça é da cor que domina o ícone, não da mistura de todas
+    for (const [r, g, b, t, w] of px) { if (soCinza ? t >= 0 : t !== top) continue; R += r * w; G += g * w; B += b * w; W += w; }
     if (W) { const c = [R / W, G / W, B / W], l = claro(...c), sat = matiz(...c)[1], q = Math.min(1, 0.56 / Math.max(0.01, sat)); /* tom de tecido e couro: nada de cor de neon */ cor = c.map((v) => (l + (v - l) * q) / l); cor.claro = Math.max(62, Math.min(132, l * 0.95)); cor.metal = sat < 0.2; } } catch { cor = null; }
+  if (RV.ITEMS[k]?.divino || k.startsWith('divino_')) { cor = [1.26, 1.04, 0.52]; cor.claro = 126; } // o conjunto divino é todo dourado
   corDaPeca.set(k, cor); return cor;
 }
 const trajes = new Map();

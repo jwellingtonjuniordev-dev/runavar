@@ -273,3 +273,6 @@ body.mobile.telaCheia #tutBox{top:calc(168px + var(--st))} /* 1.79: não tampa o
 .filtros{display:flex;gap:2px;margin-bottom:4px;flex-wrap:wrap}.filtros button{flex:1;padding:2px 3px;font-size:10px;white-space:nowrap}.filtros button.on{color:#ffd860}
 .slot.apagado{opacity:.22}.carga{display:flex;align-items:center;gap:5px;font-size:10px;margin-bottom:4px}.carga i{flex:1;height:5px;background:#0008;display:block}.carga b{display:block;height:100%}
 .evl canvas[data-presa]{width:32px;height:32px;margin-right:5px;flex:none;image-rendering:pixelated}
+/* 1.82: no computador a alça do atalho fica discreta e não cobre o nome da magia */
+body:not(.mobile) .hk .hkMove{font-size:8px;line-height:10px;min-width:0;min-height:0;height:11px;padding:0 2px;border:0;background:none;box-shadow:none;opacity:.45}body:not(.mobile) .hk:hover .hkMove{opacity:1}
+body:not(.mobile) .hk span{padding-top:9px}

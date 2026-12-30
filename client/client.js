@@ -493,8 +493,8 @@ function fullPortrait() {
 function fullWide(view) {
   if (VIEWS[view]) return null; const el = $('viewWrap'), w = el.clientWidth, h = el.clientHeight; if (!w || !h || w < h * 0.95) return null;
   const dpr = Math.min(3, window.devicePixelRatio || 1), odd = (x) => 2 * Math.ceil((x - 1) / 2) + 1, MC = 2 * RV.VISTA[0] + 1, MR = 15; let k = 0, melhor = 1e9;
-  for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= MR && cols <= MC && rows >= 8.5 && Math.abs(rows - 11.5) < melhor) { melhor = Math.abs(rows - 11.5); k = s; } } // pixels exatos, se couber
-  const sc = k ? k / dpr : Math.max(h / (12 * T), w / (MC * T)); return { sc, k, largo: 1, vw: Math.min(MC, odd(w / (T * sc))), vh: Math.min(MR, odd(h / (T * sc))) };
+  for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= MR && cols <= MC && rows >= 10 && Math.abs(rows - 11.5) < melhor) { melhor = Math.abs(rows - 11.5); k = s; } } // pixels exatos, se couber sem perder campo de visão
+  const sc = k ? k / dpr : Math.max(h / (11 * T), w / (MC * T)); return { sc, k, largo: 1, vw: Math.min(MC, odd(w / (T * sc))), vh: Math.min(MR, odd(h / (T * sc))) };
 }
 function applyScreen() {
   const cover = fullPortrait() || fullWide(screenOpts().view); S.cover = cover; document.body.classList.toggle('telaCheia', !!cover && !cover.largo);
