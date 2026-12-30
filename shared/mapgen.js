@@ -381,7 +381,7 @@ RV.generateMap = function (idx) {
     if (EDGE[l.side]) {
       if (def.kind === 'town') { const [cx, cy] = m._townCenter; const p = { n: [cx, 1], s: [cx, m.h - 2], w: [1, cy], e: [m.w - 2, cy] }[l.side]; pos = placeEdgeExit(m, r, l.side, p); }
       else if (def.kind === 'cave' || def.kind === 'dungeon') pos = placeInteriorExit(m, r, 'up', placed);
-      else pos = placeEdgeExit(m, r, l.side);
+      else pos = placeEdgeExit(m, r, l.side, RV.bordaPos && RV.bordaPos(def.id, l.side)); // 2.0: posição fixa por região, para as bordas se encaixarem
       if (def.kind === 'cave' || def.kind === 'dungeon') m.setO(pos[0], pos[1], O().pathway);
     } else if (l.side.startsWith('boat') && m._boats) { pos = m._boats[boatI++]; m.setO(pos[0], pos[1], O().boat); }
     else if (m._fixedExit && m._fixedExit[l.side.replace(/\d$/, '')] && !placed.some((p) => p[0] === m._fixedExit.portal[0])) { pos = m._fixedExit[l.side.replace(/\d$/, '')]; m.setO(pos[0], pos[1], O()[exitObj(l.side)]); }
@@ -492,10 +492,10 @@ function softenWater(m) {
 
 function arrivalTile(m, x, y) {
   const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [2, 0], [-2, 0], [0, -2]];
-  for (const [dx, dy] of dirs) { const nx = x + dx, ny = y + dy; if (m.walkable(nx, ny) && !m.exitAt(nx, ny)) return [nx, ny]; }
+  for (const [dx, dy] of dirs) { const nx = x + dx, ny = y + dy; if (nx < 1 || ny < 1 || nx >= m.w - 1 || ny >= m.h - 1) continue; if (m.walkable(nx, ny) && !m.exitAt(nx, ny)) return [nx, ny]; }
   return [x, y];
 }
-RV.arrivalTile = arrivalTile;
+RV.arrivalTile = arrivalTile; RV.predio = building;
 
 RV.generateWorld = function () { return RV.MAPS.map((_, i) => RV.generateMap(i)); };
 })();

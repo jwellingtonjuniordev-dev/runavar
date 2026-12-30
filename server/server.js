@@ -12,7 +12,7 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 function start(opts = {}) {
   const ROOT = opts.root || path.join(__dirname, '..');
-  for (const f of ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'shared/eventos.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'shared/trajes.js']) require(path.join(ROOT, f));
+  for (const f of ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'shared/eventos.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'shared/trajes.js', 'shared/continente.js']) require(path.join(ROOT, f));
   const RV = globalThis.RV;
 
   // ------------------------------------------------------------ configuração
@@ -146,7 +146,7 @@ function start(opts = {}) {
   const coreTag = () => readCached('coreTag', () => crypto.createHash('sha1').update(coreJs()).digest('hex').slice(0, 10));
   const sitePage = () => readCached('site', () => fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').replace('<script src="/core.js"></script>', `<script src="/core.js?v=${coreTag()}"></script>`));
   const { artScript, dcssScript } = require(path.join(ROOT, 'client', 'assets-build.js'));
-  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'client/lang-en.js', 'client/i18n.js', 'client/sprites.js', 'client/arte-hd.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT) + '\n' + dcssScript(ROOT) + '\n' + fs.readFileSync(path.join(ROOT, 'client/arte-dcss.js'), 'utf8'));
+  const coreJs = () => readCached('core', () => ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/continente.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'client/lang-en.js', 'client/i18n.js', 'client/sprites.js', 'client/arte-hd.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + artScript(ROOT) + '\n' + dcssScript(ROOT) + '\n' + fs.readFileSync(path.join(ROOT, 'client/arte-dcss.js'), 'utf8'));
 
   // ranking (lê os arquivos salvos, com cache de 30 s, e sobrepõe quem está online)
   let rankCache = { t: 0, list: [] };

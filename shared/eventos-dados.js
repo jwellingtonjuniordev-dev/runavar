@@ -200,4 +200,10 @@ RV.SEGREDOS = [
 ];
 for (const d of RV.SEGREDOS) RV.MAP_LEVEL[d.id] = d.segredo.L;
 RV.MAPAS_EXTRA = (RV.MAPAS_EXTRA || []).concat(RV.SEGREDOS);
+// 2.0: andares de cima. `sobre` = região de baixo (mesmas coordenadas); z = altura; torre = um dos andares da torre de vigia
+const alto = (id, name, sobre, z, desc, torre) => { const b = RV.MAPS.find((m) => m.id === sobre); return { id, name, sobre, z, kind: 'andar', andar: 1, torre: torre ? 1 : 0, w: b.w, h: b.h, pvp: torre ? b.pvp : 'safe', light: b.light, base: 'ceu', mons: [], npcs: [], desc }; };
+RV.TORRES = [['campos_aurora', 'Torre do Trigal', 6, 'goblin'], ['vale_ventos', 'Torre dos Ventos', 30, 'harpia'], ['deserto_kahrsun', 'Torre da Miragem', 34, 'nomade'], ['ermos_cinza', 'Torre Partida', 60, 'cavaleiro_errante']];
+RV.ANDARES = [['vila_brasa', 'Telhados da Vila de Brasa'], ['porto_salgado', 'Telhados de Porto Salgado'], ['oasis_ammar', 'Terraços de Ammar'], ['cidadela_pedra', 'Telhados da Cidadela']].map(([s, n]) => alto('alto_' + s, n, s, 1, 'Daqui de cima a rua parece menor.'))
+  .concat(RV.TORRES.flatMap(([s, n]) => [alto('torre_' + s, n, s, 1, 'Degraus gastos e vento pelas frestas.', 1), alto('mirante_' + s, 'Mirante da ' + n, s, 2, 'Dá para ver a região inteira.', 1)]));
+RV.MAPAS_EXTRA = RV.MAPAS_EXTRA.concat(RV.ANDARES);
 })();

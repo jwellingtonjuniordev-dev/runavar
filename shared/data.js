@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.91.0';
+RV.VERSION = '2.0.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -56,6 +56,8 @@ RV.GROUNDS = [
   { k: 'deepwater',s:0,   p: 0,  c: ['#1c4680', '#173b6c', '#24539a', '#102c55'], block: 1, anim: 1, pat: 'water' }, // 20
   { k: 'sandstone',s:95, p: 9,  c: ['#c9a46a', '#b8925a', '#d8b47c', '#9c7a46'], pat: 'tiles' }, // 21
   { k: 'void',    s: 105, p: 9,  c: ['#1e1428', '#170f20', '#281b35', '#4a2a6a'], pat: 'tiles' }, // 22
+  // 2.0: andares de cima. ceu = sem piso (mostra a região de baixo); telha = piso invisível sobre o telhado já desenhado
+  { k: 'ceu', s: 0, p: 0, c: ['#20242c', '#1c2028', '#262b34', '#181b22'], block: 1 }, { k: 'telha', s: 110, p: 0, c: ['#8f5a34', '#7a4a2a', '#a87044', '#5c3620'] }, { k: 'prancha', s: 100, p: 0, c: ['#9a6a38', '#825628', '#b08048', '#5a3a1c'], pat: 'planks' },
 ];
 RV.G = {}; RV.GROUNDS.forEach((g, i) => { if (g) RV.G[g.k] = i; });
 
@@ -93,6 +95,7 @@ RV.OBJECTS = [
   // lugares secretos (1.88). porta: 1 = o herói pode passar se cumprir a condição (quem confere é o servidor)
   { k: 'mato', b: 1, bp: 1, use: 'seg' }, { k: 'monte', b: 1, use: 'seg' }, { k: 'cova', b: 0 }, { k: 'ponto_corda', b: 0, use: 'seg' }, { k: 'grade', b: 1 }, { k: 'porta_chave', b: 1, bp: 1, porta: 1 }, { k: 'porta_nivel', b: 1, bp: 1, porta: 1, light: 2, lc: '#ffd060' },
   { k: 'alav_azul', b: 1, use: 'seg' }, { k: 'alav_vermelha', b: 1, use: 'seg' }, { k: 'alav_verde', b: 1, use: 'seg' }, { k: 'arca', b: 1, use: 'seg', light: 2, lc: '#ffe080' },
+  { k: 'ameia', b: 1, c: ['#7a8290', '#59606c', '#a0a8b4'] }, // 2.0: mureta do alto das torres
 ];
 RV.O = {}; RV.OBJECTS.forEach((o, i) => { if (o) RV.O[o.k] = i; });
 

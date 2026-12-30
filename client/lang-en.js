@@ -3,6 +3,28 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.0
+"Telhados da Vila de Brasa": "Ember Village Rooftops",
+"Telhados de Porto Salgado": "Salt Harbor Rooftops",
+"Terraços de Ammar": "Ammar Terraces",
+"Telhados da Cidadela": "Citadel Rooftops",
+"Daqui de cima a rua parece menor.": "From up here the street looks smaller.",
+"Torre do Trigal": "Wheatfield Tower",
+"Torre dos Ventos": "Tower of Winds",
+"Torre da Miragem": "Mirage Tower",
+"Torre Partida": "Broken Tower",
+"Mirante da Torre do Trigal": "Wheatfield Tower Lookout",
+"Mirante da Torre dos Ventos": "Tower of Winds Lookout",
+"Mirante da Torre da Miragem": "Mirage Tower Lookout",
+"Mirante da Torre Partida": "Broken Tower Lookout",
+"Degraus gastos e vento pelas frestas.": "Worn steps and wind through the cracks.",
+"Dá para ver a região inteira.": "You can see the whole region.",
+"Mirante": "Lookout",
+"Você não pode subir enquanto luta contra um Marcado.": "You can't climb while fighting a Marked.",
+"Do alto você enxerga tudo: o mapa de {} foi revelado.": "From up here you see everything: the map of {} has been revealed.",
+"Olhos do Alto": "Eyes from Above",
+"Vigia do Horizonte": "Horizon Watcher",
+"Suba ao mirante das quatro torres.": "Climb to the lookout of the four towers.",
 // 1.91
 "Vigia da Muralha": "Wall Watcher",
 "Quem guardou o portão de Vila de Brasa na noite do Eclipse.": "Worn by those who held the Ember Village gate on the night of the Eclipse.",
