@@ -65,3 +65,4 @@ test('carga: excesso de peso barra a compra e a coleta, mas não a troca de equi
   const { w, p } = cena('ritualista', 10); const max = RV.cargaMax(p); p.bp = [{ k: 'pocao_mana', n: Math.floor(max / RV.peso('pocao_mana')) }]; assert.equal(w.canAdd(p, 'armadura_placas', 1), false); assert.equal(w.canAdd(p, 'armadura_placas', 1, 0, false), true);
   const antes = p.eq.body.k; w.handle(p, { t: 'useEq', slot: 'body' }); assert.ok(!p.eq.body && p.bp.some((s) => s.k === antes)); assert.ok(RV.cargaMax(p) > 400);
 });
+test('sem marcas não há esquiva: explosão sem criatura acerta sempre', () => { const { w, p } = cena(); const r = Math.random; try { Math.random = () => 0.01; assert.equal(w.marcaDefesa({ kind: 'mon', name: 'Explosão', id: -1 }, p, 10), false); } finally { Math.random = r; } });
