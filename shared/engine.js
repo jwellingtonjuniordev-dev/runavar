@@ -152,7 +152,7 @@ class World {
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (this.sendFriends) this.sendFriends(p);
     if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
-    if (this.classicoEntra) this.classicoEntra(p); if (this.casaRecebe) { this.casaRecebe(p); this.casaEntrou(p); } if (this.tilesManda) this.tilesManda(p);
+    if (this.trajesEntra) this.trajesEntra(p); if (this.classicoEntra) this.classicoEntra(p); if (this.casaRecebe) { this.casaRecebe(p); this.casaEntrou(p); } if (this.tilesManda) this.tilesManda(p);
     if (this.payCredits) this.payCredits(p); p.loginAt = Date.now(); if (this.metric) this.metric('login', p);
     if ((p.overflow || []).length) this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) });
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
@@ -168,7 +168,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk', 'bencaos', 'bolsas'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'ultMount', 'trajes', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk', 'bencaos', 'bolsas'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.saiu = this.now || Date.now(); o.z = RV.mapZ(p.map); o.mapId = RV.MAPS[p.map].id; return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -185,7 +185,7 @@ class World {
       rMp += set.mp * multiplier;
     }
     p.maxHp += rHp; p.maxMp += rMp; p.arm = arm; p.def = def; p.bonusMl = mlv; p.hpR = hpR; p.mpR = mpR; p.res = res; p.enc = enc;
-    p.speed = Math.floor((260 + 2 * (p.level - 1) + speed) * (p.hasteUntil > this.now ? 1.35 : 1));
+    p.speed = Math.floor((260 + 2 * (p.level - 1) + speed + (p.mount && RV.MOUNTS && RV.MOUNTS[p.mount] ? RV.MOUNTS[p.mount].speed : 0)) * (p.hasteUntil > this.now ? 1.35 : 1));
   }
   // ------------------------------------------------------------ comunicação
   sendTo(p, o) { if (p.send) p.send(o); }
@@ -229,7 +229,7 @@ class World {
       case 'tp': this.teleport(p, m.map | 0); break;
       case 'bestiary': this.sendTo(p, this.bestiarioMsg ? this.bestiarioMsg(p) : { t: 'bestiary', b: p.bestiary || {} }); break;
       case 'casa': if (this.casaAcao) this.casaAcao(p, m); break;
-      default: if (this.handleBolsas && this.handleBolsas(p, m)) break; if (this.handleClassico && this.handleClassico(p, m)) break; if (this.handleSys) this.handleSys(p, m); break;
+      default: if (this.handleTrajes && this.handleTrajes(p, m)) break; if (this.handleBolsas && this.handleBolsas(p, m)) break; if (this.handleClassico && this.handleClassico(p, m)) break; if (this.handleSys) this.handleSys(p, m); break;
       case 'autoBau': p.opts = p.opts || {}; p.opts.autoBau = m.v ? 1 : 0; p.dirty.inv = 1; break;
       case 'travel': this.setTravel(p, m); break;
       case 'autohunt': this.setHunt(p, !!m.v); break;
@@ -472,6 +472,7 @@ class World {
       if (el !== 'phys' && t.arm) dmg -= rnd(0, Math.floor(t.arm / 3)); // 1.72: a armadura também amortece magia, um terço do que faz contra golpes
       if (t.enc && t.enc.muralha && el === 'phys') dmg = Math.floor(dmg * (1 - t.enc.muralha / 100));
       if (t.res && t.res[el]) dmg = Math.floor(dmg * (1 - t.res[el]));
+      if (src && src.kind === 'player' && t.kind === 'player' && src !== t && this.apeia) { this.apeia(t, 'O golpe derrubou você da montaria.'); this.apeia(src, 'Sua montaria fugiu da briga.'); }
       if (src && src.kind === 'player' && t.kind === 'player') { const par = RV.pvpPar(src, t), cap = t.maxHp * RV.pvpCap(t) * par; dmg = Math.floor(dmg * 0.6 * par); if (dmg > cap) dmg = Math.ceil(cap * (0.6 + Math.random() * 0.4)); t.pvpHitAt = this.now; this.onPvpAggression(src, t); }
       // 1.75: efeitos de proteção; em duelo valem metade, porque o golpe já tem teto
       const half = src && src.kind === 'player' ? 0.5 : 1, guard = this.buffOf(t, 'guard'), ward = this.buffOf(t, 'ward');
@@ -831,6 +832,7 @@ class World {
       p.gold -= cost; p.points += spent; p.attrs = newAttrs(); this.recalc(p); p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
       return this.npcSay(npc, p, `Feito. Seus ${spent} pontos voltaram para você. Distribua com sabedoria.`);
     }
+    if ((npc.key === 'alfaiate' && low.includes('traje')) || (npc.key === 'estribeiro' && low.includes('montaria'))) { this.trajesManda(p, npc.key === 'alfaiate' ? 1 : 2); return this.npcSay(npc, p, npc.key === 'alfaiate' ? 'Aqui estão os moldes. O que falta aparece em vermelho.' : 'Esses são os bichos que eu conheço. O que falta aparece em vermelho.'); }
     if (npc.key === 'corretor' && low.includes('casa')) { this.casaLista(p); return this.npcSay(npc, p, 'Estas são as casas do bairro. Vá até a porta da que gostar.'); }
     if (d.keys) for (const k in d.keys) if (low.includes(k) || low.includes(k.normalize('NFD').replace(/[̀-ͯ]/g, ''))) return this.npcSay(npc, p, d.keys[k]);
     if (low.includes('nome')) return this.npcSay(npc, p, `Sou ${d.name}.`);
@@ -846,7 +848,7 @@ class World {
     if (d.task) { const tk = p.quests.task; add(tk && tk.p >= tk.n ? 'Entregar tarefa' : 'Tarefa', 'tarefa'); }
     if (d.shop) add('Comprar e vender', 'trocar');
     if (d.bless) add(RV.bencaosDe && RV.bencaosDe(p) >= 5 ? 'Bênção (ativa)' : `Bênção (${RV.bencaoPreco ? (npc.key === 'lucena' ? Math.round(RV.bencaoPreco(p.level) * 1.5 * (5 - RV.bencaosDe(p))) : RV.bencaoPreco(p.level)) : d.bless} moedas)`, 'abençoar');
-    if (npc.key === 'corretor') add('Ver as casas', 'casas');
+    if (npc.key === 'corretor') add('Ver as casas', 'casas'); if (npc.key === 'alfaiate') add('Ver os trajes', 'trajes'); if (npc.key === 'estribeiro') add('Ver as montarias', 'montarias');
     if (npc.key === 'yara') add(`Redistribuir pontos (${p.level * 100} moedas)`, 'redistribuir');
     for (const m of text.matchAll(/\{([^}]+)\}/g)) { const w = m[1].toLowerCase(); if (['trocar', 'missão', 'tarefa', 'abençoar', 'redistribuir', 'tchau'].includes(w)) continue; add(w[0].toUpperCase() + w.slice(1), w); }
     if (d.keys) for (const k in d.keys) add(k[0].toUpperCase() + k.slice(1), k);
@@ -941,7 +943,7 @@ class World {
   removeItem(p, k, n) { for (let i = p.bp.length - 1; i >= 0 && n > 0; i--) { const s = p.bp[i]; if (s.k !== k) continue; const r = Math.min(s.n, n); s.n -= r; n -= r; if (s.n <= 0) p.bp.splice(i, 1); } if (n > 0 && p.bolsas) this.tiraDasBolsas(p, k, n); p.dirty.inv = 1; }
   useInv(p, i) {
     const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it) return;
-    if (it.mount) { this.msg(p, 'log', 'Montarias estão desativadas.'); return; }
+    if (it.mount) { this.usaMontaria(p, i, it.mount); return; }
     if (it.use === 'bolsa' && this.bolsaAbre) return this.bolsaAbre(p, i);
     if (it.use === 'movel' && this.casaMobilia) return this.casaMobilia(p, i, it);
     if (it.use === 'runa' && this.usaRuna) return this.usaRuna(p, i, it);
@@ -1511,7 +1513,7 @@ class World {
       const cs = RV.COMBAT_STATUS;
       const conditions = ((e.cond.paralyze > this.now || e.stunUntil > this.now) ? cs.rooted : 0) |
         (e.slowUntil > this.now ? cs.slow : 0) | (e.cond.poison ? cs.poison : 0);
-    const row = [e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || (e.quests.promotion === 'done' ? RV.PROMOTIONS[e.voc].title : '')}|${RV.equipmentLook(e.eq)}` : '', conditions];
+    const row = [e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `${e.mount || ''}|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || (e.quests.promotion === 'done' ? RV.PROMOTIONS[e.voc].title : '')}|${RV.equipmentLook(e.eq)}` : '', conditions];
     e._rowT = this.now; return (e._row = [row, JSON.stringify(row)]);
   }
   flush(p) {
@@ -1535,7 +1537,7 @@ class World {
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, rooted: p.cond.paralyze > this.now ? 1 : 0, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', explored: p.explored || {}, promotion: p.quests.promotion || '', className: p.quests.promotion === 'done' ? RV.PROMOTIONS[p.voc].title : RV.VOCATIONS[p.voc].name, achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: RV.bencaosDe ? RV.bencaosDe(p) : p.blessed ? 1 : 0,
       vg: Math.floor(p.vigor ?? 0), tr: p.treino || '',
-      bf: p.buffs ? Object.keys(p.buffs) : [], xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
+      bf: p.buffs ? Object.keys(p.buffs) : [], xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, mt: p.mount ? 2 : (p.mounts || []).length ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
     const msg = { t: 's' }; const a = [], seen = new Set();

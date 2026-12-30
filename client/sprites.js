@@ -652,7 +652,8 @@ function seatedRider(img, dir, profile) {
 }
 SP.worldCreature = (look, dir, frame, mounted = false, element) => {
   const img = SP.creature(look, dir, frame, undefined, element);
-  const [base] = look.split('|');
+  let [base, resto = ''] = look.split('|'); if (base.startsWith('p:')) base = base.split(':').slice(0, 3).join(':'); // cor, traje e acessório não mudam o tamanho do herói
+  const montaria = SP.montado && base.startsWith('p:') ? resto.split('@')[1] : '';
   const rest = SP.creature(base, 2, 0);
   let profile = worldProportions.get(rest);
   if (!profile) {
@@ -674,6 +675,10 @@ SP.worldCreature = (look, dir, frame, mounted = false, element) => {
     const scale = Math.min(desired * q / Math.max(1, bottom - top), maxWidth * q / Math.max(1, right - left));
     profile = { top: top / q, bottom: bottom / q, scale, shadow: Math.min(maxWidth, Math.round((right - left) / q * scale * 0.8)) };
     worldProportions.set(rest, profile);
+  }
+  if (montaria) {
+    const passo = frame === 1 || frame === 3 ? frame : 0, im = SP.montado(SP.creature(look.split('@')[0], dir, passo ? 0 : frame), montaria, dir & 3, passo);
+    if (im) { const e = profile.scale / 3, w = Math.round(im.width * e), h = Math.round(im.height * e); return { img: im, w, h, dx: 16 - Math.round(w / 2), dy: 29 - Math.round(142 * e), top: 29 - Math.round(142 * e) + Math.round((142 - 53 - 74 + 14) * e), foot: 28, shadow: 32 }; }
   }
   const scale = profile.scale * (mounted ? 0.88 : 1);
   const q = img._q || 1;

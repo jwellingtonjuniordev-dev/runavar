@@ -111,7 +111,6 @@ W.handleSys = function (p, m) {
     case 'forgeOpen': return this.sendTo(p, { t: 'forge', upgrade: true });
     case 'encanta': return this.encanta(p, m);
     case 'upgrade': return this.doUpgrade(p, m.w === 'eq' ? 'eq' : 'bp', m.w === 'eq' ? String(m.s || '') : m.s | 0, m.k === undefined ? null : [String(m.k), m.r | 0]);
-    case 'mount': return this.toggleMount(p, m.k);
     case 'title': p.title = (RV.ACHIEVEMENTS.find((a) => a.titulo === m.v && (p.ach || {})[a.id]) || {}).titulo || ''; p.dirty.stats = 1; return;
     case 'mkList': return this.sendTo(p, { t: 'market', offers: metaInit(this).market.slice(-400), mine: p.name });
     case 'mkSell': return this.marketSell(p, m.i | 0, m.n | 0, m.price | 0);
@@ -253,7 +252,6 @@ W.opMinhas = function (p) {
 };
 
 // ---------------------------------------------------------------- montarias
-W.toggleMount = function (p) { this.msg(p, 'log', 'Montarias estão desativadas.'); };
 // ---------------------------------------------------------------- mercado
 W.inTown = function (p) { return this.maps[p.map].def.kind === 'town'; };
 W.marketSell = function (p, i, n, price) {
