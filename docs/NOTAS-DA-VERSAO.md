@@ -22,7 +22,7 @@ Os instaladores não são assinados. Windows: "Mais informações → Executar a
 - **Fôlego (1.83):** 42 horas de caça. Descansado (acima de 39 h), +20% de experiência; exausto (abaixo de 14 h), metade. Volta 1 minuto a cada 2 fora do jogo ou parado numa cidade. Vale igual para a caça manual e a automática.
 - **Presas do dia (1.83):** quatro criaturas por dia, uma por faixa de nível, com +50% de experiência e saque.
 - **Treino longe do jogo (1.83):** escolha em Habilidades o que treinar enquanto estiver fora (até 12 h por vez).
-- **Roupa conforme o equipamento (1.84):** peito, calças e botas mudam a cor da roupa do herói. Em Tela dá para voltar ao traje original.
+- **Aparência própria do herói (1.84):** o equipamento não muda mais o desenho do herói, que fica sempre com o traje da vocação. O contorno dourado do conjunto divino continua.
 - **Bestiário com recompensas (1.85):** três etapas de estudo por criatura, pontos e nove Marcas de Caçador. O que já foi caçado conta.
 - **Mochilas e carga (1.85):** mochilas de 48, 56 e 64 espaços, filtro por tipo de item e limite de peso conforme a vocação, o nível e a Força.
 

@@ -109,8 +109,6 @@ RV.EN = {
 "morte": "death",
 "veneno": "poison",
 "golpes": "physical",
-"Roupa dos heróis": "Hero clothing",
-"Conforme o equipamento": "Match equipment",
 "Original": "Original",
 "Bolsa": "Bag",
 // 1.81

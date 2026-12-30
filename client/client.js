@@ -2058,7 +2058,6 @@ function drawMapOverview() {
 }
 function showWorld() { const rows = RV.MAPS.filter((m) => !m.evento).map((m) => `<tr><td>${esc(m.name)}</td><td class="dim">${{ town: 'Cidade', outdoor: 'Região', cave: 'Caverna', dungeon: 'Masmorra', arena: 'Arena', throne: 'Covil final' }[m.kind]}</td><td>${{ safe: '<span style="color:#60e060">Segura</span>', normal: 'Normal', open: '<span style="color:#ff6060">Sem lei</span>', arena: 'Arena' }[m.pvp]}</td></tr>`).join('');
   showModal('Atlas de Runavar (' + RV.MAPS.length + ' mapas)', `<table style="width:100%;font-size:10px">${rows}</table>`, [['Ok', closeModal]]); }
-function aplicaTraje() { SP.trajeOriginal = S.opts.traje ? 1 : 0; if (SP.limpaTrajes) SP.limpaTrajes(); }
 function setScreen(k, v) { S.opts.screen = Object.assign(screenOpts(), { [k]: v }); store.set('opts', S.opts); applyScreen(); }
 function showScreen() {
   const o = screenOpts(); const mob = document.body.classList.contains('mobile');
@@ -2066,7 +2065,6 @@ function showScreen() {
   showModal('Tela do jogo', `<div class="scr">
     ${row('view', 'Área visível', [['auto', 'Tela cheia'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ...(mob ? [] : [['retrato', 'Em pé 11×15']])])}${mob ? '<div></div><div class="dim">Vale com o celular de lado. Em pé, o mapa sempre ocupa a tela toda.</div>' : ''}
     <div>Gráficos</div><div class="parts"><button data-gfx="1" class="${SP.HD ? 'on' : ''}">Detalhados</button><button data-gfx="0" class="${SP.HD ? '' : 'on'}">Clássicos</button></div>
-    <div>Roupa dos heróis</div><div class="parts"><button data-traje="0" class="${S.opts.traje ? '' : 'on'}">Conforme o equipamento</button><button data-traje="1" class="${S.opts.traje ? 'on' : ''}">Original</button></div>
     ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
     ${row('int', 'Escala inteira', [['auto', 'Automática'], ['1', 'Sempre'], ['0', 'Desligada']])}
     ${row('chat', 'Chat', [['g', 'Grande'], ['m', 'Médio'], ['p', 'Pequeno'], ['o', 'Oculto']])}
@@ -2075,7 +2073,6 @@ function showScreen() {
     <p class="dim" style="margin-top:8px">Qualidade atual: ${['', 'baixa (32 px)', 'média (64 px)', 'alta (96 px)'][S.Q || 1]} por quadrado${S.intScale ? `, escala inteira ×${S.intScale / (S.Q || 1)} (pixels nítidos)` : ''}. Na Automática, quanto maior a janela do jogo, mais detalhados ficam heróis, monstros, NPCs e cenário. A área Ampla e a Máxima mostram mais do mapa.</p>`, [['Fechar', closeModal]]);
   document.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => { const v = b.dataset.sv; setScreen(b.dataset.sk, b.dataset.sk === 'side' ? +v : v); showScreen(); }));
   document.querySelectorAll('[data-gfx]').forEach((b) => (b.onclick = () => { if ((b.dataset.gfx === '1') !== SP.HD && SP.setGfx) SP.setGfx(b.dataset.gfx === '1'); else if (b.dataset.gfx === '1' && !SP.setGfx) { try { localStorage.setItem('rv_gfx', 'hd'); } catch (e) {} location.reload(); } }));
-  document.querySelectorAll('[data-traje]').forEach((b) => (b.onclick = () => { S.opts.traje = +b.dataset.traje; store.set('opts', S.opts); aplicaTraje(); showScreen(); }));
   $('fsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement); setTimeout(() => { applyScreen(); closeModal(); }, 300); };
 }
 // notificações (Web Push): chefe de evento, guilda e vendas no Mercado chegam mesmo com o jogo fechado
@@ -2178,7 +2175,7 @@ window.addEventListener('blur', () => (S.keys = {}));
 
 // ------------------------------------------------------------------ entrar no jogo
 function enterGame() {
-  $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); S.wins = !IS_MOBILE && innerHeight >= 860 ? { battle: 1 } : {}; S.campos = []; aplicaTraje(); applyScreen(); initHotbar(); renderInv();
+  $('login').style.display = 'none'; $('game').classList.add('on'); initTabs(); S.wins = !IS_MOBILE && innerHeight >= 860 ? { battle: 1 } : {}; S.campos = []; applyScreen(); initHotbar(); renderInv();
   document.querySelectorAll('#combat [data-mode]').forEach((b) => (b.onclick = () => S.net.send({ t: 'mode', v: +b.dataset.mode })));
   $('chaseBtn').onclick = () => S.net.send({ t: 'chase', v: !S.st.chase }); $('huntBtn').onclick = toggleHunt; $('secureBtn').onclick = () => { if (!S.st.secure) return S.net.send({ t: 'secure', v: true }); showModal('Desligar o modo seguro?', '<p>Sem o modo seguro você pode atacar Marcados inocentes. Isso mancha sua Marca de branco e, após três mortes injustas em 24h, de vermelho.</p>', [['Desligar', () => { S.net.send({ t: 'secure', v: false }); closeModal(); }], ['Cancelar', closeModal]]); };
   document.querySelectorAll('#btnRow [data-w]').forEach((b) => (b.onclick = () => { const w = b.dataset.w; S.wins[w] = S.wins[w] ? 0 : 1; if (S.wins[w]) { S.topWin = w; soloWin(w); } store.set('wins', S.wins); renderSide(); if (IS_MOBILE) $('right').classList.toggle('open', !floatingPanel(w)); }));

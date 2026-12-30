@@ -18,7 +18,7 @@ Pedido do dono: ficar o mais parecido possível com o gênero clássico (Tibia) 
 - **Visão:** `RV.VISTA` = 11 casas de lado e 10 para cima e para baixo. `fullWide()` no cliente preenche a tela no computador e no celular de lado.
 - **Servidor:** índice de jogadores por mapa (`playersOn`), linha da criatura montada uma vez por ciclo (`entRow`), busca de caminho com fila de prioridade. Com 200 jogadores simulados: média de 28 para cerca de 20 ms e p99 de 102 para 59 a 69 ms (varia com a máquina).
 - **Rua contínua:** `ruaHD` em `client/arte-hd.js`.
-- **Roupa conforme o equipamento:** `vestir` em `client/arte-dcss.js` pinta em memória; os arquivos de referência não mudam. O couro inicial mantém o traje original.
+- **Equipamento não muda o desenho do herói** (decisão do dono, 30/12/2026, como no Tibia): arma, escudo, elmo e roupa não aparecem. O código das peças continua atrás de `SP.vitrine`, desligado. O contorno dourado das 3 peças divinas ficou.
 - **Testes:** `tests/v185.test.js`. `tests/helpers.js` neutraliza o descanso e as presas do dia.
 - **Ficou para depois:** casas, corda e pá, mundo contínuo, encantar equipamentos, várias bênçãos, telhados que somem, mais NPCs, armas que evoluem com o uso.
 
