@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 1.88 (lugares secretos)**
+
+- **Sete lugares secretos** debaixo de terra remexida, do nível 8 ao 70. Cava-se com Pá, corta-se mato com Facão e sobe-se com Corda (Mirela vende).
+- **Enigmas:** alavancas na ordem da placa, portas trancadas com chave do guardião e portas de luz por nível. No fim, uma arca com peça épica da vocação, ouro e experiência, uma vez por herói.
+- **Três missões novas:** O Mapa Rasgado (8), A Rota do Contrabando (16) e O Cofre do Jarl (40).
+
 **Novidades da 1.87 (casas e bênçãos)**
 
 - **Bairro das Lareiras**, ao sul da Vila de Brasa: 24 casas e 4 salões de guilda, com preço, aluguel semanal, convidados e móveis. Itens largados no chão da casa ficam guardados.

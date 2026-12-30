@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.87.0';
+RV.VERSION = '1.88.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -90,6 +90,9 @@ RV.OBJECTS = [
   { k: 'banner', b: 1 }, { k: 'tent', b: 1, big: 1 }, { k: 'moonflower', b: 0, light: 2, lc: '#9ad8ff' }, { k: 'lavarock', b: 1, nat: 1, light: 2, lc: '#ff6020' },
   // móveis (1.87)
   { k: 'chair', b: 0 }, { k: 'rug', b: 0 }, { k: 'plant', b: 1 }, { k: 'dummy', b: 1, use: 'boneco' },
+  // lugares secretos (1.88). porta: 1 = o herói pode passar se cumprir a condição (quem confere é o servidor)
+  { k: 'mato', b: 1, bp: 1, use: 'seg' }, { k: 'monte', b: 1, use: 'seg' }, { k: 'cova', b: 0 }, { k: 'ponto_corda', b: 0, use: 'seg' }, { k: 'grade', b: 1 }, { k: 'porta_chave', b: 1, bp: 1, porta: 1 }, { k: 'porta_nivel', b: 1, bp: 1, porta: 1, light: 2, lc: '#ffd060' },
+  { k: 'alav_azul', b: 1, use: 'seg' }, { k: 'alav_vermelha', b: 1, use: 'seg' }, { k: 'alav_verde', b: 1, use: 'seg' }, { k: 'arca', b: 1, use: 'seg', light: 2, lc: '#ffe080' },
 ];
 RV.O = {}; RV.OBJECTS.forEach((o, i) => { if (o) RV.O[o.k] = i; });
 
@@ -161,6 +164,9 @@ RV.ITEMS = {
   anel_forca:      I({ name: 'Anel da Força', slot: 'ring', voc: ['guardiao'], hpRegen: 3, arm: 1, lvl: 10, spr: { k: 'ring', c: '#a0a0a8', c2: '#c03030' }, buy: 2200, sell: 450 }),
   anel_vento:      I({ name: 'Anel do Vento', slot: 'ring', speed: 15, lvl: 15, spr: { k: 'ring', c: '#c0c0d0', c2: '#80e0ff' }, buy: 3000, sell: 600 }),
   amuleto_guarda:  I({ name: 'Amuleto da Guarda', slot: 'neck', arm: 3, lvl: 15, spr: { k: 'amulet', c: '#8a8a90', c2: '#3060c0' }, buy: 2800, sell: 600 }),
+  corda:           I({ name: 'Corda', ferramenta: 1, spr: { k: 'gem', c: '#c8a060' }, buy: 50, sell: 5 }),
+  pa:              I({ name: 'Pá', ferramenta: 1, spr: { k: 'pickaxe', c: '#9a9aa2' }, buy: 80, sell: 8 }),
+  facao:           I({ name: 'Facão de Mato', ferramenta: 1, spr: { k: 'sword', c: '#b0b0b8' }, buy: 120, sell: 12 }),
   mochila:         I({ name: 'Mochila', slot: 'back', spr: { k: 'backpack', c: '#8a6a3a', c2: '#5a4020' }, buy: 20 }),
   // consumíveis
   pocao_vida:      I({ name: 'Poção de Vida', stack: 1, use: 'heal', val: [70, 110], spr: { k: 'potion', c: '#d02020' }, buy: 45, sell: 0 }),
@@ -399,7 +405,7 @@ RV.NPCS = {
     },
     quest: 'main', bless: 2000 },
   mirela: { name: 'Mirela, a Mercadora', look: { skin: '#e8c0a0', hk: 'hair', head: '#a03a1a', body: '#2a7a4a', legs: '#5a3a1a', feet: '#3a2a1a' },
-    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pocao_vida_suprema', 'pocao_mana_suprema', 'pao', 'pergaminho_caca', 'mochila', 'anel_vigor', 'anel_mana', 'anel_vento', 'amuleto_guarda', 'amuleto_brasa'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
+    greet: 'Olá, {name}! Diga {trocar} para ver meus produtos.', shop: { buy: ['pocao_vida', 'pocao_mana', 'pocao_vida_forte', 'pocao_mana_forte', 'pocao_vida_suprema', 'pocao_mana_suprema', 'pao', 'pergaminho_caca', 'corda', 'pa', 'facao', 'mochila', 'anel_vigor', 'anel_mana', 'anel_vento', 'amuleto_guarda', 'amuleto_brasa'], sell: ['pele_lobo', 'presa', 'seda_aranha', 'carne', 'osso', 'escama', 'minerio', 'cristal_gelo', 'rubi', 'esmeralda', 'ametista', 'essencia'] } },
   borin: { name: 'Borin, o Ferreiro', look: { skin: '#d8a070', hk: 'hair', head: '#5a3010', body: '#4a4a4a', legs: '#3a2a1a', feet: '#2a1a10', beard: 1 },
     greet: 'Hmpf. Armas e armaduras. Diga {trocar}.', shop: { buy: ['faca', 'espada_curta', 'machado_mao', 'maca', 'espada_longa', 'machado_guerra', 'maca_estrela', 'espada_cinza', 'escudo_madeira', 'escudo_ferro', 'escudo_torre', 'elmo_couro', 'elmo_ferro', 'elmo_guerreiro', 'armadura_couro', 'cota_malha', 'armadura_placas', 'calca_couro', 'calca_malha', 'botas_couro', 'anel_forca', 'arco', 'arco_longo', 'besta', 'lanca', 'flecha', 'flecha_perfurante', 'flecha_runica', 'capuz_cacador'], sell: ['espada_longa', 'machado_guerra', 'maca_estrela', 'escudo_torre', 'elmo_guerreiro', 'anel_forca', 'arco_longo', 'arco_composto', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador', 'amuleto_guarda', 'anel_vento', 'faca', 'espada_curta', 'machado_mao', 'maca', 'escudo_madeira', 'escudo_ferro', 'elmo_couro', 'elmo_ferro', 'armadura_couro', 'cota_malha', 'calca_couro', 'calca_malha', 'botas_couro', 'arco', 'lanca', 'espada_cinza', 'machado_runico', 'armadura_placas', 'escudo_glacial', 'besta', 'martelo_jarl', 'armadura_draconica', 'arco_lunar', 'lamina_eclipse'] } },
   yara: { name: 'Yara das Runas', look: { skin: '#c89060', hk: 'wizard', head: '#3a2a6a', body: '#4a3a8a', legs: '#2a1a4a', feet: '#1a1a2a' },

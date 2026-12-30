@@ -35,7 +35,7 @@ class GameMap {
   walkable(x, y, hero) {
     if (!this.inb(x, y)) return false; const i = this.i(x, y);
     const gd = RV.GROUNDS[this.ground[i]]; if (!gd || gd.block) return false;
-    const ob = this.obj[i]; if (!ob) return true; const od = RV.OBJECTS[ob]; return !od.b || (!!hero && !!od.nat);
+    const ob = this.obj[i]; if (!ob) return true; const od = RV.OBJECTS[ob]; return !od.b || (!!hero && !!(od.nat || od.porta));
   }
   blocksProjectile(x, y) { if (!this.inb(x, y)) return true; const ob = this.obj[this.i(x, y)]; return ob && RV.OBJECTS[ob].bp; }
   isPZ(x, y) { return this.inb(x, y) && (this.flags[this.i(x, y)] & 1) === 1; }
@@ -226,6 +226,29 @@ function genDungeon(m, r, def) {
   m._rooms = rooms;
 }
 
+// 1.88: monte de terra que esconde um lugar secreto: longe das saídas, em chão aberto e alcançável; alguns cercados de mato fechado
+function escondeSegredo(m, s, dist) {
+  const r = RV.rng([...s.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 188)); let best = null, bd = -1;
+  for (let t = 0; t < 1500; t++) { const x = 5 + Math.floor(r() * (m.w - 10)), y = 5 + Math.floor(r() * (m.h - 10)); let ok = dist[m.i(x, y)] > 0; for (let b = -2; b <= 2 && ok; b++) for (let a = -2; a <= 2 && ok; a++) ok = m.walkable(x + a, y + b) && !m.exitAt(x + a, y + b) && !(m.flags[m.i(x + a, y + b)] & 5); if (!ok) continue;
+    if ((m.npcs || []).some((n) => Math.max(Math.abs(n.x - x), Math.abs(n.y - y)) < 5) || m.spawns.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) < 2)) continue; const d = Math.min(...m.exits.map((e) => Math.abs(e.x - x) + Math.abs(e.y - y))) + r() * 6; if (d > bd) { bd = d; best = [x, y]; } }
+  if (!best) return; const [x, y] = best; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) m.setO(x + a, y + b, s.segredo.mato && (a || b) ? O().mato : 0); m.setO(x, y, O().monte); m.segredo = { x, y, to: s.id };
+}
+// salas em fila, da esquerda para a direita: entrada, uma por enigma e a do tesouro. Entre elas, uma passagem de uma casa com a tranca.
+function genSegredo(m, r, def) {
+  const S = def.segredo, base = G()[def.base], n = S.enigmas.length + 2, meio = m.h >> 1; fillRect(m, 0, 0, m.w - 1, m.h - 1, base, O()[def.wall]); m._rooms = null; m.trancas = [];
+  const salas = []; for (let i = 0; i < n; i++) { const h = i === 0 ? 9 : 11 + Math.floor(r() * 3), w = i === 0 ? 8 : 11, x = 3 + i * 14, y = meio - (h >> 1); fillRect(m, x, y, x + w - 1, y + h - 1, base, 0); for (const [a, b] of [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]]) if (r() < 0.8) m.setO(a, b, O()[def.wall]); salas.push({ x, y, w, h, cx: x + (w >> 1), cy: meio }); }
+  for (let i = 1; i < n; i++) { const a = salas[i - 1], b = salas[i]; for (let x = a.x + a.w; x < b.x; x++) m.setO(x, meio, 0); if (i > 1) { const e = S.enigmas[i - 2], tx = b.x - 1; m.setO(tx, meio, O()[{ chave: 'porta_chave', nivel: 'porta_nivel', alavancas: 'grade' }[e]]); m.trancas.push({ x: tx, y: meio, tipo: e }); } }
+  const s0 = salas[0], fim = salas[n - 1]; m.temple = [s0.x + 2, meio]; m.setO(s0.x + 1, meio, O().ponto_corda); m.corda = [s0.x + 1, meio];
+  m.setO(fim.x + fim.w - 3, meio, O().arca); m.arca = [fim.x + fim.w - 3, meio]; for (const dy of [-2, 2]) m.setO(fim.x + fim.w - 3, meio + dy, O().brazier);
+  S.enigmas.forEach((e, k) => { const s = salas[k + 1];
+    if (e === 'alavancas') { const cores = ['azul', 'vermelha', 'verde'], ordem = cores.slice().sort(() => r() - 0.5); [[s.x + 2, s.y], [s.x + 5, s.y], [s.x + 8, s.y]].forEach(([x, y], i) => m.setO(x, y + 1, O()['alav_' + cores[i]])); m.alavancas = ordem; m.setO(s.x + 9, meio + 3, O().sign); m.signs[(s.x + 9) + ',' + (meio + 3)] = `Primeiro a ${ordem[0]}, depois a ${ordem[1]}, por fim a ${ordem[2]}.`; }
+    if (e === 'chave') m.spawns.push({ m: S.guarda, x: s.x + 8, y: meio, guarda: 1, hpx: 4 }); });
+  for (const s of salas) { m.setO(s.x + (s.w >> 1), s.y - 1 + 1, m.o(s.x + (s.w >> 1), s.y) || O().torch); }
+  // criaturas nas salas do meio e na do tesouro
+  m.spots = salas.slice(1).map((s) => [s.cx, s.cy]); m._spots = m.spots; def.mons.forEach(([k, q], j) => { for (let i = 0; i < q; i++) { const s = salas[1 + ((i + j) % (n - 1))]; for (let t = 0; t < 30; t++) { const x = s.x + 1 + Math.floor(r() * (s.w - 2)), y = s.y + 2 + Math.floor(r() * (s.h - 4)); if (m.walkable(x, y) && !m.o(x, y) && !m.spawns.some((a) => a.x === x && a.y === y)) { m.spawns.push({ m: k, x, y }); break; } } } });
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const ob = m.o(x, y); if (ob && RV.OBJECTS[ob].light) m.lights.push([x, y, RV.OBJECTS[ob].light, RV.OBJECTS[ob].lc]); }
+  return m;
+}
 // 1.87: bairro de casas. Três ruas, 24 casas de três tamanhos e 4 casas de guilda; a praça fica no cruzamento do meio.
 function genBairro(m, r, def) {
   const n1 = fbm(r, m.w, m.h), rua = G().road; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.setG(x, y, n1(x, y) > 0.68 ? G().dirt : G().grass);
@@ -338,6 +361,7 @@ RV.generateMap = function (idx) {
   if (RV.garanteMapa) RV.garanteMapa(idx); if (RV.MAPS[idx] && RV.MAPS[idx].abyss && RV.abismoAte) RV.abismoAte(RV.MAPS[idx].abyss);
   const def = RV.MAPS[idx], m = new GameMap(def, idx), r = rng(hashStr(def.id + ':runavar'));
   if (def.evento) return genEvento(m, r, def);
+  if (def.segredo) return genSegredo(m, r, def);
   const links = [];
   RV.LINKS.forEach(([a, as, b, bs]) => { if (a === def.id) links.push({ side: as, to: b, toSide: bs }); if (b === def.id) links.push({ side: bs, to: a, toSide: as }); });
   if (def.kind === 'outdoor') genOutdoor(m, r, def, links);
@@ -422,6 +446,7 @@ RV.generateMap = function (idx) {
     for (const [dx, dy] of [[6, -2], [6, -1], [-6, -2], [-6, 2], [5, 2], [-5, -2], [0, 4], [2, 4], [-2, 4]]) { const x = cx + dx, y = cy + dy; if (m.inb(x, y) && m.walkable(x, y) && !m.o(x, y) && !m.exitAt(x, y) && !npcAt(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => m.walkable(x + a, y + b)).length >= 3) { m.setO(x, y, O().anvil); m.anvil = [x, y]; break; } } }
   if (RV.SOFT_WATER !== false) softenWater(m);
   if (def.kind === 'town') enfeitaCidade(m, def);
+  { const s = (RV.SEGREDOS || []).find((q) => q.segredo.regiao === def.id); if (s) escondeSegredo(m, s, dist2); }
   // zona segura no mapa inteiro, se for o caso
   if (def.pvp === 'safe') for (let i = 0; i < m.flags.length; i++) m.flags[i] |= 2;
   // fontes de luz
