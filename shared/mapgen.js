@@ -40,7 +40,9 @@ class GameMap {
   blocksProjectile(x, y) { if (!this.inb(x, y)) return true; const ob = this.obj[this.i(x, y)]; return ob && RV.OBJECTS[ob].bp; }
   isPZ(x, y) { return this.inb(x, y) && (this.flags[this.i(x, y)] & 1) === 1; }
   groundSpeed(x, y) { const gd = RV.GROUNDS[this.g(x, y)]; return (gd && gd.s) || 150; }
-  exitAt(x, y) { return this.exits.find((e) => e.x === x && e.y === y); }
+  exitAt(x, y) { // índice por posição, refeito quando a lista de saídas muda de tamanho (a busca de caminho pergunta isto o tempo todo)
+    if (!this._ex || this._exN !== this.exits.length) { this._exN = this.exits.length; this._ex = new Map(); for (const e of this.exits) { const k = e.y * 4096 + e.x; if (!this._ex.has(k)) this._ex.set(k, e); } }
+    return this._ex.get(y * 4096 + x); }
 }
 RV.GameMap = GameMap;
 

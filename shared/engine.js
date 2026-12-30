@@ -82,6 +82,10 @@ RV.newCharacter = function (name, voc, outfit) {
     frags: [], whiteUntil: 0, redUntil: 0, blessed: false, kills: 0, deaths: 0, pvpKills: 0, created: Date.now() };
 };
 
+// fila de prioridade (heap) para a busca de caminho
+const heapPush = (h, v) => { let i = h.length; h.push(v); while (i) { const p = (i - 1) >> 1; if (h[p][0] <= v[0]) break; h[i] = h[p]; i = p; } h[i] = v; };
+const heapPop = (h) => { const top = h[0], v = h.pop(), n = h.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && h[c + 1][0] < h[c][0]) c++; if (h[c][0] >= v[0]) break; h[i] = h[c]; i = c; } h[i] = v; } return top; };
+const remainingTo = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 class World {
   constructor(opts = {}) {
     this.maps = RV.generateWorld();
@@ -109,7 +113,7 @@ class World {
   findFree(mi, x, y) { if (this.free(mi, x, y)) return [x, y]; for (let r = 1; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (this.free(mi, x + dx, y + dy) && !this.maps[mi].exitAt(x + dx, y + dy)) return [x + dx, y + dy]; return [x, y]; }
   place(e, mi, x, y) {
     if (e.map !== mi) {
-      this._byMap = null;
+      this._byMap = this._pBy = null;
       // Os eventos ainda na fila usam coordenadas do mapa de origem.
       if (e.kind === 'player') e.outbox.length = 0;
     }
@@ -180,7 +184,9 @@ class World {
   fx(mi, x, y, type, role) { this.event(mi, x, y, role ? ['fx', x, y, type, role] : ['fx', x, y, type]); }
   text(mi, x, y, txt, col) { this.event(mi, x, y, ['tx', x, y, String(txt), col]); }
   proj(mi, a, b, type) { this.event(mi, a.x, a.y, ['pr', a.x, a.y, b.x, b.y, type]); }
-  event(mi, x, y, ev) { for (const p of this.players.values()) if (p.map === mi && Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 11) p.outbox.push(ev); }
+  event(mi, x, y, ev) { for (const p of this.playersOn(mi)) if (p.map === mi && Math.abs(p.x - x) <= RV.VISTA[0] + 1 && Math.abs(p.y - y) <= RV.VISTA[1] + 1) p.outbox.push(ev); }
+  // jogadores por mapa (1.82): montado a cada tick e refeito quando alguém entra, sai ou troca de mapa
+  playersOn(mi) { if (!this._inTick) return this.players.values(); if (!this._pBy) { this._pBy = new Map(); for (const p of this.players.values()) { const a = this._pBy.get(p.map); if (a) a.push(p); else this._pBy.set(p.map, [p]); } } return this._pBy.get(mi) || []; }
   say(e, text, color) { for (const p of this.players.values()) if (p.map === e.map && Math.abs(p.x - e.x) <= 8 && Math.abs(p.y - e.y) <= 6) this.sendTo(p, { t: 'msg', ch: e.kind === 'npc' ? 'npc' : 'local', from: e.name, text, x: e.x, y: e.y, lvl: e.level, npc: e.kind === 'npc' ? 1 : 0 }); }
 
   // ------------------------------------------------------------ entrada do cliente
@@ -714,7 +720,8 @@ class World {
     return true;
   }
   // inimigo que uma magia de área deste herói pode acertar
-  entsOn(mi) { if (!this._byMap) return [...this.ents.values()].filter((e) => e.map === mi); return this._byMap.get(mi) || []; }
+  entsOn(mi) { if (!this._byMap) { if (!this._inTick) return [...this.ents.values()].filter((e) => e.map === mi); this.indexEnts(); } return this._byMap.get(mi) || []; }
+  indexEnts() { this._byMap = new Map(); for (const e of this.ents.values()) { const a = this._byMap.get(e.map); if (a) a.push(e); else this._byMap.set(e.map, [e]); } }
   isFoe(p, e) { return !!(e && e !== p && !e.dead && e.map === p.map && (e.kind === 'mon' ? !this.maps[p.map].isPZ(e.x, e.y) : e.kind === 'player' && p.target === e.id && this.canAttack(p, e, true))); }
   countFoes(p, tiles) { let n = 0; for (const [x, y] of tiles) { const e = this.maps[p.map].inb(x, y) && this.at(p.map, x, y); if (e && this.isFoe(p, e)) n++; } return n; }
   // centro com mais inimigos dentro do raio r, entre os inimigos a até 'range' casas e com linha de visão (o alvo atual desempata)
@@ -1047,19 +1054,21 @@ class World {
     const m = this.maps[e.map], hero = e.kind === 'player'; const sx = e.x, sy = e.y; if (sx === tx && sy === ty) return -1;
     const R = 12, x0 = Math.max(0, Math.min(sx, tx) - R), y0 = Math.max(0, Math.min(sy, ty) - R), x1 = Math.min(m.w - 1, Math.max(sx, tx) + R), y1 = Math.min(m.h - 1, Math.max(sy, ty) + R);
     const W = x1 - x0 + 1, H = y1 - y0 + 1; if (W * H > 2500) return firingRange ? -1 : this.greedyStep(e, tx, ty);
+    // alvo cercado: sem casa livre ao lado dele não há caminho, e procurar custaria centenas de casas (1.82)
+    if (adjacentOk && !firingRange && remainingTo(sx, sy, tx, ty) > 1) { let livre = false; for (let d = 0; d < 8 && !livre; d++) { const nx = tx + DX[d], ny = ty + DY[d]; livre = m.walkable(nx, ny, hero) && !this.at(e.map, nx, ny) && !m.exitAt(nx, ny); } if (!livre) return this.greedyStep(e, tx, ty); }
     const came = new Int16Array(W * H).fill(-1), dist = new Float32Array(W * H).fill(1e9); const idx = (x, y) => (y - y0) * W + (x - x0);
     const remaining = (x, y) => Math.max(Math.abs(x - tx), Math.abs(y - ty));
     const aim = { x: tx, y: ty };
     const open = [[0, sx, sy]]; dist[idx(sx, sy)] = 0; let found = null, n = 0;
-    while (open.length && n++ < 600) {
-      let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [, cx, cy] = open.splice(bi, 1)[0];
+    while (open.length && n++ < 1000) {
+      const [, cx, cy] = heapPop(open);
       const dLeft = remaining(cx, cy);
       if (firingRange ? dLeft <= firingRange && this.los(e.map, { x: cx, y: cy }, aim) : dLeft <= (adjacentOk ? 1 : 0)) { found = [cx, cy]; break; }
       for (let d = 0; d < 8; d++) { const nx = cx + DX[d], ny = cy + DY[d]; if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
         const goal = nx === tx && ny === ty; if (!m.walkable(nx, ny, hero) || (!goal && this.at(e.map, nx, ny)) || m.exitAt(nx, ny)) continue; if (goal && (!adjacentOk || firingRange) && this.at(e.map, nx, ny)) continue;
         if (firingRange && m.isPZ(nx, ny)) continue;
         if (d >= 4 && (!m.walkable(cx + DX[d], cy, hero) || !m.walkable(cx, cy + DY[d], hero))) continue;
-        const nd = dist[idx(cx, cy)] + (d >= 4 ? 1.5 : 1); if (nd < dist[idx(nx, ny)]) { dist[idx(nx, ny)] = nd; came[idx(nx, ny)] = d; open.push([nd + Math.max(0, remaining(nx, ny) - firingRange), nx, ny]); } }
+        const nd = dist[idx(cx, cy)] + (d >= 4 ? 1.5 : 1); if (nd < dist[idx(nx, ny)]) { dist[idx(nx, ny)] = nd; came[idx(nx, ny)] = d; const falta = Math.max(0, remaining(nx, ny) - firingRange); heapPush(open, [nd + falta * 1.001, nx, ny]); } } // no empate, primeiro a casa mais perto do alvo
     }
     if (!found) return firingRange ? -1 : this.greedyStep(e, tx, ty);
     let [cx, cy] = found, lastD = -1; while (!(cx === sx && cy === sy)) { const d = came[idx(cx, cy)]; if (d < 0) return -1; lastD = d; cx -= DX[d]; cy -= DY[d]; }
@@ -1097,7 +1106,7 @@ class World {
     }
     let t = e.target && this.ents.get(e.target);
     if (t && (t.map !== e.map || t.dead || cheb(t, e) > 12 || this.maps[e.map].isPZ(t.x, t.y) || t.kind !== 'player')) { t = null; e.target = 0; }
-    if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.players.values()) { if (p.map !== e.map || p.dead) continue; if (md.faction && p.faction === md.faction) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
+    if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.playersOn(e.map)) { if (p.map !== e.map || p.dead) continue; if (md.faction && p.faction === md.faction) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
     if (t && !md.passive) {
       const d = cheb(e, t);
       // recuar: com pouca vida, monstros comuns fogem do alvo (e avisam)
@@ -1175,7 +1184,10 @@ class World {
   tick(now) {
     this.now = now || Date.now();
     // índice por mapa (montado uma vez por tick): evita percorrer todas as criaturas do mundo em cada busca
-    this._byMap = new Map(); for (const e of this.ents.values()) { let a = this._byMap.get(e.map); if (!a) this._byMap.set(e.map, (a = [])); a.push(e); }
+    this.indexEnts(); this._pBy = null; this._inTick = true;
+    try { this.tickAll(); } finally { this._inTick = false; }
+  }
+  tickAll() {
     if (this.sysTick) this.sysTick(this.now);
     if (this.blasts && this.blasts.length) { const due = this.blasts.filter((b) => b.at <= this.now); this.blasts = this.blasts.filter((b) => b.at > this.now); for (const b of due) this.chargeHit({ map: b.map, kind: 'mon', name: b.name, id: -1 }, b); }
     const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
@@ -1187,7 +1199,7 @@ class World {
     }
     // respawn
     for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.now < r.at) continue;
-      const near = [...this.players.values()].some((p) => p.map === r.map && cheb(p, r.s) < RV.CONFIG.respawnClear); if (near) { r.at = this.now + RV.CONFIG.respawnRetryMs; continue; }
+      let near = false; for (const p of this.playersOn(r.map)) if (p.map === r.map && cheb(p, r.s) < RV.CONFIG.respawnClear) { near = true; break; } if (near) { r.at = this.now + RV.CONFIG.respawnRetryMs; continue; }
       this.spawnMonster(r.map, r.s); this.respawnQ.splice(i, 1); }
     // corpos expiram
     if (this.now >= (this.nextSweep || 0) && (this.nextSweep = this.now + 5000)) this.ground.forEach((g) => { for (const [k, arr] of g) { const left = arr.filter((c) => c.expire > this.now); if (left.length) g.set(k, left); else g.delete(k); } });
@@ -1309,7 +1321,8 @@ class World {
     if (!valid(t)) {
       const reach = this.reachOf(p);
       const candidates = this.entsOn(p.map).filter(valid).sort((a, b) => cheb(p, a) - cheb(p, b));
-      t = candidates.find((e) => cheb(p, e) <= reach || this.pathStep(p, e.x, e.y, true, reach) >= 0);
+      let tentativas = 0; // sem caminho agora: deixa esse de lado por 1,5 s em vez de refazer a conta a cada ciclo (1.82)
+      t = candidates.find((e) => { if (cheb(p, e) <= reach) return true; if (tentativas >= 5) return false; tentativas++; if (this.pathStep(p, e.x, e.y, true, reach) >= 0) return true; p.huntSkip[e.id] = now + 1500; return false; });
       if (p.target !== (t?.id || 0)) {
         p.target = t?.id || 0;
         p.autoT = p.target;
@@ -1459,35 +1472,41 @@ class World {
     for (const e of this.entsOn(p.map)) { if (e.kind !== 'mon' || e.dead || e.map !== p.map || (p.faction && RV.MONSTERS[e.key].faction === p.faction)) continue; const d = cheb(p, e); if (d < bd && !m.isPZ(e.x, e.y) && this.los(p.map, p, e)) { bd = d; best = e; } }
     if (!best) return; p.target = best.id; p.autoT = best.id; p.nextAttack = Math.max(p.nextAttack || 0, now + 200); this.sendTo(p, { t: 'target', id: best.id });
   }
+  // o que os outros veem de uma criatura: [linha, texto]. Montado uma vez por tick e reaproveitado para todos (1.82)
+  entRow(e) {
+    if (e._rowT === this.now && e._row && this._inTick) return e._row;
+      let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
+      const cs = RV.COMBAT_STATUS;
+      const conditions = ((e.cond.paralyze > this.now || e.stunUntil > this.now) ? cs.rooted : 0) |
+        (e.slowUntil > this.now ? cs.slow : 0) | (e.cond.poison ? cs.poison : 0);
+    const row = [e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || (e.quests.promotion === 'done' ? RV.PROMOTIONS[e.voc].title : '')}|${RV.equipmentLook(e.eq)}` : '', conditions];
+    e._rowT = this.now; return (e._row = [row, JSON.stringify(row)]);
+  }
   flush(p) {
     if (!p.send) { p.outbox.length = 0; return; }
     const m = this.maps[p.map], ents = [], warnings = [];
     const warn = (id, attack) => {
       if (attack.at <= this.now) return;
       const tiles = attack.tiles.filter(([x, y]) =>
-        Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 11 && m.inb(x, y));
+        Math.abs(p.x - x) <= RV.VISTA[0] + 1 && Math.abs(p.y - y) <= RV.VISTA[1] + 1 && m.inb(x, y));
       if (tiles.length) warnings.push([id, attack.start, attack.at, attack.s.el, tiles]);
     };
     for (const blast of this.blasts || []) if (blast.map === p.map) warn(blast.id, blast);
     for (const e of this.entsOn(p.map)) {
       if (!e.dead && e.charge) warn(e.id, e.charge);
-      if (e.map !== p.map || Math.abs(e.x - p.x) > 9 || Math.abs(e.y - p.y) > 10 /* celular em pé, tela cheia (1.76) */ || e.dead) continue;
+      if (e.map !== p.map || Math.abs(e.x - p.x) > RV.VISTA[0] || Math.abs(e.y - p.y) > RV.VISTA[1] || e.dead) continue;
       if (e.kind === 'mon' && RV.MONSTERS[e.key].stealth && cheb(e, p) > RV.MONSTERS[e.key].stealth && !(e.revealUntil > this.now)) continue; // furtivo: só aparece perto, ou logo depois de atacar/ser atingido
-      let look; if (e.kind === 'player') look = RV.lookOf(e.voc, e.outfit); else if (e.kind === 'npc') look = 'n:' + e.key; else look = 'm:' + e.key;
-      const cs = RV.COMBAT_STATUS;
-      const conditions = ((e.cond.paralyze > this.now || e.stunUntil > this.now) ? cs.rooted : 0) |
-        (e.slowUntil > this.now ? cs.slow : 0) | (e.cond.poison ? cs.poison : 0);
-      ents.push([e.id, e.kind === 'player' ? 0 : e.kind === 'mon' ? 1 : 2, e.name, e.x, e.y, e.dir, Math.max(0, Math.round((100 * e.hp) / e.maxHp)), look, this.skullOf(e), e.lastStep, e.level || 0, e.kind === 'player' ? `|${(this.guildOf && (this.guildOf(e) || {}).tag) || ''}|${e.title || (e.quests.promotion === 'done' ? RV.PROMOTIONS[e.voc].title : '')}|${RV.equipmentLook(e.eq)}` : '', conditions]);
+      ents.push(this.entRow(e));
     }
     const g = []; const gm = this.ground[p.map];
-    for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > 9 || Math.abs(y - p.y) > 7) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
+    for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > RV.VISTA[0] || Math.abs(y - p.y) > RV.VISTA[1]) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
       speed: p.speed, rooted: p.cond.paralyze > this.now ? 1 : 0, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', explored: p.explored || {}, promotion: p.quests.promotion || '', className: p.quests.promotion === 'done' ? RV.PROMOTIONS[p.voc].title : RV.VOCATIONS[p.voc].name, achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
       bf: p.buffs ? Object.keys(p.buffs) : [], xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
     if (!p.sentE) this.resetView(p);
     const msg = { t: 's' }; const a = [], seen = new Set();
-    for (const row of ents) { const id = row[0]; seen.add(id); const str = JSON.stringify(row); if (p.sentE.get(id) !== str) { p.sentE.set(id, str); a.push(row); } }
+    for (const [row, str] of ents) { const id = row[0]; seen.add(id); if (p.sentE.get(id) !== str) { p.sentE.set(id, str); a.push(row); } }
     const r = []; for (const id of p.sentE.keys()) if (!seen.has(id)) { p.sentE.delete(id); r.push(id); }
     if (a.length) msg.a = a; if (r.length) msg.r = r;
     const gs = JSON.stringify(g); if (gs !== p.sentG) { p.sentG = gs; msg.g = g; }

@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '1.81.0';
+RV.VERSION = '1.85.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -30,6 +30,8 @@ RV.expForLevel = (L) => Math.floor((50 / 3) * (L * L * L - 6 * L * L + 17 * L - 
 
 // ---------------------------------------------------------------- CHÃOS / OBJETOS
 // p = prioridade de borda (chão de maior prioridade "invade" o vizinho), s = velocidade do chão
+// casas que o servidor envia para cada lado e para cima/baixo do herói (mapa sem faixas pretas no PC e no celular em pé)
+RV.VISTA = [11, 10];
 RV.GROUNDS = [
   null,
   { k: 'grass',   s: 110, p: 5,  c: ['#3f7a2a', '#336823', '#4d8c33', '#5a9a3c'] },        // 1

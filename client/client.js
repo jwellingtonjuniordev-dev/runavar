@@ -454,7 +454,7 @@ function toggleTravel(on, arrived = false) {
 
 $('tracker').addEventListener('click', (ev) => { const a = ev.target.dataset.tr; if (a === 'go') toggleTravel(); if (a === 'list') { S.wins.quest = 1; store.set('wins', S.wins); renderSide(); } if (a === 'hide') { S.opts.tracker = 0; store.set('opts', S.opts); updateTracker(); status('Guia oculto. Reative em Opções ou no Diário de Missões.'); } });
 function drawGuide(now, ox, oy, sc) {
-  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2, ex = S.cover ? Math.max(0, (W - $('viewWrap').clientWidth) / 2) : 0, ey = S.cover ? 150 : 0; // em tela cheia sobra mapa fora da tela e há botões por cima
+  const t = trackTarget(); if (!t || t.here) return; const cxp = (t.x * T - ox + 16) * sc, cyp = (t.y * T - oy + 16) * sc; const W = view.width / (S.dpr || 1), H = view.height / (S.dpr || 1); const pad = 26 * sc / 2, ex = S.cover ? Math.max(0, (W - $('viewWrap').clientWidth) / 2) : 0, ey = S.cover && !S.cover.largo ? 150 : 0; // em tela cheia sobra mapa fora da tela e há botões por cima
   vctx.save();
   if (cxp > pad + ex && cxp < W - pad - ex && cyp > pad + ey / 2 && cyp < H - pad - ey / 2) { const b = Math.sin(now / 180) * 4 * sc / 2; const y = cyp - 30 * sc / 2 + b; vctx.fillStyle = '#ffd040'; vctx.strokeStyle = '#000'; vctx.lineWidth = 2; vctx.beginPath(); vctx.moveTo(cxp - 9, y - 10); vctx.lineTo(cxp + 9, y - 10); vctx.lineTo(cxp, y + 2); vctx.closePath(); vctx.fill(); vctx.stroke(); }
   else { const mx = W / 2, my = H / 2; const ang = Math.atan2(cyp - my, cxp - mx); const rx = W / 2 - 30 - ex, ry = H / 2 - 30 - ey; const k = Math.min(Math.abs(rx / Math.cos(ang)), Math.abs(ry / Math.sin(ang))); const ax = mx + Math.cos(ang) * k, ay = my + Math.sin(ang) * k;
@@ -488,8 +488,15 @@ function fullPortrait() {
   for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= 21 && cols <= 19) { if (rows >= 15 && cols >= 8.2) k = s; break; } } // pixels exatos, se couber
   const sc = k ? k / dpr : Math.max(h / (19 * T), w / (19 * T)); return { sc, k, vw: Math.min(19, odd(w / (T * sc))), vh: Math.min(21, odd(h / (T * sc))) };
 }
+// 1.82: no computador e no celular de lado, o mapa preenche a área toda, sem faixas pretas (o que sobra fica fora da borda)
+function fullWide(view) {
+  if (VIEWS[view]) return null; const el = $('viewWrap'), w = el.clientWidth, h = el.clientHeight; if (!w || !h || w < h * 0.95) return null;
+  const dpr = Math.min(3, window.devicePixelRatio || 1), odd = (x) => 2 * Math.ceil((x - 1) / 2) + 1, MC = 2 * RV.VISTA[0] + 1, MR = 15; let k = 0, melhor = 1e9;
+  for (let s = 1; s <= 12; s++) { const rows = (h * dpr) / (T * s), cols = (w * dpr) / (T * s); if (rows <= MR && cols <= MC && rows >= 8.5 && Math.abs(rows - 11.5) < melhor) { melhor = Math.abs(rows - 11.5); k = s; } } // pixels exatos, se couber
+  const sc = k ? k / dpr : Math.max(h / (12 * T), w / (MC * T)); return { sc, k, largo: 1, vw: Math.min(MC, odd(w / (T * sc))), vh: Math.min(MR, odd(h / (T * sc))) };
+}
 function applyScreen() {
-  const cover = fullPortrait(); S.cover = cover; document.body.classList.toggle('telaCheia', !!cover);
+  const cover = fullPortrait() || fullWide(screenOpts().view); S.cover = cover; document.body.classList.toggle('telaCheia', !!cover && !cover.largo);
   const o = screenOpts(); document.body.dataset.chat = o.chat; document.body.classList.toggle('sideOff', !o.side);
   let key = o.view; if (!VIEWS[key] || (IS_MOBILE && key === 'retrato')) { const w = $('viewWrap'); const r = (w.clientWidth || 4) / (w.clientHeight || 3); key = r > 1.42 ? 'maxima' : r > 1.3 ? 'ampla' : r < 0.95 ? 'retrato' : 'normal'; }
   const [vw, vh] = cover ? [cover.vw, cover.vh] : VIEWS[key]; VW = vw; VH = vh; HX = (VW - 1) / 2; HY = (VH - 1) / 2; S.viewKey = key; resize();
@@ -909,10 +916,10 @@ function render(now) {
     for (const e of S.ents.values()) if (e.kind === 0 && e.id !== S.myId) { const [rx, ry] = rpos(e, now); hole(rx * T - ox + 16, ry * T - oy + 8, 2.5 * T); }
     const entry = SP.HD && caveArt ? m.exits.find(e => e.side === 'up') : null;
     const lights = entry ? [...m.lights, [entry.x, entry.y, 3.5, ironMine ? '#ffc58a' : '#a9afff']] : m.lights;
-    for (const [lx, ly, r] of lights) if (Math.abs(lx - cx) < 14 && Math.abs(ly - cy) < 11) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
+    for (const [lx, ly, r] of lights) if (Math.abs(lx - cx) < 17 && Math.abs(ly - cy) < 13) hole(lx * T - ox + 16, ly * T - oy + 16, (r + 0.4 * Math.sin(tms / 300 + lx)) * T);
     for (const f of S.fx) if (f.role !== 'area') hole(f.x * T - ox + 16, f.y * T - oy + 16, 1.6 * T);
     nctx.drawImage(light, 0, 0);
-    nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of lights) if (Math.abs(lx - cx) < 12 && Math.abs(ly - cy) < 9) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
+    nctx.globalCompositeOperation = 'lighter'; for (const [lx, ly, r, c] of lights) if (Math.abs(lx - cx) < 15 && Math.abs(ly - cy) < 11) { const x = lx * T - ox + 16, y = ly * T - oy + 16, rr = r * T * 0.8; const g = nctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, c + '30'); g.addColorStop(1, c + '00'); nctx.fillStyle = g; nctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); } nctx.globalCompositeOperation = 'source-over';
   }
   if (SP.HD && S.warns?.length) {
     S.warns = S.warns.filter((warning) => now - warning.s < warning.d);
@@ -960,12 +967,16 @@ function render(now) {
   nctx.setTransform(1, 0, 0, 1, 0, 0); vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.imageSmoothingEnabled = false; vctx.drawImage(nat, 0, 0, view.width, view.height);
   vctx.setTransform(S.dpr || 1, 0, 0, S.dpr || 1, 0, 0); const sc = scale; const fs = Math.round(Math.min(17, 9 + sc * 2)); vctx.textAlign = 'center'; vctx.lineJoin = 'round';
   const ptIds = new Map(); if (S.st && S.st.pt) for (const x of S.st.pt.m) ptIds.set(x[0], x[0] === S.st.pt.l);
+  // nomes sem sobreposição (1.82): o seu e os dos jogadores têm preferência; os outros sobem um degrau ou, sem lugar, ficam só com a barra
+  const caixas = [], livreNome = (X, Y, w) => { for (let n = 0; n < 4; n++) { const y = Y - n * (fs + 2), b = [X - w / 2 - 2, y - fs + 2, X + w / 2 + 2, y]; if (!caixas.some((c) => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) { caixas.push(b); return y; } } return null; };
+  labels.sort((a, b) => (b.e.id === S.myId) - (a.e.id === S.myId) || (b.e.id === S.target) - (a.e.id === S.target) || a.e.kind - b.e.kind || b.sy - a.sy);
   for (const { e, sx, sy } of labels) {
-    if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y = sy * sc; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp);
-    if (S.opts.names) { vctx.font = `bold ${fs}px Verdana`; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; const nm = e.kind === 0 ? e.name : RV.tr(e.name); vctx.strokeText(nm, X, Y - 6); vctx.fillStyle = col; vctx.fillText(nm, X, Y - 6);
-      if (e.kind === 0 && (e.gtag || e.title)) { const sub = `${e.gtag ? '[' + e.gtag + '] ' : ''}${e.title || ''}`; vctx.font = `${Math.max(8, fs - 2)}px Verdana`; vctx.strokeText(sub, X, Y - 7 - fs); vctx.fillStyle = '#e0c070'; vctx.fillText(sub, X, Y - 7 - fs); vctx.font = `bold ${fs}px Verdana`; }
-      if (e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); }
-      if (ptIds.has(e.id)) { const w = vctx.measureText(e.name).width; const cx = X - w / 2 - 8, cy = Y - 6 - fs / 2 + 1; vctx.beginPath(); vctx.arc(cx, cy, 5, 0, 7); vctx.fillStyle = ptIds.get(e.id) ? '#e0b850' : '#40c060'; vctx.fill(); vctx.lineWidth = 1.5; vctx.strokeStyle = '#000'; vctx.stroke(); } }
+    if (e.kind === 2 && !S.opts.names) continue; const X = sx * sc, Y0 = sy * sc; let Y = Y0; const col = e.kind === 2 ? '#5ff7f7' : HPCOL(e.hp);
+    if (S.opts.names) { vctx.font = `bold ${fs}px Verdana`; vctx.lineWidth = 3; vctx.strokeStyle = '#000'; const nm = e.kind === 0 ? e.name : RV.tr(e.name), pos = livreNome(X, Y - 6, vctx.measureText(nm).width); if (pos != null) { Y = pos + 6; vctx.strokeText(nm, X, Y - 6); vctx.fillStyle = col; vctx.fillText(nm, X, Y - 6); }
+      if (pos != null && e.kind === 0 && (e.gtag || e.title) && livreNome(X, Y - 7 - fs, 60) === Y - 7 - fs) { const sub = `${e.gtag ? '[' + e.gtag + '] ' : ''}${e.title || ''}`; vctx.font = `${Math.max(8, fs - 2)}px Verdana`; vctx.strokeText(sub, X, Y - 7 - fs); vctx.fillStyle = '#e0c070'; vctx.fillText(sub, X, Y - 7 - fs); vctx.font = `bold ${fs}px Verdana`; }
+      if (pos != null && e.skull) { const w = vctx.measureText(e.name).width; vctx.drawImage(SP.icon('skull' + e.skull), X + w / 2 + 3, Y - 6 - fs + 1, 12, 12); }
+      if (pos != null && ptIds.has(e.id)) { const w = vctx.measureText(e.name).width; const cx = X - w / 2 - 8, cy = Y - 6 - fs / 2 + 1; vctx.beginPath(); vctx.arc(cx, cy, 5, 0, 7); vctx.fillStyle = ptIds.get(e.id) ? '#e0b850' : '#40c060'; vctx.fill(); vctx.lineWidth = 1.5; vctx.strokeStyle = '#000'; vctx.stroke(); } }
+    Y = Y0;
     if (e.conditions) {
       const colors = [[RV.COMBAT_STATUS.rooted, '#ffdc76'], [RV.COMBAT_STATUS.slow, '#83d6ff'], [RV.COMBAT_STATUS.poison, '#a7ed72']];
       let offset = 0;
@@ -2008,7 +2019,7 @@ function showScreen() {
   const o = screenOpts(); const mob = document.body.classList.contains('mobile');
   const row = (k, label, list) => `<div>${label}</div><div class="parts">${list.map(([v, n]) => `<button data-sk="${k}" data-sv="${v}" class="${String(o[k]) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   showModal('Tela do jogo', `<div class="scr">
-    ${row('view', 'Área visível', [['auto', 'Automática'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ...(mob ? [] : [['retrato', 'Em pé 11×15']])])}${mob ? '<div></div><div class="dim">Vale com o celular de lado. Em pé, o mapa sempre ocupa a tela toda.</div>' : ''}
+    ${row('view', 'Área visível', [['auto', 'Tela cheia'], ['normal', 'Normal 15×11'], ['ampla', 'Ampla 17×13'], ['maxima', 'Máxima 19×13'], ...(mob ? [] : [['retrato', 'Em pé 11×15']])])}${mob ? '<div></div><div class="dim">Vale com o celular de lado. Em pé, o mapa sempre ocupa a tela toda.</div>' : ''}
     <div>Gráficos</div><div class="parts"><button data-gfx="1" class="${SP.HD ? 'on' : ''}">Detalhados</button><button data-gfx="0" class="${SP.HD ? '' : 'on'}">Clássicos</button></div>
     ${row('q', 'Qualidade dos desenhos', [['auto', 'Automática'], ['1', 'Baixa'], ['2', 'Média'], ['3', 'Alta']])}
     ${row('int', 'Escala inteira', [['auto', 'Automática'], ['1', 'Sempre'], ['0', 'Desligada']])}
