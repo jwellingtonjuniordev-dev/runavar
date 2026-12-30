@@ -192,7 +192,7 @@ W.marcaAtaque = function (p, t, dano) {
   if (mk.alento === t.key && Math.random() < 0.08 && p.hp < p.maxHp) this.heal(p, Math.round(p.maxHp * 0.05));
 };
 W.marcaDefesa = function (m, p, dano) { // devolve true se o golpe foi evitado
-  const mk = p.marcas; if (!mk) return false;
+  const mk = p.marcas; if (!mk || !m.key) return false; // explosões não têm criatura (key): sem isto, marca vazia contava como igual
   if (mk.esquiva === m.key && Math.random() < 0.1) { this.fx(p.map, p.x, p.y, 'puff'); this.text(p.map, p.x, p.y, 'esquivou', '#e0e0e0'); return true; }
   if (mk.espinho === m.key && Math.random() < 0.1) this.damage(p, m, dano, 'phys', { marca: 1, pierce: 1 });
   return false;
