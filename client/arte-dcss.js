@@ -277,6 +277,15 @@ function luzDivina(c) {
   for (const [r, a] of [[2, 0.95], [4, 0.4], [6, 0.18]]) { x.globalAlpha = a; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) x.drawImage(f, Math.round(dx * r), Math.round(dy * r)); }
   x.restore();
 }
+// 2.1: herói mais alongado (pedido do dono). A cabeça fica como na referência; do queixo aos pés cada fileira estica.
+// Tudo é feito depois do herói pronto, só em memória: a folha de referência não muda.
+const QUEIXO = 44, PES = 101, ESTICA = 1.36;
+SP.HEROI_H = 130;
+SP.heroiY = (y) => Math.round(y <= QUEIXO ? y : y <= PES ? QUEIXO + (y - QUEIXO) * ESTICA : QUEIXO + (PES - QUEIXO) * ESTICA + y - PES);
+function alonga(c) {
+  const o = SP.mkCanvas(120, SP.HEROI_H), g = o.getContext('2d'); g.imageSmoothingEnabled = false; const pes = SP.heroiY(PES);
+  g.drawImage(c, 0, 0, 120, QUEIXO, 0, 0, 120, QUEIXO); g.drawImage(c, 0, QUEIXO, 120, PES - QUEIXO, 0, QUEIXO, 120, pes - QUEIXO); g.drawImage(c, 0, PES, 120, 108 - PES, 0, pes, 120, 108 - PES); return o;
+}
 SP.creature = (look, dir, frame, q) => {
   if (!look.startsWith('p:')) return fallbackCreature(look, dir, frame, q);
   const [base, equipment] = look.split('|');
@@ -295,7 +304,7 @@ SP.creature = (look, dir, frame, q) => {
   const key = [costume, inWorld, dir, frame, weapon, shield, helmet, divino, traje ? traje.id + ace : '', ...pecas].join(':');
   if (heroFrames.has(key)) return heroFrames.get(key);
   if (pecas.some(Boolean)) source = vestir(source, costume, pecas, inWorld, traje);
-  const c = SP.mkCanvas(120, 108), ctx = c.getContext('2d');
+  let c = SP.mkCanvas(120, 108); const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const stride = [0, -3, 0, 3, 0][frame] || 0;
   const [hx, hy] = hands[costume][dir];
@@ -326,8 +335,8 @@ SP.creature = (look, dir, frame, q) => {
     const fx = hx - 2, fy = hy - 2;
     ctx.drawImage(source, fx, top + fy, 5, 5, fx, fy - (stride ? 3 : 0), 5, 5);
   }
-  if (divino) luzDivina(c);
-  c._q = 3; c._off = [-4, -7];
+  c = alonga(c); if (divino) luzDivina(c);
+  c._q = 3; c._off = [-4, -14];
   if (heroFrames.size >= 640) heroFrames.delete(heroFrames.keys().next().value);
   heroFrames.set(key, c);
   return c;

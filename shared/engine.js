@@ -57,7 +57,7 @@ RV.stepTime = (groundSpeed, speed, diag) => Math.max(80, Math.floor(((1000 * gro
 const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined); RV.own = own;
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const ELFX = { phys: 'blood', fire: 'fire', ice: 'ice', energy: 'energy', earth: 'poison', poison: 'poison', death: 'death', holy: 'holy' };
+const ELFX = { phys: 'blood', fire: 'fire', ice: 'ice', energy: 'energy', earth: 'terra', poison: 'poison', death: 'death', holy: 'holy' };
 const ELCOL = { phys: '#e02020', fire: '#ff8a20', ice: '#7ad8ff', energy: '#c070ff', earth: '#40d040', poison: '#40d040', death: '#9a3030', holy: '#ffe070' };
 const PROJ_BY_EL = { fire: 'fire', ice: 'ice', energy: 'energy', earth: 'poison', death: 'death', holy: 'holy', phys: 'arrow' };
 const CHEST_LOOT = { minas_ferro: [['escudo_ferro', 1], ['pocao_vida', 10]], tumbas_sal: [['amuleto_brasa', 1], ['pocao_vida_forte', 5]], fortaleza_glacial: [['botas_vento', 1]],
@@ -486,7 +486,7 @@ class World {
     if (dmg > 0 && !opts.marca && t.kind === 'player' && src && src.kind === 'mon' && this.marcaDefesa && this.marcaDefesa(src, t, dmg)) return 0;
     if (dmg <= 0) { this.fx(t.map, t.x, t.y, el === 'phys' ? 'block' : 'puff'); return 0; }
     if (t.kind === 'mon') t.revealUntil = this.now + 4000; if (src && src.kind === 'mon') src.revealUntil = this.now + 4000;
-    t.hp -= dmg; this.fx(t.map, t.x, t.y, el === 'phys' && t.kind === 'mon' && (RV.MONSTERS[t.key].spr.t === 'golem' || RV.MONSTERS[t.key].spr.t === 'skel' || RV.MONSTERS[t.key].ghost) ? 'hit' : ELFX[el] || 'blood', 'impact');
+    t.hp -= dmg; this.fx(t.map, t.x, t.y, opts.fx || (el === 'phys' && t.kind === 'mon' && (RV.MONSTERS[t.key].spr.t === 'golem' || RV.MONSTERS[t.key].spr.t === 'skel' || RV.MONSTERS[t.key].ghost) ? 'hit' : ELFX[el] || 'blood'), 'impact');
     this.text(t.map, t.x, t.y, opts.critico ? dmg + '!' : dmg, opts.critico ? '#fff060' : ELCOL[el] || '#e02020');
     if (en && !opts.reflected) { const meio = t.kind === 'player' ? 0.5 : 1; if (en.sangue && src.hp < src.maxHp && !(src.pvpHitAt && this.now - src.pvpHitAt < RV.CONFIG.pvpHealMs)) { src.hp = Math.min(src.maxHp, src.hp + Math.ceil(dmg * meio * en.sangue / 100)); src.dirty.stats = 1; } if (en.manancial && src.mp < src.maxMp) { src.mp = Math.min(src.maxMp, src.mp + Math.ceil(dmg * meio * en.manancial / 100)); src.dirty.stats = 1; } }
     if (src) { const k = src.kind === 'player' ? src.id : -1; const prev = t.dmgBy.get(k) || { d: 0, t: 0, p: src.kind === 'player' }; prev.d += dmg; prev.t = this.now; t.dmgBy.set(k, prev); }
@@ -671,7 +671,7 @@ class World {
         if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || (!pvpWait && this.canAttack(p, e, true)))) {
           if (e.kind === 'player') hitPlayer = true;
           const hp = e.hp;
-          const damage = this.damage(p, e, roll(), el, { manualSpell: manual });
+          const damage = this.damage(p, e, roll(), el, { manualSpell: manual, fx: fxName });
           if (damage > 0 && damage < hp) this.control(e, sp);
         } else {
           this.fx(p.map, x, y, fxName, 'area');
@@ -708,24 +708,24 @@ class World {
         if (!t || t.map !== p.map || cheb(p, t) > sp.range || !this.los(p.map, p, t) || !this.canAttack(p, t)) { this.msg(p, 'log', 'Escolha um alvo ao alcance.'); return true; }
         castTarget = t; if (t.kind === 'player') hitPlayer = true;
         if (!sp.melee) this.proj(p.map, p, t, PROJ_BY_EL[sp.el]);
-        this.damage(p, t, roll(), sp.el, { manualSpell: manual }); break;
+        this.damage(p, t, roll(), sp.el, { manualSpell: manual, fx: sp.fx }); break;
       }
       case 'wave': {
         // vira para o lado com mais inimigos
         const waveTiles = (d) => { const tiles = []; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const widths = [0, 1, 1, 2, 2]; for (let dist = 1; dist <= 5; dist++) { const w = widths[dist - 1]; for (let k = -w; k <= w; k++) tiles.push([p.x + fx * dist + sx * k, p.y + fy * dist + sy * k]); } return tiles; };
         let bd = p.dir, bn = -1; for (const d of [p.dir, 0, 1, 2, 3]) { const n = this.countFoes(p, waveTiles(d)); if (n > bn) { bn = n; bd = d; } } p.dir = bd;
-        hitArea(waveTiles(bd), sp.el, ELFX[sp.el]); break;
+        hitArea(waveTiles(bd), sp.el, sp.fx || ELFX[sp.el]); break;
       }
       case 'aoe': { // golpes corpo a corpo giram em volta do herói; magias de área vão para o grupo de inimigos mais cheio por perto
         const c = sp.melee ? { x: p.x, y: p.y } : this.bestCenter(p, sp.r, sp.aim || 4, true) || { x: p.x, y: p.y };
         const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if ((dx || dy || c.x !== p.x || c.y !== p.y) && dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([c.x + dx, c.y + dy]);
         castTarget = c;
         if (c.x !== p.x || c.y !== p.y) this.proj(p.map, p, c, PROJ_BY_EL[sp.el] || 'arrow');
-        hitArea(tiles, sp.el, ELFX[sp.el] === 'blood' ? 'hit' : ELFX[sp.el]); break; }
+        hitArea(tiles, sp.el, sp.fx || (ELFX[sp.el] === 'blood' ? 'hit' : ELFX[sp.el])); break; }
       case 'ball': {
         const t = this.bestCenter(p, sp.r, sp.range, false); if (!t) { this.msg(p, 'log', 'Nenhum inimigo ao alcance.'); return true; }
         castTarget = t;
-        this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.el === 'phys' ? 'hit' : ELFX[sp.el]); break;
+        this.proj(p.map, p, t, PROJ_BY_EL[sp.el] || 'arrow'); const tiles = []; for (let dy = -sp.r; dy <= sp.r; dy++) for (let dx = -sp.r; dx <= sp.r; dx++) if (dx * dx + dy * dy <= sp.r * sp.r + 1) tiles.push([t.x + dx, t.y + dy]); hitArea(tiles, sp.el, sp.fx || (sp.el === 'phys' ? 'hit' : ELFX[sp.el])); break;
       }
     }
     if (hitPlayer) p.pvpCd = now + RV.CONFIG.pvpSpellMs;
@@ -734,7 +734,7 @@ class World {
     const dx = (castTarget?.x ?? p.x) - p.x, dy = (castTarget?.y ?? p.y) - p.y;
     const facing = dx || dy ? (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)) : p.dir;
     this.event(p.map, p.x, p.y, ['cs', p.id, sp.el || (sp.kind && sp.kind.startsWith('heal') ? 'heal' : 'holy'),
-      facing, sp.melee ? 'melee' : sp.dist ? 'dist' : 'magic']);
+      facing, sp.melee ? 'melee' : sp.dist ? 'dist' : 'magic', words]);
     if (offensive && p.target) { const t = this.ents.get(p.target); if (t && t.kind === 'player' && this.canAttack(p, t, true)) p.pzLock = Math.max(p.pzLock, now + RV.CONFIG.pzLockMs); }
     return true;
   }

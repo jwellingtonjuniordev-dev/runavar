@@ -297,6 +297,8 @@ function syncWarnings([serverNow, attacks], now) {
   S.warns = warns;
   if (shouldWarn) SFX.play('warn');
 }
+// as palavras da magia sobem em laranja sobre quem lança, também quando a caça automática lança
+function falaMagia(e, txt, now) { S.speech = S.speech.filter((q) => !(q.magia && q.id === e.id)); S.speech.push({ id: e.id, magia: 1, x: e.x, y: e.y, who: '', txt, c: '#fe6500', s: now, d: 1600 }); }
 function onEvents(ev, now) {
   const sounds = new Set();
   for (const e of ev || []) {
@@ -319,7 +321,7 @@ function onEvents(ev, now) {
       S.dying.push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
       if (S.warns && e[5] != null) S.warns = S.warns.filter((warning) => warning.owner !== e[5]);
     }
-    else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; en.castDir = e[3]; en.castStyle = e[4]; } }
+    else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; en.castDir = e[3]; en.castStyle = e[4]; if (e[5]) falaMagia(en, e[5], now); } }
     else if (e[0] === 'su') {
       const en = S.ents.get(e[1]);
       if (en) en.summonAt = now;
@@ -1029,14 +1031,14 @@ function desenha(now, m, alto, desl) {
   // casas marcadas por um ataque que o monstro está preparando: saia de cima antes de acabar o tempo
   if (!SP.HD && S.warns && S.warns.length) { S.warns = S.warns.filter((w) => now - w.s < w.d); for (const w of S.warns) { const k = (now - w.s) / w.d; const px = w.x * T - ox, py = w.y * T - oy; nctx.save(); nctx.globalAlpha = 0.18 + 0.32 * k + 0.12 * Math.sin(now / 60); nctx.fillStyle = '#ff2a10'; nctx.fillRect(px + 1, py + 1, T - 2, T - 2); nctx.globalAlpha = 0.9; nctx.strokeStyle = '#ffd040'; nctx.lineWidth = 1; nctx.strokeRect(px + 1.5 + (1 - k) * 6, py + 1.5 + (1 - k) * 6, T - 3 - (1 - k) * 12, T - 3 - (1 - k) * 12); nctx.restore(); } }
   // efeitos
-  S.fx = S.fx.filter((f) => now - f.s < SP.fxFrames * 85);
+  S.fx = S.fx.filter((f) => now - f.s < SP.efeitoMs);
   for (const f of S.fx) {
     const elapsed = now - f.s, frame = Math.floor(elapsed / 85);
     const x = f.x * T - ox, y = f.y * T - oy;
     nctx.save();
-    if (f.role === 'area') nctx.globalAlpha = 0.44;
-    nctx.drawImage(SP.fx(f.t, frame), x, y);
-    if ((f.role === 'recovery' || f.role === 'impact') && elapsed < 210) {
+    // 2.1: cada casa atingida tem a sua animação cheia, como nos clássicos
+    const novo = SP.desenhaEfeito(nctx, f.t, elapsed, x, y); if (!novo) nctx.drawImage(SP.fx(f.t, Math.min(SP.fxFrames - 1, frame)), x, y);
+    if (!novo && (f.role === 'recovery' || f.role === 'impact') && elapsed < 210) {
       const k = elapsed / 210;
       nctx.globalAlpha = (1 - k) * 0.9;
       nctx.strokeStyle = f.role === 'recovery' ? '#9bffc7' : '#fff1c8';
@@ -1047,7 +1049,7 @@ function desenha(now, m, alto, desl) {
     }
     nctx.restore();
   }
-  S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); if (SP.HD) {
+  S.projs = S.projs.filter((p) => now - p.s < p.d); for (const p of S.projs) { if (SP.desenhaProjetil(nctx, p, now, (a, b) => [a * T - ox + 16, b * T - oy + 10])) continue; const t = (now - p.s) / p.d; const x = (p.x0 + (p.x1 - p.x0) * t) * T - ox + 16, y = (p.y0 + (p.y1 - p.y0) * t) * T - oy + 16; nctx.save(); nctx.translate(x, y); nctx.rotate(Math.atan2(p.y1 - p.y0, p.x1 - p.x0)); if (SP.HD) {
       const col = ({ fire: '#f99b50', ice: '#9ae4ff', energy: '#dbb1ff', death: '#c49ef0', poison: '#aadb78' })[p.t];
       if (col) {
         nctx.fillStyle = '#161725';
@@ -1246,7 +1248,7 @@ function onChat1(m) {
   if (m.ch === 'log') { addLine('log', m.text, '#ffffff'); status(m.text); if (/avançou|Missão|Marca|despertou|concluída/.test(m.text)) addLine('default', m.text, '#ffffff'); return; }
   if (m.ch === 'local' || m.ch === 'npc') { const isSpell = RV.SPELLS[String(m.text).toLowerCase()]; const c = m.npc ? '#5ff7f7' : isSpell ? '#fe6500' : '#ffff00';
     addLine(m.npc ? 'npc' : 'default', `${m.from}${m.lvl ? ' [' + m.lvl + ']' : ''}: ${m.text}`, c); if (m.npc) addLine('default', `${m.from}: ${m.text}`, c);
-    const e = [...S.ents.values()].find((x) => x.name === m.from); S.speech = S.speech.filter((q) => q.who !== m.from || isSpell); S.speech.push({ id: e && e.id, x: m.x, y: m.y, who: isSpell ? '' : m.from + (m.npc ? '' : RV.LANG === 'en' ? ' says' : ' diz'), txt: m.text, c, s: performance.now(), d: 2500 + m.text.length * 60 }); return; }
+    const e = [...S.ents.values()].find((x) => x.name === m.from); S.speech = S.speech.filter((q) => q.who !== m.from || isSpell); if (!isSpell) S.speech.push({ id: e && e.id, x: m.x, y: m.y, who: isSpell ? '' : m.from + (m.npc ? '' : RV.LANG === 'en' ? ' says' : ' diz'), txt: m.text, c, s: performance.now(), d: 2500 + m.text.length * 60 }); return; }
   if (m.ch === 'world' || m.ch === 'trade') { addLine(m.ch, m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.adm ? '#ffe060' : m.sys ? '#ffa040' : m.ch === 'trade' ? '#c0e0ff' : '#f0f0a0'); if (m.sys) addLine('log', m.text, m.adm ? '#ffe060' : '#ffa040'); if (m.adm) addLine('default', m.text, '#ffe060'); return; }
   if (m.ch === 'guild') { addLine('guild', m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, '#e0c070'); addLine('default', m.sys ? '[Guilda] ' + m.text : `[Guilda] ${m.from}: ${m.text}`, '#e0c070'); return; }
   if (m.ch === 'party') { addLine('party', m.sys ? m.text : `${m.from} [${m.lvl}]: ${m.text}`, m.sys ? '#80ff80' : '#a0ffa0'); addLine('default', m.sys ? m.text : `[Grupo] ${m.from}: ${m.text}`, '#a0ffa0'); if (m.sys) status(m.text); return; }
@@ -1943,12 +1945,14 @@ function renderForge(b) {
     <label>Vocação <select data-forge-voc>${filters.map(([key, label]) => `<option value="${key}" ${key === (S.forgeVoc || 'own') ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
     <div class="parts" style="margin-bottom:4px"><button data-ft="make" class="${tab === 'make' ? 'on' : ''}">Forjar</button><button data-ft="up" class="${tab === 'up' ? 'on' : ''}">Aprimorar</button><button data-ft="enc" class="${tab === 'enc' ? 'on' : ''}">Encantar</button></div>`;
   if (tab === 'up') { renderUpgrade(b, tabs); return; } if (tab === 'enc') { renderEncanta(b, tabs); return; }
-  const longe = !pertoDaBigorna();
-  b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Forja nível ${lv}. Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).</div>` + RV.RECIPES.filter((r) => forgeFilter(r.k)).map((r) => {
-    const ok = lv >= r.lvl && r.need.every(([k, n]) => have(k) >= n) && (S.inv ? S.inv.gold : 0) >= r.gold;
-    return `<div class="charRow inset" style="cursor:default"><canvas data-i="${r.k}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b>${r.n > 1 ? r.n + '× ' : ''}${iname(r.k)}</b>${lv < r.lvl ? ` <span style="color:#ff7060">(Forja ${r.lvl})</span>` : ''}<br><span class="dim" style="font-size:10px">${r.need.map(([k, n]) => `<span style="color:${have(k) >= n ? '#80e080' : '#ff8070'}">${n}× ${iname(k)} (${have(k)})</span>`).join(', ')}${r.gold ? ` + ${r.gold} moedas` : ''}</span></div><button data-c="${r.k}" ${ok && !longe ? '' : 'disabled'}>Forjar</button></div>`; }).join('');
+  const longe = !pertoDaBigorna(), cx = ((S.st && S.st.craft && S.st.craft.forge) || {}).xp || 0, ini = RV.craftXpDe(lv), fim = RV.craftXpDe(lv + 1), ouro = S.inv ? S.inv.gold : 0;
+  const lista = RV.RECIPES.filter((r) => forgeFilter(r.k)).map((r) => ({ r, abre: lv >= r.lvl, vezes: Math.min(50, ...r.need.map(([k, n]) => Math.floor(have(k) / n)), r.gold ? Math.floor(ouro / r.gold) : 50) })).sort((a, b) => b.abre - a.abre || (a.abre ? 0 : a.r.lvl - b.r.lvl));
+  const prox = RV.RECIPES.filter((r) => r.lvl > lv && forgeFilter(r.k)).sort((a, b) => a.lvl - b.lvl)[0], barra = Math.max(0, Math.min(100, ((cx - ini) / (fim - ini)) * 100));
+  b.innerHTML = tabs + `<div class="evc"><b>Forja nível ${lv}</b> <span class="dim">${Math.max(0, cx - ini)}/${fim - ini} de experiência</span><div style="height:8px;background:#0008;margin:4px 0"><div style="height:8px;width:${barra}%;background:#e0a030"></div></div><span class="dim">Forjar, aprimorar e encantar dão experiência. Materiais mais raros dão mais.</span>${prox ? `<br><span class="dim">Próxima receita: <b>${iname(prox.k)}</b>, no nível ${prox.lvl}.</span>` : ''}</div><div class="dim" style="margin-bottom:4px">Fique ao lado da bigorna. Materiais vêm da mineração (Picareta em pedras de cavernas) e da pesca (Vara de Pesca na água).</div>` + lista.map(({ r, abre, vezes }) => {
+    const ok = abre && vezes > 0, porque = !abre ? `Abre na Forja nível ${r.lvl}` : ok ? '' : r.need.some(([k, n]) => have(k) < n) ? 'Falta material' : 'Faltam moedas';
+    return `<div class="charRow inset" style="cursor:default"><canvas data-i="${r.k}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b>${r.n > 1 ? r.n + '× ' : ''}${iname(r.k)}</b> <span class="dim" style="font-size:10px">+${RV.forjaXp(r)} exp.</span><br><span class="dim" style="font-size:10px">${r.need.map(([k, n]) => `<span style="color:${have(k) >= n ? '#80e080' : '#ff8070'}">${n}× ${iname(k)} (${have(k)})</span>`).join(', ')}${r.gold ? ` + ${r.gold} moedas` : ''}</span>${porque ? `<br><span style="color:#ff9070;font-size:11px">${porque}</span>` : ''}</div><div style="display:flex;flex-direction:column;gap:3px"><button data-c="${r.k}" data-n="1" ${ok && !longe ? '' : 'disabled'}>Forjar</button>${ok && vezes > 1 ? `<button data-c="${r.k}" data-n="${vezes}" ${longe ? 'disabled' : ''}>Forjar ${vezes}×</button>` : ''}</div></div>`; }).join('');
   if (!b.querySelector('[data-c]')) b.insertAdjacentHTML('beforeend', '<p>Nenhuma receita nesta categoria.</p>');
-  b.querySelectorAll('[data-i]').forEach((c) => SP.drawIcon(c.getContext('2d'), c.dataset.i)); b.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => S.net.send({ t: 'craft', k: x.dataset.c }))); forgeTabs(b);
+  b.querySelectorAll('[data-i]').forEach((c) => SP.drawIcon(c.getContext('2d'), c.dataset.i)); b.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => S.net.send({ t: 'craft', k: x.dataset.c, n: +x.dataset.n }))); forgeTabs(b);
 }
 function forgeTabs(b) {
   b.querySelector('[data-forge-voc]').onchange = (ev) => { S.forgeVoc = ev.target.value; renderSide(); };
@@ -1970,7 +1974,7 @@ function renderUpgrade(b, tabs) {
   b.innerHTML = tabs + `<div class="dim" style="margin-bottom:4px">Fique ao lado da bigorna. Cada nível (+1 até +${RV.UP_MAX}) aumenta ataque, defesa e armadura do item em 6%. Até +5 nunca falha; depois a chance cai, e uma falha só gasta o material. Anéis e focos sem esses atributos ganham 8 de vida e de mana por nível. Você tem <b style="color:#60ffc0">${fr}</b> Fragmentos Abissais.</div>` +
     (items.length ? items.map(([w, s, it]) => { const u = RV.upOf(it), c = RV.upCost(it), max = u >= RV.UP_MAX, ok = !max && fr >= c.frag && gold >= c.gold && pertoDaBigorna(), next = max ? null : { ...it, r: (it.r | 0) + 10 };
       const ganho = max ? '' : UP_SHOW.filter(([f]) => RV.ITEMS[it.k][f]).map(([f, n]) => { const a = RV.itemStat(it, f), z = RV.itemStat(next, f); return `${n} ${[a].flat().join('–')} → ${[z].flat().join('–')}`; }).concat(RV.upBonus(next) ? [`Vida e mana +${RV.upBonus(it)} → +${RV.upBonus(next)}`] : []).join(' · ');
-      return `<div class="charRow inset" style="cursor:default"><canvas data-i="${esc(it.k)}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b style="color:${RV.RARITY[RV.rarIdx(it.r)].c}">${iname(it.k, it.r)}</b>${w === 'eq' ? ' <span class="dim">(equipado)</span>' : ''}<br><span class="dim" style="font-size:10px">${max ? 'No máximo.' : `<span style="color:${fr >= c.frag ? '#80e080' : '#ff8070'}">${c.frag} fragmento${c.frag > 1 ? 's' : ''}</span> · <span style="color:${gold >= c.gold ? '#80e080' : '#ff8070'}">${c.gold} moedas</span> · chance ${Math.round(c.chance * 100)}%<br>${ganho}`}</span></div><button data-uw="${w}" data-us="${esc(String(s))}" ${ok ? '' : 'disabled'}>+${u + 1}</button></div>`; }).join('') : '<div class="dim">Nenhum equipamento para aprimorar.</div>');
+      return `<div class="charRow inset" style="cursor:default"><canvas data-i="${esc(it.k)}" width="64" height="64" style="width:32px;height:32px"></canvas><div style="flex:1"><b style="color:${RV.RARITY[RV.rarIdx(it.r)].c}">${iname(it.k, it.r)}</b>${w === 'eq' ? ' <span class="dim">(equipado)</span>' : ''}<br><span class="dim" style="font-size:10px">${max ? 'No máximo.' : `<span style="color:${fr >= c.frag ? '#80e080' : '#ff8070'}">${c.frag} fragmento${c.frag > 1 ? 's' : ''}</span> · <span style="color:${gold >= c.gold ? '#80e080' : '#ff8070'}">${c.gold} moedas</span> · chance ${Math.round(c.chance * 100)}%<br>${ganho}`}</span>${max || (fr >= c.frag && gold >= c.gold) ? '' : `<br><span style="color:#ff9070;font-size:11px">${fr < c.frag ? 'Faltam Fragmentos Abissais (só esta pedra aprimora)' : 'Faltam moedas'}</span>`}</div><button data-uw="${w}" data-us="${esc(String(s))}" ${ok ? '' : 'disabled'}>+${u + 1}</button></div>`; }).join('') : '<div class="dim">Nenhum equipamento para aprimorar.</div>');
   b.querySelectorAll('[data-i]').forEach((c) => SP.drawIcon(c.getContext('2d'), c.dataset.i));
   b.querySelectorAll('[data-uw]').forEach((x) => (x.onclick = () => { const eq = x.dataset.uw === 'eq', s = eq ? x.dataset.us : +x.dataset.us, it = eq ? S.inv.eq[s] : S.inv.bp[s]; if (it) S.net.send({ t: 'upgrade', w: x.dataset.uw, s, k: it.k, r: it.r | 0 }); })); forgeTabs(b);
 }
@@ -2260,12 +2264,12 @@ const pedidoHtml = (l) => l.map(([t, k, tem, n]) => { const ok = tem >= n, sp = 
 function mostraTraje() {
   const self = S.ents.get(S.myId), D = S.trajes; if (!self || !D) return; const base = self.look.split(':'); let c = D.c || RV.coresDoTraje((base[3] || '').split('.').map(Number)), dir = 2, id = D.t1, a = D.a; const partes = ['Peito', 'Pernas', 'Pés'], aba = S.trAba || 'tr';
   const num = () => RV.TRAJES.findIndex((t) => t.id === id) + 1, look = () => [...base.slice(0, 3), c.join('.') + (num() ? `.${num()}.${a}` : '')].join(':'), bits = (k) => (D.tem || {})[k] | 0;
-  const pinta = () => { const cv = $('trajePv'); if (!cv) return; const g = cv.getContext('2d'); g.clearRect(0, 0, 156, 150); g.imageSmoothingEnabled = false; const h = SP.creature(look(), dir, 0), m = S.trMt && SP.montado && SP.montado(h, S.trMt, dir, 0); if (m) g.drawImage(m, 0, 0); else g.drawImage(h, 0, 0, 120, 108, 3, 8, 150, 135);
+  const pinta = () => { const cv = $('trajePv'); if (!cv) return; const g = cv.getContext('2d'); g.clearRect(0, 0, 156, 150); g.imageSmoothingEnabled = false; const h = SP.creature(look(), dir, 0), m = S.trMt && SP.montado && SP.montado(h, S.trMt, dir, 0); if (m) g.drawImage(m, 0, 0); else g.drawImage(h, 0, 0, h.width, h.height, 9, 0, 138, 150);
     document.querySelectorAll('[data-tc]').forEach((b) => { const [p, i] = b.dataset.tc.split(':').map(Number); b.classList.toggle('on', c[p] === i); }); document.querySelectorAll('[data-tr]').forEach((b) => b.classList.toggle('on', b.dataset.tr === id)); document.querySelectorAll('[data-ta]').forEach((b) => { const [k, v] = b.dataset.ta.split(':'); b.classList.toggle('on', k === id && !!(a & +v)); }); };
   const NOME_AC = ['', 'Cabeça', 'Costas'];
   const corpo = aba === 'cor' ? partes.map((n, p) => `<div style="margin-top:6px"><b>${n}</b><div class="paleta">${RV.TRAJE_CORES.map((h, i) => `<button data-tc="${p}:${i}" aria-label="${n} ${i}" ${i ? `style="background:${h}"` : ''}>${i ? '' : '✕'}</button>`).join('')}</div></div>`).join('')
     : aba === 'mt' ? `<div class="dim">Montarias só deixam você mais rápido. Se outro jogador acertar você, o animal foge até a briga acabar.</div>` + D.mt.map(([k, tem, l]) => { const m = RV.MOUNTS[k]; return `<div class="trl"><canvas data-mi="${k}" width="64" height="64"></canvas><div><b>${esc(m.name)}</b> <span class="dim">+${m.speed}</span> <span class="dim">de velocidade</span><br><small class="dim">${esc(m.desc || '')}</small>${tem ? `<div><button data-mu="${k}" class="${D.mount === k ? 'on' : ''}">${D.mount === k ? 'Descer' : 'Montar'}</button></div>` : `<small>${pedidoHtml(l)}</small><button data-me="${k}" ${D.perto[1] && l.every((x) => x[2] >= x[3]) ? '' : 'disabled'}>Entregar</button>`}</div></div>`; }).join('')
-    : `<div class="trl"><div style="flex:1"><button data-tr="">Roupa da vocação</button></div></div>` + D.tr.map(([k, b, i, l]) => { const t = RV.TRAJES.find((x) => x.id === k); return `<div class="trl"><canvas data-ti="${k}" width="120" height="108"></canvas><div><b>${esc(t.nome)}</b><br><small class="dim">${esc(t.desc)}</small>${b & 1 ? `<div><button data-tr="${k}">Vestir</button> ${[1, 2].map((q) => (b & (1 << q) ? `<button data-ta="${k}:${1 << q}">${NOME_AC[q]}</button>` : '')).join(' ')}</div>` : ''}${i >= 0 ? `<small><b style="display:block">${['Para ganhar', 'Para o acessório de cabeça', 'Para o acessório das costas'][i]}</b>${pedidoHtml(l)}</small><button data-te="${k}" ${D.perto[0] && l.every((x) => x[2] >= x[3]) ? '' : 'disabled'}>Entregar</button>` : ''}</div></div>`; }).join('');
+    : `<div class="trl"><div style="flex:1"><button data-tr="">Roupa da vocação</button></div></div>` + D.tr.map(([k, b, i, l]) => { const t = RV.TRAJES.find((x) => x.id === k); return `<div class="trl"><canvas data-ti="${k}" width="120" height="130"></canvas><div><b>${esc(t.nome)}</b><br><small class="dim">${esc(t.desc)}</small>${b & 1 ? `<div><button data-tr="${k}">Vestir</button> ${[1, 2].map((q) => (b & (1 << q) ? `<button data-ta="${k}:${1 << q}">${NOME_AC[q]}</button>` : '')).join(' ')}</div>` : ''}${i >= 0 ? `<small><b style="display:block">${['Para ganhar', 'Para o acessório de cabeça', 'Para o acessório das costas'][i]}</b>${pedidoHtml(l)}</small><button data-te="${k}" ${D.perto[0] && l.every((x) => x[2] >= x[3]) ? '' : 'disabled'}>Entregar</button>` : ''}</div></div>`; }).join('');
   const onde = aba === 'tr' && !D.perto[0] ? 'Entregue os pedidos a Odila, a Alfaiate, em qualquer cidade.' : aba === 'mt' && !D.perto[1] ? 'Entregue os pedidos a Juvenal, o Estribeiro, em qualquer cidade.' : '';
   showModal('Traje', `<div style="text-align:center"><canvas id="trajePv" width="156" height="150" class="inset" style="width:156px;height:150px;image-rendering:pixelated;cursor:pointer" title="Toque para girar"></canvas><div class="dim">Toque no herói para girar.</div></div><div class="parts">${[['tr', 'Trajes'], ['cor', 'Cores'], ['mt', 'Montarias']].map(([k, n]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${n}</button>`).join('')}</div>${onde ? `<div class="dim" style="margin:4px 0">${onde}</div>` : ''}<div id="trLista" style="max-height:40vh;overflow:auto">${corpo}</div>`,
     aba === 'mt' ? [['Fechar', closeModal]] : [['Original', () => { c = [0, 0, 0]; if (aba === 'tr') { id = ''; a = 0; } pinta(); }], ['Cancelar', closeModal], ['Usar', () => { S.net.send({ t: 'traje', c, id, a }); closeModal(); }]]);
@@ -2427,6 +2431,7 @@ function loginScreen() {
   SP.setMap('vila_brasa'); const loginBg = () => {try { const m = RV.generateMap(0), bg = $('loginBg'); bg.width = 30 * T; bg.height = 18 * T; const ctx = bg.getContext('2d'); const ox = (m.temple[0] - 12) * T, oy = (m.temple[1] - 6) * T;
     for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; SP.draw(ctx, SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
     for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); SP.draw(ctx, SP.obj(k, tx, ty), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
+  if (SP.aqueceEfeitos) SP.aqueceEfeitos();
   $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
   const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' };
   const ss = { get(k) { try { return JSON.parse(sessionStorage.getItem('rv_' + k)); } catch (e) { return null; } }, set(k, v) { try { if (v == null) sessionStorage.removeItem('rv_' + k); else sessionStorage.setItem('rv_' + k, JSON.stringify(v)); } catch (e) {} } };

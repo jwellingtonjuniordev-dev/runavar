@@ -40,27 +40,32 @@ if (RV.NPCS.borin && RV.NPCS.borin.shop) RV.NPCS.borin.shop.buy.push('picareta')
 RV.RECIPES = [
   { k: 'convite_fenrir', n: 1, need: [['garra_gelida', 2], ['pelo_luar', 3], ['lagrima_palida', 1], ['elo_corrente', 1]], gold: 50000, lvl: 0 }, // 1.80
   { k: 'barra_cobre', n: 1, need: [['minerio_cobre', 3]], gold: 10, lvl: 0 },
-  { k: 'barra_ferro', n: 1, need: [['minerio', 3]], gold: 25, lvl: 5 },
-  { k: 'barra_prata', n: 1, need: [['minerio_prata', 3]], gold: 60, lvl: 15 },
-  { k: 'barra_mithril', n: 1, need: [['minerio_mithril', 3]], gold: 150, lvl: 30 },
-  { k: 'barra_obsidiana', n: 1, need: [['minerio_obsidiana', 3]], gold: 400, lvl: 50 },
+  { k: 'barra_ferro', n: 1, need: [['minerio', 3]], gold: 25, lvl: 3 },
+  { k: 'barra_prata', n: 1, need: [['minerio_prata', 3]], gold: 60, lvl: 10 },
+  { k: 'barra_mithril', n: 1, need: [['minerio_mithril', 3]], gold: 150, lvl: 18 },
+  { k: 'barra_obsidiana', n: 1, need: [['minerio_obsidiana', 3]], gold: 400, lvl: 28 },
   { k: 'peixe_assado', n: 3, need: [['peixe', 3]], gold: 0, lvl: 0 },
-  { k: 'espada_longa', n: 1, need: [['barra_ferro', 4]], gold: 200, lvl: 5 },
-  { k: 'escudo_ferro', n: 1, need: [['barra_ferro', 3]], gold: 150, lvl: 5 },
-  { k: 'elmo_ferro', n: 1, need: [['barra_ferro', 2]], gold: 120, lvl: 5 },
-  { k: 'cota_malha', n: 1, need: [['barra_ferro', 5]], gold: 300, lvl: 8 },
-  { k: 'arco_longo', n: 1, need: [['barra_cobre', 3], ['barra_ferro', 1]], gold: 200, lvl: 5 },
-  { k: 'varinha_fagulha', n: 1, need: [['barra_cobre', 2], ['perola', 1]], gold: 300, lvl: 10 },
-  { k: 'cetro_orvalho', n: 1, need: [['barra_cobre', 2], ['perola', 1]], gold: 300, lvl: 10 },
-  { k: 'machado_guerra', n: 1, need: [['barra_prata', 3], ['barra_ferro', 2]], gold: 600, lvl: 15 },
-  { k: 'escudo_torre', n: 1, need: [['barra_prata', 4]], gold: 900, lvl: 20 },
-  { k: 'maca_estrela', n: 1, need: [['barra_prata', 5], ['perola', 1]], gold: 1500, lvl: 25 },
-  { k: 'pocao_vida_forte', n: 5, need: [['enguia_brilhante', 1], ['peixe_dourado', 1]], gold: 50, lvl: 10 },
-  { k: 't1_espada', n: 1, need: [['barra_mithril', 6]], gold: 5000, lvl: 35 }, { k: 't1_arco', n: 1, need: [['barra_mithril', 5]], gold: 5000, lvl: 35 },
-  { k: 't1_varinha', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 35 }, { k: 't1_cetro', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 35 },
-  { k: 't1_couraca', n: 1, need: [['barra_mithril', 7]], gold: 6000, lvl: 40 }, { k: 't1_manto', n: 1, need: [['barra_mithril', 5], ['perola', 2]], gold: 6000, lvl: 40 },
-  { k: 't2_espada', n: 1, need: [['barra_obsidiana', 6]], gold: 15000, lvl: 60 }, { k: 't2_couraca', n: 1, need: [['barra_obsidiana', 7]], gold: 18000, lvl: 65 },
+  { k: 'espada_longa', n: 1, need: [['barra_ferro', 4]], gold: 200, lvl: 4 },
+  { k: 'escudo_ferro', n: 1, need: [['barra_ferro', 3]], gold: 150, lvl: 3 },
+  { k: 'elmo_ferro', n: 1, need: [['barra_ferro', 2]], gold: 120, lvl: 3 },
+  { k: 'cota_malha', n: 1, need: [['barra_ferro', 5]], gold: 300, lvl: 6 },
+  { k: 'arco_longo', n: 1, need: [['barra_cobre', 3], ['barra_ferro', 1]], gold: 200, lvl: 3 },
+  { k: 'varinha_fagulha', n: 1, need: [['barra_cobre', 2], ['perola', 1]], gold: 300, lvl: 5 },
+  { k: 'cetro_orvalho', n: 1, need: [['barra_cobre', 2], ['perola', 1]], gold: 300, lvl: 5 },
+  { k: 'machado_guerra', n: 1, need: [['barra_prata', 3], ['barra_ferro', 2]], gold: 600, lvl: 11 },
+  { k: 'escudo_torre', n: 1, need: [['barra_prata', 4]], gold: 900, lvl: 13 },
+  { k: 'maca_estrela', n: 1, need: [['barra_prata', 5], ['perola', 1]], gold: 1500, lvl: 15 },
+  { k: 'pocao_vida_forte', n: 5, need: [['enguia_brilhante', 1], ['peixe_dourado', 1]], gold: 50, lvl: 6 },
+  { k: 't1_espada', n: 1, need: [['barra_mithril', 6]], gold: 5000, lvl: 20 }, { k: 't1_arco', n: 1, need: [['barra_mithril', 5]], gold: 5000, lvl: 20 },
+  { k: 't1_varinha', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 20 }, { k: 't1_cetro', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 20 },
+  { k: 't1_couraca', n: 1, need: [['barra_mithril', 7]], gold: 6000, lvl: 23 }, { k: 't1_manto', n: 1, need: [['barra_mithril', 5], ['perola', 2]], gold: 6000, lvl: 23 },
+  { k: 't2_espada', n: 1, need: [['barra_obsidiana', 6]], gold: 15000, lvl: 32 }, { k: 't2_couraca', n: 1, need: [['barra_obsidiana', 7]], gold: 18000, lvl: 35 },
 ];
+// 2.1: a experiência da receita acompanha o material gasto. Antes ela era quase igual para tudo, e quem abria o nível 3
+// precisava de 90 minérios de cobre para poder usar o primeiro minério de ferro; do 15 ao 30 eram mais de mil.
+const FORJA_XP = { barra_cobre: 8, barra_ferro: 20, barra_prata: 60, barra_mithril: 150, barra_obsidiana: 350, perola: 20 };
+RV.forjaXp = (r) => FORJA_XP[r.k] || Math.max(6 + r.lvl, Math.round(r.need.reduce((a, [k, n]) => a + (FORJA_XP[k] || 0) * n, 0) * 0.6), Math.round((r.gold || 0) / 500));
+RV.craftXpDe = (lv) => 15 * (lv - 1) * (lv - 1); // experiência total que abre o nível
 
 // ---------------------------------------------------------------- conquistas e títulos
 const A = (id, nome, titulo, desc, ok) => ({ id, nome, titulo, desc, ok });
@@ -104,7 +109,7 @@ const touch = (w) => { w.metaDirty = 1; };
 
 W.handleSys = function (p, m) {
   switch (m.t) {
-    case 'craft': return this.doCraft(p, m.k);
+    case 'craft': return this.doCraft(p, m.k, m.n);
     case 'report': return this.report(p, String(m.name || ''), String(m.why || ''), String(m.txt || ''));
     case 'opiniao': return this.opiniao(p, String(m.tipo || ''), String(m.txt || ''));
     case 'opMinhas': return this.opMinhas(p);
@@ -204,16 +209,19 @@ W.doUpgrade = function (p, where, s, want) {
   else { this.fx(p.map, p.x, p.y, 'fire'); this.msg(p, 'log', `O aprimoramento falhou. ${RV.itemName(inst)} continua igual; o material foi gasto.`); }
   this.sendTo(p, { t: 'upRes' });
 };
-W.doCraft = function (p, k) {
-  const r = RV.RECIPES.find((x) => x.k === k); if (!r) return;
+W.doCraft = function (p, k, vezes) {
+  const r = RV.RECIPES.find((x) => x.k === k); if (!r) return; const max = Math.max(1, Math.min(50, vezes | 0)); let feitas = 0, nome = '';
   if (!this.nearAnvil(p)) { this.msg(p, 'log', 'Fique ao lado de uma bigorna para forjar.'); return; }
-  if (craft(p, 'forge') < r.lvl) { this.msg(p, 'log', `Precisa de Forja nível ${r.lvl}.`); return; }
-  for (const [mk, n] of r.need) if (this.count(p, mk) < n) { this.msg(p, 'log', `Faltam materiais: ${n}× ${RV.ITEMS[mk].name}.`); return; }
-  if (p.gold < r.gold) { this.msg(p, 'log', `Faltam moedas: ${r.gold}.`); return; }
-  for (const [mk, n] of r.need) this.removeItem(p, mk, n); p.gold -= r.gold; p.dirty.inv = 1;
-  const rr = RV.canRarity(r.k) ? RV.rollRarity(1 + craft(p, 'forge') / 40) : 0; this.addItem(p, r.k, r.n, true, rr);
-  this.msg(p, 'log', `Você forjou ${r.n > 1 ? r.n + '× ' : ''}${RV.itemName({ k: r.k, r: rr })}.`); this.fx(p.map, p.x, p.y, 'fire'); this.craftXp(p, 'forge', 6 + r.lvl);
-  (p.stats = p.stats || {}).crafted = (p.stats.crafted | 0) + 1;
+  while (feitas < max) {
+    const para = (t) => { if (!feitas) this.msg(p, 'log', t); return true; };
+    if (craft(p, 'forge') < r.lvl) { para(`Precisa de Forja nível ${r.lvl}.`); break; }
+    const falta = r.need.find(([mk, n]) => this.count(p, mk) < n); if (falta) { para(`Faltam materiais: ${falta[1]}× ${RV.ITEMS[falta[0]].name}.`); break; }
+    if (p.gold < r.gold) { para(`Faltam moedas: ${r.gold}.`); break; }
+    for (const [mk, n] of r.need) this.removeItem(p, mk, n); p.gold -= r.gold; p.dirty.inv = 1;
+    const rr = RV.canRarity(r.k) ? RV.rollRarity(1 + craft(p, 'forge') / 40) : 0; this.addItem(p, r.k, r.n, true, rr); feitas++; nome = RV.itemName({ k: r.k, r: rr }); this.craftXp(p, 'forge', RV.forjaXp(r));
+    (p.stats = p.stats || {}).crafted = (p.stats.crafted | 0) + 1;
+  }
+  if (feitas) { this.msg(p, 'log', `Você forjou ${feitas * r.n > 1 ? feitas * r.n + '× ' : ''}${nome}.`); this.fx(p.map, p.x, p.y, 'fire'); }
 };
 
 // ---------------------------------------------------------------- moderação

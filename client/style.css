@@ -282,4 +282,4 @@ body:not(.mobile) .hk span{padding-top:9px}
 #view.mira{cursor:crosshair!important}body.arrastando,body.arrastando *{cursor:grabbing!important}
 
 /* 1.91: trajes, acessórios e montarias */
-.trl{display:flex;gap:8px;padding:6px 2px;border-bottom:1px solid #0004;text-align:left;line-height:1.4}.trl canvas{width:64px;height:58px;flex:none;object-fit:contain;image-rendering:pixelated;cursor:pointer}.trl canvas[data-mi]{height:64px}.trl button{margin:3px 2px 0 0}.trl .ok{color:#70e070}.trl .no{color:#ff9070}
+.trl{display:flex;gap:8px;padding:6px 2px;border-bottom:1px solid #0004;text-align:left;line-height:1.4}.trl canvas{width:64px;height:69px;flex:none;object-fit:contain;image-rendering:pixelated;cursor:pointer}.trl canvas[data-mi]{height:64px}.trl button{margin:3px 2px 0 0}.trl .ok{color:#70e070}.trl .no{color:#ff9070}

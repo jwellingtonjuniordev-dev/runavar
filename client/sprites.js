@@ -670,23 +670,25 @@ SP.worldCreature = (look, dir, frame, mounted = false, element) => {
     const monster = kind === 'm' ? RV.MONSTERS[key] : null;
     const large = monster && SP.monsterSize(key) >= 64;
     const desired = kind === 'mt' ? 29 : large ? (monster.boss ? 54 : 46) :
-      monster ? (monster.spr.small ? 21 : creatureHeights[monster.spr.t] || 27) : 27;
+      monster ? (monster.spr.small ? 21 : creatureHeights[monster.spr.t] || 27) : kind === 'p' && rest.height === SP.HEROI_H ? 34 : 27;
     const maxWidth = kind === 'mt' ? 37 : large ? 55 : monster ? 31 : 33;
     const scale = Math.min(desired * q / Math.max(1, bottom - top), maxWidth * q / Math.max(1, right - left));
-    profile = { top: top / q, bottom: bottom / q, scale, shadow: Math.min(maxWidth, Math.round((right - left) / q * scale * 0.8)) };
+    // gente de 32 pontos (NPCs e criaturas em forma de gente) também cresce para acompanhar os heróis
+    const alto = kind === 'n' ? 1.16 : monster && !large && !monster.spr.small && ['hum', 'skel'].includes(monster.spr.t) ? 1.14 : 1;
+    profile = { alto, top: top / q, bottom: bottom / q, scale, shadow: Math.min(maxWidth, Math.round((right - left) / q * scale * 0.8)) };
     worldProportions.set(rest, profile);
   }
   if (montaria) {
     const passo = frame === 1 || frame === 3 ? frame : 0, im = SP.montado(SP.creature(look.split('@')[0], dir, passo ? 0 : frame), montaria, dir & 3, passo);
-    if (im) { const e = profile.scale / 3, w = Math.round(im.width * e), h = Math.round(im.height * e); return { img: im, w, h, dx: 16 - Math.round(w / 2), dy: 29 - Math.round(142 * e), top: 29 - Math.round(142 * e) + Math.round((142 - 53 - 74 + 14) * e), foot: 28, shadow: 32 }; }
+    if (im) { const e = profile.scale / 3, w = Math.round(im.width * e), h = Math.round(im.height * e); return { img: im, w, h, dx: 16 - Math.round(w / 2), dy: 29 - Math.round(142 * e), top: 29 - Math.round(142 * e) + Math.round((142 - 53 - 76 + 12) * e), foot: 28, shadow: 32 }; }
   }
   const scale = profile.scale * (mounted ? 0.88 : 1);
   const q = img._q || 1;
-  const w = Math.round(img.width / q * scale), h = Math.round(img.height / q * scale);
+  const w = Math.round(img.width / q * scale), h = Math.round(img.height / q * scale * profile.alto);
   const hip = profile.top + (profile.bottom - profile.top) * 0.63;
   const foot = mounted ? 15 : 28;
-  const dy = foot - Math.round((mounted ? hip : profile.bottom) * scale);
-  return { img: mounted ? seatedRider(img, dir, profile) : img, w, h, dx: 16 - Math.round(w / 2), dy, top: dy + Math.round(profile.top * scale), foot, shadow: profile.shadow };
+  const dy = foot - Math.round((mounted ? hip : profile.bottom) * scale * profile.alto);
+  return { img: mounted ? seatedRider(img, dir, profile) : img, w, h, dx: 16 - Math.round(w / 2), dy, top: dy + Math.round(profile.top * scale * profile.alto), foot, shadow: profile.shadow };
 };
 // qualidade gráfica (1 a 3): personagens, monstros, NPCs, árvores e objetos são redesenhados com mais pixels; o chão ganha textura fina
 SP.Q = 1;
