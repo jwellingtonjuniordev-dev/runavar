@@ -435,12 +435,21 @@ function biomeTree(kind, variant) {
 }
 // objetos cujos desenhos são quadros de animação (ms por quadro); os demais escolhem uma variação por casa
 const ANIMATED = { fountain: 300, torch: 140, brazier: 140 };
+// 1.87: cadeira e tapete, desenhados aqui; o vaso ganha um pote
+const movelCache = {};
+function movelArte(k) {
+  if (movelCache[k]) return movelCache[k]; const c = mk(32, 32), g = c.getContext('2d'), r = (cor, ...a) => { g.fillStyle = cor; g.fillRect(...a); };
+  if (k === 'chair') { r('#0004', 7, 26, 19, 3); r('#1a100a', 8, 3, 16, 25); r('#7a4a24', 9, 4, 14, 13); r('#a06a38', 9, 4, 14, 2); r('#5a3418', 11, 7, 2, 9); r('#5a3418', 15, 7, 2, 9); r('#5a3418', 19, 7, 2, 9); r('#8a5a2e', 9, 17, 14, 5); r('#b07a44', 9, 17, 14, 1); r('#5a3418', 9, 22, 3, 5); r('#5a3418', 20, 22, 3, 5); r('#1a100a', 12, 23, 8, 5); g.clearRect(12, 23, 8, 5); }
+  else { r('#3a0e16', 0, 0, 32, 32); r('#8a2432', 1, 1, 30, 30); r('#d8a040', 3, 3, 26, 26); r('#a03040', 4, 4, 24, 24); r('#d8a040', 9, 9, 14, 14); r('#6a1a2a', 10, 10, 12, 12); r('#e0b858', 14, 12, 4, 8); r('#e0b858', 12, 14, 8, 4); for (let i = 1; i < 31; i += 3) { r('#c8a878', i, 0, 1, 1); r('#c8a878', i, 31, 1, 1); } }
+  return (movelCache[k] = c);
+}
 SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
   if (k === 'pine' || k === 'palm') {
     const variant = ((x * 13 + y * 31) & 3) % 3, key = k + ':' + variant;
     if (!objectCache[key]) objectCache[key] = biomeTree(k, variant);
     return objectCache[key];
   }
+  if (k === 'chair' || k === 'rug') return movelArte(k);
   const rocha = !facade && SP.rochaTopo && SP.rochaTopo(k, x, y); if (rocha) return rocha;
   const tiles = D.objetos[k];
   if (!atlas || !tiles) return originalObj(k, x, y, time, facade);
@@ -502,6 +511,7 @@ function outlinedIcon(src) {
   return out;
 }
 SP.item = (k) => {
+  if (RV.ITEMS[k]?.movel) { if (iCache[k]) return iCache[k]; const o = SP.obj(RV.ITEMS[k].movel, 0, 0, 0); if (o && atlas) { const c = mk(32, 32), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(o, 0, 0, 32, 32); return (iCache[k] = c); } }
   if (!atlas || !D.itens[k]) return _item(k);
   if (iCache[k]) return iCache[k];
   const sprite = cut(D.itens[k]);

@@ -279,6 +279,8 @@
   "mochila_viajante": "item/misc/misc_sack~h170",
   "mochila_cacador": "item/misc/misc_sack~h70",
   "mochila_explorador": "item/misc/misc_sack~h-30s150",
+  "movel_vaso": "mon/fungi_plants/plant_06",
+  "movel_boneco": "mon/statues/training_dummy",
   "quest_arcanista_38_body": "arte/missoes/quest_arcanista_38_body",
   "quest_arcanista_38_feet": "arte/missoes/quest_arcanista_38_feet",
   "quest_arcanista_38_head": "arte/missoes/quest_arcanista_38_head",
@@ -1421,6 +1423,13 @@
   "crystal": [
    "arte/cenario/crystal",
    "arte/cenario/crystal1"
+  ],
+  "dummy": [
+   "mon/statues/training_dummy"
+  ],
+  "plant": [
+   "mon/fungi_plants/plant_06",
+   "mon/fungi_plants/plant_07"
   ],
   "moonflower": [
    "arte/cenario/moonflower"

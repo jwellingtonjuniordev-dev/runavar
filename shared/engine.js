@@ -145,14 +145,14 @@ class World {
     this.msg(p, 'log', this.maps[p.map].def.desc);
     if (this.sendFriends) this.sendFriends(p);
     if (moved.length) this.msg(p, 'log', `Itens de outra vocação foram guardados: ${moved.join(', ')}.`);
-    if (this.classicoEntra) this.classicoEntra(p);
+    if (this.classicoEntra) this.classicoEntra(p); if (this.casaRecebe) { this.casaRecebe(p); this.casaEntrou(p); }
     if (this.payCredits) this.payCredits(p); p.loginAt = Date.now(); if (this.metric) this.metric('login', p);
     if ((p.overflow || []).length) this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) });
     this.broadcast({ t: 'msg', ch: 'world', from: '', text: `${p.name} despertou em Runavar.`, sys: 1 });
     return p;
   }
   resetView(p) { p.sentE = new Map(); p.sentG = null; p.sentF = '[]'; p.sentM = null; p.sentWarnings = null; }
-  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); return p; }
+  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); if (this.casaEntrou) this.casaEntrou(p); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
@@ -161,7 +161,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk', 'bencaos'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.saiu = this.now || Date.now(); o.z = RV.mapZ(p.map); o.mapId = RV.MAPS[p.map].id; return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -220,6 +220,7 @@ class World {
       case 'bpFull': this.overflowAnswer(p, m); break;
       case 'tp': this.teleport(p, m.map | 0); break;
       case 'bestiary': this.sendTo(p, this.bestiarioMsg ? this.bestiarioMsg(p) : { t: 'bestiary', b: p.bestiary || {} }); break;
+      case 'casa': if (this.casaAcao) this.casaAcao(p, m); break;
       default: if (this.handleClassico && this.handleClassico(p, m)) break; if (this.handleSys) this.handleSys(p, m); break;
       case 'autoBau': p.opts = p.opts || {}; p.opts.autoBau = m.v ? 1 : 0; p.dirty.inv = 1; break;
       case 'travel': this.setTravel(p, m); break;
@@ -337,6 +338,7 @@ class World {
     const m = this.maps[p.map], nx = p.x + DX[d], ny = p.y + DY[d];
     p.dir = FACE[d];
     if (!m.walkable(nx, ny, true)) return;
+    if (this.casaBarra && this.casaBarra(p, nx, ny)) return;
     const other = this.at(p.map, nx, ny);
     // viajando pelo guia: o herói passa pelo monstro trocando de lugar com ele (chefes não saem do caminho)
     if (other && p.traveling && other.kind === 'mon' && !RV.MONSTERS[other.key].boss && !m.isPZ(p.x, p.y) && m.walkable(p.x, p.y) && !m.exitAt(p.x, p.y)) { this.place(other, p.map, p.x, p.y); other.nextMove = this.now + 600; } // o place do herói logo abaixo não apaga a casa, que agora é do monstro
@@ -371,7 +373,7 @@ class World {
     this.msg(p, 'log', `Você entrou em: ${def.name}. ${def.desc}`); if (RV.mapXpBonus(mi) > 1 && def.kind !== 'town') this.msg(p, 'log', `Bônus de experiência desta região: +${Math.round((RV.mapXpBonus(mi) - 1) * 100)}%.`);
     if (def.pvp === 'open') this.msg(p, 'log', 'ATENÇÃO: Terra sem Lei. Aqui matar Marcados não mancha a Marca.');
     if (def.pvp === 'safe' && !def.evento) this.msg(p, 'log', 'Zona protegida: combate entre Marcados é impossível aqui.');
-    this.fx(mi, x, y, 'teleport');
+    this.fx(mi, x, y, 'teleport'); if (this.casaEntrou) this.casaEntrou(p);
   }
   // ------------------------------------------------------------ PvP e combate
   skullOf(p) { if (p.kind !== 'player') return 0; if (p.redUntil > this.now) return 2; if (p.whiteUntil > this.now) return 1; return 0; }
@@ -495,7 +497,7 @@ class World {
   dash(p, sp) {
     const m = this.maps[p.map]; let foe = this.ents.get(p.target); if (!foe || foe.map !== p.map || foe.dead || cheb(p, foe) > 8) foe = this.entsOn(p.map).filter((e) => this.isFoe(p, e) && cheb(p, e) <= 6).sort((a, b) => cheb(p, a) - cheb(p, b))[0];
     const dirs = sp.back && foe ? [0, 1, 2, 3].sort((a, b) => (DX[b] * (p.x - foe.x) + DY[b] * (p.y - foe.y)) - (DX[a] * (p.x - foe.x) + DY[a] * (p.y - foe.y))).slice(0, 3) : sp.back ? [(p.dir + 2) % 4] : [p.dir];
-    let best = null; for (const d of dirs) { for (let i = 1; i <= sp.range; i++) { const x = p.x + DX[d] * i, y = p.y + DY[d] * i; if (!m.inb(x, y) || !m.walkable(x, y, true) || m.exitAt(x, y) || (p.pzLock > this.now && m.isPZ(x, y))) break; if (this.free(p.map, x, y, true) && i > (best ? best.i : 0)) best = { x, y, i }; } if (best && best.i > 1) break; }
+    let best = null; for (const d of dirs) { for (let i = 1; i <= sp.range; i++) { const x = p.x + DX[d] * i, y = p.y + DY[d] * i; if (!m.inb(x, y) || !m.walkable(x, y, true) || m.exitAt(x, y) || (this.casaBarra && this.casaBarra(p, x, y)) || (p.pzLock > this.now && m.isPZ(x, y))) break; if (this.free(p.map, x, y, true) && i > (best ? best.i : 0)) best = { x, y, i }; } if (best && best.i > 1) break; }
     if (!best) return false;
     this.fx(p.map, p.x, p.y, 'puff'); this.place(p, p.map, best.x, best.y); this.fx(p.map, p.x, p.y, 'wind'); p.nextMove = this.now + 150; this.setTravel(p, { v: 0 }); this.sendTo(p, { t: 'warp', x: p.x, y: p.y }); return true;
   }
@@ -583,15 +585,15 @@ class World {
     }
     if (this.warKill && pkillers[0] && this.atWar(pkillers[0], p)) this.warKill(pkillers[0], p);
     if (this.metric) this.metric('death', p);
-    const red = this.skullOf(p) === 2; const blessed = p.blessed && !red;
-    const lossPct = p.level < 8 ? 0.03 : blessed ? 0.05 : 0.1;
+    const red = this.skullOf(p) === 2, nb = red ? 0 : RV.bencaosDe ? RV.bencaosDe(p) : p.blessed ? 5 : 0, blessed = nb >= 5; // 1.87: cinco bênçãos, cada uma tira 1 ponto da perda e 20% da chance de perder itens
+    const lossPct = p.level < 8 ? 0.03 : 0.1 - 0.01 * nb;
     // a morte nunca tira nível: perde-se só parte do progresso dentro do nível atual
     const floorXp = RV.expForLevel(p.level), span = Math.max(1, RV.expForLevel(p.level + 1) - floorXp);
     const lost = Math.max(0, Math.min(p.exp - floorXp, Math.floor(span * lossPct))); p.exp -= lost; const lvDown = false;
     // itens
     const dropped = [];
     if (red) { for (const s in p.eq) { dropped.push(p.eq[s]); } p.eq = {}; dropped.push(...p.bp); p.bp = []; }
-    else if (!blessed && p.level >= 8) {
+    else if (!blessed && p.level >= 8 && Math.random() >= nb * 0.2) {
       // equipamento só cai em morte para outro jogador; da mochila caem 1 ou 2 itens (antes: 10% de chance de perder tudo)
       if (pkillers.length) for (const s of Object.keys(p.eq)) if (s !== 'back' && Math.random() < 0.05) { dropped.push(p.eq[s]); delete p.eq[s]; }
       const n = Math.min(p.bp.length, 1 + (Math.random() < 0.5 ? 1 : 0));
@@ -599,7 +601,7 @@ class World {
     }
     // itens presos ao herói (conjunto divino, convite) não caem: voltam para a mochila (1.80)
     for (let i = dropped.length - 1; i >= 0; i--) if (dropped[i] && (RV.ITEMS[dropped[i].k] || {}).preso) p.bp.push(...dropped.splice(i, 1));
-    p.blessed = false;
+    p.blessed = false; p.bencaos = [];
     const goldDrop = red ? p.gold : 0; p.gold -= goldDrop;
     const pvpDeath = !!(killer && killer.kind === 'player') || pkillers.length > 0;
     this.addCorpse(p.map, p.x, p.y, pvpDeath ? { corpse: 'player', items: dropped, gold: goldDrop, owner: killer && killer.kind === 'player' ? killer.id : pkillers[0].id, ownerUntil: now + RV.CONFIG.lootLockMs, name: p.name }
@@ -805,6 +807,7 @@ class World {
     if ((low.includes('tarefa') || low.includes('task')) && d.task) return this.taskTalk(p, npc, low);
     if (/\b(extras?|aceitar|entregar)\b/.test(low) && RV.SIDEQUESTS.some((q) => q.npc === npc.key)) return this.sideTalk(p, npc, low);
     if ((low.includes('abençoar') || low.includes('abencoar')) && d.bless) {
+      if (this.abencoa) return this.abencoa(p, npc);
       if (p.blessed) return this.npcSay(npc, p, 'Sua Marca já está abençoada.');
       if (p.gold < d.bless) return this.npcSay(npc, p, `A bênção custa ${d.bless} moedas. Você não tem o suficiente.`);
       p.gold -= d.bless; p.blessed = true; p.dirty.inv = 1; this.fx(p.map, p.x, p.y, 'holy'); return this.npcSay(npc, p, 'A Chama abraça sua Marca. Na próxima morte, ela te protegerá.');
@@ -816,6 +819,7 @@ class World {
       p.gold -= cost; p.points += spent; p.attrs = newAttrs(); this.recalc(p); p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp); p.dirty.inv = 1; p.dirty.stats = 1; this.fx(p.map, p.x, p.y, 'holy');
       return this.npcSay(npc, p, `Feito. Seus ${spent} pontos voltaram para você. Distribua com sabedoria.`);
     }
+    if (npc.key === 'corretor' && low.includes('casa')) { this.casaLista(p); return this.npcSay(npc, p, 'Estas são as casas do bairro. Vá até a porta da que gostar.'); }
     if (d.keys) for (const k in d.keys) if (low.includes(k) || low.includes(k.normalize('NFD').replace(/[̀-ͯ]/g, ''))) return this.npcSay(npc, p, d.keys[k]);
     if (low.includes('nome')) return this.npcSay(npc, p, `Sou ${d.name}.`);
     this.npcSay(npc, p, 'Hm? Não entendi. Fale com mais clareza.');
@@ -829,7 +833,8 @@ class World {
     { const sq = RV.SIDEQUESTS.filter((q) => q.npc === npc.key); if (sq.length) { const st = (p.quests.side || {}); const ready = sq.some((q) => st[q.id] && st[q.id].s === 1 && this.sideDone(p, q)); add(ready ? 'Entregar missão extra' : 'Missões extras', 'extras'); } }
     if (d.task) { const tk = p.quests.task; add(tk && tk.p >= tk.n ? 'Entregar tarefa' : 'Tarefa', 'tarefa'); }
     if (d.shop) add('Comprar e vender', 'trocar');
-    if (d.bless) add(p.blessed ? 'Bênção (ativa)' : `Bênção (${d.bless} moedas)`, 'abençoar');
+    if (d.bless) add(RV.bencaosDe && RV.bencaosDe(p) >= 5 ? 'Bênção (ativa)' : `Bênção (${RV.bencaoPreco ? (npc.key === 'lucena' ? Math.round(RV.bencaoPreco(p.level) * 1.5 * (5 - RV.bencaosDe(p))) : RV.bencaoPreco(p.level)) : d.bless} moedas)`, 'abençoar');
+    if (npc.key === 'corretor') add('Ver as casas', 'casas');
     if (npc.key === 'yara') add(`Redistribuir pontos (${p.level * 100} moedas)`, 'redistribuir');
     for (const m of text.matchAll(/\{([^}]+)\}/g)) { const w = m[1].toLowerCase(); if (['trocar', 'missão', 'tarefa', 'abençoar', 'redistribuir', 'tchau'].includes(w)) continue; add(w[0].toUpperCase() + w.slice(1), w); }
     if (d.keys) for (const k in d.keys) add(k[0].toUpperCase() + k.slice(1), k);
@@ -925,6 +930,7 @@ class World {
   useInv(p, i) {
     const s = p.bp[i]; if (!s) return; const it = RV.ITEMS[s.k]; if (!it) return;
     if (it.mount) { this.msg(p, 'log', 'Montarias estão desativadas.'); return; }
+    if (it.use === 'movel' && this.casaMobilia) return this.casaMobilia(p, i, it);
     if (it.use === 'runa' && this.usaRuna) return this.usaRuna(p, i, it);
     if (it.use === 'gift' && this.useSeasonItem) return this.useSeasonItem(p, i, it);
     if (it.use) {
@@ -982,6 +988,7 @@ class World {
     if (p.bp[i] && (RV.ITEMS[p.bp[i].k] || {}).preso) { this.msg(p, 'log', 'Este item pertence só a você: não dá para largar no chão. Guarde no baú.'); return; }
     const item = this.takeBackpackAmount(p, i, amount);
     if (!item) return;
+    if (this.casaLarga && this.maps[p.map].casas) { const r = this.casaLarga(p, item); if (r === null) { RV.mergeBackpackItem(p.bp, item); this.msg(p, 'log', 'Não cabe mais nada neste ponto do chão.'); return; } if (r) { this.msg(p, 'log', `Você deixou ${item.n}x ${RV.itemName(item)} em casa. Fica guardado aí.`); return; } }
     this.addCorpse(p.map, p.x, p.y, { items: [item], gold: 0, loose: 1 });
     this.msg(p, 'log', `Você largou ${item.n}x ${RV.itemName(item)}.`);
   }
@@ -1007,6 +1014,7 @@ class World {
     const m = this.maps[p.map]; if (!m.inb(x, y)) return;
     if (Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) > 1) { this.msg(p, 'log', 'Chegue mais perto.'); return; }
     const key = x + ',' + y; const arr = this.ground[p.map].get(key);
+    if (arr && arr.length && m.casas && this.casaEm) { const c = this.casaEm(p.map, x, y); if (c && !this.casaPode(p, c)) return this.casaMostra(p, c); }
     if (arr && arr.length) {
       const top = arr[arr.length - 1];
       if (top.owner && top.owner !== p.id && this.now < top.ownerUntil && !this.sameParty(p, this.ents.get(top.owner) || {})) { this.msg(p, 'log', 'Você ainda não pode saquear este corpo.'); return; }
@@ -1022,6 +1030,7 @@ class World {
       p.quests.chests[id] = 1; const loot = CHEST_LOOT[id] || [['pocao_vida', 5]]; loot.forEach(([k, n]) => this.addItem(p, k, n, true)); p.gold += 500;
       this.msg(p, 'log', `Você encontrou: ${loot.map(([k, n]) => n + 'x ' + RV.ITEMS[k].name).join(', ')} e 500 moedas.`); this.fx(p.map, x, y, 'holy'); return;
     }
+    if (m.casas && this.casaEm) { const c = this.casaEm(p.map, x, y); if (c && od && od.k === 'door') { this.casaMostra(p, c); return; } if (od && od.use === 'boneco') return this.treinaBoneco(p, x, y); }
     if (od && od.use === 'sign') { this.msg(p, 'log', m.signs[key] || 'A placa está ilegível.'); return; }
     if (od && od.use === 'altar') { this.heal(p, p.maxHp); p.mp = p.maxMp; p.cond = {}; this.msg(p, 'log', 'A Chama do altar restaura seu corpo e sua mente.'); return; }
     if (od && od.exit) { const ex = m.exitAt(x, y); if (ex) this.useExit(p, ex); return; }
@@ -1031,6 +1040,7 @@ class World {
     if (p.open.type === 'tile') { if (Math.max(Math.abs(p.x - p.open.x), Math.abs(p.y - p.open.y)) > 1) return; if (!this.canAdd(p, e.it.k, e.it.n, e.it.r)) { this.msg(p, 'log', 'Mochila cheia.'); return; } e.c.items.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n, false, e.it.r); this.msg(p, 'log', `Você pegou ${e.it.n}x ${RV.itemName(e.it)}.`);
       const key = p.open.x + ',' + p.open.y; const arr = this.ground[p.map].get(key); const left = arr.filter((c) => !(c.loose && !c.items.length)); if (left.length) this.ground[p.map].set(key, left); else this.ground[p.map].delete(key); }
     else if (p.open.type === 'depot') { if (!this.canAdd(p, e.it.k, e.it.n, e.it.r)) { this.msg(p, 'log', 'Mochila cheia.'); return; } p.depot.splice(e.j, 1); this.addItem(p, e.it.k, e.it.n, false, e.it.r); }
+    if (p.open.type === 'tile' && this.maps[p.map].casas && this.casaSalvaChao) this.casaSalvaChao(p.map, p.open.x, p.open.y);
     this.sendOpen(p);
   }
   storeDepot(p, i, amount) {
@@ -1089,7 +1099,7 @@ class World {
     if (e.kind === 'player' && e.cond.paralyze > this.now) return false;
     const m = this.maps[e.map], nx = e.x + DX[d], ny = e.y + DY[d];
     if (!this.free(e.map, nx, ny, e.kind === 'player') || m.exitAt(nx, ny)) return false;
-    if (e.kind === 'mon' && m.isPZ(nx, ny)) return false;
+    if (e.kind === 'mon' && m.isPZ(nx, ny)) return false; if (e.kind === 'player' && this.casaBarra && this.casaBarra(e, nx, ny)) return false;
     const ms = Math.floor(this.stepMs(e, d) * (e.kind === 'mon' && e.slowUntil > this.now ? 1.9 : 1)); this.place(e, e.map, nx, ny); if (e.kind === 'player') this.explore(e); e.dir = FACE[d]; e.lastStep = ms; e.nextMove = this.now + ms; return true;
   }
   monsterThink(e) {
@@ -1196,7 +1206,7 @@ class World {
   }
   tickAll() {
     if (this.sysTick) this.sysTick(this.now);
-    if (this.classicoTick) this.classicoTick(this.now);
+    if (this.classicoTick) this.classicoTick(this.now); if (this.casasTick) this.casasTick(this.now);
     if (this.blasts && this.blasts.length) { const due = this.blasts.filter((b) => b.at <= this.now); this.blasts = this.blasts.filter((b) => b.at > this.now); for (const b of due) this.chargeHit({ map: b.map, kind: 'mon', name: b.name, id: -1 }, b); }
     const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
     for (const e of this.ents.values()) {
@@ -1216,7 +1226,7 @@ class World {
   playerTick(p) {
     const now = this.now;
     if (!p.send && p.logoutAt && now >= p.logoutAt) { this.removePlayer(p, true); return; }
-    this.buffTick(p, now);
+    this.buffTick(p, now); if (p.treina && this.treinaTick) this.treinaTick(p, now);
     if (p.hasteUntil && p.hasteUntil < now) { p.hasteUntil = 0; this.recalc(p); }
     // regeneração (mais rápida alimentado)
     if (now >= (p.nextRegen || 0)) { p.nextRegen = now + 2000; const v = RV.VOCATIONS[p.voc]; const fed = p.food > now ? 2 : 1; const inPZ = this.maps[p.map].isPZ(p.x, p.y) ? 2 : 1;
@@ -1509,7 +1519,7 @@ class World {
     const g = []; const gm = this.ground[p.map];
     for (const [k, arr] of gm) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - p.x) > RV.VISTA[0] || Math.abs(y - p.y) > RV.VISTA[1]) continue; const c = arr[arr.length - 1]; g.push([x, y, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, arr.some((q) => q.items.length || q.gold) ? 1 : 0]); }
     const me = { x: p.x, y: p.y, s: p.seq, hp: p.hp, mhp: p.maxHp, mp: p.mp, mmp: p.maxMp, lv: p.level, xp: p.exp, xpA: RV.expForLevel(p.level), xpB: RV.expForLevel(p.level + 1), ml: p.ml + (p.bonusMl || 0), sk: [p.skills.melee.lv, p.skills.dist.lv, p.skills.shield.lv],
-      speed: p.speed, rooted: p.cond.paralyze > this.now ? 1 : 0, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', explored: p.explored || {}, promotion: p.quests.promotion || '', className: p.quests.promotion === 'done' ? RV.PROMOTIONS[p.voc].title : RV.VOCATIONS[p.voc].name, achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: p.blessed ? 1 : 0,
+      speed: p.speed, rooted: p.cond.paralyze > this.now ? 1 : 0, slow: p.slowUntil > this.now ? 1 : 0, depth: p.depth || 0, craft: p.craft || {}, title: p.title || '', guild: p.guild ? ((this.guildOf && this.guildOf(p)) || {}).tag || '' : '', explored: p.explored || {}, promotion: p.quests.promotion || '', className: p.quests.promotion === 'done' ? RV.PROMOTIONS[p.voc].title : RV.VOCATIONS[p.voc].name, achN: Object.keys(p.ach || {}).length, tgt: p.target, skull: this.skullOf(p), pz: p.pzLock > this.now ? 1 : 0, inPZ: m.isPZ(p.x, p.y) ? 1 : 0, haste: p.hasteUntil > this.now ? 1 : 0, poison: p.cond.poison ? 1 : 0, light: p.lightUntil > this.now ? 1 : 0, fed: p.food > this.now ? 1 : 0, gold: p.gold, blessed: RV.bencaosDe ? RV.bencaosDe(p) : p.blessed ? 1 : 0,
       vg: Math.floor(p.vigor ?? 0), tr: p.treino || '',
       bf: p.buffs ? Object.keys(p.buffs) : [], xb: p.xpBoostUntil > this.now ? Math.ceil((p.xpBoostUntil - this.now) / 60e3) : 0, fl: p.flags || {}, ah: p.autoHunt ? 1 : 0, ap: p.autoPts ? 1 : 0, side: p.quests.side || {}, pts: p.points || 0, at: p.attrs, al: p.autoloot ? 1 : 0, pt: this.partyView(p), q: { main: p.quests.main, task: p.quests.task, frags: RV.FRAGMENTS.filter((f) => this.count(p, f) > 0) }, pvp: m.def.pvp, secure: p.secure, mode: p.mode, chase: p.chase };
     // envia só o que mudou desde o último pacote (economiza banda)
@@ -1535,6 +1545,6 @@ RV.World = World;
 
 RV.OBJ_NAMES = { tree: 'uma árvore', pine: 'um pinheiro', palm: 'uma palmeira', deadtree: 'uma árvore morta', bush: 'um arbusto', rock: 'pedras', boulder: 'uma rocha', cactus: 'um cacto', crystal: 'um cristal pulsante', mushroom: 'cogumelos', flowers: 'flores', tuft: 'capim',
   stalagmite: 'uma estalagmite', bones: 'ossos', torch: 'uma tocha', fountain: 'uma fonte', barrel: 'um barril', crate: 'um caixote', table: 'uma mesa', chest: 'um baú', statue: 'uma estátua antiga', column: 'uma coluna', tomb: 'um túmulo', coral: 'corais', reed: 'juncos', icicle: 'um pingente de gelo',
-  altar: 'o altar da Chama (use para se restaurar)', depot: 'um baú de depósito', bookshelf: 'uma estante', brazier: 'um braseiro', web: 'uma teia', door: 'uma porta', lamp: 'um lampião', bed: 'uma cama', anvil: 'uma bigorna', skullpile: 'uma pilha de crânios', banner: 'um estandarte', tent: 'uma tenda', moonflower: 'uma flor lunar', lavarock: 'rocha incandescente' };
+  altar: 'o altar da Chama (use para se restaurar)', depot: 'um baú de depósito', bookshelf: 'uma estante', brazier: 'um braseiro', web: 'uma teia', door: 'uma porta', lamp: 'um lampião', bed: 'uma cama', anvil: 'uma bigorna', skullpile: 'uma pilha de crânios', banner: 'um estandarte', tent: 'uma tenda', moonflower: 'uma flor lunar', chair: 'uma cadeira', rug: 'um tapete', plant: 'um vaso de planta', dummy: 'um boneco de treino', lavarock: 'rocha incandescente' };
 RV.GROUND_NAMES = { grass: 'grama', dirt: 'terra', road: 'uma estrada', sand: 'areia', water: 'água', wood: 'tábuas de madeira', stone: 'piso de pedra', marble: 'mármore', snow: 'neve', ice: 'gelo', swamp: 'lodo', cave: 'chão de caverna', lava: 'lava', ash: 'cinzas', crystal: 'cristal', jungle: 'mato denso', mud: 'lama', darkstone: 'pedra negra', moon: 'grama lunar', deepwater: 'água funda', sandstone: 'arenito', void: 'o vazio' };
 })();

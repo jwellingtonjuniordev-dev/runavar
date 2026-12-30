@@ -29,6 +29,7 @@ const ITEM_FIX = {
   amuleto_brasa: 'item/amulet/garnet', amuleto_lua: 'item/amulet/silver', amuleto_guarda: 'item/amulet/steel', amuleto_vigilia: 'item/amulet/amethyst',
   mochila: 'item/misc/misc_sack',
   mochila_viajante: 'item/misc/misc_sack~h170', mochila_cacador: 'item/misc/misc_sack~h70', mochila_explorador: 'item/misc/misc_sack~h-30s150',
+  movel_boneco: 'mon/statues/training_dummy', movel_vaso: 'mon/fungi_plants/plant_06',
   runa_branca: 'item/misc/runes/generic', runa_fagulha: 'item/misc/runes/rune_gehenna', runa_alento: 'item/misc/runes/rune_elven', runa_campo_brasa: 'item/misc/runes/rune_dis', runa_campo_musgo: 'item/misc/runes/rune_swamp', runa_campo_raio: 'item/misc/runes/rune_abyss',
   runa_clarao: 'item/misc/runes/rune_cerebov', runa_raiz: 'item/misc/runes/rune_snake', runa_ocaso: 'item/misc/runes/rune_tartarus', runa_geada: 'item/misc/runes/rune_cocytus',
   pocao_vida: 'item/potion/ruby', pocao_vida_forte: 'item/potion/purple_red', pocao_vida_suprema: 'item/potion/pink',
@@ -320,6 +321,7 @@ out.objetos = {
   torch: cena('torch0', 'torch1', 'torch2'), brazier: cena('brazier0', 'brazier1', 'brazier2'), lamp: cena('lamp'), sign: cena('sign'), banner: cena('banner'),
   table: cena('table'), bed: cena('bed'), bookshelf: cena('bookshelf'), depot: cena('depot'), stairs_down: cena('stairs_down'), stairs_up: cena('stairs_up'),
   ladder: cena('ladder'), hole: cena('hole'), reed: cena('reed'), coral: cena('coral', 'coral1'), cactus: cena('cactus'), crystal: cena('crystal', 'crystal1'),
+  dummy: ['mon/statues/training_dummy'], plant: ['mon/fungi_plants/plant_06', 'mon/fungi_plants/plant_07'],
   moonflower: cena('moonflower'), lavarock: cena('lavarock'), bones: cena('bones'), skullpile: cena('skullpile'),
   tent: cena('tent'), // o barco segue com SP.boatHD (arte-hd.js), que balança na água e encosta no cais
   icicle: serie('traps', 'ice_thorn', 0, 2), stalagmite: tiles('statues', 'depths_crumbled_column'), tomb: tiles('vaults', 'gravestone_blank'),
@@ -359,7 +361,7 @@ for (const frames of Object.values(out.efeitos)) {
 for (const k of Object.keys(DI)) {
   if (DI[k].startsWith('legs/') && !out.itens[k]) out.itens[k] = 'player/' + DI[k];
 }
-out.semDesenho = out.semDesenho.filter((k) => !out.itens[k.slice(5)] || !k.startsWith('item:'));
+out.semDesenho = out.semDesenho.filter((k) => !(RV.ITEMS[k.slice(5)] || {}).movel && (!out.itens[k.slice(5)] || !k.startsWith('item:')));
 // confere que todo desenho escolhido existe no rltiles (se a pasta estiver à mão): RLTILES=/caminho node tools/dcss/escolhas.js
 const rltiles = process.env.RLTILES || '/tmp/rltiles';
 if (fs.existsSync(rltiles)) {
