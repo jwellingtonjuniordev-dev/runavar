@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.2 — luta pela borda, vista do andar de baixo e compra por lote**
+
+- **Combate por cima da borda:** dá para atacar, lançar magias e runas em quem está na região ao lado, e ser atacado de lá. A experiência e o saque contam normalmente.
+- Criaturas comuns **atravessam a borda** atrás de quem as enfrenta. Do outro lado não escolhem outra vítima e, quando a perseguição acaba, voltam para casa com a vida cheia. Chefes não atravessam.
+- **Cidades ficam fora disso:** ninguém ataca de dentro delas nem para dentro delas. Entre jogadores vale a regra da região mais protegida das duas.
+- **Ver o andar de baixo:** encostado numa escada ou num buraco para baixo, uma abertura mostra o chão lá embaixo e quem está nele.
+- **Loja:** comprar um lote leva o que couber no seu peso e no seu ouro, e a janela diz o motivo. Antes o lote de 100 era recusado inteiro e o aviso ficava escondido no chat. Há botões de 10, 50 e 100, e o peso aparece antes da compra.
+- **Mercado:** quando o lote pesa demais, o aviso diz isso. Antes dizia que a mochila estava cheia.
+
 **Novidades da 2.1 — Forja destravada, heróis alongados e magias no estilo clássico**
 
 - **Forja:** a subida de nível travava no 3. O ferro só abria no 5, e até lá era preciso fundir uns 30 lingotes de cobre (90 minérios). Agora o ferro abre no 3, a prata no 10, o mitril no 18 e a obsidiana no 28, e as peças acompanham. Quem já tem nível maior continua com ele.

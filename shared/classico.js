@@ -241,5 +241,6 @@ W.handleClassico = function (p, m) {
   }
   return false;
 };
+RV.cabemPeso = (p, k) => { const u = RV.peso(k); return u > 0 ? Math.max(0, Math.floor((RV.cargaMax(p) - RV.cargaTotal(p)) / u + 1e-9)) : 1e6; };
 W.cabePeso = function (p, k, n) { return RV.cargaTotal(p) + RV.peso(k) * n <= RV.cargaMax(p); };
 })();

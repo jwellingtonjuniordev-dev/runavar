@@ -541,7 +541,7 @@ class World {
       let top = null, topD = -1;
       // quem participou: jogadores que causaram dano; membros de grupo próximos dividem a XP do grupo
       const xpOf = new Map(), credited = new Set();
-      t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || p.map !== t.map) return; const xp = (t.semPremio ? 0 : md.xp) * (v.d / Math.max(1, total)); if (v.d > topD) { topD = v.d; top = p; }
+      t.dmgBy.forEach((v, id) => { const p = this.ents.get(id); if (!p || p.kind !== 'player' || (this.distMundo ? this.distMundo(p, t) === Infinity : p.map !== t.map)) return; const xp = (t.semPremio ? 0 : md.xp) * (v.d / Math.max(1, total)); if (v.d > topD) { topD = v.d; top = p; }
         const pt = this.partyOf(p), near = pt ? this.partyNear(pt, p) : [p];
         const vocs = new Set(near.map((x) => x.voc)).size;
         const bonus = near.length > 1 ? 1 + RV.CONFIG.partyVocBonus * (vocs - 1) : 1; const each = (xp * bonus) / Math.max(1, near.length);
@@ -574,7 +574,7 @@ class World {
       }
       this.addCorpse(t.map, t.x, t.y, { corpse: 'm:' + t.key, items, gold, owner: top ? top.id : 0, ownerUntil: this.now + RV.CONFIG.lootLockMs, big: md.spr.big });
       this.removeEnt(t);
-      if (!t.summoned) this.respawnQ.push({ at: this.now + (md.boss ? RV.CONFIG.bossRespawnMs : Math.min(RV.CONFIG.respawnMs, RV.CONFIG.farmRespawnMs || RV.CONFIG.respawnMs) * (0.7 + Math.random() * 0.6)), map: t.map, s: t.spawn });
+      if (!t.summoned) this.respawnQ.push({ at: this.now + (md.boss ? RV.CONFIG.bossRespawnMs : Math.min(RV.CONFIG.respawnMs, RV.CONFIG.farmRespawnMs || RV.CONFIG.respawnMs) * (0.7 + Math.random() * 0.6)), map: t.casa ?? t.map, s: t.spawn });
       return;
     }
     if (t.kind === 'player') this.playerDeath(t, killer);
@@ -665,9 +665,9 @@ class World {
     if (pvpWait) { const t = this.ents.get(p.target); if (t?.kind === 'player' && this.canAttack(p, t, true)) { this.msg(p, 'log', 'Você está exausto.'); return true; } }
     const hitArea = (tiles, el, fxName) => {
       for (const [x, y] of tiles) {
-        if (!m.inb(x, y)) continue;
+        if (!(this.existe ? this.existe(p.map, x, y) : m.inb(x, y))) continue;
         const e = this.at(p.map, x, y);
-        if (!m.walkable(x, y) && !e) continue;
+        if (!e && !(this.andavel ? this.andavel(p.map, x, y) : m.walkable(x, y))) continue;
         if (e && e !== p && e.kind !== 'npc' && (e.kind === 'mon' || (!pvpWait && this.canAttack(p, e, true)))) {
           if (e.kind === 'player') hitPlayer = true;
           const hp = e.hp;
@@ -742,7 +742,7 @@ class World {
   entsOn(mi) { if (!this._byMap) { if (!this._inTick) return [...this.ents.values()].filter((e) => e.map === mi); this.indexEnts(); } return this._byMap.get(mi) || []; }
   indexEnts() { this._byMap = new Map(); for (const e of this.ents.values()) { const a = this._byMap.get(e.map); if (a) a.push(e); else this._byMap.set(e.map, [e]); } }
   isFoe(p, e) { return !!(e && e !== p && !e.dead && e.map === p.map && (e.kind === 'mon' ? !this.maps[p.map].isPZ(e.x, e.y) : e.kind === 'player' && p.target === e.id && this.canAttack(p, e, true))); }
-  countFoes(p, tiles) { let n = 0; for (const [x, y] of tiles) { const e = this.maps[p.map].inb(x, y) && this.at(p.map, x, y); if (e && this.isFoe(p, e)) n++; } return n; }
+  countFoes(p, tiles) { let n = 0; for (const [x, y] of tiles) { const e = this.at(p.map, x, y); if (e && this.isFoe(p, e)) n++; } return n; }
   // centro com mais inimigos dentro do raio r, entre os inimigos a até 'range' casas e com linha de visão (o alvo atual desempata)
   bestCenter(p, r, range, allowSelf) {
     const foes = []; for (const e of this.entsOn(p.map)) if (this.isFoe(p, e) && cheb(p, e) <= range && this.los(p.map, p, e)) foes.push(e);
@@ -862,9 +862,11 @@ class World {
   buy(p, k, n) {
     const npc = this.shopNpc(p); if (!npc) return; const d = RV.NPCS[npc.key], it = own(RV.ITEMS, k); if (!it || !d.shop.buy.includes(k) || !it.buy) return;
     if (!it.stack) n = Math.min(n, 10);
-    const cost = it.buy * n; if (p.gold < cost) { this.npcSay(npc, p, 'Você não tem moedas suficientes.'); return; }
-    if (!this.canAdd(p, k, n)) { this.msg(p, 'log', this.cabePeso && !this.cabePeso(p, k, n) ? 'É peso demais para você carregar.' : 'Sua mochila está cheia.'); return; }
-    p.gold -= cost; this.addItem(p, k, n); this.msg(p, 'log', `Comprou ${n}x ${it.name} por ${cost} moedas.`);
+    // 2.2: leva o que couber, no ouro, no peso e no espaço, e diz por quê. Antes um lote de 100 era recusado inteiro, com o aviso escondido atrás da janela
+    const quis = n, diz = (ok, x) => { this.msg(p, 'log', x); this.sendTo(p, { t: 'lojaMsg', ok, x }); }, ouro = Math.floor(p.gold / it.buy), peso = RV.cabemPeso ? RV.cabemPeso(p, k) : n;
+    if (ouro < 1) return diz(0, `Faltam moedas: custa ${it.buy} cada.`); if (peso < 1) return diz(0, 'Você está no limite de peso. Venda ou guarde alguma coisa no baú.');
+    n = Math.min(n, ouro, peso); if (!this.canAdd(p, k, n)) return diz(0, 'Sua mochila está cheia.');
+    const cost = it.buy * n; p.gold -= cost; this.addItem(p, k, n); diz(n === quis ? 1 : 2, `Comprou ${n}x ${it.name} por ${cost} moedas.`); if (n < quis) diz(2, peso <= ouro ? `Só couberam ${n} no seu limite de peso.` : `Seu ouro só deu para ${n}.`);
   }
   sell(p, k, n) {
     const npc = this.shopNpc(p); if (!npc) return; const it = own(RV.ITEMS, k); if (!it || !it.sell || it.quest) { this.npcSay(npc, p, 'Isso eu não compro.'); return; } // todo mercador compra qualquer item que tenha preço de venda
@@ -1207,7 +1209,7 @@ class World {
     if (s.k === 'blast') { if (cheb(e, t) > 5 || !this.los(e.map, e, t)) return false; const tiles = []; const r = s.r || 1; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) tiles.push([t.x + dx, t.y + dy]); return prep(tiles, 900); }
     if ((s.k === 'wave' || s.k === 'aoe') && !s.instant) { if (s.k === 'wave') { if (cheb(e, t) > 4) return false; const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y); const d = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); e.dir = d; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const tiles = []; [0, 1, 1, 2].forEach((w, i) => { for (let k = -w; k <= w; k++) tiles.push([e.x + fx * (i + 1) + sx * k, e.y + fy * (i + 1) + sy * k]); }); return prep(tiles, 800); }
       if (cheb(e, t) > (s.r || 2)) return false; const tiles = []; const r = s.r || 2; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && dx * dx + dy * dy <= r * r + 1) tiles.push([e.x + dx, e.y + dy]); return prep(tiles, 700); }
-    const hitTiles = (tiles, fxName) => tiles.forEach(([x, y]) => { if (!m.inb(x, y)) return; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); });
+    const hitTiles = (tiles, fxName) => tiles.forEach(([x, y]) => { if (!(this.existe ? this.existe(e.map, x, y) : m.inb(x, y))) return; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); });
     if (s.k === 'wave') { if (cheb(e, t) > 4) return false; const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y); const d = Math.abs(t.x - e.x) > Math.abs(t.y - e.y) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); e.dir = d; const fx = DX[d], fy = DY[d], sx = -fy, sy = fx; const tiles = []; [0, 1, 1, 2].forEach((w, i) => { for (let k = -w; k <= w; k++) tiles.push([e.x + fx * (i + 1) + sx * k, e.y + fy * (i + 1) + sy * k]); }); hitTiles(tiles, ELFX[s.el]); return true; }
     if (s.k === 'aoe') { if (cheb(e, t) > (s.r || 2)) return false; const tiles = []; const r = s.r || 2; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && dx * dx + dy * dy <= r * r + 1) tiles.push([e.x + dx, e.y + dy]); hitTiles(tiles, ELFX[s.el] === 'blood' ? 'hit' : ELFX[s.el]); return true; }
     return false;
@@ -1217,11 +1219,11 @@ class World {
     const remaining = at - this.now, map = this.maps[e.map];
     this.event(e.map, e.x, e.y, ['ch', e.id, remaining]);
     for (const [x, y] of tiles) {
-      if (map.inb(x, y)) this.event(e.map, x, y, ['wn', x, y, remaining, e.id, s.el]);
+      if (this.existe ? this.existe(e.map, x, y) : map.inb(x, y)) this.event(e.map, x, y, ['wn', x, y, remaining, e.id, s.el]);
     }
   }
   chargeHit(e, c) { const m = this.maps[e.map], s = c.s; const fxName = ELFX[s.el] === 'blood' ? 'hit' : ELFX[s.el] || 'hit';
-    for (const [x, y] of c.tiles) { if (!m.inb(x, y)) continue; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); }
+    for (const [x, y] of c.tiles) { if (!(this.existe ? this.existe(e.map, x, y) : m.inb(x, y))) continue; this.fx(e.map, x, y, fxName); const v = this.at(e.map, x, y); if (v && v.kind === 'player') this.damage(e, v, rnd(s.d[0], s.d[1]), s.el); }
     if (this.campoDoChefe && RV.MONSTERS[e.key]?.boss) this.campoDoChefe(e, c.tiles, s.el, s.d); }
   // ------------------------------------------------------------ laço principal
   tick(now) {
@@ -1234,7 +1236,7 @@ class World {
     if (this.sysTick) this.sysTick(this.now);
     if (this.classicoTick) this.classicoTick(this.now); if (this.casasTick) this.casasTick(this.now); if (this.tilesTick) this.tilesTick(this.now);
     if (this.blasts && this.blasts.length) { const due = this.blasts.filter((b) => b.at <= this.now); this.blasts = this.blasts.filter((b) => b.at > this.now); for (const b of due) this.chargeHit({ map: b.map, kind: 'mon', name: b.name, id: -1 }, b); }
-    const activeMaps = new Set(); for (const p of this.players.values()) activeMaps.add(p.map);
+    const activeMaps = new Set(); for (const p of this.players.values()) if (this.mapasAtivos) this.mapasAtivos(p, activeMaps); else activeMaps.add(p.map);
     for (const e of this.ents.values()) {
       if (e.dead) continue;
       if (e.kind === 'mon') { if (activeMaps.has(e.map)) this.monsterThink(e); }
@@ -1456,7 +1458,7 @@ class World {
   // ------------------------------------------------------------ grupo (party)
   partyOf(p) { return p && p.party ? this.parties.get(p.party) || null : null; }
   sameParty(a, b) { return !!(a && b && a !== b && a.kind === 'player' && b.kind === 'player' && a.party && a.party === b.party); }
-  partyNear(pt, at, r = RV.CONFIG.partyRange) { return [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && x.map === at.map && cheb(x, at) <= r); }
+  partyNear(pt, at, r = RV.CONFIG.partyRange) { return [...pt.members].map((id) => this.ents.get(id)).filter((x) => x && !x.dead && (this.distMundo ? this.distMundo(x, at) <= r : x.map === at.map && cheb(x, at) <= r)); }
   partySend(pt, o) { for (const id of pt.members) { const x = this.ents.get(id); if (x) this.sendTo(x, o); } }
   partyNote(pt, text) { this.partySend(pt, { t: 'msg', ch: 'party', text, sys: 1 }); for (const id of pt.members) { const x = this.ents.get(id); if (x) x.dirty.stats = 1; } }
   partyInvite(p, t) {

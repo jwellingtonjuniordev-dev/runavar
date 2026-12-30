@@ -199,6 +199,7 @@ function onMsg(m) {
     case 'ev': S.ev = m; S.evAt = Date.now(); if (S.wins.events) { const b = document.querySelector('.win[data-id="events"] .body'); if (b) { const y = b.scrollTop; renderEvents(b); b.scrollTop = y; } else renderSide(); } break;
     case 'casa': mostraCasa(m.c); break;
     case 'casas': listaCasas(m.l); break;
+    case 'lojaMsg': S.lojaMsg = S.lojaMsg && S.lojaMsg.x && m.ok === 2 ? { ok: 2, x: S.lojaMsg.x + ' ' + m.x } : m; if (S.shop && S._shopRedraw) S._shopRedraw(); else if (!m.ok) { status(m.x); showCenter('Compra não feita', m.x); } break;
     case 'trajes': { const aberto = $('trLista'), y = aberto ? aberto.scrollTop : 0; S.trajes = m; S.trMt = ''; if (m.abre) S.trAba = m.abre === 2 ? 'mt' : 'tr'; mostraTraje(); if (aberto && !m.abre && $('trLista')) $('trLista').scrollTop = y; break; }
     case 'moveis': aplicaMoveis(m); break;
     case 'tiles': { const mp = m.map === S.mapIdx ? S.map : null; if (!mp) break; const t = (mp._til ||= new Map()); if (m.tudo) { for (const [k, o] of t) { const [x, y] = k.split(',').map(Number); mp.setO(x, y, o); } t.clear(); } for (const [x, y, o] of m.l) { const k = x + ',' + y; if (!t.has(k)) t.set(k, mp.o(x, y)); mp.setO(x, y, o); } break; }
@@ -304,7 +305,7 @@ function onEvents(ev, now) {
   for (const e of ev || []) {
     if (e[0] === 'fx') { S.fx.push({ x: e[1], y: e[2], t: e[3], role: e[4], s: now }); const sn = { heal: 'heal', holy: 'spell', fire: 'fire', firearea: 'fire', ice: 'ice', energy: 'spell', teleport: 'spell', mana: 'heal' }[e[3]]; if (sn) sounds.add(sn); }
     else if (e[0] === 'ch' || e[0] === 'cr') {
-      const en = S.ents.get(e[1]);
+      const en = S.ents.get(e[1]) || S.viz.get(e[1]);
       if (en) {
         if (e[0] === 'ch') {
           if (!(en.chargeUntil > now)) en.chargeStart = now;
@@ -321,9 +322,9 @@ function onEvents(ev, now) {
       S.dying.push({ x: e[1], y: e[2], look: e[3], dir: e[4], s: now });
       if (S.warns && e[5] != null) S.warns = S.warns.filter((warning) => warning.owner !== e[5]);
     }
-    else if (e[0] === 'cs') { const en = S.ents.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; en.castDir = e[3]; en.castStyle = e[4]; if (e[5]) falaMagia(en, e[5], now); } }
+    else if (e[0] === 'cs') { const en = S.ents.get(e[1]) || S.viz.get(e[1]); if (en) { en.castAt = now; en.castEl = e[2]; en.castDir = e[3]; en.castStyle = e[4]; if (e[5]) falaMagia(en, e[5], now); } }
     else if (e[0] === 'su') {
-      const en = S.ents.get(e[1]);
+      const en = S.ents.get(e[1]) || S.viz.get(e[1]);
       if (en) en.summonAt = now;
     }
     else if (e[0] === 'wn') {
@@ -334,7 +335,7 @@ function onEvents(ev, now) {
       else warns.push({ x: e[1], y: e[2], s: now, d: e[3], owner: e[4], element: e[5] });
       if (Math.abs(e[1] - S.me.x) <= 1 && Math.abs(e[2] - S.me.y) <= 1) SFX.play('warn');
     }
-    else if (e[0] === 'sw') { const en = S.ents.get(e[1]); { const wk = e[4] && RV.ITEMS[e[4]] ? RV.ITEMS[e[4]].wk : 'melee'; SFX.play(wk === 'dist' ? 'bow' : wk === 'wand' ? 'wand' : 'swing'); } if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
+    else if (e[0] === 'sw') { const en = S.ents.get(e[1]) || S.viz.get(e[1]); { const wk = e[4] && RV.ITEMS[e[4]] ? RV.ITEMS[e[4]].wk : 'melee'; SFX.play(wk === 'dist' ? 'bow' : wk === 'wand' ? 'wand' : 'swing'); } if (en) { en.swing = now; en.swTx = e[2]; en.swTy = e[3]; en.wpn = e[4] || ''; } }
     else if (e[0] === 'pr') S.projs.push({ x0: e[1], y0: e[2], x1: e[3], y1: e[4], t: e[5], s: now, d: 70 + Math.hypot(e[3] - e[1], e[4] - e[2]) * 45 });
     else if (e[0] === 'tx') { if (/^\d+$/.test(String(e[3])) && e[4] !== '#ffffff') SFX.play(e[1] === S.me.x && e[2] === S.me.y ? 'hurt' : 'hit'); markHurt(e, now); }
     if (e[0] === 'tx') { const stack = S.texts.filter((q) => q.x === e[1] && q.y === e[2] && now - q.s < 300).length; S.texts.push({ x: e[1], y: e[2], txt: RV.tr(e[3]), c: e[4], s: now + stack * 120 }); }
@@ -920,7 +921,7 @@ function desenha(now, m, alto, desl) {
   if (SP.HD && !S.lowFx && SP.macro) SP.macro(nctx, ox, oy, nat.width / SP.Q, nat.height / SP.Q);
   // criaturas por tile
   const byTile = new Map(); const add = (k, e) => { const a = byTile.get(k); a ? a.push(e) : byTile.set(k, [e]); };
-  const addAlto = (k, e) => { const a = altos.get(k); a ? a.push(e) : altos.set(k, [e]); }, meu = alto ? addAlto : add; for (const e of S.viz.values()) (e.nv === 2 ? addAlto : add)(e.x + ',' + e.y, e);
+  const addAlto = (k, e) => { const a = altos.get(k); a ? a.push(e) : altos.set(k, [e]); }, meu = alto ? addAlto : add; for (const e of S.viz.values()) if (e.nv !== 4) (e.nv === 2 ? addAlto : add)(e.x + ',' + e.y, e);
   for (const e of S.ents.values()) if (e.id !== S.myId) meu(e.x + ',' + e.y, e);
   const meEnt = S.ents.get(S.myId); if (meEnt) meu(S.me.x + ',' + S.me.y, Object.assign({}, meEnt, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, frame: S.me.frame, dir: S.me.dir, isMe: 1 }));
   const gi = new Map(); for (const [x, y, k, big, loot] of alto ? S.vizG : [...S.vizG, ...S.ground]) gi.set(x + ',' + y, [k, big, loot]);
@@ -1012,6 +1013,7 @@ function desenha(now, m, alto, desl) {
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) pinta(cs); }
+  { let f = null, real = S.map; const acha = () => { real = S.map; f = RV.buracoPerto && RV.buracoPerto(S.map, S.me.x, S.me.y, (i) => (RV.MAPS[i] ? gmap(i) : null)); }; if (S.local) S.local(acha); else acha(); espiaBaixo(f, real, desl || { x: 0, y: 0 }, pinta, labels, ox, oy, tms, now, meEnt); }
   if (alto || altos.size) desenhaAltos(m, alto, altos, pinta, x0, y0, x1, y1, ox, oy, tms, desl);
   for (const [img, bx, by] of lateBoats) nctx.drawImage(img, bx, by, 56, 52); lateBoats.length = 0;
   for (const sw of swings) drawSwing(...sw);
@@ -1163,6 +1165,20 @@ function desenhaAltos(m, alto, altos, pinta, x0, y0, x1, y1, ox, oy, tms, desl) 
     const cs = altos.get(x + ',' + y); if (cs) { const q = alto ? cs : cs.filter((e) => { const p = m.buildings.find((p) => x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h); return !p || p._a === 1; }); if (q.length) pinta(q); }
   }
 }
+// 2.2: encostado num buraco ou numa escada para baixo, uma abertura redonda mostra o andar de baixo e quem está lá
+const RAIO = 2.6;
+function espiaBaixo(f, real, d, pinta, labels, ox, oy, tms, now, eu) {
+  const E = S.espia || (S.espia = { a: 0, t: now }), dt = Math.min(100, now - E.t); E.t = now; if (f) E.f = f; E.a = Math.max(0, Math.min(1, E.a + (f ? dt : -dt) / 220)); if (!E.a || !E.f || !real.exits.includes(E.f.ex)) { if (!f) { E.f = null; E.a = 0; } return; }
+  const { ex, t } = E.f, X = ex.x + d.x, Y = ex.y + d.y, dx = E.f.ox - d.x, dy = E.f.oy - d.y, cx = X * T - ox + 16, cy = Y * T - oy + 16, R = RAIO * T * suaviza(E.a), n = 3; nctx.save(); nctx.beginPath(); nctx.ellipse(cx, cy, R, R * 0.92, 0, 0, Math.PI * 2); nctx.clip(); nctx.fillStyle = '#07060a'; nctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+  for (let y = Y - n; y <= Y + n; y++) for (let x = X - n; x <= X + n; x++) if (t.inb(x + dx, y + dy)) SP.draw(nctx, SP.ground(t.g(x + dx, y + dy), x + dx, y + dy, tms), x * T - ox, y * T - oy);
+  const gente = [...S.viz.values()].filter((e) => e.nv === 4), k = labels.length;
+  for (let y = Y - n; y <= Y + n + 1; y++) { for (let x = X - n; x <= X + n; x++) { const o = t.inb(x + dx, y + dy) && t.o(x + dx, y + dy); if (!o) continue; const od = RV.OBJECTS[o], [a, b] = SP.objOffset(od.k); SP.draw(nctx, SP.obj(od.k, x + dx, y + dy, tms, false), x * T - ox + a, y * T - oy + b); } const l = gente.filter((e) => e.y === y); if (l.length) pinta(l); }
+  const g = nctx.createRadialGradient(cx, cy, R * 0.35, cx, cy, R); g.addColorStop(0, 'rgba(8,8,20,0.18)'); g.addColorStop(0.75, 'rgba(8,8,20,0.5)'); g.addColorStop(1, 'rgba(4,4,10,0.95)'); nctx.fillStyle = g; nctx.fillRect(cx - R, cy - R, R * 2, R * 2); nctx.restore();
+  nctx.strokeStyle = '#1a120c'; nctx.lineWidth = 3; nctx.beginPath(); nctx.ellipse(cx, cy, R, R * 0.92, 0, 0, Math.PI * 2); nctx.stroke(); nctx.strokeStyle = '#8a6a48'; nctx.lineWidth = 1; nctx.beginPath(); nctx.ellipse(cx, cy, R + 1.5, R * 0.92 + 1.5, 0, 0, Math.PI * 2); nctx.stroke();
+  // quem está neste andar, por cima da abertura
+  const aqui = [...S.ents.values()].filter((e) => e.id !== S.myId && Math.hypot(e.x - X, e.y - Y) < RAIO + 0.6); if (eu) aqui.push(Object.assign({}, eu, { x: S.me.x, y: S.me.y, fx: S.me.fx, fy: S.me.fy, ws: S.me.ws, wd: S.me.wd, dir: S.me.dir ?? eu.dir, frame: S.me.frame ?? eu.frame })); aqui.sort((a, b) => a.y - b.y); pinta(aqui); labels.length = k;
+}
+const suaviza = (t) => t * t * (3 - 2 * t);
 const noAlto = (alto, b, d) => { const x = b.x0 - d.x, y = b.cy - d.y; return alto.inb(x, y) && RV.GROUNDS[alto.g(x, y)].k === 'telha'; };
 function telhadoDe(b, m, ox, oy) { const t = telhadoImg(b, m); nctx.drawImage(t.img, b.x0 * T - ox - 4, topoTelhado(b) * T - oy - 4); }
 function pranchaArt(m, a, b, px, py) { const cima = [[0, -1], [0, 1]].some(([i, j]) => m.inb(a + i, b + j) && ['prancha', 'telha'].includes(RV.GROUNDS[m.g(a + i, b + j)].k)) && !(RV.GROUNDS[m.g(a - 1, b)].k === 'prancha' || RV.GROUNDS[m.g(a + 1, b)].k === 'prancha'), R = (x, y, w, h, c) => { nctx.fillStyle = c; if (cima) nctx.fillRect(px + y, py + x, h, w); else nctx.fillRect(px + x, py + y, w, h); };
@@ -1682,7 +1698,7 @@ function renderParty() {
   $('ptLeave').onclick = () => S.net.send({ t: 'pleave' }); $('ptChat').onclick = () => { S.tab = 'party'; renderTabs(); renderLog(); chatMode(true); };
 }
 function renderBattle() {
-  const b = document.getElementById('battleBody'); if (!b) return; const list = [...S.ents.values()].filter((e) => e.id !== S.myId && e.kind !== 2).sort((a, c) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(c.x - S.me.x), Math.abs(c.y - S.me.y)));
+  const b = document.getElementById('battleBody'); if (!b) return; const list = [...S.ents.values(), ...vizinhos1()].filter((e) => e.id !== S.myId && e.kind !== 2).sort((a, c) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(c.x - S.me.x), Math.abs(c.y - S.me.y)));
   const key = list.map((e) => e.id + ':' + e.hp + ':' + (e.id === S.target)).join('|'); if (b.dataset.k === key) return; b.dataset.k = key; const scroll = b.scrollTop; b.innerHTML = '';
   if (!list.length) b.innerHTML = '<div class="dim" style="padding:2px">Nenhuma criatura à vista.</div>';
   for (const e of list) { const d = document.createElement('div'); d.className = 'bl' + (e.id === S.target ? ' tg' : ''); const c = document.createElement('canvas'); const im = SP.creature(e.look, 2, 0); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); d.appendChild(c);
@@ -1828,7 +1844,7 @@ function pickHotkeyFor(h) { const body = S.hot.map((x, i) => `<button data-i="${
 
 // ------------------------------------------------------------------ loja
 function openShop(m) {
-  S.shop = m;
+  S.shop = m; S.lojaMsg = null;
   let tab = 'buy', sel = null, mine = false, renderedTab = tab, modalRevision;
   const positions = { buy: 0, sell: 0 }, amounts = { buy: 1, sell: 1 };
   const draw = () => {
@@ -1839,15 +1855,15 @@ function openShop(m) {
     const sellList = () => { const seen = new Set(), out = []; for (const x of (S.inv ? S.inv.bp : [])) { const it = RV.ITEMS[x.k]; if (!it || !it.sell || it.quest || seen.has(x.k)) continue; seen.add(x.k); out.push([x.k, it.sell]); } return out; };
     const buyList = () => { const mineFirst = m.buy.slice().sort((a, b) => (canUseItem(b[0]) ? 1 : 0) - (canUseItem(a[0]) ? 1 : 0)); return mine ? mineFirst.filter(([k]) => canUseItem(k)) : mineFirst; };
     const list = tab === 'buy' ? buyList() : sellList(); const have = (k) => S.inv.bp.filter((x) => x.k === k).reduce((a, x) => a + x.n, 0);
-    $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button>${tab === 'buy' ? `<button id="smine" class="${mine ? 'on' : ''}" title="Mostrar só o que sua vocação usa">Só minha vocação</button>` : ''}<span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px">${!list.length ? `<div class="dim" style="padding:8px">${tab === 'sell' ? 'Nada na mochila para vender.' : 'Nenhum item.'}</div>` : ''}</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px"><span id="st" class="dim"></span></div><div id="sInfo" style="margin-top:6px">${sel ? itemHtml({ k: sel, n: 1 }) : ''}</div>`;
+    $('mBody').innerHTML = `<div style="display:flex;gap:4px;margin-bottom:6px"><button id="sb" class="${tab === 'buy' ? 'on' : ''}">Comprar</button><button id="ss" class="${tab === 'sell' ? 'on' : ''}">Vender</button>${tab === 'buy' ? `<button id="smine" class="${mine ? 'on' : ''}" title="Mostrar só o que sua vocação usa">Só minha vocação</button>` : ''}<span style="flex:1"></span><span>Ouro: <b style="color:#e0c040">${S.inv.gold}</b></span></div><div id="sl" class="inset" style="max-height:300px;overflow-y:auto;padding:2px">${!list.length ? `<div class="dim" style="padding:8px">${tab === 'sell' ? 'Nada na mochila para vender.' : 'Nenhum item.'}</div>` : ''}</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px">Quantidade <input id="sq" type="number" min="1" max="100" value="1" style="width:60px">${[10, 50, 100].map((n) => `<button data-sq="${n}">${n}</button>`).join('')}</div><div id="st" class="dim" style="margin-top:4px"></div><div id="sMsg" style="margin-top:4px;min-height:1.3em;color:${(S.lojaMsg || {}).ok === 1 ? '#70e070' : '#ff9070'}">${esc((S.lojaMsg || {}).x || '')}</div><div id="sInfo" style="margin-top:6px">${sel ? itemHtml({ k: sel, n: 1 }) : ''}</div>`;
     const sl = $('sl'); list.forEach(([k, pr]) => { const d = document.createElement('div'); d.className = 'shopRow' + (sel === k ? ' sel' : ''); const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.style.width = '32px'; c.style.height = '32px'; (SP.drawIcon ? SP.drawIcon(c.getContext('2d'), k) : c.getContext('2d').drawImage(SP.item(k), 0, 0)); d.appendChild(c); const it = RV.ITEMS[k];
       const row = tab === 'buy' && m.raro ? m.buy.find((x) => x[0] === k) : null, inst = { k, n: 1, r: row ? row[2] : 0 }; const sum = itemStats(inst).slice(0, 3).map(([l, v, df]) => `${l} ${v}${df ? (df > 0 ? ' ▲' : ' ▼') : ''}`).join(' · '); if (it.slot && !canUseItem(k)) d.classList.add('nouse');
       d.insertAdjacentHTML('beforeend', `<span class="nm"${row && row[2] ? ` style="color:${RV.rarityOf(inst).c}"` : ''}>${esc(row ? RV.itemName(inst) : it.name)}${row && row[3] > 1 ? ` <span class="dim">× ${row[3]}</span>` : ''}${it.lvl ? ' <span class="dim">(nv ' + it.lvl + ')</span>' : ''}${tab === 'sell' ? ' <span class="dim">× ' + have(k) + '</span>' : ''}${sum ? `<br><small class="dim">${esc(sum)}</small>` : ''}</span><span class="pr">${pr}</span>`); itemTip(d, inst); d.onclick = () => { sel = k; draw(); }; sl.appendChild(d); });
     if ($('smine')) $('smine').onclick = () => { mine = !mine; draw(); };
     $('sb').onclick = () => { tab = 'buy'; sel = null; draw(); }; $('ss').onclick = () => { tab = 'sell'; sel = null; draw(); };
-    const upd = () => { const p = (list.find((x) => x[0] === sel) || [0, 0])[1]; $('st').textContent = sel ? `Total: ${p * (+$('sq').value || 1)} moedas` : 'Selecione um item'; }; $('sq').value = amounts[tab]; $('sq').oninput = upd; upd(); sl.scrollTop = positions[tab];
+    const upd = () => { const p = (list.find((x) => x[0] === sel) || [0, 0])[1]; const n = Math.max(1, Math.min(100, +$('sq').value || 1)), kg = S.inv.kg, u = sel ? RV.peso(sel) : 0; $('st').textContent = sel ? `Total: ${p * n} moedas` + (tab === 'buy' && kg ? ` · peso ${Math.ceil(u * n)} kg (livre: ${Math.max(0, kg[1] - kg[0])} kg)` : '') : 'Selecione um item'; }; document.querySelectorAll('[data-sq]').forEach((b) => (b.onclick = () => { $('sq').value = b.dataset.sq; upd(); })); $('sq').value = amounts[tab]; $('sq').oninput = upd; upd(); sl.scrollTop = positions[tab];
   };
-  showModal('Comércio com ' + m.npc, '', [['Confirmar', () => { if (!sel) return; S.net.send({ t: tab, k: sel, n: +$('sq').value || 1 }); setTimeout(draw, 150); }], ['Fechar', closeModal]]); modalRevision = S.modalRevision; draw();
+  showModal('Comércio com ' + m.npc, '', [['Confirmar', () => { if (!sel) { S.lojaMsg = { ok: 0, x: 'Toque num item da lista primeiro.' }; return draw(); } S.lojaMsg = null; S.net.send({ t: tab, k: sel, n: +$('sq').value || 1 }); setTimeout(draw, 150); }], ['Fechar', closeModal]]); modalRevision = S.modalRevision; draw();
   S._shopRedraw = draw;
 }
 
@@ -2358,7 +2374,8 @@ view.addEventListener('mousemove', (ev) => {
   view.classList.toggle('mine', mine);
   view.title = mine ? (RV.LANG === 'en' ? 'Mine' : 'Minerar') : '';
 });
-function entAt(x, y) { for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
+const vizinhos1 = () => [...S.viz.values()].filter((e) => e.nv === 1); // gente e criaturas da região ao lado (2.2: dá para lutar com elas)
+function entAt(x, y) { for (const e of vizinhos1()) if (e.x === x && e.y === y && e.kind !== 2) return e; for (const e of S.ents.values()) if (e.x === x && e.y === y && e.id !== S.myId) return e; return null; }
 function useAt(x, y) { walkTo(x, y, 1, () => S.net.send({ t: 'use', x, y })); }
 function entMenu(ev, e) { const o = [['Olhar', () => S.net.send({ t: 'look', x: e.x, y: e.y })]]; if (e.kind === 2) o.push(['Conversar', () => walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' }))]); else o.push([healTarget(e.id) ? (S.target === e.id ? 'Tirar seleção' : 'Selecionar para cura') : (S.target === e.id ? 'Parar ataque' : 'Atacar'), () => attack(e.id)]); if (e.kind === 0 && e.id !== S.myId) { const pt = S.st && S.st.pt; const inMine = pt && pt.m.some((x) => x[0] === e.id); const lead = pt && pt.l === S.myId;
     if (inMine && lead) { o.push(['Passar liderança', () => S.net.send({ t: 'plead', id: e.id })]); o.push(['Expulsar do grupo', () => S.net.send({ t: 'pkick', id: e.id })]); } }
@@ -2403,7 +2420,7 @@ document.addEventListener('keydown', (ev) => {
   if (/^F([1-9]|1[0-2])$/.test(ev.key)) { ev.preventDefault(); useHot(+ev.key.slice(1) - 1); return; }
   if (!inModal && /^Digit[0-9]$/.test(ev.code) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); useHot((+ev.code.slice(5) + 9) % 10); return; }
   if (KEYDIR[ev.code] != null || KEYDIR[ev.key] != null) { ev.preventDefault(); const k = KEYDIR[ev.code] != null ? ev.code : ev.key; if (ev.ctrlKey) { S.net.send({ t: 'turn', d: KEYDIR[k] & 3 }); S.me.dir = KEYDIR[k] & 3; return; } S.keys[k] = true; return; }
-  if (ev.key === 'Tab') { ev.preventDefault(); const list = [...S.ents.values()].filter((e) => e.kind === 1 && e.id !== S.myId).sort((a, b) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(b.x - S.me.x), Math.abs(b.y - S.me.y))); if (list.length) { const i = list.findIndex((e) => e.id === S.target); attack(list[(i + 1) % list.length].id); } return; }
+  if (ev.key === 'Tab') { ev.preventDefault(); const list = [...S.ents.values(), ...vizinhos1()].filter((e) => e.kind === 1 && e.id !== S.myId).sort((a, b) => Math.max(Math.abs(a.x - S.me.x), Math.abs(a.y - S.me.y)) - Math.max(Math.abs(b.x - S.me.x), Math.abs(b.y - S.me.y))); if (list.length) { const i = list.findIndex((e) => e.id === S.target); attack(list[(i + 1) % list.length].id); } return; }
 });
 document.addEventListener('keyup', (ev) => { delete S.keys[ev.code]; delete S.keys[ev.key]; });
 window.addEventListener('blur', () => (S.keys = {}));
@@ -2545,7 +2562,7 @@ if (IS_MOBILE) { document.body.classList.add('mobile'); if (innerWidth < 600 || 
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(event, (ev) => { if (ev.pointerId === pointer) release(); });
   window.addEventListener('blur', release); S.releaseStick = release;
   $('mMap').onclick = () => { if (S.map) showMapView(S.mapIdx); };
-  const nearestMon = () => { let best = null, bd = 99; for (const e of S.ents.values()) { if (e.kind !== 1 || e.hp <= 0) continue; const d = Math.max(Math.abs(e.x - S.me.x), Math.abs(e.y - S.me.y)); if (d < bd) { bd = d; best = e; } } return best; };
+  const nearestMon = () => { let best = null, bd = 99; for (const e of [...S.ents.values(), ...vizinhos1()]) { if (e.kind !== 1 || e.hp <= 0) continue; const d = Math.max(Math.abs(e.x - S.me.x), Math.abs(e.y - S.me.y)); if (d < bd) { bd = d; best = e; } } return best; };
   $('mAtk').onclick = () => { const e = nearestMon(); if (e) S.net.send({ t: 'attack', id: e.id }); else status('Nenhum monstro à vista.'); };
   $('mArea').onclick = () => useHot(S.voc === 'ritualista' ? 2 : 1); $('mHeal').onclick = () => useHot(S.voc === 'ritualista' ? 0 : 3); $('mPot').onclick = () => useHot(4);
   $('mHunt').onclick = toggleHunt; $('mMenu').onclick = () => $('right').classList.toggle('open'); $('mClose').onclick = () => $('right').classList.remove('open');

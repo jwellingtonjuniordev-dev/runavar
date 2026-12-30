@@ -12,7 +12,7 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 function start(opts = {}) {
   const ROOT = opts.root || path.join(__dirname, '..');
-  for (const f of ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'shared/eventos.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'shared/trajes.js', 'shared/continente.js']) require(path.join(ROOT, f));
+  for (const f of ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'shared/eventos.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'shared/trajes.js', 'shared/continente.js', 'shared/borda.js']) require(path.join(ROOT, f));
   const RV = globalThis.RV;
 
   // ------------------------------------------------------------ configuração

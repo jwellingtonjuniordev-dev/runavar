@@ -272,10 +272,11 @@ W.marketSell = function (p, i, n, price) {
   this.msg(p, 'log', `Oferta publicada: ${n > 1 ? n + '× ' : ''}${RV.itemName(item)} por ${price} moedas (taxa ${fee}).`); this.handleSys(p, { t: 'mkList' });
 };
 W.marketBuy = function (p, id) {
-  const M = metaInit(this); if (!this.inTown(p)) { this.msg(p, 'log', 'O Mercado só funciona dentro das cidades.'); return; }
+  const M = metaInit(this), nao = (x) => { this.msg(p, 'log', x); this.sendTo(p, { t: 'lojaMsg', ok: 0, x }); }; if (!this.inTown(p)) return nao('O Mercado só funciona dentro das cidades.');
   const i = M.market.findIndex((o) => o.id === id); if (i < 0) { this.msg(p, 'log', 'Essa oferta não existe mais.'); return this.handleSys(p, { t: 'mkList' }); }
-  const o = M.market[i]; if (o.seller === p.name) return this.marketCancel(p, id); if (p.gold < o.price) { this.msg(p, 'log', 'Moedas insuficientes.'); return; }
-  if (!this.canAdd(p, o.item.k, o.item.n, o.item.r)) { this.msg(p, 'log', 'Sua mochila está cheia.'); return; }
+  const o = M.market[i]; if (o.seller === p.name) return this.marketCancel(p, id); if (p.gold < o.price) return nao(`Faltam moedas: esta oferta custa ${o.price}.`);
+  if (this.cabePeso && !this.cabePeso(p, o.item.k, o.item.n)) return nao(`Este lote pesa ${Math.ceil(RV.peso(o.item.k) * o.item.n)} kg e só cabem ${Math.max(0, Math.floor(RV.cargaMax(p) - RV.cargaTotal(p)))} kg. Venda ou guarde alguma coisa no baú.`);
+  if (!this.canAdd(p, o.item.k, o.item.n, o.item.r)) return nao('Sua mochila está cheia.');
   M.market.splice(i, 1); p.gold -= o.price; this.addItem(p, o.item.k, o.item.n, true, o.item.r); p.dirty.inv = 1; touch(this);
   const sel = this.findOnline(o.seller); if (sel) { sel.gold += o.price; sel.dirty.inv = 1; (sel.stats = sel.stats || {}).sold = (sel.stats.sold | 0) + 1; this.msg(sel, 'log', `Mercado: ${p.name} comprou ${RV.itemName(o.item)} por ${o.price} moedas.`); }
   else { M.credits[low(o.seller)] = (M.credits[low(o.seller)] || { gold: 0, sold: 0 }); M.credits[low(o.seller)].gold += o.price; M.credits[low(o.seller)].sold++; if (this.onNotify) this.onNotify('sale', { name: o.seller, buyer: p.name, item: RV.itemName(o.item), price: o.price }); }
