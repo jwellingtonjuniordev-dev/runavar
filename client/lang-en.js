@@ -3,6 +3,9 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.9
+"escada para o andar de cima": "stairs to the floor above",
+"escada para o andar de baixo": "stairs to the floor below",
 // 2.7
 "Voltando ao seu herói…": "Returning to your hero…",
 "Atualizando o jogo…": "Updating the game…",

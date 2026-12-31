@@ -9,7 +9,9 @@ test('mochila sem espaço em segundo plano: vai para o baú e a caça continua; 
 });
 test('chefe e herói em segundo plano se ignoram; com alguém no comando tudo segue igual', () => {
   const { w, p, mi } = cena('caldeirao'); const b = w.spawnMonster(mi, { m: 'boss_vorrak', x: p.x + 1, y: p.y }); w.handle(p, { t: 'autohunt', v: true }); w.removePlayer(p); const v = b.hp, h = p.hp; w.run(15000); assert.equal(b.hp, v); assert.equal(b.target | 0, 0); assert.ok(p.hp >= h); assert.notEqual(p.target, b.id); assert.equal(w.damage(p, b, 500, 'fire'), 0);
-  w.reattach(p, () => {}); p.maxHp = p.hp = 1e7; w.place(p, mi, ...w.findFree(mi, b.x + 1, b.y)); w.handle(p, { t: 'attack', id: b.id }); w.run(12000); assert.ok(b.hp < v); assert.ok(p.dmgBy.has(-1) || b.target === p.id, 'o chefe reage');
+  w.reattach(p, () => {}); p.maxHp = p.hp = 1e7; w.place(p, mi, ...w.findFree(mi, b.x + 1, b.y)); w.handle(p, { t: 'attack', id: b.id });
+  let dano = 0; const bate = w.damage; w.damage = function (src, t, ...r) { const d = bate.call(this, src, t, ...r); if (src === p && t === b) dano += d; return d; }; // soma o dano: o chefe pode recuperar a vida antes da conferência
+  w.run(12000); assert.ok(dano > 0); assert.ok(p.dmgBy.has(-1) || b.target === p.id, 'o chefe reage');
 });
 test('o arco volta quando há 20 flechas de novo; menos que isso ou escolha do jogador não mexe', () => {
   const { w, p } = cena(); p.eq.rhand = { k: 'arco_lunar', n: 1, r: 3 }; delete p.eq.ammo; p.bp = [{ k: 'lanca_mares', n: 1 }, { k: 'lanca', n: 1, r: 1 }, { k: 'arco', n: 1 }]; w.semFlechas(p); assert.equal(p.eq.rhand.k, 'lanca_mares');
