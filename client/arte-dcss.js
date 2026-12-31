@@ -471,41 +471,12 @@ function biomeTree(kind, variant) {
 }
 // objetos cujos desenhos são quadros de animação (ms por quadro); os demais escolhem uma variação por casa
 const ANIMATED = { fountain: 300, torch: 140, brazier: 140 };
-// 1.88: objetos dos lugares secretos, desenhados em 32x32
-const segCache = {}, r_ = (g) => (cor, ...a) => { g.fillStyle = cor; g.fillRect(...a); };
-const alav = (c, c2) => (r) => { r('#0004', 6, 27, 20, 3); r('#1a1614', 7, 19, 18, 10); r('#6a645e', 8, 20, 16, 8); r('#8a847c', 8, 20, 16, 2); r('#2a2624', 13, 21, 6, 5); for (let i = 0; i < 11; i++) r('#1a1614', 14 - i * 0.6, 20 - i, 4, 2); for (let i = 0; i < 11; i++) r('#b0a89c', 15 - i * 0.6, 20 - i, 2, 1); r('#1a1614', 5, 5, 8, 8); r(c, 6, 6, 6, 6); r(c2, 7, 7, 2, 2); };
-const SEG_ARTE = {
-  mato: (r) => { const n = RV.rng(77); for (let i = 0; i < 70; i++) { const x = n() * 30, y = 6 + n() * 25, h = 6 + n() * 9, t = n(); r(t < 0.35 ? '#12380e' : t < 0.7 ? '#1f5a18' : '#357f26', x, y - h, 2, h); if (t > 0.8) r('#6aac3c', x, y - h, 1, 3); } r('#0c260a', 0, 29, 32, 3); },
-  monte: (r) => { r('#0004', 3, 25, 27, 5); const w = [6, 12, 17, 21, 24, 26, 27, 27, 26]; w.forEach((q, i) => { const y = 11 + i * 2, x = 16 - q / 2; r('#2a1a0e', x - 1, y, q + 2, 2); r(i < 3 ? '#8a6238' : i < 6 ? '#74502c' : '#5c3e22', x, y, q, 2); r('#a87c4a', x + 2, y, q * 0.35, 1); }); const n = RV.rng(5); for (let i = 0; i < 16; i++) r(n() < 0.5 ? '#3a2614' : '#b08a58', 7 + n() * 18, 15 + n() * 12, 2, 1); r('#8a8a90', 21, 4, 2, 12); r('#6a4a28', 20, 2, 4, 3); },
-  cova: (r) => { r('#5c3e22', 3, 7, 26, 21); r('#7a5632', 5, 5, 22, 25); r('#2a1a0e', 6, 9, 20, 17); r('#0a0604', 8, 11, 16, 14); r('#000', 10, 14, 12, 10); r('#a87c4a', 5, 5, 14, 2); r('#c8a060', 15, 2, 2, 16); r('#8a6a38', 15, 4, 2, 1); r('#8a6a38', 15, 9, 2, 1); r('#8a6a38', 15, 14, 2, 1); },
-  ponto_corda: (r) => { r('#ffffff18', 8, 4, 16, 26); r('#ffffff22', 11, 2, 10, 28); r('#3a3632', 11, 2, 10, 3); r('#9a948c', 13, 4, 6, 2); r('#c8a060', 15, 6, 2, 21); for (let i = 7; i < 27; i += 3) r('#8a6a38', 15, i, 2, 1); r('#c8a060', 13, 26, 6, 2); r('#c8a060', 12, 28, 3, 2); },
-  grade: (r) => { r('#0006', 0, 28, 32, 4); r('#16161a', 0, 1, 32, 28); for (let x = 2; x < 32; x += 6) { r('#4a4c56', x, 0, 4, 31); r('#8a8e9c', x, 0, 1, 31); } for (const y of [5, 15, 25]) { r('#2e3038', 0, y, 32, 4); r('#7a7e8c', 0, y, 32, 1); } },
-  porta_chave: (r) => { r('#120c08', 0, 0, 32, 32); r('#6a4422', 2, 1, 28, 30); for (let x = 2; x < 30; x += 7) { r('#8a5c30', x, 1, 6, 30); r('#a87440', x, 1, 1, 30); } for (const y of [5, 22]) { r('#3a3a42', 1, y, 30, 5); r('#7a7a86', 1, y, 30, 1); } r('#d8a830', 19, 13, 8, 8); r('#fff0a0', 19, 13, 8, 1); r('#1a1208', 22, 15, 2, 4); },
-  porta_nivel: (r) => { r('#2a2430', 0, 0, 32, 32); r('#5a4e66', 1, 1, 30, 3); r('#5a4e66', 1, 1, 3, 30); r('#5a4e66', 28, 1, 3, 30); r('#c88a20', 5, 5, 22, 27); r('#ffd860', 7, 7, 18, 25); r('#fff4c0', 11, 10, 10, 22); r('#ffffff', 14, 13, 4, 19); r('#8a5a10', 13, 16, 6, 2); r('#8a5a10', 15, 14, 2, 9); },
-  alav_azul: alav('#3a70e0', '#a0c8ff'), alav_vermelha: alav('#d03828', '#ffb0a0'), alav_verde: alav('#38a848', '#b0f0b0'),
-  arca: (r) => { r('#0005', 3, 26, 27, 4); r('#1a0e06', 3, 7, 26, 21); r('#5a2a5a', 4, 8, 24, 8); r('#7a3a7a', 4, 8, 24, 2); r('#4a1f4a', 4, 17, 24, 10); for (const x of [4, 14, 25]) { r('#d8a830', x, 8, 3, 19); r('#fff0a0', x, 8, 1, 19); } r('#d8a830', 4, 15, 24, 2); r('#ffe070', 13, 13, 5, 7); r('#1a0e06', 15, 15, 1, 3); },
-};
-const FERR_ARTE = {
-  corda: (r) => { for (const [a, b, c, d] of [[7, 8, 18, 4], [5, 12, 22, 4], [5, 16, 22, 4], [7, 20, 18, 4]]) { r('#2a1a0a', a - 1, b - 1, c + 2, d + 2); r('#c8a060', a, b, c, d); r('#e8c890', a, b, c, 1); for (let i = 2; i < c; i += 4) r('#8a6a38', a + i, b + 1, 1, 3); } r('#2a1a0a', 21, 23, 5, 7); r('#c8a060', 22, 23, 3, 6); r('#8a6a38', 22, 27, 3, 1); },
-  pa: (r) => { for (let i = 0; i < 15; i++) { r('#1a0e06', 23 - i, 4 + i, 4, 4); } for (let i = 0; i < 15; i++) { r('#8a5a30', 24 - i, 5 + i, 2, 2); r('#b88048', 24 - i, 5 + i, 1, 1); } r('#1a0e06', 21, 2, 8, 6); r('#8a5a30', 22, 3, 6, 4); r('#1a1a20', 4, 17, 11, 12); r('#8a8a96', 5, 18, 9, 9); r('#c8c8d4', 5, 18, 2, 8); r('#5a5a66', 6, 27, 7, 1); },
-};
-function segArte(k) { if (segCache[k]) return segCache[k]; const c = mk(32, 32), g = c.getContext('2d'); SEG_ARTE[k](r_(g)); return (segCache[k] = c); }
-// 1.87: cadeira e tapete, desenhados aqui; o vaso ganha um pote
-const movelCache = {};
-function movelArte(k) {
-  if (movelCache[k]) return movelCache[k]; const c = mk(32, 32), g = c.getContext('2d'), r = (cor, ...a) => { g.fillStyle = cor; g.fillRect(...a); };
-  if (k === 'chair') { r('#0004', 7, 26, 19, 3); r('#1a100a', 8, 3, 16, 25); r('#7a4a24', 9, 4, 14, 13); r('#a06a38', 9, 4, 14, 2); r('#5a3418', 11, 7, 2, 9); r('#5a3418', 15, 7, 2, 9); r('#5a3418', 19, 7, 2, 9); r('#8a5a2e', 9, 17, 14, 5); r('#b07a44', 9, 17, 14, 1); r('#5a3418', 9, 22, 3, 5); r('#5a3418', 20, 22, 3, 5); r('#1a100a', 12, 23, 8, 5); g.clearRect(12, 23, 8, 5); }
-  else { r('#3a0e16', 0, 0, 32, 32); r('#8a2432', 1, 1, 30, 30); r('#d8a040', 3, 3, 26, 26); r('#a03040', 4, 4, 24, 24); r('#d8a040', 9, 9, 14, 14); r('#6a1a2a', 10, 10, 12, 12); r('#e0b858', 14, 12, 4, 8); r('#e0b858', 12, 14, 8, 4); for (let i = 1; i < 31; i += 3) { r('#c8a878', i, 0, 1, 1); r('#c8a878', i, 31, 1, 1); } }
-  return (movelCache[k] = c);
-}
 SP.obj = (k, x = 0, y = 0, time = 0, facade = false) => {
   if (k === 'pine' || k === 'palm') {
     const variant = ((x * 13 + y * 31) & 3) % 3, key = k + ':' + variant;
     if (!objectCache[key]) objectCache[key] = biomeTree(k, variant);
     return objectCache[key];
   }
-  if (SEG_ARTE[k]) return segArte(k);
-  if (k === 'chair' || k === 'rug') return movelArte(k);
   const rocha = !facade && SP.rochaTopo && SP.rochaTopo(k, x, y); if (rocha) return rocha;
   const tiles = D.objetos[k];
   if (!atlas || !tiles) return originalObj(k, x, y, time, facade);
@@ -567,14 +538,11 @@ function outlinedIcon(src) {
   return out;
 }
 SP.item = (k) => {
-  if (FERR_ARTE[k]) { if (!iCache[k]) { iCache[k] = mk(32, 32); FERR_ARTE[k](r_(iCache[k].getContext('2d'))); } return iCache[k]; }
   if (RV.ITEMS[k]?.movel) { if (iCache[k]) return iCache[k]; const o = SP.obj(RV.ITEMS[k].movel, 0, 0, 0); if (o && atlas) { const c = mk(32, 32), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(o, 0, 0, 32, 32); return (iCache[k] = c); } }
   if (!atlas || !D.itens[k]) return _item(k);
   if (iCache[k]) return iCache[k];
   const sprite = cut(D.itens[k]);
-  const it = RV.ITEMS[k]; let pintado = sprite;
-  if (sprite && it && ((it.slot === 'back' && it.cap) || it.use === 'bolsa')) { pintado = mk(32, 32); const g = pintado.getContext('2d'); g.drawImage(sprite, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = it.spr.c; g.fillRect(0, 0, 32, 32); g.globalCompositeOperation = 'destination-in'; g.drawImage(sprite, 0, 0); } // mochilas maiores: mesma bolsa, outra cor
-  return (iCache[k] = pintado ? outlinedIcon(pintado) : _item(k));
+  return (iCache[k] = sprite ? outlinedIcon(sprite) : _item(k));
 };
 
 // ------------------------------------------------------------------ criaturas e heróis

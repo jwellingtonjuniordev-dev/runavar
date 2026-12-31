@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.9 — tudo no mesmo traço**
+
+- **Paredes com altura:** casas, ruínas, masmorras e grutas têm agora alto, frente e lateral, num desenho contínuo. Casas ganharam tábuas com veio, base de pedra e janelas com folhas, umas acesas e outras não.
+- **Telhados** de telhas arredondadas, com musgo aqui e ali; terraços de barro no Oásis, torres com ameias de pedra e chaminés de tijolo.
+- **Minas de Ferro Velho e Abismo de Cristal:** o chão e as rochas não são mais quadrados repetidos. Os veios de minério ficaram mais fáceis de ver.
+- **Peças redesenhadas:** poço, barracas, bancos, cercas, balcões, armeiros, prateleiras, tachos, celas, fossos, cadeiras, tapetes, pontes, alçapões e tudo o que há nos lugares secretos (alavancas, portas, grades, arcas, montes, covas).
+- **Itens:** calças e grevas do mesmo tamanho dos outros equipamentos, mochilas que parecem mochilas, bolsas, corda, pá e o ícone do Cavalo Castanho.
+- **Correção:** nos telhados e nas torres, o guia de missão mostrava "undefined" no lugar da escada.
+
 **Novidades da 2.8 — cidades e masmorras mais ricas, e heróis corrigidos**
 
 - **Cidades:** templos com passadeira, bancos e colunas; lojas de ferreiro, mercearia, alquimia e caça, cada uma com a sua mobília; tavernas, bibliotecas e casas diferentes entre si; feira, jardim e poços nas ruas.

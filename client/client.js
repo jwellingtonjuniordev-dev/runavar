@@ -517,7 +517,7 @@ function objectives() {
   const h = HUNT.filter(([l, id]) => l <= st.lv && ((RV.MAP_LEVEL || {})[id] || 0) <= st.lv).pop() || HUNT[0]; const hm = RV.MAP_INDEX[h[1]]; out.push({ id: 'hunt', title: 'Caça recomendada: ' + RV.MAPS[hm].name, desc: 'Região adequada ao seu nível ' + st.lv + '.', map: hm, x: -1, y: -1 });
   return out.filter(Boolean);
 }
-const SIDE_TXT = (e) => (e.sealed ? 'Portal Selado' : e.side === 'down' ? 'escada para baixo' : e.side === 'up' ? 'escada para cima' : e.side.startsWith('boat') ? 'barco no cais' : e.side.startsWith('portal') ? 'portal' : 'trilha ' + { n: 'ao norte', s: 'ao sul', e: 'a leste', w: 'a oeste' }[e.side]);
+const SIDE_TXT = (e) => (e.sealed ? 'Portal Selado' : e.side === 'down' ? 'escada para baixo' : e.side === 'up' ? 'escada para cima' : e.side === 'sobe' ? 'escada para o andar de cima' : e.side === 'desce' ? 'escada para o andar de baixo' : e.side.startsWith('boat') ? 'barco no cais' : e.side.startsWith('portal') ? 'portal' : 'trilha ' + { n: 'ao norte', s: 'ao sul', e: 'a leste', w: 'a oeste' }[e.side]);
 function tracked() { if (!S.st) return null; const list = objectives(); if (!list.length) return null; return list.find((o) => o.id === S.trackId) || list[0]; }
 function trackTarget() {
   const o = S.travelGoal || S._obj; if (!o || !S.map) return null;
@@ -814,12 +814,7 @@ function hdGroundExtras(ctx, m, x, y, g, p, px, py, tms) {
 function winterScene(m, ox, oy, tms) {
   if (m.def.kind === 'town' && m.temple) {
     if (m._xmas === undefined) { m._xmas = null; const [tx, ty] = m.temple; for (let r = 3; r <= 7 && !m._xmas; r++) for (let dy = -r; dy <= r && !m._xmas; dy++) for (let dx = -r; dx <= r; dx++) { const x = tx + dx, y = ty + dy; if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !m.inb(x, y) || !m.walkable(x, y) || m.o(x, y) || m.exitAt(x, y) || !m.walkable(x, y + 1)) continue; m._xmas = [x, y]; break; } }
-    if (m._xmas) { const [x, y] = m._xmas; const px = x * T - ox, py = y * T - oy; const g = (a, b, c, d, e, f, col) => { nctx.fillStyle = col; nctx.beginPath(); nctx.moveTo(a, b); nctx.lineTo(c, d); nctx.lineTo(e, f); nctx.closePath(); nctx.fill(); };
-      nctx.fillStyle = '#5a3a20'; nctx.fillRect(px + 13, py + 24, 6, 7);
-      g(px + 16, py - 22, px + 3, py + 2, px + 29, py + 2, '#1f5a2e'); g(px + 16, py - 10, px, py + 14, px + 32, py + 14, '#246a34'); g(px + 16, py + 1, px - 3, py + 26, px + 35, py + 26, '#2a7a3a');
-      const cols = ['#ff4040', '#ffd040', '#60c0ff', '#ff80e0', '#80ff80']; const pts = [[16, -12], [10, -2], [22, -4], [6, 9], [26, 8], [13, 12], [19, 18], [3, 21], [29, 21], [16, 23]];
-      pts.forEach(([dx, dy], i) => { const on = (Math.floor(tms / 400) + i) % 3 !== 0; nctx.fillStyle = on ? cols[i % cols.length] : '#3a3a3a'; nctx.fillRect(px + dx - 1, py + dy - 1, 3, 3); });
-      nctx.fillStyle = '#ffe060'; nctx.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 2.5 : 6; nctx.lineTo(px + 16 + Math.cos(a) * r, py - 22 + Math.sin(a) * r); } nctx.fill(); }
+    if (m._xmas) { const [x, y] = m._xmas; const px = x * T - ox, py = y * T - oy; SP.arvoreNatal(nctx, px, py, tms); }
   }
   if (m.def.kind === 'town' || m.def.kind === 'outdoor') { const W = VW * T + 64, H = VH * T + 64; nctx.fillStyle = 'rgba(255,255,255,0.85)';
     for (let i = 0; i < 90; i++) { const h = (i * 2654435761) >>> 0; const sx = ((h % W) + tms * (0.008 + (i % 5) * 0.003) + Math.sin(tms / 900 + i) * 12) % W, sy = (((h >> 8) % H) + tms * (0.03 + (i % 7) * 0.006)) % H; const sz = i % 4 === 0 ? 2 : 1; nctx.fillRect(Math.round(sx) - 32, Math.round(sy) - 32, sz, sz); } }
@@ -829,15 +824,6 @@ let groundCache = { map: null, quality: 0, detailed: false, chunks: new Map() };
 const foraG = (m, x, y, g) => (m.fora ? RV.G[m.fora(x, y).d.base] || g : g);
 function foraO(d) { if (d.wall && d.kind !== 'town') return d.wall; const big = (d.deco || []).find((k) => RV.OBJECTS[RV.O[k]].big); return big || 'boulder'; }
 function paintGroundTile(ctx, m, x, y, px, py, tms, outG) {
-  if (SP.HD && (m.id === 'minas_ferro' || m.id === 'abismo_cristal')) {
-    const art = m.id === 'minas_ferro' ? SP.ironMineArt : SP.crystalCaveArt;
-    SP.draw(ctx, art('floor', x, y), px, py);
-    if (m.inb(x, y) && m.isPZ(x, y)) {
-      ctx.fillStyle = PZ_TINT;
-      ctx.fillRect(px, py, T, T);
-    }
-    return;
-  }
   if (!m.inb(x, y)) { SP.draw(ctx, SP.ground(foraG(m, x, y, outG), x, y, tms), px, py); if (SP.HD) { ctx.fillStyle = 'rgba(6,12,8,0.32)'; ctx.fillRect(px, py, T, T); } return; } const g = m.g(x, y); SP.draw(ctx, SP.ground(g, x, y, tms), px, py); if (SP.HD && RV.GROUNDS[g].pat === 'water') { const sub = SP.subaqua && SP.subaqua(RV.GROUNDS[g].k === 'deepwater', SP.hash2(x * 5 + 2, y * 11 + 9)); if (sub) SP.draw(ctx, sub, px, py); waterShallow(ctx, m, x, y, px, py); }
     const p = GP(g); const nb = [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]];
     for (const [sd, dx, dy] of nb) { if (!m.inb(x + dx, y + dy)) continue; const g2 = m.g(x + dx, y + dy); if (g2 !== g && GP(g2) > p && !(SP.HD && RV.GROUNDS[g2].k === 'wood')) { const bd = SP.border(g2, sd, x + dx, y + dy); SP.draw(ctx, SP.HD && RV.GROUNDS[g].pat === 'water' && NATURAL_SHORE.has(RV.GROUNDS[g2].k) ? wetBorder(bd, sd) : bd, px, py); } }
@@ -886,23 +872,7 @@ const telhadoArte = new Map();
 const topoTelhado = (b) => (b.lado === 'n' ? b.y0 + 1 : b.y0); // não vem do desenho guardado: prédios iguais dividem a mesma arte
 function telhadoImg(b, m) {
   const y0 = b.lado === 'n' ? b.y0 + 1 : b.y0, y1 = b.y0 + b.h - 2, W = b.w * T + 8, H = (y1 - y0 + 1) * T + 6, id = [b.wall, b.w, H, SP.Q, b.x0 & 1, b.torre | 0].join(':'); let t = telhadoArte.get(id); if (t) return t;
-  const [c, l, d, h] = TELHADO[b.wall] || TELHADO.w_wood, cv = SP.mkCanvas(W, H), g = cv.getContext('2d'), meio = Math.round(H * 0.46), rn = RV.rng(b.w * 31 + H);
-  g.fillStyle = c; g.fillRect(0, 0, W, H);
-  if (b.torre) { // alto da torre: lajes e ameias
-    for (let y = 0; y < H; y += 32) for (let x = 0; x < W; x += 32) { g.fillStyle = (x + y) & 32 ? '#8a8f96' : '#7e838a'; g.fillRect(x, y, 31, 31); } const R = (x, y, w, h, q) => { g.fillStyle = q; g.fillRect(x, y, w, h); };
-    for (const y of [0, H - 26]) { R(0, y, W, 26, '#565e6a'); for (let x = 0; x < W; x += 18) { R(x, y, 13, 15, '#6c7583'); R(x, y, 13, 3, '#a4adba'); } } for (const x of [0, W - 26]) for (let y = 0; y < H; y += 20) { R(x, y, 26, 15, '#6c7583'); R(x, y, 26, 3, '#a4adba'); R(x, y + 15, 26, 5, '#454c57'); }
-  } else if (b.wall === 'w_sand') { // terraço de barro, com mureta e viga
-    g.fillStyle = l; g.fillRect(5, 5, W - 10, H - 10); g.fillStyle = h; g.fillRect(0, 0, W, 3); g.fillRect(0, 0, 3, H); g.fillStyle = d; g.fillRect(0, H - 4, W, 4); g.fillRect(W - 3, 0, 3, H); g.fillRect(5, 5, W - 10, 2); g.fillRect(5, 5, 2, H - 10);
-    for (let i = 0; i < W * H / 260; i++) { g.fillStyle = rn() < 0.5 ? c : h; g.fillRect(6 + Math.floor(rn() * (W - 14)), 7 + Math.floor(rn() * (H - 16)), 2 + Math.floor(rn() * 3), 1); }
-    for (let x = 14; x < W - 10; x += 22) { g.fillStyle = '#6a4424'; g.fillRect(x, H - 6, 5, 6); g.fillStyle = '#8f6236'; g.fillRect(x, H - 6, 5, 2); }
-  } else { // telhas em fileiras, com cumeeira: a água de trás recebe menos luz
-    const passo = 8, larg = 10; for (let y = 0, i = 0; y < H; y += passo, i++) for (let x = -(i % 2) * (larg / 2); x < W; x += larg) { const frente = y >= meio, v = rn(); g.fillStyle = frente ? (v < 0.25 ? h : v < 0.7 ? l : c) : (v < 0.3 ? d : c); g.fillRect(x + 1, y, larg - 1, passo - 1); g.fillStyle = frente ? h : l; g.globalAlpha = 0.5; g.fillRect(x + 1, y, larg - 1, 1); g.globalAlpha = 1; g.fillStyle = d; g.fillRect(x, y, 1, passo); g.fillRect(x + 1, y + passo - 2, 1, 1); g.fillRect(x + larg - 1, y + passo - 2, 1, 1); }
-    g.fillStyle = '#0006'; for (let y = passo - 1; y < H; y += passo) g.fillRect(0, y, W, 1);
-    g.fillStyle = h; g.fillRect(0, meio - 3, W, 2); g.fillStyle = l; g.fillRect(0, meio - 1, W, 3); g.fillStyle = d; g.fillRect(0, meio + 2, W, 2); for (let x = 6; x < W; x += 12) g.fillRect(x, meio - 3, 1, 5);
-    g.fillStyle = d; g.fillRect(0, 0, 2, H); g.fillRect(W - 2, 0, 2, H); g.fillStyle = '#0008'; g.fillRect(0, H - 2, W, 2);
-    if (b.w >= 7) { const x = b.x0 & 1 ? 26 : W - 42; g.fillStyle = '#0005'; g.fillRect(x + 4, 22, 18, 8); g.fillStyle = '#6a625c'; g.fillRect(x, 8, 16, 20); g.fillStyle = '#8a827a'; g.fillRect(x, 8, 16, 4); g.fillRect(x, 8, 3, 20); g.fillStyle = '#1c1816'; g.fillRect(x + 4, 10, 8, 4); g.fillStyle = '#4a443f'; for (const [a, e] of [[3, 16], [9, 19], [4, 23]]) g.fillRect(x + a, e, 5, 1); }
-  }
-  g.fillStyle = '#100c0a'; g.fillRect(0, 0, W, 1); g.fillRect(0, H - 1, W, 1); g.fillRect(0, 0, 1, H); g.fillRect(W - 1, 0, 1, H);
+  const cv = SP.telhado(W, H, b.torre ? 'torre' : b.wall === 'w_sand' ? 'terraco' : 'telha', (TELHADO[b.wall] || TELHADO.w_wood)[1], b.w * 31 + H); if (b.w >= 7 && !b.torre && b.wall !== 'w_sand') SP.chamine(cv.getContext('2d'), (b.x0 & 1 ? 34 : W - 34) - 16, 12);
   t = { img: cv, W, H, chamine: b.w >= 7 && !b.torre && b.wall !== 'w_sand' ? [b.x0 & 1 ? 34 : W - 34, 9] : null }; if (telhadoArte.size > 60) telhadoArte.clear(); telhadoArte.set(id, t); return t;
 }
 function placas(m, y, ox, oy) {
@@ -977,7 +947,7 @@ function desenha(now, m, alto, desl) {
   const labels = [], swings = [];
   const ironMine = m.id === 'minas_ferro';
   const crystalCave = m.id === 'abismo_cristal';
-  const caveArt = ironMine ? SP.ironMineArt : crystalCave ? SP.crystalCaveArt : null;
+  const caveArt = ironMine || crystalCave;
   SP.emCidade = m.def.kind === 'town'; if (S.local) { if (!alto) S.local((dx, dy) => { if (S.map.buildings) fauna(S.map, ox - dx * T, oy - dy * T, now); }); } else if (m.buildings) fauna(m, ox, oy, now);
   const pinta = (cs) => { for (const e of cs) {
       const [rx, ry, walking] = rpos(e, now); const prog = walking ? (now - e.ws) / e.wd : 0; const frame = walking ? (e.frame === 2 ? 3 : 1) + (prog >= 0.5 ? 1 : 0) : 0;
@@ -1043,23 +1013,20 @@ function desenha(now, m, alto, desl) {
       if (hurtT < HURT_MS) { nctx.save(); nctx.globalAlpha = 0.62 * (1 - hurtT / HURT_MS); nctx.drawImage(hurtTint(sprite.img), px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h); nctx.restore(); }
       labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });
     } };
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { if (x === x0 && m.buildings) desenhaTelhados(m, y, ox, oy, now, y1 + 1); const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { if (caveArt && SP.HD) { SP.draw(nctx, caveArt('wall', x, y), px, py); continue; } const outO = m.fora ? foraO(m.fora(x, y).d) : outOm, od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { if (x === x0 && m.buildings) desenhaTelhados(m, y, ox, oy, now, y1 + 1); const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { const outO = m.fora ? foraO(m.fora(x, y).d) : outOm, od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && od0.w && SP.parede(nctx, outO, px, py, x, y, (a, b) => !m.inb(x + a, y + b) || !!RV.OBJECTS[m.o(x + a, y + b)]?.w)) continue; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
     if (campos.size && campos.has(k)) desenhaCampo(campos.get(k), px, py, x, y, tms);
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
     const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
-      if (ironMine && RV.isMineable(m, od)) SP.draw(nctx, SP.ironMineArt('vein', x, y), px, py);
-      else if (ironMine && SP.HD && od.k === 'w_cave') SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py);
-      else if (crystalCave && SP.HD && od.k === 'w_crystal') SP.draw(nctx, SP.crystalCaveArt('wall', x, y), px, py);
-      else if (crystalCave && SP.HD && od.k === 'crystal') SP.draw(nctx, SP.crystalCaveArt('crystal', x, y), px, py);
+      if (ironMine && RV.isMineable(m, od)) SP.veioMinerio(nctx, px, py, x, y);
       else if (od.k === 'corrimao') corrimaoArt(m, x, y, px, py);
       else if (SP.peca && SP.peca[od.k]) SP.peca[od.k](nctx, px, py, x, y, tms, (a, b) => m.inb(x + a, y + b) && RV.OBJECTS[m.o(x + a, y + b)]?.k === od.k);
       else if (SP.HD && SP.boatHD && od.k === 'boat') drawBoat(m, x, y, px, py, tms);
+      else if (od.w && SP.HD && SP.parede(nctx, od.k, px, py, x, y, (a, b) => !m.inb(x + a, y + b) || !!RV.OBJECTS[m.o(x + a, y + b)]?.w, FACADES.has(od.k) && (m.def.kind === 'town' || (m.buildings || []).some((q) => x >= q.x0 && x < q.x0 + q.w && y >= q.y0 && y < q.y0 + q.h)))) { /* parede desenhada com altura */ }
       else {
       let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
         m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
       if (od.w && SP.HD && SP.rochaBorda) SP.rochaBorda(nctx, od.k, px + dx, py + dy, (a, b) => { const v = m.inb(x + a, y + b) ? RV.OBJECTS[m.o(x + a, y + b)] : od; return !!(v && v.w); }, x, y);
       }
-      if (ironMine && SP.HD && od.k === 'stairs_up') SP.draw(nctx, SP.ironMineArt('entry', x, y), px, py);
       if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) pinta(cs); }
@@ -1115,7 +1082,7 @@ function desenha(now, m, alto, desl) {
   if (S.season === 'natal' && RV.mapZ(S.mapIdx) === 0 && m.def.kind !== 'arena') { if (S.local) S.local((dx, dy) => winterScene(S.map, ox - dx * T, oy - dy * T, tms)); else winterScene(m, ox, oy, tms); }
   if (S.mira && S.mira.xy) { const [mx, my] = S.mira.xy, q = RV.ITEMS[S.mira.k].runa.r || 0, longe = Math.max(Math.abs(mx - S.me.x), Math.abs(my - S.me.y)) > 7; nctx.save(); nctx.globalAlpha = 0.28; nctx.fillStyle = longe ? '#ff3020' : '#ffe070'; nctx.fillRect((mx - q) * T - ox, (my - q) * T - oy, (2 * q + 1) * T, (2 * q + 1) * T); nctx.globalAlpha = 0.9; nctx.strokeStyle = nctx.fillStyle; nctx.lineWidth = 1; nctx.strokeRect((mx - q) * T - ox + 0.5, (my - q) * T - oy + 0.5, (2 * q + 1) * T - 1, (2 * q + 1) * T - 1); nctx.restore(); }
   // luz
-  const caveAmbient = ironMine ? 76 : 94;
+  const caveAmbient = ironMine ? 92 : 100;
   const surf = RV.mapZ(S.mapIdx) >= 0 && m.def.kind !== 'arena'; const ambQ = surf ? Math.min(m.def.light, Math.max(m.def.kind === 'town' ? 105 : 70, RV.dayLight(Date.now() + (S.timeOff || 0)))) : (SP.HD && caveArt ? caveAmbient : m.def.light); const amb = S.local && S._amb != null ? (Math.abs(ambQ - S._amb) < 1.5 ? ambQ : S._amb + (ambQ - S._amb) * 0.04) : ambQ; S._amb = amb; /* de uma região para outra a luz muda aos poucos */ if (S.opts.light && amb < 250) {
     lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, light.width, light.height); lctx.fillStyle = `rgba(4,2,10,${(1 - amb / 255) * 0.96})`; lctx.fillRect(0, 0, light.width, light.height);
     lctx.globalCompositeOperation = 'destination-out';
@@ -1211,7 +1178,7 @@ function desenhaAltos(m, alto, altos, pinta, x0, y0, x1, y1, ox, oy, tms, desl) 
   for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) {
     const px = x * T - ox, py = y * T - oy, a = x - desl.x, b = y - desl.y;
     if (alto && alto.inb(a, b)) { const g = RV.GROUNDS[alto.g(a, b)]; if (g.k === 'prancha') pranchaArt(alto, a, b, px, py); else if (g.k !== 'ceu' && g.k !== 'telha') { SP.draw(nctx, SP.ground(alto.g(a, b), x, y, tms), px, py); nctx.fillStyle = '#0006'; if (RV.GROUNDS[alto.inb(a, b + 1) ? alto.g(a, b + 1) : 0]?.k === 'ceu') nctx.fillRect(px, py + T, T, 10); } }
-    const ob = alto && alto.inb(a, b) && alto.o(a, b); if (ob) { const od = RV.OBJECTS[ob], [dx, dy] = SP.objOffset(od.k); if (od.k === 'ameia') ameiaArt(px, py); else if (od.k === 'stairs_down') alcapaoArt(px, py); else SP.draw(nctx, SP.obj(od.k, x, y, tms, false), px + dx, py + dy); if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4)); }
+    const ob = alto && alto.inb(a, b) && alto.o(a, b); if (ob) { const od = RV.OBJECTS[ob], [dx, dy] = SP.objOffset(od.k); if (od.k === 'ameia') SP.ameia(nctx, px, py, x, y); else if (od.k === 'stairs_down') SP.alcapao(nctx, px, py); else if (od.w && SP.HD && SP.parede(nctx, od.k, px, py, a, b, (i, j) => alto.inb(a + i, b + j) && !!RV.OBJECTS[alto.o(a + i, b + j)]?.w, FACADES.has(od.k))) { /* desenhada */ } else SP.draw(nctx, SP.obj(od.k, x, y, tms, false), px + dx, py + dy); if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4)); }
     const cs = altos.get(x + ',' + y); if (cs) { const q = alto ? cs : cs.filter((e) => { const p = m.buildings.find((p) => x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h); return !p || p._a === 1; }); if (q.length) pinta(q); }
   }
 }
@@ -1222,7 +1189,7 @@ function espiaBaixo(f, real, d, pinta, labels, ox, oy, tms, now, eu) {
   const { ex, t } = E.f, X = ex.x + d.x, Y = ex.y + d.y, dx = E.f.ox - d.x, dy = E.f.oy - d.y, cx = X * T - ox + 16, cy = Y * T - oy + 16, R = RAIO * T * suaviza(E.a), n = 3; nctx.save(); nctx.beginPath(); nctx.ellipse(cx, cy, R, R * 0.92, 0, 0, Math.PI * 2); nctx.clip(); nctx.fillStyle = '#07060a'; nctx.fillRect(cx - R, cy - R, R * 2, R * 2);
   for (let y = Y - n; y <= Y + n; y++) for (let x = X - n; x <= X + n; x++) if (t.inb(x + dx, y + dy)) SP.draw(nctx, SP.ground(t.g(x + dx, y + dy), x + dx, y + dy, tms), x * T - ox, y * T - oy);
   const gente = [...S.viz.values()].filter((e) => e.nv === 4), k = labels.length;
-  for (let y = Y - n; y <= Y + n + 1; y++) { for (let x = X - n; x <= X + n; x++) { const o = t.inb(x + dx, y + dy) && t.o(x + dx, y + dy); if (!o) continue; const od = RV.OBJECTS[o], [a, b] = SP.objOffset(od.k); SP.draw(nctx, SP.obj(od.k, x + dx, y + dy, tms, false), x * T - ox + a, y * T - oy + b); } const l = gente.filter((e) => e.y === y); if (l.length) pinta(l); }
+  for (let y = Y - n; y <= Y + n + 1; y++) { for (let x = X - n; x <= X + n; x++) { const o = t.inb(x + dx, y + dy) && t.o(x + dx, y + dy); if (!o) continue; const od = RV.OBJECTS[o], [a, b] = SP.objOffset(od.k), c = x + dx, d = y + dy; if (od.w && SP.HD && SP.parede(nctx, od.k, x * T - ox, y * T - oy, c, d, (i, j) => !t.inb(c + i, d + j) || !!RV.OBJECTS[t.o(c + i, d + j)]?.w)) continue; SP.draw(nctx, SP.obj(od.k, x + dx, y + dy, tms, false), x * T - ox + a, y * T - oy + b); } const l = gente.filter((e) => e.y === y); if (l.length) pinta(l); }
   const g = nctx.createRadialGradient(cx, cy, R * 0.35, cx, cy, R); g.addColorStop(0, 'rgba(8,8,20,0.18)'); g.addColorStop(0.75, 'rgba(8,8,20,0.5)'); g.addColorStop(1, 'rgba(4,4,10,0.95)'); nctx.fillStyle = g; nctx.fillRect(cx - R, cy - R, R * 2, R * 2); nctx.restore();
   nctx.strokeStyle = '#1a120c'; nctx.lineWidth = 3; nctx.beginPath(); nctx.ellipse(cx, cy, R, R * 0.92, 0, 0, Math.PI * 2); nctx.stroke(); nctx.strokeStyle = '#8a6a48'; nctx.lineWidth = 1; nctx.beginPath(); nctx.ellipse(cx, cy, R + 1.5, R * 0.92 + 1.5, 0, 0, Math.PI * 2); nctx.stroke();
   // quem está neste andar, por cima da abertura
@@ -1231,16 +1198,12 @@ function espiaBaixo(f, real, d, pinta, labels, ox, oy, tms, now, eu) {
 const suaviza = (t) => t * t * (3 - 2 * t);
 const noAlto = (alto, b, d) => { const x = b.x0 - d.x, y = b.cy - d.y; return alto.inb(x, y) && RV.GROUNDS[alto.g(x, y)].k === 'telha'; };
 function telhadoDe(b, m, ox, oy) { const t = telhadoImg(b, m); nctx.drawImage(t.img, b.x0 * T - ox - 4, topoTelhado(b) * T - oy - 4); }
-function pranchaArt(m, a, b, px, py) { const cima = [[0, -1], [0, 1]].some(([i, j]) => m.inb(a + i, b + j) && ['prancha', 'telha'].includes(RV.GROUNDS[m.g(a + i, b + j)].k)) && !(RV.GROUNDS[m.g(a - 1, b)].k === 'prancha' || RV.GROUNDS[m.g(a + 1, b)].k === 'prancha'), R = (x, y, w, h, c) => { nctx.fillStyle = c; if (cima) nctx.fillRect(px + y, py + x, h, w); else nctx.fillRect(px + x, py + y, w, h); };
-  R(0, 5, 32, 24, '#0005'); for (let i = 0; i < 4; i++) { R(i * 8, 4, 7, 21, i % 2 ? '#94663a' : '#a27444'); R(i * 8, 4, 7, 2, '#bd8f5a'); R(i * 8 + 7, 4, 1, 21, '#3c2614'); R(i * 8 + 2, 7, 1, 1, '#2a1a10'); R(i * 8 + 2, 21, 1, 1, '#2a1a10'); } R(0, 2, 32, 2, '#5e4126'); R(0, 25, 32, 3, '#5e4126'); }
+function pranchaArt(m, a, b, px, py) { const cima = [[0, -1], [0, 1]].some(([i, j]) => m.inb(a + i, b + j) && ['prancha', 'telha'].includes(RV.GROUNDS[m.g(a + i, b + j)].k)) && !(RV.GROUNDS[m.g(a - 1, b)].k === 'prancha' || RV.GROUNDS[m.g(a + 1, b)].k === 'prancha'); SP.pranchaPonte(nctx, px, py, cima, a, b); }
 // guarda da ponte: fica sobre a água, encostada no tabuleiro
 function corrimaoArt(m, x, y, px, py) {
-  const R = (a, b, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + a, py + b, w, h); }, pe = (a, b) => m.inb(x + a, y + b) && ['wood', 'darkstone'].includes(RV.GROUNDS[m.g(x + a, y + b)].k), escura = m.def.lava, [l, c, d] = escura ? ['#8a8494', '#5c5666', '#2c2834'] : ['#b98a50', '#8a5f34', '#4a2f18'];
-  for (const [b, y0] of [[1, 20], [-1, -6]]) if (pe(0, b)) { R(0, y0 + 10, 32, 2, '#0005'); R(0, y0, 32, 4, c); R(0, y0, 32, 1, l); R(0, y0 + 4, 32, 1, d); for (const a of [2, 26]) { R(a, y0 - 3, 4, 14, c); R(a, y0 - 3, 1, 14, l); R(a + 3, y0 - 3, 1, 14, d); R(a, y0 - 4, 4, 1, l); } }
-  for (const [a, x0] of [[1, 27], [-1, 1]]) if (pe(a, 0)) { R(x0, -8, 4, 32, c); R(x0, -8, 1, 32, l); R(x0 + 3, -8, 1, 32, d); for (const b of [-10, 14]) { R(x0 - 1, b, 6, 12, c); R(x0 - 1, b, 6, 2, l); R(x0 - 1, b + 11, 6, 1, d); R(x0 + 4, b, 1, 12, d); } }
+  const pe = (a, b) => m.inb(x + a, y + b) && ['wood', 'darkstone'].includes(RV.GROUNDS[m.g(x + a, y + b)].k); let l = ''; for (const [q, a, b] of [['n', 0, -1], ['l', 1, 0], ['s', 0, 1], ['o', -1, 0]]) if (pe(a, b)) l += q;
+  SP.guardaPonte(nctx, px, py, l, !!m.def.lava, x, y);
 }
-function ameiaArt(px, py) { const R = (x, y, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + x, py + y, w, h); }; R(0, 8, 32, 24, '#565e6a'); R(0, 8, 32, 3, '#8b94a2'); for (const x of [0, 18]) { R(x, -2, 14, 14, '#6c7583'); R(x, -2, 14, 3, '#a4adba'); R(x, -2, 2, 14, '#8b94a2'); R(x + 12, -2, 2, 14, '#454c57'); } R(0, 20, 32, 1, '#3e444e'); R(9, 11, 1, 9, '#3e444e'); R(24, 21, 1, 11, '#3e444e'); R(0, 31, 32, 1, '#1c1f25'); }
-function alcapaoArt(px, py) { const R = (x, y, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + x, py + y, w, h); }; R(3, 4, 26, 25, '#3a2614'); R(5, 6, 22, 21, '#0d0a0a'); for (let i = 0; i < 4; i++) { R(9, 8 + i * 5, 14, 2, `rgba(176,128,72,${1 - i * 0.2})`); } R(8, 6, 2, 21, '#8a5f34'); R(22, 6, 2, 21, '#8a5f34'); R(3, 4, 26, 2, '#a87848'); R(3, 4, 2, 25, '#8a5f34'); }
 function wrap(t, n) { const out = []; let line = ''; for (const w of t.split(' ')) { if ((line + ' ' + w).trim().length > n) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out.slice(0, 5); }
 
 // ------------------------------------------------------------------ laço do jogo
@@ -2503,7 +2466,7 @@ function loginScreen() {
   // fundo: a própria Vila de Brasa renderizada (redesenhado quando a arte termina de carregar)
   SP.setMap('vila_brasa'); const loginBg = () => {try { const m = RV.generateMap(0), bg = $('loginBg'); bg.width = 30 * T; bg.height = 18 * T; const ctx = bg.getContext('2d'); const ox = (m.temple[0] - 12) * T, oy = (m.temple[1] - 6) * T;
     for (let y = 0; y < 19; y++) for (let x = 0; x < 31; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; SP.draw(ctx, SP.ground(m.g(tx, ty), tx, ty, 0), x * T, y * T); }
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); SP.draw(ctx, SP.obj(k, tx, ty), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) { const tx = x + ox / T, ty = y + oy / T; if (!m.inb(tx, ty)) continue; const ob = m.o(tx, ty); if (ob) { const k = RV.OBJECTS[ob].k; const [dx, dy] = SP.objOffset(k); if (RV.OBJECTS[ob].w && SP.HD && SP.parede(ctx, k, x * T, y * T, tx, ty, (i, j) => !m.inb(tx + i, ty + j) || !!RV.OBJECTS[m.o(tx + i, ty + j)]?.w, FACADES.has(k))) continue; SP.draw(ctx, SP.obj(k, tx, ty), x * T + dx, y * T + dy); } } } catch (e) { console.error(e); } }; loginBg(); S._loginBg = loginBg;
   if (SP.aqueceEfeitos) SP.aqueceEfeitos();
   $('verLine').textContent = `v${RV.VERSION} · ${RV.MAPS.length} mapas · ${Object.keys(RV.MONSTERS).length} criaturas · ${Object.keys(RV.ITEMS).length} itens`;
   const online = !!globalThis.RV_ONLINE; let mode = 'login', voc = 'guardiao', outfit = { head: '#7a4a1a', body: '#2a5a9a', legs: '#4a3a2a', feet: '#3a2a1a', sex: 'm' };
