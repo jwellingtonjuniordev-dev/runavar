@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '2.5.0';
+RV.VERSION = '2.6.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -96,6 +96,7 @@ RV.OBJECTS = [
   { k: 'mato', b: 1, bp: 1, use: 'seg' }, { k: 'monte', b: 1, use: 'seg' }, { k: 'cova', b: 0 }, { k: 'ponto_corda', b: 0, use: 'seg' }, { k: 'grade', b: 1 }, { k: 'porta_chave', b: 1, bp: 1, porta: 1 }, { k: 'porta_nivel', b: 1, bp: 1, porta: 1, light: 2, lc: '#ffd060' },
   { k: 'alav_azul', b: 1, use: 'seg' }, { k: 'alav_vermelha', b: 1, use: 'seg' }, { k: 'alav_verde', b: 1, use: 'seg' }, { k: 'arca', b: 1, use: 'seg', light: 2, lc: '#ffe080' },
   { k: 'ameia', b: 1, c: ['#7a8290', '#59606c', '#a0a8b4'] }, // 2.0: mureta do alto das torres
+  { k: 'corrimao', b: 1 }, // 2.6: guarda das pontes, sobre a água
 ];
 RV.O = {}; RV.OBJECTS.forEach((o, i) => { if (o) RV.O[o.k] = i; });
 

@@ -3,6 +3,13 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.6
+"Rio": "River",
+"Muralha do Velho Reino": "Wall of the Old Kingdom",
+"Capela Esquecida": "Forgotten Chapel",
+"Cabana da estrada": "Roadside Cabin",
+"Posto de guarda": "Guard Post",
+"Acampamento de caçadores": "Hunters' Camp",
 // 2.5
 "Lança de Ferro": "Iron Spear",
 "Lança das Marés": "Spear of the Tides",
