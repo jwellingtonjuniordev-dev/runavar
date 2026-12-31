@@ -37,7 +37,7 @@ test('Fenda das Cinzas: abre na hora, cinco andares, prêmio, limite diário e v
   for (let a = 1; a <= 5; a++) { const run = w.runs.fenda_1; assert.equal(run.andar, a); assert.ok(w.evMobs('fenda_1') >= 9, 'criaturas no andar ' + a);
     if (a === 5) assert.ok([...w.ents.values()].some((e) => e.key === 'senhor_fenda_1')); p.hp = p.maxHp; matar(w, 'fenda_1', p); w.step(1000); w.step(1000); if (a < 5) for (let i = 0; i < 6; i++) w.step(1000); }
   assert.ok(p.gold > gold); assert.equal(w.dailyOf(p).done.fenda, 1); assert.equal(p.stats.fendas, 1);
-  for (let i = 0; i < 30; i++) w.step(1000); assert.equal(p.map, antes[0]); assert.ok(Math.abs(p.x - antes[1]) <= 3 && Math.abs(p.y - antes[2]) <= 3); assert.equal(w.runs.fenda_1, undefined);
+  p.autoHunt = false; /* senão ele volta e sai atrás do primeiro rato */ for (let i = 0; i < 30; i++) w.step(1000); assert.equal(p.map, antes[0]); assert.ok(Math.abs(p.x - antes[1]) <= 3 && Math.abs(p.y - antes[2]) <= 3); assert.equal(w.runs.fenda_1, undefined);
   w.dailyOf(p).ent.fenda = RV.CONFIG.fendaDaily; w.fendaOpen(w.now); assert.equal(w.fendaJoin(p), false, 'limite por dia');
 });
 
