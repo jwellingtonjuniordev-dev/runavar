@@ -3,6 +3,17 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.2
+"Não dá para lutar por cima da borda de uma cidade.": "You can't fight across a town border.",
+"Faltam moedas: custa {} cada.": "Not enough coins: it costs {} each.",
+"Você está no limite de peso. Venda ou guarde alguma coisa no baú.": "You are at your weight limit. Sell something or store it in the chest.",
+"Só couberam {} no seu limite de peso.": "Only {} fit within your weight limit.",
+"Seu ouro só deu para {}.": "Your gold only covered {}.",
+"Faltam moedas: esta oferta custa {}.": "Not enough coins: this offer costs {}.",
+"Este lote pesa {} kg e só cabem {} kg. Venda ou guarde alguma coisa no baú.": "This lot weighs {} kg and only {} kg fit. Sell something or store it in the chest.",
+"Compra não feita": "Purchase not made",
+"Toque num item da lista primeiro.": "Tap an item in the list first.",
+"Total: {} moedas · peso {} kg (livre: {} kg)": "Total: {} coins · weight {} kg (free: {} kg)",
 // 2.1
 "de experiência": "experience",
 "Forjar, aprimorar e encantar dão experiência. Materiais mais raros dão mais.": "Forging, upgrading and enchanting give experience. Rarer materials give more.",

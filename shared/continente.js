@@ -114,6 +114,12 @@ RV.generateMap = function (idx) {
   return m;
 };
 
+// 2.2: buraco ou escada para baixo encostado no herói: por ele se vê o andar de baixo. Devolve { ex, ox, oy } (casa de baixo = casa daqui + ox, oy)
+RV.buracoPerto = function (m, x, y, mapa) {
+  let b = null, bd = 2; for (const ex of m.exits) { const d = Math.max(Math.abs(ex.x - x), Math.abs(ex.y - y)); if (ex.alto || LADO[ex.side] || d >= bd || !(RV.mapZ(ex.to) < RV.mapZ(m.idx))) continue; b = ex; bd = d; } if (!b) return null;
+  const t = mapa(b.to); if (!t) return null; const e = t.exits.find((q) => q.to === m.idx && q.side === b.toSide) || t.exits.find((q) => q.to === m.idx); return e ? { ex: b, t, ox: e.x - b.x, oy: e.y - b.y } : null;
+};
+
 // ---------------------------------------------------------------- servidor
 const W = RV.World && RV.World.prototype; if (!W) return;
 const VX = () => RV.VISTA[0], VY = () => RV.VISTA[1];
@@ -122,14 +128,14 @@ W.vizinhosDe = function (p) {
   const m = this.maps[p.map], l = [], perto = (c, x, y) => x >= -VX() && y >= -VY() && x < c.w + VX() && y < c.h + VY();
   if (m.costuras) for (const c of m.costuras) if (perto(c, p.x + c.ox, p.y + c.oy)) l.push([c.to, c.ox, c.oy, 1]);
   if (m.altos) { const v = new Set(); for (const a of m.altos) if (!v.has(a.to) && Math.abs(a.x - p.x) <= VX() + 8 && Math.abs(a.y - p.y) <= VY() + 8) { v.add(a.to); l.push([a.to, 0, 0, 2]); } }
-  if (m.sobre != null) l.push([m.sobre, 0, 0, 3]); return l;
+  if (m.sobre != null) l.push([m.sobre, 0, 0, 3]); const f = RV.buracoPerto(m, p.x, p.y, (i) => this.maps[i]); if (f) l.push([f.ex.to, f.ox, f.oy, 4]); return l;
 };
 // quem e o que está nas regiões vizinhas, já nas coordenadas da região do herói; manda só o que mudou
 W.vizinhosManda = function (p, msg) {
   const V = this.vizinhosDe(p), novo = new Map(), va = [], g = []; if (!p.sentV) p.sentV = new Map();
-  for (const [mi, ox, oy, nv] of V) { if (!this.maps[mi]) continue; const px = p.x + ox, py = p.y + oy;
-    for (const e of this.entsOn(mi)) { if (e.dead || e.map !== mi || Math.abs(e.x - px) > VX() || Math.abs(e.y - py) > VY() || (e.kind === 'mon' && RV.MONSTERS[e.key].stealth)) continue; const r = this.entRow(e), k = nv + r[1]; novo.set(e.id, k); if (p.sentV.get(e.id) !== k) { const c = r[0].slice(); c[3] -= ox; c[4] -= oy; c[13] = nv; va.push(c); } }
-    if (nv !== 2) for (const [k, arr] of this.ground[mi]) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - px) > VX() || Math.abs(y - py) > VY()) continue; const c = arr[arr.length - 1]; g.push([x - ox, y - oy, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, 0]); } }
+  for (const [mi, ox, oy, nv] of V) { if (!this.maps[mi]) continue; const px = p.x + ox, py = p.y + oy, ax = nv === 4 ? 4 : VX(), ay = nv === 4 ? 4 : VY();
+    for (const e of this.entsOn(mi)) { if (e.dead || e.map !== mi || Math.abs(e.x - px) > ax || Math.abs(e.y - py) > ay || (e.kind === 'mon' && RV.MONSTERS[e.key].stealth)) continue; const r = this.entRow(e), k = nv + r[1]; novo.set(e.id, k); if (p.sentV.get(e.id) !== k) { const c = r[0].slice(); c[3] -= ox; c[4] -= oy; c[13] = nv; va.push(c); } }
+    if (nv !== 2 && nv !== 4) for (const [k, arr] of this.ground[mi]) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - px) > VX() || Math.abs(y - py) > VY()) continue; const c = arr[arr.length - 1]; g.push([x - ox, y - oy, c.corpse || (c.items[0] ? 'i:' + c.items[0].k : 'i:mochila'), c.big ? 1 : 0, 0]); } }
   const vr = []; for (const id of p.sentV.keys()) if (!novo.has(id)) vr.push(id); p.sentV = novo; if (va.length) msg.va = va; if (vr.length) msg.vr = vr; const gs = g.length ? JSON.stringify(g) : ''; if (gs !== (p.sentVG || '')) { p.sentVG = gs; msg.vg = g; }
 };
 // efeitos e falas atravessam a borda
@@ -150,7 +156,7 @@ W.atravessa = function (p, ex) {
   const c = RV.costuraEm(m, ex); if (!c) return false; const need = RV.mapLevel(ex.to), volta = () => { const v = v0(c.lado); const [x, y] = this.free(p.map, p.x + v[0], p.y + v[1], true) ? [p.x + v[0], p.y + v[1]] : this.findFree(p.map, p.x + v[0] * 2, p.y + v[1] * 2); this.place(p, p.map, x, y); p.nextMove = this.now + 300; this.sendTo(p, { t: 'warp', x, y }); };
   if (p.level < need) { volta(); if (this.now >= (p.gateT || 0)) { p.gateT = this.now + 1500; this.msg(p, 'log', `${RV.MAPS[ex.to].name} exige nível ${need} para entrar e caçar. Você está no nível ${p.level}.`); this.sendTo(p, { t: 'gate', name: RV.MAPS[ex.to].name, need, lv: p.level }); } return true; }
   const a = p.x + c.ox, b = p.y + c.oy, t = this.maps[ex.to]; if (!t.walkable(a, b, true)) { volta(); return true; }
-  const [x, y] = this.free(ex.to, a, b, true) || !this.at(ex.to, a, b) ? [a, b] : this.findFree(ex.to, a, b); const passo = p.nextMove, livre = p.target; this.changeMap(p, ex.to, x, y, 1); p.nextMove = passo; if (livre) this.sendTo(p, { t: 'target', id: 0 }); return true;
+  const oc = this.at(ex.to, a, b), alvo = p.target && this.ents.get(p.target), [x, y] = !oc || oc === p ? [a, b] : this.findFree(ex.to, a, b); const passo = p.nextMove, livre = p.target; this.changeMap(p, ex.to, x, y, 1); p.nextMove = passo; if (alvo && !alvo.dead && alvo.map === ex.to) { p.target = livre; this.sendTo(p, { t: 'target', id: livre }); } else if (livre) this.sendTo(p, { t: 'target', id: 0 }); return true; // 2.2: quem persegue continua com o alvo
 };
 const v0 = (l) => ({ w: [1, 0], e: [-1, 0], n: [0, 1], s: [0, -1] })[l];
 // alto da torre: mostra a região inteira no mapa de quem subiu
