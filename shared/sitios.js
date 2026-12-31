@@ -80,5 +80,5 @@ function semeia(m) {
   for (const [k, q, v] of pede) { const alvo = Math.max(q > 0 ? 1 : 0, Math.round(q)); for (let feito = 0, c = 0; feito < alvo && c < v; c++) if ((k === 'casa' || k === 'torre' ? F.casa(k) : F[k]())) feito++; }
   luz();
 }
-const gera = RV.generateMap; RV.generateMap = function (idx) { const m = gera(idx); if (RV.comSitios !== false && m.def.kind === 'outdoor' && !m.def.sobre && !m.def.evento && !m.def.segredo) semeia(m); return m; };
+RV.alcanceDe = alcance; const gera = RV.generateMap; RV.generateMap = function (idx) { const m = gera(idx); if (RV.comSitios !== false && m.def.kind === 'outdoor' && !m.def.sobre && !m.def.evento && !m.def.segredo) semeia(m); return m; };
 })();

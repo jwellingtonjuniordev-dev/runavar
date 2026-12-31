@@ -218,7 +218,24 @@ function helmetSheet(costume, style) {
   return layer;
 }
 // Corpo da referência; ao andar as pernas se alternam, sem deixar buraco na costura.
-function drawHeroBody(ctx, source, top, stride, dir) {
+// 2.8: quem usa manto ou capa: [linha da barra, primeira coluna do cajado]. O pano balança inteiro e só os pés dão o passo.
+const PANO = {
+  guardiao_m: { 0: [98] }, guardiao_f: { 0: [96] }, batedor_f: { 0: [95] },
+  arcanista_m: { 0: [96], 1: [95], 2: [96], 3: [95] }, arcanista_f: { 0: [97], 1: [97], 2: [96], 3: [97] },
+  ritualista_m: { 0: [96, 77], 1: [94], 2: [96, 77], 3: [94] }, ritualista_f: { 0: [98, 78], 1: [97, 75], 2: [98, 79], 3: [97, -45] },
+};
+function andaDePano(ctx, source, top, stride, dir, [barra, cajado = 120]) {
+  const lado = dir === 1 || dir === 3, s = Math.sign(stride), frente = dir === 3 ? -1 : 1, e0 = cajado < 0 ? -cajado : 0, e1 = cajado < 0 ? 120 : cajado, CINT = 62;
+  const pe = (x0, x1, dx, dy) => { const a = Math.max(x0, e0), w = Math.min(x1, e1) - a; if (w > 0) ctx.drawImage(source, a, top + barra - 4, w, 112 - barra, a + dx, barra - 4 + dy, w, 112 - barra); };
+  // os pés primeiro: o de trás sai do chão, o outro apoia
+  if (lado) { pe(0, 60, s * 3 * frente, s * frente > 0 ? -2 : 0); pe(60, 120, -s * 3 * frente, s * frente > 0 ? 0 : -2); } else { pe(0, 60, 0, s < 0 ? -4 : 0); pe(60, 120, 0, s < 0 ? 0 : -4); }
+  // da cintura para baixo o pano estica com o corpo que sobe e pende para um lado, cada fileira um pouco mais
+  const alto = barra - CINT; for (let y = CINT - 3; y < barra; y++) { const t = (y - CINT + 3) / (alto + 3), sy = Math.min(barra - 1, Math.round(CINT + t * alto)); ctx.drawImage(source, e0, top + sy, e1 - e0, 1, e0 + Math.round(s * 3 * t ** 1.4), y, e1 - e0, 1); }
+  ctx.drawImage(source, 0, top, 120, CINT, 0, -3, 120, CINT);
+  if (cajado !== 120) { const x = cajado < 0 ? 0 : cajado, w = cajado < 0 ? -cajado : 120 - cajado; ctx.drawImage(source, x, top + CINT, w, 108 - CINT, x, CINT - 3, w, 108 - CINT); }
+}
+function drawHeroBody(ctx, source, top, stride, dir, pano) {
+  if (stride && pano) return andaDePano(ctx, source, top, stride, dir, pano);
   if (!stride) { ctx.drawImage(source, 0, top, 120, 108, 0, 0, 120, 108); return; }
   const seam = 83, side = dir === 1 || dir === 3;
   const legs = [[0, stride], [60, -stride]];
@@ -324,7 +341,7 @@ SP.creature = (look, dir, frame, q) => {
   if (weapon && dir === 0) wield();
   const extra = ace && SP.acessorio ? SP.acessorio(costume, traje, ace, dir, cabecaDe(costume, dir), RV.TRAJE_CORES[pecas[0]]) : null, sobe = stride ? -3 : 0;
   if (extra) ctx.drawImage(extra[0], 0, sobe);
-  drawHeroBody(ctx, source, top, stride, dir);
+  drawHeroBody(ctx, source, top, stride, dir, PANO[costume] && PANO[costume][dir]);
   if (extra) ctx.drawImage(extra[1], 0, sobe);
   const helmetLayer = helmet && helmetSheet(costume, helmet);
   if (helmetLayer) drawHeroBody(ctx, helmetLayer, top, stride, dir); // mesmo recorte e passo do corpo

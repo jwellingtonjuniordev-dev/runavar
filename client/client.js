@@ -1052,6 +1052,7 @@ function desenha(now, m, alto, desl) {
       else if (crystalCave && SP.HD && od.k === 'w_crystal') SP.draw(nctx, SP.crystalCaveArt('wall', x, y), px, py);
       else if (crystalCave && SP.HD && od.k === 'crystal') SP.draw(nctx, SP.crystalCaveArt('crystal', x, y), px, py);
       else if (od.k === 'corrimao') corrimaoArt(m, x, y, px, py);
+      else if (SP.peca && SP.peca[od.k]) SP.peca[od.k](nctx, px, py, x, y, tms, (a, b) => m.inb(x + a, y + b) && RV.OBJECTS[m.o(x + a, y + b)]?.k === od.k);
       else if (SP.HD && SP.boatHD && od.k === 'boat') drawBoat(m, x, y, px, py, tms);
       else {
       let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&

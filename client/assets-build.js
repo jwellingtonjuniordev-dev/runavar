@@ -27,6 +27,8 @@ function dcssScript(root) {
   if (fs.existsSync(referenceDir)) for (const name of fs.readdirSync(referenceDir).sort()) {
     if (name.endsWith('.png')) heroes[name.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(path.join(referenceDir, name)).toString('base64');
   }
+  // 2.8: consertos derivados da referência (tools/arte/ajustes_herois.py); a referência continua como está
+  const ajustes = path.join(root, 'assets', 'arte', 'herois-ajustados'); if (fs.existsSync(ajustes)) for (const name of fs.readdirSync(ajustes).sort()) if (name.endsWith('.png') && heroes[name.slice(0, -4)]) heroes[name.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(path.join(ajustes, name)).toString('base64');
   // arte própria (assets/arte): folha de elmos e objetos maiores que uma célula do atlas (barco, tenda: 64x64)
   const arte = path.join(root, 'assets');
   const dataUrl = (rel) => 'data:image/png;base64,' + fs.readFileSync(path.join(arte, rel)).toString('base64');
