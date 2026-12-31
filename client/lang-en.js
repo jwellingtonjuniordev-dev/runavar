@@ -3,6 +3,28 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.4
+"Pode bloquear o telefone ou abrir outro aplicativo: seu herói segue caçando por até 2 horas.": "You can lock your phone or open another app: your hero keeps hunting for up to 2 hours.",
+"Reconectando…": "Reconnecting…",
+"A conexão com o servidor caiu. Tentando voltar sozinho.": "The connection to the server dropped. Trying to get back on its own.",
+"Sua sessão terminou. Entre de novo na conta: seu herói está salvo.": "Your session ended. Log in to your account again: your hero is safe.",
+"Este herói foi aberto em outro aparelho ou janela.": "This hero was opened on another device or window.",
+"Enquanto você esteve fora": "While you were away",
+"Seu herói ainda está caçando.": "Your hero is still hunting.",
+"Ele parou porque o limite de tempo acabou.": "He stopped because the time limit ran out.",
+"Ele parou com a vida baixa e sem poções de vida.": "He stopped with low health and no health potions.",
+"Ele parou porque a mochila encheu. Para ele não parar, escolha mandar sempre as sobras para o baú.": "He stopped because the backpack filled up. To keep him going, choose to always send leftovers to the chest.",
+"Ele morreu e voltou para o templo.": "He died and returned to the temple.",
+"A caça automática se desligou.": "Auto-hunt switched itself off.",
+"Ele parou porque outro herói da sua conta entrou no jogo.": "He stopped because another hero on your account entered the game.",
+"Ele cedeu a vaga porque o servidor encheu.": "He gave up his spot because the server filled up.",
+"Ele parou porque o servidor foi reiniciado.": "He stopped because the server was restarted.",
+"Tempo": "Time",
+"Criaturas derrotadas": "Creatures defeated",
+"Mortes": "Deaths",
+"Ganhou": "Gained",
+"Gastou": "Spent",
+"e mais {} tipos de item": "and {} more item types",
 // 2.3
 "Recarregou: {}x {}.": "Reloaded: {}x {}.",
 "Suas flechas acabaram": "You're out of arrows",

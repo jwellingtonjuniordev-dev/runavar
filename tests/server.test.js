@@ -49,8 +49,20 @@ test('WebSocket: senha errada, login, movimento e login duplicado', async () => 
   const a = await client(); a.send({ t: 'login', name: 'Aurelia', pass: 'errada' }); await a.wait((m) => m.t === 'loginErr' && /Senha/.test(m.msg));
   a.send({ t: 'login', name: 'Aurelia', pass: 'segredo1' }); const w = await a.wait((m) => m.t === 'welcome'); assert.equal(w.name, 'Aurelia');
   await a.wait((m) => m.t === 's'); a.send({ t: 'say', ch: 'local', text: 'oi pessoal' }); await a.wait((m) => m.t === 'msg' && m.text === 'oi pessoal');
-  const b = await client(); b.send({ t: 'login', name: 'Aurelia', pass: 'segredo1' }); await b.wait((m) => m.t === 'loginErr' && /online/.test(m.msg));
-  a.ws.close(); b.ws.close(); await sleep(200);
+  const b = await client(); b.send({ t: 'login', name: 'Aurelia', pass: 'segredo1' }); await b.wait((m) => m.t === 'welcome');
+  await a.wait((m) => m.t === 'outro'); await sleep(100); assert.ok(a.closed, 'a janela antiga cede o lugar'); const p = srv.world.findOnline('Aurelia'); assert.ok(p.send, 'o fechamento da antiga não derruba a nova');
+  b.send({ t: 'logout' }); await b.wait((m) => m.t === 'bye'); b.ws.close(); await sleep(100);
+});
+
+test('2.4: telefone sai da tela, volta com o passe e sem senha; passe falso ou usado após "Sair" não entra', async () => {
+  const a = await client(); a.send({ t: 'login', name: 'Aurelia', pass: 'segredo1' }); const { k } = await a.wait((m) => m.t === 'passe'); const p = srv.world.findOnline('Aurelia');
+  a.send({ t: 'fundo' }); await sleep(100); assert.ok(p.bg); assert.equal(p.send, null); a.msgs.length = 0; a.send({ t: 'move', d: 1, s: 1 }); a.send({ t: 'frente' }); await a.wait((m) => m.t === 'welcome' && m.volta); assert.equal(p.bg, null);
+  a.send({ t: 'fundo' }); a.ws.close(); await sleep(150); assert.ok(p.bg, 'segue no mundo');
+  const f = await client(); f.send({ t: 'volta', k: 'falso' }); await f.wait((m) => m.t === 'voltaErr'); f.ws.close();
+  const b = await client(); b.send({ t: 'volta', k }); const w = await b.wait((m) => m.t === 'welcome'); assert.equal(w.name, 'Aurelia'); assert.equal((await b.wait((m) => m.t === 'passe')).k, k);
+  // terminou enquanto a conexão congelada continuava aberta: o servidor avisa e o passe entra de novo
+  b.send({ t: 'fundo' }); await sleep(80); srv.world.saiDoFundo(p, 'tempo'); b.msgs.length = 0; b.send({ t: 'frente' }); await b.wait((m) => m.t === 'fora'); b.send({ t: 'volta', k }); await b.wait((m) => m.t === 'welcome');
+  b.msgs.length = 0; b.send({ t: 'logout' }); await b.wait((m) => m.t === 'bye'); b.ws.close(); const c = await client(); c.send({ t: 'volta', k }); await c.wait((m) => m.t === 'voltaErr'); c.ws.close(); await sleep(100);
 });
 
 test('WebSocket: criação pelo jogo e mensagens malformadas não derrubam a conexão', async () => {

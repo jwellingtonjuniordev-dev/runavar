@@ -43,7 +43,7 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
 
   // ------------------------------------------------------------ painel
   const authed = (req) => { if (!TOKEN) return false; const h = String(req.headers['x-admin-token'] || ''); const a = Buffer.from(h), b = Buffer.from(TOKEN); return a.length === b.length && crypto.timingSafeEqual(a, b); };
-  const online = () => [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, acc: p.acc || '', voc: p.voc, level: p.level, map: RV.MAPS[p.map].name, x: p.x, y: p.y, z: RV.mapZ(p.map) }));
+  const online = () => [...world.players.values()].filter((p) => p.send || p.bg).map((p) => ({ name: p.name, acc: p.acc || '', voc: p.voc, level: p.level, map: RV.MAPS[p.map].name, x: p.x, y: p.y, z: RV.mapZ(p.map) }));
   async function setLevel(name, level) {
     level = Math.max(1, Math.min(5000, level | 0)); const on = world.findOnline(name);
     if (on) { on.level = level; on.exp = RV.expForLevel(level); world.recalc(on); on.hp = on.maxHp; on.mp = on.maxMp; on.dirty.stats = 1; world.msg(on, 'log', `Um administrador ajustou seu nível para ${level}.`); store.save(world.serialize(on)); return true; }
@@ -139,9 +139,9 @@ function setupAdmin({ RV, world, store, log, dataDir, root, send: respond, readB
     { const g = await gestao(act, b, url); if (g) { send(res, g.status, g.body); return true; } }
     if (act === 'estado') { const files = fs.existsSync(BDIR) ? fs.readdirSync(BDIR).filter((f) => f.endsWith('.json.gz')).sort().reverse() : [];
       send(res, 200, { metrics: (world.meta && world.meta.metrics) || null, version: RV.VERSION, online: online(), tickMs: world.lastTickMs || 0, ents: world.ents.size, bans, backups: files, offsite: offsite.status, storage: store.kind, uptime: process.uptime() }); return true; }
-    if (act === 'expulsar' && b.name) { const on = world.findOnline(b.name); if (on && on.send) { world.msg(on, 'log', 'Você foi desconectado por um administrador.'); on.send({ t: 'bye', kicked: 1 }); world.removePlayer(on, true); } send(res, 200, { ok: !!on }); return true; }
+    if (act === 'expulsar' && b.name) { const on = world.findOnline(b.name); if (on) { world.msg(on, 'log', 'Você foi desconectado por um administrador.'); world.sendTo(on, { t: 'bye', kicked: 1 }); world.removePlayer(on, true); } send(res, 200, { ok: !!on }); return true; }
     if (act === 'banir' && (b.name || b.acc)) { if (b.name && !bans.names.includes(low(b.name))) bans.names.push(low(b.name)); if (b.acc && !bans.accs.includes(low(b.acc))) bans.accs.push(low(b.acc)); await saveBans();
-      const on = b.name && world.findOnline(b.name); if (on && on.send) { on.send({ t: 'bye', kicked: 1 }); world.removePlayer(on, true); } log('banido', b.name || '', b.acc || ''); send(res, 200, { ok: true, bans }); return true; }
+      const on = b.name && world.findOnline(b.name); if (on) { world.sendTo(on, { t: 'bye', kicked: 1 }); world.removePlayer(on, true); } if (b.acc) for (const o of [...world.players.values()]) if (o.bg && low(o.acc || '') === low(b.acc)) world.removePlayer(o, true); log('banido', b.name || '', b.acc || ''); send(res, 200, { ok: true, bans }); return true; }
     if (act === 'desbanir') { bans.names = bans.names.filter((x) => x !== low(b.name)); bans.accs = bans.accs.filter((x) => x !== low(b.acc)); await saveBans(); send(res, 200, { ok: true, bans }); return true; }
     if (['nivel', 'silenciar'].includes(act) && b.name && support.editing(String(b.name))) { send(res, 409, { error: 'Personagem em atendimento.' }); return true; }
     if (act === 'nivel' && b.name) { const ok = await setLevel(b.name, b.level); log('nível ajustado', b.name, b.level, ok ? 'ok' : 'não encontrado'); send(res, ok ? 200 : 404, { ok }); return true; }

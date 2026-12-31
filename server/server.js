@@ -12,7 +12,7 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 function start(opts = {}) {
   const ROOT = opts.root || path.join(__dirname, '..');
-  for (const f of ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'shared/eventos.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'shared/trajes.js', 'shared/continente.js', 'shared/borda.js']) require(path.join(ROOT, f));
+  for (const f of ['shared/data.js', 'shared/eventos-dados.js', 'shared/bestiario.js', 'shared/historia.js', 'shared/mapgen.js', 'shared/engine.js', 'shared/sistemas.js', 'shared/temporadas.js', 'shared/social.js', 'shared/eventos.js', 'shared/classico.js', 'shared/casas.js', 'shared/segredos.js', 'shared/bolsas.js', 'shared/trajes.js', 'shared/continente.js', 'shared/borda.js', 'shared/segundo.js']) require(path.join(ROOT, f));
   const RV = globalThis.RV;
 
   // ------------------------------------------------------------ configuração
@@ -106,6 +106,9 @@ function start(opts = {}) {
   }
   // fichas curtas para voltar à lista de personagens depois de sair (sem guardar a senha no navegador)
   const tokens = new Map(); const TOKEN_MS = 30 * 60e3;
+  // 2.4: passe de volta, só para um personagem e só na memória do jogo aberto. Serve para reconectar sem senha enquanto a
+  // conexão existe e por até 3 h depois que ela cai (o herói caça até 2 h em segundo plano). Trocar a senha ou sair o cancela.
+  const voltas = new Map(); const VOLTA_MS = RV.CONFIG.fundoMs + 3600e3;
   const newToken = (acc) => { const t = crypto.randomBytes(18).toString('hex'); tokens.set(t, { acc, exp: Date.now() + TOKEN_MS }); if (tokens.size > 5000) { const now = Date.now(); for (const [k, v] of tokens) if (v.exp < now) tokens.delete(k); } return t; };
 
   // rede de segurança: uma promessa rejeitada e esquecida não pode derrubar o servidor inteiro (Node 22 encerra o processo)
@@ -216,6 +219,7 @@ function start(opts = {}) {
   const revokeSessions = (acc) => {
     const key = acc.toLowerCase();
     for (const [token, session] of tokens) if (session.acc.toLowerCase() === key) tokens.delete(token);
+    for (const [k, v] of voltas) if (v.acc.toLowerCase() === key) voltas.delete(k);
     for (const conn of conns) {
       if ((conn.account?.acc || conn.player?.acc || '').toLowerCase() === key) conn.close();
     }
@@ -312,11 +316,16 @@ function start(opts = {}) {
         if (this.account) this.recoveryEmail(m).catch(() => this.send({ t: 'email', msg: 'Falha ao atualizar o e-mail. Tente novamente.' }));
         return;
       }
-      if (!this.player) { if ((m.t === 'login' || m.t === 'play' || m.t === 'newchar') && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
-      if (m.t === 'login') return;
+      if (!this.player) { if (m.t === 'frente') return this.send({ t: 'fora' }); if ((m.t === 'login' || m.t === 'play' || m.t === 'newchar' || m.t === 'volta') && !this.logging) { this.logging = true; this.login(m).catch((e) => { log('erro no login', e.message); this.send({ t: 'loginErr', msg: 'Erro no servidor. Tente de novo.' }); }).finally(() => (this.logging = false)); } return; }
+      if (m.t === 'login' || m.t === 'volta') return;
+      // o telefone avisa quando sai da tela e quando volta (a conexão dele pode continuar aberta, mas congelada)
+      if (m.t === 'fundo') { if (!this.player.bg && world.ents.has(this.player.id)) world.emFundo(this.player); return; }
+      if (!world.ents.has(this.player.id)) { this.player = null; if (m.t === 'frente') this.send({ t: 'fora' }); return; }
+      if (m.t === 'frente') { if (this.player.bg) world.reattach(this.player, (o) => this.send(o)); else this.send({ t: 'aqui' }); return; }
+      if (this.player.bg) return;
       if (m.t === 'push') { if (!this.account) return; push.subscribe(this.account.acc, m).then((r) => this.send({ t: 'push', ...r })).catch((e) => { log('erro na inscrição de avisos', e && e.message); this.send({ t: 'push', ok: false, msg: 'Inscrição inválida.' }); }); return; }
       world.handle(this.player, m);
-      if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; if (!this.account) this.close(); }
+      if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; voltas.delete(this.passe); if (!this.account) this.close(); }
     }
     async recoveryEmail(m) {
       const acc = this.account.acc;
@@ -333,6 +342,12 @@ function start(opts = {}) {
     async login(m) {
       if (m.t === 'play') return this.play(m);
       if (m.t === 'newchar') return this.newChar(m);
+      if (m.t === 'volta') {
+        if (++this.loginTries > 8 || limited('volta:' + this.ip, 60, 60e3)) { this.send({ t: 'voltaErr' }); return this.close(); }
+        const v = voltas.get(String(m.k)); if (!v || v.exp < Date.now()) return this.send({ t: 'voltaErr' });
+        const a = await store.loadAccount(v.acc); if (!a || !voltas.has(String(m.k)) || admin.isBanned('', a.acc)) return this.send({ t: 'voltaErr' });
+        this.loginTries = 0; this.account = a; this.passe = String(m.k); return this.play({ name: v.name });
+      }
       if (++this.loginTries > 8 || limited('login:' + this.ip, RV.CONFIG.loginsPerMinute || 30, 60e3)) { this.send({ t: 'loginErr', msg: 'Tentativas demais. Aguarde um minuto.' }); return this.close(); }
       // conta: {acc, pass} entra na lista de personagens; {acc, pass, newAcc} cria a conta; {acc, token} volta depois de sair
       if (m.acc != null) {
@@ -376,13 +391,24 @@ function start(opts = {}) {
       if (this.closed) return;
       if (admin.editing(name) || (loadedVersions.has(save) && loadedVersions.get(save) !== admin.version(name))) return this.send({ t: 'loginErr', msg: 'Personagem em atendimento. Tente novamente em instantes.' });
       if (admin.isBanned(name, save.acc)) { log('login recusado (banido)', name); return this.send({ t: 'loginErr', msg: 'Este personagem está banido deste servidor.' }); }
-      if (on) { if (on.send) return this.send({ t: 'loginErr', msg: 'Este personagem já está online.' }); this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); return; }
-      if ([...world.players.values()].filter((p) => p.send).length >= MAX_PLAYERS) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' });
-      this.player = world.addPlayer(save, (o) => this.send(o)); log('entrou', save.name, 'nível', save.level);
-      if (this.account) this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc), ...conta.emailStatus(this.account), vapid: push.publicKey() });
-      push.guildOnline(this.player).catch(() => {});
+      // o mesmo dono abriu em outra janela ou aparelho (ou o telefone voltou antes de a conexão velha cair): a nova assume
+      for (const c of [...conns]) if (c !== this && on && c.player === on) { c.player = null; c.send({ t: 'outro' }); c.close(); }
+      if (on) { this.player = world.reattach(on, (o) => this.send(o)); log('reconectou', name); }
+      else {
+        const dentro = [...world.players.values()].filter((p) => p.send || p.bg);
+        if (dentro.length >= MAX_PLAYERS) { // servidor cheio: quem está em segundo plano há mais tempo cede a vaga
+          const cede = dentro.filter((p) => p.bg && !(p.pzLock > world.now)).sort((a, b) => a.bg.desde - b.bg.desde)[0];
+          if (!cede) return this.send({ t: 'loginErr', msg: 'Servidor cheio.' }); world.saiDoFundo(cede, 'cheio');
+        }
+        this.player = world.addPlayer(save, (o) => this.send(o)); log('entrou', save.name, 'nível', save.level); push.guildOnline(this.player).catch(() => {});
+      }
+      if (this.account) {
+        this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc), ...conta.emailStatus(this.account), vapid: push.publicKey() });
+        if (voltas.get(this.passe)?.name !== name) { this.passe = crypto.randomBytes(24).toString('hex'); voltas.set(this.passe, { acc: this.account.acc, name, exp: Infinity }); if (voltas.size > 5000) { const t = Date.now(); for (const [k, v] of voltas) if (v.exp < t) voltas.delete(k); } }
+        voltas.get(this.passe).exp = Infinity; this.send({ t: 'passe', k: this.passe });
+      }
     }
-    onClose() { if (this.closed) return; this.closed = true; conns.delete(this); if (this.player) { log('saiu', this.player.name); world.removePlayer(this.player); this.player = null; } }
+    onClose() { if (this.closed) return; this.closed = true; conns.delete(this); { const v = voltas.get(this.passe); if (v && ![...conns].some((c) => c.passe === this.passe)) v.exp = Date.now() + VOLTA_MS; } if (this.player) { log('saiu', this.player.name); if (this.player.bg == null || this.player.send) world.removePlayer(this.player); this.player = null; } }
   }
 
   // ------------------------------------------------------------ laços

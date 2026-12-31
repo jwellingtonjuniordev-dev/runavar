@@ -159,7 +159,7 @@ class World {
     return p;
   }
   resetView(p) { p.sentE = new Map(); p.sentV = new Map(); p.sentVG = ''; p.sentG = null; p.sentF = '[]'; p.sentM = null; p.sentWarnings = null; }
-  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, name: p.name, voc: p.voc, adm: RV.ADM }); this.msg(p, 'log', 'Você voltou ao seu corpo, que ainda estava em combate.'); if (this.sendFriends) this.sendFriends(p); if (this.casaEntrou) this.casaEntrou(p); if (this.tilesManda) this.tilesManda(p); return p; }
+  reattach(p, send) { p.send = send; p.logoutAt = 0; this.setTravel(p, { v: 0 }); this.resetView(p); p.dirty.inv = 1; this.sendTo(p, { t: 'welcome', id: p.id, map: p.map, x: p.x, y: p.y, z: RV.mapZ(p.map), now: Date.now(), volta: 1, name: p.name, voc: p.voc, adm: RV.ADM }); if (this.sendFriends) this.sendFriends(p); if (this.casaEntrou) this.casaEntrou(p); if (this.tilesManda) this.tilesManda(p); return p; }
   findOnline(name) { for (const p of this.players.values()) if (p.name.toLowerCase() === name.toLowerCase()) return p; return null; }
   removePlayer(p, force) {
     if (!this.ents.has(p.id)) return;
