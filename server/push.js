@@ -52,7 +52,7 @@ function setupPush({ RV, store, log, world, fetchImpl }) {
   // msg: { pt: {title, body}, en: {title, body}, tag }
   async function notify(acc, kind, msg) {
     await ready; const k = String(acc || '').toLowerCase(); const a = subs[k]; if (!a || !a.subs.length || (a.off || {})[kind]) return 0;
-    const key = k + '|' + kind; if (last.get(key) > Date.now() - 30 * 60e3) return 0; last.set(key, Date.now());
+    const key = k + '|' + kind; if (last.get(key) > Date.now() - (kind === 'heroi' ? 2 : 30) * 60e3) return 0; last.set(key, Date.now());
     let n = 0; for (const s of a.subs) { const m = (s.lang === 'en' ? msg.en : msg.pt) || msg.pt; try { const st = await sendOne(k, s, { title: m.title, body: m.body, tag: msg.tag || kind, url: '/jogar' }); if (st < 300) n++; } catch (e) { log('aviso não enviado', e.message); } }
     return n;
   }
@@ -66,6 +66,10 @@ function setupPush({ RV, store, log, world, fetchImpl }) {
     }
     if (kind === 'friend') accOf(d.name).then((acc) => { if (acc && !onlineAcc(String(acc).toLowerCase())) notify(acc, 'friend', { tag: 'friend', pt: { title: `Runavar: ${d.friend} entrou`, body: `Seu amigo ${d.friend} está jogando agora.` }, en: { title: `Runavar: ${d.friend} is online`, body: `Your friend ${d.friend} is playing now.` } }); });
     if (kind === 'mail') accOf(d.name).then((acc) => { if (acc && !onlineAcc(String(acc).toLowerCase())) notify(acc, 'mail', { tag: 'mail', pt: { title: 'Runavar: carta nova', body: `${d.from} mandou uma carta para ${d.name}.` }, en: { title: 'Runavar: new letter', body: `${d.from} sent a letter to ${d.name}.` } }); });
+    if (kind === 'heroi' && d.acc && !onlineAcc(String(d.acc).toLowerCase())) { // 2.5: o herói em segundo plano parou
+      const pt = { tempo: 'Ele caçou até o limite de tempo.', vida: 'Vida baixa e sem poções de vida.', mochila: 'A mochila e o baú encheram.', morte: 'Ele morreu e voltou para o templo.', parou: 'A caça automática se desligou.' }, en = { tempo: 'He hunted until the time limit.', vida: 'Low health and no health potions.', mochila: 'The backpack and the chest filled up.', morte: 'He died and returned to the temple.', parou: 'Auto-hunt switched itself off.' };
+      notify(d.acc, 'heroi', { tag: 'heroi', pt: { title: d.motivo === 'morte' ? `Runavar: ${d.name} morreu` : `Runavar: ${d.name} parou de caçar`, body: pt[d.motivo] + ' Abra o jogo para ver o resumo.' }, en: { title: d.motivo === 'morte' ? `Runavar: ${d.name} died` : `Runavar: ${d.name} stopped hunting`, body: en[d.motivo] + ' Open the game to see the summary.' } }).catch(() => {});
+    }
     if (kind === 'sale') accOf(d.name).then((acc) => { if (acc && !onlineAcc(String(acc).toLowerCase())) notify(acc, 'sale', { tag: 'sale', pt: { title: 'Runavar: venda no Mercado', body: `${d.buyer} comprou ${d.item} por ${d.price} moedas.` }, en: { title: 'Runavar: Market sale', body: `${d.buyer} bought ${d.item} for ${d.price} coins.` } }); });
   };
   async function guildOnline(p) {

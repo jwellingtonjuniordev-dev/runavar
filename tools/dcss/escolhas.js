@@ -16,7 +16,7 @@ const ITEM_FIX = {
   machado_mao: W + 'hand_axe1', machado_guerra: W + 'war_axe1', machado_runico: W + 'broad_axe3',
   maca: W + 'mace1', maca_estrela: W + 'morningstar2', martelo_jarl: W + 'hammer2',
   arco: RG + 'shortbow1', arco_longo: RG + 'longbow1', arco_composto: RG + 'orcbow1', arco_lunar: RG + 'longbow3~h200s60', besta: RG + 'arbalest1',
-  lanca: W + 'spear1', vara_pesca: W + 'quarterstaff',
+  lanca: W + 'spear1', lanca_ferro: W + 'spear2', lanca_mares: W + 'trident2~h150s80', lanca_obsidiana: W + 'spear3~h250s130v80', lanca_cinza: W + 'demon_trident2', vara_pesca: W + 'quarterstaff',
   varinha_brasa: 'item/wand/gem_copper', varinha_fagulha: 'item/wand/gem_brass', varinha_raio: 'item/wand/gem_silver', varinha_rubra: 'item/wand/gem_gold',
   cetro_gelo: 'item/staff/staff-artefact7', cetro_orvalho: 'item/staff/staff02', cetro_raiz: 'item/staff/staff03', cetro_glacial: 'item/staff/staff-artefact2',
   escudo_madeira: SH + 'buckler1', escudo_ferro: SH + 'kite_shield1', escudo_torre: SH + 'tower_shield1', escudo_glacial: SH + 'tower_shield_louise',
@@ -233,7 +233,7 @@ set(['machado_mao', 'machado_guerra', 'machado_runico', 'picareta'], 'hand1', ['
 set(['maca', 'maca_estrela', 'martelo_jarl'], 'hand1', ['mace', 'morningstar2', 'hammer2']);
 set(['arco', 'arco_longo', 'arco_composto', 'arco_lunar', 'besta'], 'hand1', ['shortbow', 'bow', 'orcbow1', 'legolas', 'arbalest']);
 set(['t1_arco', 't2_arco', 't3_arco', 't4_arco', 't5_arco', 't6_arco', 't7_arco', 't8_arco'], 'hand1', ['shortbow', 'bow', 'orcbow1', 'orcbow3', 'great_bow', 'storm_bow', 'arbalest_two', 'arbalest_three']);
-set(['lanca', 'vara_pesca'], 'hand1', ['spear', 'stick']);
+set(['lanca', 'lanca_ferro', 'lanca_mares', 'lanca_obsidiana', 'lanca_cinza', 'vara_pesca'], 'hand1', ['spear', 'spear2', 'trident', 'spear3', 'trident_demon', 'stick']);
 set(['varinha_brasa', 'varinha_fagulha', 'varinha_raio', 'varinha_rubra', 't1_varinha', 't2_varinha', 't3_varinha', 't4_varinha', 't5_varinha', 't6_varinha', 't7_varinha', 't8_varinha'], 'hand1', ['sceptre', 'staff_plain', 'staff_ring_blue', 'staff_ruby', 'quarterstaff2', 'quarterstaff3', 'staff_fancy', 'staff_sceptre', 'staff-artefact2', 'staff-artefact4', 'staff-artefact5', 'staff-artefact7']);
 set(['cetro_gelo', 'cetro_orvalho', 'cetro_raiz', 'cetro_glacial', 't1_cetro', 't2_cetro', 't3_cetro', 't4_cetro', 't5_cetro', 't6_cetro', 't7_cetro', 't8_cetro'], 'hand1', ['staff', 'staff_organic', 'staff_fork', 'staff_large', 'great_staff', 'staff_skull', 'staff_evil', 'staff-artefact1', 'staff-artefact3', 'staff-artefact6', 'gandalf', 'saruman']);
 set(['escudo_madeira', 'escudo_ferro', 'escudo_torre', 'escudo_glacial'], 'hand2', ['buckler_round', 'kite_shield_knight_gray', 'tower_shield_green', 'kite_shield_knight_blue']);

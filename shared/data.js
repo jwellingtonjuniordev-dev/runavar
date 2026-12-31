@@ -6,7 +6,7 @@ const RV = (globalThis.RV = globalThis.RV || {});
 
 RV.GAME_NAME = 'Runavar';
 RV.GAME_SUBTITLE = 'A Marca da Cinza';
-RV.VERSION = '2.4.0';
+RV.VERSION = '2.5.0';
 
 // ---------------------------------------------------------------- VOCAÇÕES
 RV.VOCATIONS = {
@@ -117,6 +117,11 @@ RV.ITEMS = {
   besta:           I({ name: 'Besta Pesada', slot: 'rhand', wk: 'dist', atk: 8, range: 6, ammo: 'flecha', lvl: 20, spr: { k: 'xbow', c: '#6a4a2a', c2: '#9a9a9a' }, buy: 1800, sell: 450 }),
   arco_lunar:      I({ name: 'Arco Lunar', slot: 'rhand', wk: 'dist', atk: 14, range: 7, ammo: 'flecha', lvl: 40, spr: { k: 'bow', c: '#a0d8ff', c2: '#ffffff' }, sell: 5000 }),
   lanca:           I({ name: 'Lança de Caça', slot: 'rhand', wk: 'dist', atk: 18, range: 4, spr: { k: 'spear', c: '#a0a0a0', c2: '#7a5a30' }, buy: 90, sell: 20 }),
+  // 2.5: lanças por nível. Não gastam munição e alcançam 4 casas; ficam entre 65% e 80% do ataque de um arco do mesmo nível.
+  lanca_ferro:     I({ name: 'Lança de Ferro', slot: 'rhand', wk: 'dist', atk: 24, range: 4, lvl: 20, spr: { k: 'spear', c: '#c8ccd4', c2: '#5a4a3a' }, buy: 1600, sell: 250 }),
+  lanca_mares:     I({ name: 'Lança das Marés', slot: 'rhand', wk: 'dist', atk: 31, range: 4, lvl: 40, spr: { k: 'spear', c: '#60c0c0', c2: '#2a5a6a' }, buy: 12000, sell: 2400 }),
+  lanca_obsidiana: I({ name: 'Lança de Obsidiana', slot: 'rhand', wk: 'dist', atk: 36, range: 4, lvl: 70, spr: { k: 'spear', c: '#5a4a7a', c2: '#2a2030' }, sell: 5000 }),
+  lanca_cinza:     I({ name: 'Lança da Cinza', slot: 'rhand', wk: 'dist', atk: 47, range: 4, lvl: 110, spr: { k: 'spear', c: '#ff8a40', c2: '#4a3a3a' }, sell: 11000 }),
   flecha:          I({ name: 'Flecha', slot: 'ammo', stack: 1, atk: 18, spr: { k: 'arrow', c: '#8a6a3a', c2: '#c0c0c0' }, buy: 2, sell: 0 }),
   flecha_flamejante: I({ name: 'Flecha Flamejante', slot: 'ammo', stack: 1, atk: 28, el: 'fire', spr: { k: 'arrow', c: '#8a6a3a', c2: '#ff7a20' }, buy: 8, lvl: 20 }),
   // varinhas
@@ -334,7 +339,7 @@ RV.MONSTERS = {
   caranguejo_gigante: M({ name: 'Caranguejo Rochoso', hp: 220, xp: 120, atk: 38, arm: 20, speed: 140, spr: { t: 'crab', c: '#7a6a8a', big: 1 }, loot: [['$', 0.8, 50], ['ametista', 0.04, 1], ['perola', 0.08, 1]] }), // 1.76: pérola também cai aqui; antes só vinha da pesca avançada
   pirata:     M({ name: 'Pirata Corsário', hp: 110, xp: 60, atk: 30, spr: { t: 'hum', skin: '#d8a878', hk: 'bandana', head: '#c02020', body: '#e0d8c8', legs: '#2a3a6a', feet: '#2a2018', wpn: 'sword' }, loot: [['$', 1, 60], ['espada_curta', 0.05, 1], ['pocao_vida', 0.1, 1]] }),
   pirata_atirador: M({ name: 'Pirata Atirador', hp: 90, xp: 65, atk: 10, keep: 3, ranged: { r: 5, d: [10, 30], el: 'phys', p: 'bolt', ch: 0.6 }, spr: { t: 'hum', skin: '#c89868', hk: 'hat', head: '#2a2a2a', body: '#7a2a2a', legs: '#2a2a2a', feet: '#2a2018', wpn: 'bow' }, loot: [['$', 1, 60], ['flecha', 0.5, 10], ['besta', 0.01, 1]] }),
-  tritao:     M({ name: 'Tritão', hp: 160, xp: 95, atk: 34, arm: 8, spr: { t: 'hum', skin: '#4a8a8a', hk: 'fin', head: '#2a6a7a', body: '#3a7a7a', legs: '#2a5a6a', feet: '#2a5a6a', wpn: 'spear' }, loot: [['$', 1, 50], ['escama', 0.3, 1], ['lanca', 0.1, 1]] }),
+  tritao:     M({ name: 'Tritão', hp: 160, xp: 95, atk: 34, arm: 8, spr: { t: 'hum', skin: '#4a8a8a', hk: 'fin', head: '#2a6a7a', body: '#3a7a7a', legs: '#2a5a6a', feet: '#2a5a6a', wpn: 'spear' }, loot: [['lanca_mares', 0.004, 1], ['$', 1, 50], ['escama', 0.3, 1], ['lanca', 0.1, 1]] }),
   serpente_marinha: M({ name: 'Serpente Marinha', hp: 260, xp: 160, atk: 40, arm: 10, ranged: { r: 4, d: [20, 50], el: 'ice', p: 'ice', ch: 0.3 }, spr: { t: 'snake', c: '#2a6a9a', b: '#8ad0e0', big: 1 }, loot: [['$', 1, 80], ['escama', 0.5, 2], ['cristal_gelo', 0.05, 1]] }),
   escorpiao:  M({ name: 'Escorpião das Dunas', hp: 60, xp: 40, atk: 22, arm: 8, poison: 5, spr: { t: 'scorp', c: '#c8902a' }, loot: [] }),
   hiena:      M({ name: 'Hiena', hp: 70, xp: 35, atk: 22, speed: 220, spr: { t: 'quad', c: '#b09060', b: '#7a6040', e: 'round' }, loot: [['carne', 0.4, 1], ['presa', 0.1, 1]] }),
@@ -372,7 +377,7 @@ RV.MONSTERS = {
   cinzento:   M({ name: 'Errante Cinzento', hp: 280, xp: 190, atk: 45, ranged: { r: 4, d: [30, 60], el: 'fire', p: 'fire', ch: 0.3 }, ghost: 1, spr: { t: 'ghost', c: '#6a6460', glow: '#ff7a30' }, loot: [['$', 1, 90], ['essencia', 0.02, 1]] }),
   elemental_fogo: M({ name: 'Elemental de Fogo', hp: 420, xp: 300, atk: 55, arm: 10, ranged: { r: 4, d: [40, 80], el: 'fire', p: 'fire', ch: 0.4 }, spr: { t: 'golem', c: '#ff7a20', d: '#a02a08', fire: 1 }, loot: [['$', 1, 120], ['rubi', 0.08, 1], ['flecha_flamejante', 0.2, 10]] }),
   salamandra: M({ name: 'Salamandra', hp: 240, xp: 160, atk: 44, arm: 12, spr: { t: 'snake', c: '#e04a1a', b: '#ffd040', legs: 1 }, loot: [['escama', 0.3, 1], ['rubi', 0.02, 1]] }),
-  dragao_jovem: M({ name: 'Dragão Jovem', hp: 700, xp: 500, atk: 70, arm: 20, speed: 150, spells: [{ k: 'wave', ch: 0.15, d: [60, 120], el: 'fire' }], spr: { t: 'dragon', c: '#4a8a3a', w: '#2a5a2a', b: '#c8c070' }, loot: [['$', 1, 200], ['escama', 0.8, 3], ['armadura_draconica', 0.005, 1]] }),
+  dragao_jovem: M({ name: 'Dragão Jovem', hp: 700, xp: 500, atk: 70, arm: 20, speed: 150, spells: [{ k: 'wave', ch: 0.15, d: [60, 120], el: 'fire' }], spr: { t: 'dragon', c: '#4a8a3a', w: '#2a5a2a', b: '#c8c070' }, loot: [['lanca_obsidiana', 0.004, 1], ['$', 1, 200], ['escama', 0.8, 3], ['armadura_draconica', 0.005, 1]] }),
   golem_cristal: M({ name: 'Golem de Cristal', hp: 500, xp: 340, atk: 60, arm: 26, speed: 120, spr: { t: 'golem', c: '#8a70d0', d: '#4a3a8a', ice: 1 }, loot: [['$', 1, 150], ['ametista', 0.2, 1]] }),
   aranha_cristal: M({ name: 'Aranha de Cristal', hp: 300, xp: 210, atk: 50, arm: 16, poison: 8, spr: { t: 'spider', c: '#5a4aa0', b: '#c0b0ff' }, loot: [['$', 1, 90], ['ametista', 0.08, 1], ['seda_aranha', 0.5, 2]] }),
   fada_sombria: M({ name: 'Fada Sombria', hp: 180, xp: 140, atk: 20, keep: 3, ranged: { r: 5, d: [25, 55], el: 'energy', p: 'energy', ch: 0.5 }, speed: 260, spr: { t: 'wing', c: '#a0c0ff', w: '#e0e8ff', fairy: 1 }, loot: [['$', 1, 60], ['pocao_mana', 0.15, 1]] }),
@@ -387,7 +392,7 @@ RV.MONSTERS = {
   boss_akhet:   M({ name: 'Akhet, o Rei Salgado', boss: 1, hp: 10500, xp: 3500, atk: 90, arm: 25, spells: [{ k: 'summon', ch: 0.06, m: 'mumia' }, { k: 'aoe', ch: 0.12, d: [60, 130], el: 'death', r: 2 }], spr: { t: 'hum', skin: '#e0d4b8', hk: 'pharaoh', head: '#e0b030', body: '#d8ccb0', legs: '#c8bc9c', feet: '#b8ac8c', big: 1 }, loot: [['frag_sal', 1, 1], ['$', 1, 1000], ['amuleto_brasa', 0.3, 1]] }),
   boss_hjalmor: M({ name: 'Hjalmor, o Jarl de Gelo', boss: 1, hp: 16000, xp: 5000, atk: 120, arm: 30, spells: [{ k: 'wave', ch: 0.15, d: [100, 180], el: 'ice' }, { k: 'summon', ch: 0.05, m: 'lobo_gelido' }], spr: { t: 'hum', skin: '#b0d0e8', hk: 'horns', head: '#e0e8f0', body: '#5a8ab0', legs: '#3a5a7a', feet: '#2a3a5a', wpn: 'club', big: 1, cape: '#e0f0ff' }, loot: [['frag_gelo', 1, 1], ['$', 1, 1500], ['martelo_jarl', 0.2, 1], ['escudo_glacial', 0.3, 1]] }),
   boss_ixquema: M({ name: 'Ixquema, a Serpente Esmeralda', boss: 1, hp: 22000, xp: 6500, atk: 110, arm: 25, ranged: { r: 4, d: [80, 160], el: 'earth', p: 'poison', ch: 0.4 }, spells: [{ k: 'aoe', ch: 0.12, d: [80, 150], el: 'earth', r: 2 }], spr: { t: 'snake', c: '#20a050', b: '#e0c040', big: 1 }, loot: [['frag_selva', 1, 1], ['$', 1, 2000], ['arco_lunar', 0.15, 1]] }),
-  boss_vorrak:  M({ name: 'Vorrak, Coração de Magma', boss: 1, hp: 32000, xp: 9000, atk: 150, arm: 35, spells: [{ k: 'aoe', ch: 0.15, d: [120, 220], el: 'fire', r: 3 }, { k: 'summon', ch: 0.05, m: 'elemental_fogo' }], spr: { t: 'golem', c: '#ff6a1a', d: '#6a1a08', fire: 1, big: 1 }, loot: [['frag_chama', 1, 1], ['$', 1, 3000], ['espada_cinza', 0.5, 1]] }),
+  boss_vorrak:  M({ name: 'Vorrak, Coração de Magma', boss: 1, hp: 32000, xp: 9000, atk: 150, arm: 35, spells: [{ k: 'aoe', ch: 0.15, d: [120, 220], el: 'fire', r: 3 }, { k: 'summon', ch: 0.05, m: 'elemental_fogo' }], spr: { t: 'golem', c: '#ff6a1a', d: '#6a1a08', fire: 1, big: 1 }, loot: [['lanca_cinza', 0.04, 1], ['frag_chama', 1, 1], ['$', 1, 3000], ['espada_cinza', 0.5, 1]] }),
   boss_selenyth:M({ name: 'Selenyth, a Rainha Pálida', boss: 1, hp: 18000, xp: 7000, atk: 90, keep: 2, ranged: { r: 5, d: [100, 180], el: 'ice', p: 'ice', ch: 0.5 }, spells: [{ k: 'heal', ch: 0.1, d: [200, 400] }, { k: 'summon', ch: 0.06, m: 'fada_sombria' }], ghost: 1, spr: { t: 'ghost', c: '#e0ecff', glow: '#80c0ff', big: 1, crown: 1 }, loot: [['frag_lua', 1, 1], ['$', 1, 2500], ['amuleto_lua', 0.4, 1], ['arco_lunar', 0.2, 1]] }),
   boss_velthar: M({ name: "Lorde Vel'Thar", boss: 1, hp: 14000, xp: 4000, atk: 60, keep: 3, ranged: { r: 5, d: [80, 150], el: 'death', p: 'death', ch: 0.5 }, spells: [{ k: 'summon', ch: 0.1, m: 'esqueleto' }], spr: { t: 'skel', c: '#d8d0c0', crown: 1, robe: '#3a1a4a', big: 1 }, loot: [['$', 1, 1500], ['chapeu_mago', 0.4, 1], ['manto_cinza', 0.4, 1]] }),
   boss_vigia:   M({ name: 'O Vigia Cristalino', boss: 1, hp: 21000, xp: 5500, atk: 120, arm: 40, spells: [{ k: 'aoe', ch: 0.15, d: [100, 180], el: 'energy', r: 2 }], spr: { t: 'golem', c: '#b0a0ff', d: '#5040a0', ice: 1, big: 1 }, loot: [['$', 1, 2500], ['ametista', 1, 5], ['anel_mana', 0.4, 1]] }),
@@ -421,7 +426,7 @@ RV.NPCS = {
     greet: 'Ahoy, {name}! Meu barco está no cais. Pise na prancha para viajar. Pergunte sobre {destinos}.',
     keys: { destinos: 'Do Porto Salgado saio para os Recifes de Coral Partido, para as areias de Kahr\'Sun e para a Selva de Ixtal. Cuidado com piratas na Costa dos Naufrágios.' } },
   'caçadora': { name: 'Kaia, a Caçadora', look: { skin: '#b07848', hk: 'hood', head: '#2a5a2a', body: '#3a6a2a', legs: '#5a4020', feet: '#3a2a14' },
-    greet: 'Shh... {name}. Procuro bons caçadores. Quer uma {tarefa}? Também vendo o Pergaminho da Caça: diga {trocar}.', task: 1, shop: { buy: ['arco', 'arco_longo', 'besta', 'arco_composto', 'lanca', 'flecha', 'flecha_perfurante', 'flecha_flamejante', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador', 'anel_vento', 'pergaminho_caca'], sell: ['pele_lobo', 'presa', 'carne', 'arco_longo', 'arco_composto', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador'] } },
+    greet: 'Shh... {name}. Procuro bons caçadores. Quer uma {tarefa}? Também vendo o Pergaminho da Caça: diga {trocar}.', task: 1, shop: { buy: ['arco', 'arco_longo', 'besta', 'arco_composto', 'lanca', 'lanca_ferro', 'lanca_mares', 'flecha', 'flecha_perfurante', 'flecha_flamejante', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador', 'anel_vento', 'pergaminho_caca'], sell: ['pele_lobo', 'presa', 'carne', 'arco_longo', 'arco_composto', 'capuz_cacador', 'gibao_rastreador', 'botas_rastreador'] } },
   sentinela: { name: 'Sentinela Varga', look: { skin: '#d8a878', hk: 'helm', head: '#a0a0a8', body: '#7a1a1a', legs: '#5a5a60', feet: '#3a3a40' },
     greet: 'Alto, {name}. Esta é a Cidadela. Quer entrar na {arena}? Lá, Marcados lutam sem perder nada. Ou pergunte sobre as {caveiras}.',
     keys: { arena: 'Pise no portal da arena ao leste da praça. Mortes na arena não tiram itens nem experiência, e não mancham sua Marca.',

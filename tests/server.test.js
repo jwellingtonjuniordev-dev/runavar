@@ -59,7 +59,7 @@ test('2.4: telefone sai da tela, volta com o passe e sem senha; passe falso ou u
   a.send({ t: 'fundo' }); await sleep(100); assert.ok(p.bg); assert.equal(p.send, null); a.msgs.length = 0; a.send({ t: 'move', d: 1, s: 1 }); a.send({ t: 'frente' }); await a.wait((m) => m.t === 'welcome' && m.volta); assert.equal(p.bg, null);
   a.send({ t: 'fundo' }); a.ws.close(); await sleep(150); assert.ok(p.bg, 'segue no mundo');
   const f = await client(); f.send({ t: 'volta', k: 'falso' }); await f.wait((m) => m.t === 'voltaErr'); f.ws.close();
-  const b = await client(); b.send({ t: 'volta', k }); const w = await b.wait((m) => m.t === 'welcome'); assert.equal(w.name, 'Aurelia'); assert.equal((await b.wait((m) => m.t === 'passe')).k, k);
+  const b = await client(); b.send({ t: 'volta', k }); const w = await b.wait((m) => m.t === 'welcome'); assert.equal(w.name, 'Aurelia'); assert.equal((await b.wait((m) => m.t === 'passe')).k, undefined, 'segue o mesmo passe');
   // terminou enquanto a conexão congelada continuava aberta: o servidor avisa e o passe entra de novo
   b.send({ t: 'fundo' }); await sleep(80); srv.world.saiDoFundo(p, 'tempo'); b.msgs.length = 0; b.send({ t: 'frente' }); await b.wait((m) => m.t === 'fora'); b.send({ t: 'volta', k }); await b.wait((m) => m.t === 'welcome');
   b.msgs.length = 0; b.send({ t: 'logout' }); await b.wait((m) => m.t === 'bye'); b.ws.close(); const c = await client(); c.send({ t: 'volta', k }); await c.wait((m) => m.t === 'voltaErr'); c.ws.close(); await sleep(100);

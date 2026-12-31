@@ -106,9 +106,13 @@ function start(opts = {}) {
   }
   // fichas curtas para voltar à lista de personagens depois de sair (sem guardar a senha no navegador)
   const tokens = new Map(); const TOKEN_MS = 30 * 60e3;
-  // 2.4: passe de volta, só para um personagem e só na memória do jogo aberto. Serve para reconectar sem senha enquanto a
+  // 2.4: passe de volta, só para um personagem; no aparelho fica só na sessão do jogo aberto. Serve para reconectar sem senha enquanto a
   // conexão existe e por até 3 h depois que ela cai (o herói caça até 2 h em segundo plano). Trocar a senha ou sair o cancela.
-  const voltas = new Map(); const VOLTA_MS = RV.CONFIG.fundoMs + 3600e3;
+  // 2.5: sobrevive ao reinício do servidor. Aqui guardamos só o resumo (sha256) do passe, nunca o passe: quem lê o disco não entra com ele.
+  const voltas = new Map(); const VOLTA_MS = RV.CONFIG.fundoMs + 3600e3; const resumoPasse = (k) => crypto.createHash('sha256').update(String(k)).digest('hex'); const BOOT = crypto.randomBytes(6).toString('hex'); let voltasMexeu = false;
+  const voltasProntas = store.loadMeta ? store.loadMeta('voltas').then((o) => { const t = Date.now(); for (const [k, v] of Object.entries(o || {})) if (v && v.acc && v.name && v.exp > t && !voltas.has(k)) voltas.set(k, { acc: String(v.acc), name: String(v.name), exp: Math.min(+v.exp, t + VOLTA_MS) }); }).catch(() => {}) : Promise.resolve();
+  const salvaVoltas = (ja) => { if ((!voltasMexeu && !ja) || !store.writeMeta) return Promise.resolve(); voltasMexeu = false; const t = Date.now(), o = {}; for (const [k, v] of voltas) if (v.exp > t) o[k] = { acc: v.acc, name: v.name, exp: v.exp === Infinity ? t + VOLTA_MS : v.exp }; else voltas.delete(k); return store.writeMeta('voltas', o).catch((e) => { voltasMexeu = true; log('erro ao salvar os passes', e.message); }); };
+  const voltasTimer = setInterval(() => salvaVoltas(), 15000); voltasTimer.unref();
   const newToken = (acc) => { const t = crypto.randomBytes(18).toString('hex'); tokens.set(t, { acc, exp: Date.now() + TOKEN_MS }); if (tokens.size > 5000) { const now = Date.now(); for (const [k, v] of tokens) if (v.exp < now) tokens.delete(k); } return t; };
 
   // rede de segurança: uma promessa rejeitada e esquecida não pode derrubar o servidor inteiro (Node 22 encerra o processo)
@@ -219,7 +223,7 @@ function start(opts = {}) {
   const revokeSessions = (acc) => {
     const key = acc.toLowerCase();
     for (const [token, session] of tokens) if (session.acc.toLowerCase() === key) tokens.delete(token);
-    for (const [k, v] of voltas) if (v.acc.toLowerCase() === key) voltas.delete(k);
+    for (const [k, v] of voltas) if (v.acc.toLowerCase() === key) voltas.delete(k); salvaVoltas(true);
     for (const conn of conns) {
       if ((conn.account?.acc || conn.player?.acc || '').toLowerCase() === key) conn.close();
     }
@@ -325,7 +329,7 @@ function start(opts = {}) {
       if (this.player.bg) return;
       if (m.t === 'push') { if (!this.account) return; push.subscribe(this.account.acc, m).then((r) => this.send({ t: 'push', ...r })).catch((e) => { log('erro na inscrição de avisos', e && e.message); this.send({ t: 'push', ok: false, msg: 'Inscrição inválida.' }); }); return; }
       world.handle(this.player, m);
-      if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; voltas.delete(this.passe); if (!this.account) this.close(); }
+      if (m.t === 'logout' && !world.ents.has(this.player.id)) { this.player = null; voltas.delete(this.passe); voltasMexeu = true; if (!this.account) this.close(); }
     }
     async recoveryEmail(m) {
       const acc = this.account.acc;
@@ -344,9 +348,9 @@ function start(opts = {}) {
       if (m.t === 'newchar') return this.newChar(m);
       if (m.t === 'volta') {
         if (++this.loginTries > 8 || limited('volta:' + this.ip, 60, 60e3)) { this.send({ t: 'voltaErr' }); return this.close(); }
-        const v = voltas.get(String(m.k)); if (!v || v.exp < Date.now()) return this.send({ t: 'voltaErr' });
-        const a = await store.loadAccount(v.acc); if (!a || !voltas.has(String(m.k)) || admin.isBanned('', a.acc)) return this.send({ t: 'voltaErr' });
-        this.loginTries = 0; this.account = a; this.passe = String(m.k); return this.play({ name: v.name });
+        await voltasProntas; const h = resumoPasse(m.k), v = voltas.get(h); if (!v || v.exp < Date.now()) return this.send({ t: 'voltaErr' });
+        const a = await store.loadAccount(v.acc); if (!a || !voltas.has(h) || admin.isBanned('', a.acc)) return this.send({ t: 'voltaErr' });
+        this.loginTries = 0; this.account = a; this.passe = h; return this.play({ name: v.name });
       }
       if (++this.loginTries > 8 || limited('login:' + this.ip, RV.CONFIG.loginsPerMinute || 30, 60e3)) { this.send({ t: 'loginErr', msg: 'Tentativas demais. Aguarde um minuto.' }); return this.close(); }
       // conta: {acc, pass} entra na lista de personagens; {acc, pass, newAcc} cria a conta; {acc, token} volta depois de sair
@@ -404,11 +408,11 @@ function start(opts = {}) {
       }
       if (this.account) {
         this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc), ...conta.emailStatus(this.account), vapid: push.publicKey() });
-        if (voltas.get(this.passe)?.name !== name) { this.passe = crypto.randomBytes(24).toString('hex'); voltas.set(this.passe, { acc: this.account.acc, name, exp: Infinity }); if (voltas.size > 5000) { const t = Date.now(); for (const [k, v] of voltas) if (v.exp < t) voltas.delete(k); } }
-        voltas.get(this.passe).exp = Infinity; this.send({ t: 'passe', k: this.passe });
+        let novo; if (voltas.get(this.passe)?.name !== name) { novo = crypto.randomBytes(24).toString('hex'); this.passe = resumoPasse(novo); voltas.set(this.passe, { acc: this.account.acc, name, exp: Infinity }); if (voltas.size > 5000) { const t = Date.now(); for (const [k, v] of voltas) if (v.exp < t) voltas.delete(k); } }
+        voltas.get(this.passe).exp = Infinity; voltasMexeu = true; this.send({ t: 'passe', ...(novo ? { k: novo } : {}), b: BOOT, v: RV.VERSION });
       }
     }
-    onClose() { if (this.closed) return; this.closed = true; conns.delete(this); { const v = voltas.get(this.passe); if (v && ![...conns].some((c) => c.passe === this.passe)) v.exp = Date.now() + VOLTA_MS; } if (this.player) { log('saiu', this.player.name); if (this.player.bg == null || this.player.send) world.removePlayer(this.player); this.player = null; } }
+    onClose() { if (this.closed) return; this.closed = true; conns.delete(this); { const v = voltas.get(this.passe); if (v && ![...conns].some((c) => c.passe === this.passe)) { v.exp = Date.now() + VOLTA_MS; voltasMexeu = true; } } if (this.player) { log('saiu', this.player.name); if (this.player.bg == null || this.player.send) world.removePlayer(this.player); this.player = null; } }
   }
 
   // ------------------------------------------------------------ laços
@@ -420,7 +424,7 @@ function start(opts = {}) {
   if (store.loadMeta) store.loadMeta('mundo').then((m) => { if (m) world.meta = Object.assign(m, world.meta && world.meta.market && world.meta.market.length ? world.meta : {}); world.admLoad(); }).catch((e) => log('erro ao ler o mundo', e.message));
   const metaTimer = setInterval(saveMeta, 20000); metaTimer.unref();
   const saveAll = () => { for (const p of world.players.values()) store.save(world.serialize(p)); saveMeta(); return store.flush(); };
-  const close = async () => { clearInterval(metaTimer); clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); await saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
+  const close = async () => { clearInterval(metaTimer); clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); clearInterval(voltasTimer); await salvaVoltas(true); await saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
 
   const ready = new Promise((resolve) => server.listen(PORT, HOST, () => {
     const port = server.address().port; const lan = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);

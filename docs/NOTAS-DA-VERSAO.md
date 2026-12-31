@@ -13,6 +13,15 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.5 — ajustes do segundo plano e lanças novas**
+
+- **Caça sem interrupção por peso:** em segundo plano, o que não cabe na mochila vai para o baú. O herói só para se o baú também encher, e nada se perde.
+- **Chefes só com alguém jogando:** o herói em segundo plano e os chefes se ignoram.
+- **Volta sozinho depois de reiniciar o servidor**, sem pedir a senha, e religa a caça automática que estava ligada na tela. Se o servidor voltou com uma versão nova, o jogo recarrega uma vez para pegá-la.
+- **Aviso no telefone** quando o herói para de caçar ou morre. Ligue pelo botão no resumo ou nas Opções. No iPhone, o jogo precisa estar na Tela de Início.
+- **O arco volta sozinho** quando houver 20 flechas ou mais, se a troca para a lança tinha sido automática.
+- **Quatro lanças novas:** de Ferro (nível 20), das Marés (40), de Obsidiana (70) e da Cinza (110). As duas primeiras são vendidas; a de Ferro, a de Obsidiana e a da Cinza podem ser forjadas; e as três mais fortes também caem de criaturas.
+
 **Novidades da 2.4 — herói em segundo plano**
 
 - **O herói continua caçando com o telefone bloqueado ou em outro aplicativo**, no iPhone e no Android, por até 2 horas, se a caça automática estiver ligada. Quem joga nesse tempo é o servidor. A contagem recomeça quando você abre o jogo. No computador vale o mesmo ao fechar a janela.

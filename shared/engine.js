@@ -168,7 +168,7 @@ class World {
     this.partyLeave(p, true); this.tradeClose(p, 'saiu do jogo e cancelou'); this.onSave(this.serialize(p)); this.removeEnt(p); this.players.delete(p.id);
   }
   serialize(p) {
-    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'ultMount', 'trajes', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk', 'bencaos', 'bolsas'];
+    const keys = ['name', 'voc', 'level', 'exp', 'hp', 'mp', 'ml', 'manaSpent', 'skills', 'points', 'attrs', 'autoloot', 'outfit', 'eq', 'bp', 'depot', 'gold', 'map', 'x', 'y', 'home', 'quests', 'frags', 'whiteUntil', 'redUntil', 'blessed', 'xpBoostUntil', 'autoPts', 'flags', 'kills', 'deaths', 'pvpKills', 'created', 'pass', 'salt', 'acc', 'opts', 'overflow', 'bestiary', 'depth', 'craft', 'mounts', 'ultMount', 'trajes', 'mount', 'ach', 'title', 'stats', 'guild', 'faction', 'mutedUntil', 'friends', 'explored', 'scouting', 'vigor', 'treino', 'marcas', 'marcasOk', 'bencaos', 'bolsas', 'arcoGuardado'];
     const o = {}; keys.forEach((k) => (o[k] = p[k])); o.saiu = this.now || Date.now(); o.z = RV.mapZ(p.map); o.mapId = RV.MAPS[p.map].id; return JSON.parse(JSON.stringify(o)); // posição completa: mapa + X, Y, Z (andar)
   }
   recalc(p) {
@@ -451,12 +451,21 @@ class World {
   semFlechas(p) {
     const b = this.melhorGuardado(p, (it) => it.slot === 'rhand' && it.wk === 'dist' && !it.ammo);
     if (b) {
-      const arco = p.eq.rhand, l = p.eq.rhand = { ...b.s, n: 1 }; if (!--b.s.n) b.l.splice(b.l.indexOf(b.s), 1);
+      const arco = p.eq.rhand, l = p.eq.rhand = { ...b.s, n: 1 }; if (arco) p.arcoGuardado = { k: arco.k, r: arco.r | 0 }; if (!--b.s.n) b.l.splice(b.l.indexOf(b.s), 1);
       if (arco) RV.mergeBackpackItem(p.bp, arco); this.recalc(p); p.dirty.inv = 1; p.dirty.stats = 1;
       this.avisaFlechas(p, `Você trocou para ${RV.itemName(l)}.`); return;
     }
     if (this.now < (p.semFlechaAt || 0)) return; p.semFlechaAt = this.now + 10000;
     this.avisaFlechas(p, 'Você não tem uma lança para usar no lugar.');
+  }
+  // 2.5: de volta às flechas. Só depois de uma troca automática, e com pelo menos 20 guardadas (o saque pinga de poucas em poucas)
+  voltaArco(p) {
+    const g = p.arcoGuardado, l = p.eq.rhand, it = l && RV.ITEMS[l.k]; if (!it || it.wk !== 'dist' || it.ammo) { p.arcoGuardado = null; return; } // o jogador escolheu outra arma
+    const listas = [p.bp, ...(p.bolsas || []).map((b) => b.itens)]; let n = this.temFlecha(p) ? p.eq.ammo.n : 0;
+    for (const q of listas) for (const s of q) { const f = RV.ITEMS[s.k]; if (f && f.slot === 'ammo' && this.podeUsar(p, f)) n += s.n; } if (n < 20) return;
+    const q = listas.find((x) => RV.backpackStack(x, g.k, g.r)); if (!q) { p.arcoGuardado = null; return; } // vendeu ou guardou o arco
+    const s = RV.backpackStack(q, g.k, g.r); p.eq.rhand = { ...s, n: 1 }; if (!--s.n) q.splice(q.indexOf(s), 1); RV.mergeBackpackItem(p.bp, l); p.arcoGuardado = null;
+    if (!this.temFlecha(p)) this.recarrega(p); this.recalc(p); p.dirty.inv = 1; p.dirty.stats = 1; this.msg(p, 'log', `Você tem flechas de novo: voltou para ${RV.itemName(p.eq.rhand)}.`);
   }
   avisaFlechas(p, x) { this.msg(p, 'log', 'Suas flechas acabaram. ' + x); this.sendTo(p, { t: 'semFlechas', x }); }
   playerAttack(p, t) {
@@ -1179,8 +1188,8 @@ class World {
       return;
     }
     let t = e.target && this.ents.get(e.target);
-    if (t && (t.map !== e.map || t.dead || cheb(t, e) > 12 || this.maps[e.map].isPZ(t.x, t.y) || t.kind !== 'player')) { t = null; e.target = 0; }
-    if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.playersOn(e.map)) { if (p.map !== e.map || p.dead) continue; if (md.faction && p.faction === md.faction) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
+    if (t && (t.map !== e.map || t.dead || cheb(t, e) > 12 || this.maps[e.map].isPZ(t.x, t.y) || t.kind !== 'player' || (md.boss && t.bg))) { t = null; e.target = 0; }
+    if (!t && !md.passive) { let best = null, bd = md.look + 1; for (const p of this.playersOn(e.map)) { if (p.map !== e.map || p.dead || (md.boss && p.bg)) continue; if (md.faction && p.faction === md.faction) continue; const d = cheb(p, e); if (d < bd && !this.maps[e.map].isPZ(p.x, p.y)) { bd = d; best = p; } } if (best) { e.target = best.id; t = best; } }
     if (t && !md.passive) {
       const d = cheb(e, t);
       // recuar: com pouca vida, monstros comuns fogem do alvo (e avisam)
@@ -1284,6 +1293,7 @@ class World {
   playerTick(p) {
     const now = this.now;
     if (!p.send && p.logoutAt && now >= p.logoutAt) { this.removePlayer(p, true); return; }
+    if (p.arcoGuardado && now >= (p.nextArco || 0)) { p.nextArco = now + 1000; this.voltaArco(p); }
     this.buffTick(p, now); if (p.treina && this.treinaTick) this.treinaTick(p, now);
     if (p.hasteUntil && p.hasteUntil < now) { p.hasteUntil = 0; this.recalc(p); }
     // regeneração (mais rápida alimentado)
@@ -1389,7 +1399,7 @@ class World {
     if (p.mp < p.maxMp * 0.3 && now >= (p.itemCd.mana || 0)) { const i = [have('pocao_mana_suprema'), have('pocao_mana_forte'), have('pocao_mana')].find((x) => x >= 0); if (i !== undefined) { this.useInv(p, i); return; } }
     p.huntSkip ||= {};
     for (const id in p.huntSkip) if (p.huntSkip[id] <= now) delete p.huntSkip[id];
-    const valid = (e) => e && e.kind === 'mon' && !e.dead && e.map === p.map &&
+    const valid = (e) => e && e.kind === 'mon' && !e.dead && e.map === p.map && !(p.bg && RV.MONSTERS[e.key].boss) &&
       !m.isPZ(e.x, e.y) && !p.huntSkip[e.id] &&
       !(p.faction && RV.MONSTERS[e.key].faction === p.faction) &&
       cheb(p, e) <= 10 && this.los(p.map, p, e);

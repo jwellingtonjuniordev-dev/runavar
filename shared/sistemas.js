@@ -59,6 +59,8 @@ RV.RECIPES = [
   { k: 't1_espada', n: 1, need: [['barra_mithril', 6]], gold: 5000, lvl: 20 }, { k: 't1_arco', n: 1, need: [['barra_mithril', 5]], gold: 5000, lvl: 20 },
   { k: 't1_varinha', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 20 }, { k: 't1_cetro', n: 1, need: [['barra_mithril', 4], ['perola', 3]], gold: 5000, lvl: 20 },
   { k: 't1_couraca', n: 1, need: [['barra_mithril', 7]], gold: 6000, lvl: 23 }, { k: 't1_manto', n: 1, need: [['barra_mithril', 5], ['perola', 2]], gold: 6000, lvl: 23 },
+  { k: 'lanca_ferro', n: 1, need: [['barra_ferro', 4]], gold: 250, lvl: 5 }, { k: 'lanca_obsidiana', n: 1, need: [['barra_obsidiana', 5]], gold: 12000, lvl: 30 },
+  { k: 'lanca_cinza', n: 1, need: [['barra_obsidiana', 8], ['rubi', 6]], gold: 30000, lvl: 35 },
   { k: 't2_espada', n: 1, need: [['barra_obsidiana', 6]], gold: 15000, lvl: 32 }, { k: 't2_couraca', n: 1, need: [['barra_obsidiana', 7]], gold: 18000, lvl: 35 },
 ];
 // 2.1: a experiência da receita acompanha o material gasto. Antes ela era quase igual para tudo, e quem abria o nível 3

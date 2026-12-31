@@ -3,6 +3,15 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.5
+"Lança de Ferro": "Iron Spear",
+"Lança das Marés": "Spear of the Tides",
+"Lança de Obsidiana": "Obsidian Spear",
+"Lança da Cinza": "Spear of Ash",
+"Você tem flechas de novo: voltou para {}.": "You have arrows again: switched back to {}.",
+"Ele parou porque a mochila e o baú encheram.": "He stopped because the backpack and the chest filled up.",
+"O que não coube na mochila foi para o baú: {} itens.": "What didn't fit in the backpack went to the chest: {} items.",
+"Avisar no telefone quando ele parar": "Notify my phone when he stops",
 // 2.4
 "Pode bloquear o telefone ou abrir outro aplicativo: seu herói segue caçando por até 2 horas.": "You can lock your phone or open another app: your hero keeps hunting for up to 2 hours.",
 "Reconectando…": "Reconnecting…",
