@@ -13,6 +13,16 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.4 — herói em segundo plano**
+
+- **O herói continua caçando com o telefone bloqueado ou em outro aplicativo**, no iPhone e no Android, por até 2 horas, se a caça automática estiver ligada. Quem joga nesse tempo é o servidor. A contagem recomeça quando você abre o jogo. No computador vale o mesmo ao fechar a janela.
+- **Volta sozinho:** ao reabrir, o jogo reconecta no ponto em que o herói está, sem recarregar a página.
+- **Resumo na volta:** tempo, experiência, criaturas, ouro, itens ganhos e gastos, e por que ele parou.
+- **Proteção:** com a vida baixa e sem poção de vida, ou com a mochila cheia, ele para e sai do mundo.
+- **Sem caça automática**, o herói espera 2 minutos antes de sair. Se estiver em combate com outro jogador, o corpo fica até o bloqueio acabar, como antes. O botão Sair tira na hora.
+- Um herói em segundo plano por conta.
+- Abrir o mesmo herói em outro aparelho passa o jogo para o aparelho novo, em vez de recusar a entrada.
+
 **Novidades da 2.3 — flechas que se recarregam**
 
 - **Recarga automática:** quando as flechas em uso acabam, o Batedor puxa mais da mochila e das bolsas, até 100 por vez. Primeiro do mesmo tipo; depois, a mais forte que o nível dele permite.

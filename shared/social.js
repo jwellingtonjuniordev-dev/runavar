@@ -100,12 +100,12 @@ W.friendDel = function (p, name) {
   if (online) this.sendFriends(online);
 };
 W.sendFriends = function (p) {
-  const list = this.friendNames(p).map((n) => { const o = this.findOnline(n); return o && o.send ? { name: o.name, on: 1, lv: o.level, voc: o.voc, map: RV.MAPS[o.map].name } : { name: n, on: 0 }; });
+  const list = this.friendNames(p).map((n) => { const o = this.findOnline(n); return o && (o.send || o.bg) ? { name: o.name, on: 1, lv: o.level, voc: o.voc, map: RV.MAPS[o.map].name } : { name: n, on: 0 }; });
   list.sort((a, b) => b.on - a.on || a.name.localeCompare(b.name)); this.sendTo(p, { t: 'friends', list, invites: meta(this).friendRequests[low(p.name)] || [] });
 };
 // a cada poucos segundos: quem entrou e quem saiu (avisa quem tem a pessoa como amigo)
 W.socialTick = function () {
-  const now = new Set(); for (const p of this.players.values()) if (p.send) now.add(p.name);
+  const now = new Set(); for (const p of this.players.values()) if (p.send || p.bg) now.add(p.name);
   const was = this._onlineNames || now; this._onlineNames = now; const M = meta(this);
   const tell = (name, on) => { for (const fan of M.fans[low(name)] || []) { const f = this.findOnline(fan); if (f && f.send) { this.msg(f, 'log', on ? `Seu amigo ${name} entrou no jogo.` : `Seu amigo ${name} saiu do jogo.`); this.sendFriends(f); } else if (on && this.onNotify) this.onNotify('friend', { name: fan, friend: name }); } };
   for (const n of now) if (!was.has(n)) { tell(n, true); const p = this.findOnline(n); const box = M.mail[low(n)] || []; const unread = box.filter((c) => !c.read).length; if (p) for (const name of M.friendRequests[low(n)] || []) this.sendTo(p, { t: 'friendInvite', name }); if (p && unread) this.msg(p, 'log', `Você tem ${unread} ${unread === 1 ? 'carta nova' : 'cartas novas'} no Correio.`); }
