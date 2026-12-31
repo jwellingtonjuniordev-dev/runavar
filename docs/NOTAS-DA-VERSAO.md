@@ -13,6 +13,16 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.8 — cidades e masmorras mais ricas, e heróis corrigidos**
+
+- **Cidades:** templos com passadeira, bancos e colunas; lojas de ferreiro, mercearia, alquimia e caça, cada uma com a sua mobília; tavernas, bibliotecas e casas diferentes entre si; feira, jardim e poços nas ruas.
+- **Masmorras com salas de verdade:** prisão, biblioteca, santuário, jazigo, arsenal, laboratório e ponte sobre o abismo. As grutas ganharam campos de cogumelos, cristais, ninhos e acampamentos de mineiros. Vale também para os andares do Abismo.
+- **Guardião de costas:** a capa não tem mais a ponta solta nem o corte ao andar.
+- **Ritualista (ela):** de lado e nas diagonais agora há um perfil de verdade, com passo. Antes era o desenho de frente, mais estreito.
+- **Quem usa manto ou capa** anda com o pano balançando inteiro; antes a barra se partia ao meio.
+- Pequenos retoques nos Arcanistas e na Guardiã (braço cortado e sobras de fundo).
+- **Correção:** em Porto Salgado e na Vila de Brasa, a rua atravessava paredes de prédios.
+
 **Novidades da 2.7 — atualização sem fechar o jogo**
 
 - **Aviso antes de atualizar:** contagem de 2 minutos na tela. Se ninguém estiver com o jogo aberto, a atualização acontece na hora.
