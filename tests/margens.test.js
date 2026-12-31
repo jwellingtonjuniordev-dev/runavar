@@ -7,7 +7,7 @@ test('margens orgânicas só transformam água rasa em terra e não mexem em sa�
   let total = 0;
   const n = RV.MAPS.filter((d) => !d.abyss).length;
   for (let i = 0; i < n; i++) {
-    RV.SOFT_WATER = false; const a = RV.generateMap(i);
+    RV.comSitios = false; RV.SOFT_WATER = false; const a = RV.generateMap(i);
     RV.SOFT_WATER = true; const b = RV.generateMap(i);
     total += b._softened || 0;
     const id = RV.MAPS[i].id;

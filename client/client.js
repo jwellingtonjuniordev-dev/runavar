@@ -910,7 +910,7 @@ function desenhaTelhados(m, y, ox, oy, now, ultima) {
     const dentro = S.me.x >= b.x0 && S.me.x < b.x0 + b.w && S.me.y >= b.y0 && S.me.y < b.y0 + b.h, porta = Math.max(Math.abs(S.me.x - b.door[0]), Math.abs(S.me.y - b.door[1])) <= 1, alvo = !S.noAlto && (dentro || porta) ? 0 : 1;
     const onde = S.local ? 'mundo' : S.mapIdx; if (b._m !== onde) { b._m = onde; b._a = alvo; } b._a += Math.max(-1, Math.min(1, alvo - b._a)) * Math.min(1, (now - (b._t || now)) / 160); b._t = now; if (b._a < 0.02) continue; if (b._a > 0.98) b._a = 1;
     const t = telhadoImg(b, m), px = b.x0 * T - ox - 4, py = topoTelhado(b) * T - oy - 4; nctx.save(); nctx.globalAlpha = b._a; nctx.drawImage(t.img, px, py); const s = nctx.createLinearGradient(0, py + t.H, 0, py + t.H + 9); s.addColorStop(0, '#0007'); s.addColorStop(1, '#0000'); nctx.fillStyle = s; nctx.fillRect(px + 4, py + t.H, t.W - 8, 9);
-    if (t.chamine && !S.lowFx) for (let i = 0; i < 4; i++) { const f = ((now / 3400 + i / 4 + b.x0 * 0.13) % 1), r = 2 + f * 6; nctx.globalAlpha = b._a * 0.34 * (1 - f); nctx.fillStyle = '#d8d4d0'; nctx.beginPath(); nctx.arc(px + t.chamine[0] + Math.sin(f * 5 + i) * 3 + f * 9, py + t.chamine[1] - f * 26, r, 0, 7); nctx.fill(); }
+    if (t.chamine && !S.lowFx) for (let i = 0; i < 4; i++) { const f = ((now / 3400 + i / 4 + b.x0 * 0.13) % 1 + 1) % 1, r = 2 + f * 6; nctx.globalAlpha = b._a * 0.34 * (1 - f); nctx.fillStyle = '#d8d4d0'; nctx.beginPath(); nctx.arc(px + t.chamine[0] + Math.sin(f * 5 + i) * 3 + f * 9, py + t.chamine[1] - f * 26, r, 0, 7); nctx.fill(); }
     nctx.restore();
   }
   if (S.local) { S.local((dx, dy) => { if (S.map._donos) placas(S.map, y - dy, ox - dx * T, oy - dy * T); }); } else if (m._donos) placas(m, y, ox, oy);
@@ -1045,6 +1045,7 @@ function desenha(now, m, alto, desl) {
       else if (ironMine && SP.HD && od.k === 'w_cave') SP.draw(nctx, SP.ironMineArt('wall', x, y), px, py);
       else if (crystalCave && SP.HD && od.k === 'w_crystal') SP.draw(nctx, SP.crystalCaveArt('wall', x, y), px, py);
       else if (crystalCave && SP.HD && od.k === 'crystal') SP.draw(nctx, SP.crystalCaveArt('crystal', x, y), px, py);
+      else if (od.k === 'corrimao') corrimaoArt(m, x, y, px, py);
       else if (SP.HD && SP.boatHD && od.k === 'boat') drawBoat(m, x, y, px, py, tms);
       else {
       let [dx, dy] = SP.objOffset(od.k); if (SP.HD && od.nat && od.big && SP.hash2) { /* árvores grandes fora de fileira: alguns pixels para os lados */ const hj = SP.hash2(x * 7 + 3, y * 5 + 1); dx += (hj & 7) - 3; dy += ((hj >> 3) & 3) - 2; } const see = od.nat && od.big && S.me && Math.abs(S.me.x - x) <= 1 && y - S.me.y >= 0 && y - S.me.y <= 1; if (see) { nctx.save(); nctx.globalAlpha = 0.45; } SP.draw(nctx, SP.obj(od.k, x, y, tms, SP.HD && m.def.kind === 'town' && FACADES.has(od.k) &&
@@ -1225,6 +1226,12 @@ const noAlto = (alto, b, d) => { const x = b.x0 - d.x, y = b.cy - d.y; return al
 function telhadoDe(b, m, ox, oy) { const t = telhadoImg(b, m); nctx.drawImage(t.img, b.x0 * T - ox - 4, topoTelhado(b) * T - oy - 4); }
 function pranchaArt(m, a, b, px, py) { const cima = [[0, -1], [0, 1]].some(([i, j]) => m.inb(a + i, b + j) && ['prancha', 'telha'].includes(RV.GROUNDS[m.g(a + i, b + j)].k)) && !(RV.GROUNDS[m.g(a - 1, b)].k === 'prancha' || RV.GROUNDS[m.g(a + 1, b)].k === 'prancha'), R = (x, y, w, h, c) => { nctx.fillStyle = c; if (cima) nctx.fillRect(px + y, py + x, h, w); else nctx.fillRect(px + x, py + y, w, h); };
   R(0, 5, 32, 24, '#0005'); for (let i = 0; i < 4; i++) { R(i * 8, 4, 7, 21, i % 2 ? '#94663a' : '#a27444'); R(i * 8, 4, 7, 2, '#bd8f5a'); R(i * 8 + 7, 4, 1, 21, '#3c2614'); R(i * 8 + 2, 7, 1, 1, '#2a1a10'); R(i * 8 + 2, 21, 1, 1, '#2a1a10'); } R(0, 2, 32, 2, '#5e4126'); R(0, 25, 32, 3, '#5e4126'); }
+// guarda da ponte: fica sobre a água, encostada no tabuleiro
+function corrimaoArt(m, x, y, px, py) {
+  const R = (a, b, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + a, py + b, w, h); }, pe = (a, b) => m.inb(x + a, y + b) && ['wood', 'darkstone'].includes(RV.GROUNDS[m.g(x + a, y + b)].k), escura = m.def.lava, [l, c, d] = escura ? ['#8a8494', '#5c5666', '#2c2834'] : ['#b98a50', '#8a5f34', '#4a2f18'];
+  for (const [b, y0] of [[1, 20], [-1, -6]]) if (pe(0, b)) { R(0, y0 + 10, 32, 2, '#0005'); R(0, y0, 32, 4, c); R(0, y0, 32, 1, l); R(0, y0 + 4, 32, 1, d); for (const a of [2, 26]) { R(a, y0 - 3, 4, 14, c); R(a, y0 - 3, 1, 14, l); R(a + 3, y0 - 3, 1, 14, d); R(a, y0 - 4, 4, 1, l); } }
+  for (const [a, x0] of [[1, 27], [-1, 1]]) if (pe(a, 0)) { R(x0, -8, 4, 32, c); R(x0, -8, 1, 32, l); R(x0 + 3, -8, 1, 32, d); for (const b of [-10, 14]) { R(x0 - 1, b, 6, 12, c); R(x0 - 1, b, 6, 2, l); R(x0 - 1, b + 11, 6, 1, d); R(x0 + 4, b, 1, 12, d); } }
+}
 function ameiaArt(px, py) { const R = (x, y, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + x, py + y, w, h); }; R(0, 8, 32, 24, '#565e6a'); R(0, 8, 32, 3, '#8b94a2'); for (const x of [0, 18]) { R(x, -2, 14, 14, '#6c7583'); R(x, -2, 14, 3, '#a4adba'); R(x, -2, 2, 14, '#8b94a2'); R(x + 12, -2, 2, 14, '#454c57'); } R(0, 20, 32, 1, '#3e444e'); R(9, 11, 1, 9, '#3e444e'); R(24, 21, 1, 11, '#3e444e'); R(0, 31, 32, 1, '#1c1f25'); }
 function alcapaoArt(px, py) { const R = (x, y, w, h, c) => { nctx.fillStyle = c; nctx.fillRect(px + x, py + y, w, h); }; R(3, 4, 26, 25, '#3a2614'); R(5, 6, 22, 21, '#0d0a0a'); for (let i = 0; i < 4; i++) { R(9, 8 + i * 5, 14, 2, `rgba(176,128,72,${1 - i * 0.2})`); } R(8, 6, 2, 21, '#8a5f34'); R(22, 6, 2, 21, '#8a5f34'); R(3, 4, 26, 2, '#a87848'); R(3, 4, 2, 25, '#8a5f34'); }
 function wrap(t, n) { const out = []; let line = ''; for (const w of t.split(' ')) { if ((line + ' ' + w).trim().length > n) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out.slice(0, 5); }

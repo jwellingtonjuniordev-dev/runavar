@@ -13,6 +13,17 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.6 — cenário mais variado**
+
+- **Rios com pontes** em quase todas as regiões abertas; nos Ermos de Cinza, rios de lava.
+- **Muralhas do Velho Reino** em ruínas, com portão, tochas e brechas por onde passar.
+- **Capelas esquecidas** sem teto, com colunas, estátua e braseiros.
+- **Cabanas e postos de guarda** com interior mobiliado: o telhado some quando você entra.
+- **Acampamentos de caçadores** com barracas e fogueira.
+- Cada região usa os próprios materiais (arenito no deserto, obsidiana nos Ermos, pedra coberta de folhas na Selva), e cada lugar tem uma placa com o nome.
+- Saídas, moradores, baús, segredos e grupos de criaturas continuam onde estavam.
+- **Correção:** a fumaça das chaminés podia interromper o desenho da tela em algumas regiões.
+
 **Novidades da 2.5 — ajustes do segundo plano e lanças novas**
 
 - **Caça sem interrupção por peso:** em segundo plano, o que não cabe na mochila vai para o baú. O herói só para se o baú também encher, e nada se perde.
