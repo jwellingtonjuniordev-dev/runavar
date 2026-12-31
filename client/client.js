@@ -28,7 +28,7 @@ const guardaVolta = (v) => { try { if (v) sessionStorage.setItem('rv_volta', JSO
 const passeAgora = () => S.passe && { k: S.passe, b: S.boot, ah: S.st && S.st.ah ? 1 : 0 };
 const recarrega = () => { S.recarregando = 1; guardaVolta(passeAgora()); location.reload(); };
 const rede = { on: false, n: 0, presa: 0, t: 0, aviso: 0 };
-function reconecta() { if (!S.online || rede.on) return; S.cacava = S.st && S.st.ah; rede.on = true; rede.n = rede.presa = 0; clearTimeout(rede.aviso); rede.aviso = setTimeout(() => { if (rede.on && !document.hidden) { rede.modal = 1; showModal('Reconectando…', '<p>A conexão com o servidor caiu. Tentando voltar sozinho.</p>', [['Recarregar', recarrega]]); } }, 1200); tentaVoltar(); }
+function reconecta() { if (!S.online || rede.on) return; S.cacava = S.st && S.st.ah; rede.on = true; rede.n = rede.presa = 0; clearTimeout(rede.aviso); rede.aviso = setTimeout(() => { if (rede.on && !document.hidden) { rede.modal = 1; showModal(...(S.reinicia ? ['Atualizando o jogo…', '<p>Seu herói está guardado. O jogo volta sozinho em alguns segundos.</p>'] : ['Reconectando…', '<p>A conexão com o servidor caiu. Tentando voltar sozinho.</p>']), [['Recarregar', recarrega]]); } }, 1200); tentaVoltar(); }
 function tentaVoltar() {
   clearTimeout(rede.t); if (!rede.on) return; if (document.hidden && IS_MOBILE) { rede.espera = 1; return; } rede.espera = 0;
   if (!S.passe) return semVolta('A conexão com o servidor caiu.');
@@ -37,7 +37,9 @@ function tentaVoltar() {
   S.net.solta(); const net = (S.net = new WSNet(S.net.url)); net.open().then(() => net.send({ t: 'volta', k: S.passe })).catch(() => {}); rede.t = setTimeout(tentaVoltar, Math.min(10000, 3000 + 1000 * rede.n++));
 }
 function semVolta(txt) { rede.on = false; rede.modal = 0; clearTimeout(rede.t); clearTimeout(rede.aviso); if (S.net) S.net.solta(); showModal('Conexão perdida', `<p>${esc(txt)}</p>`, [['Recarregar', () => { guardaVolta(null); location.reload(); }]]); }
-function voltou() { rede.on = false; clearTimeout(rede.t); clearTimeout(rede.aviso); clearTimeout(rede.resp); guardaVolta(null); if (rede.modal) { rede.modal = 0; closeModal(); } }
+const veu = (on, t) => { $('voltando').hidden = !on; if (t) $('voltandoTxt').textContent = t; };
+function contagem(s) { clearInterval(S.contaT); let e = $('atualiza'); if (!(s > 0)) { if (e) e.remove(); return; } if (!e) { e = document.createElement('div'); e.id = 'atualiza'; document.body.appendChild(e); } const fim = Date.now() + s * 1000, pinta = () => { const r = Math.max(0, Math.ceil((fim - Date.now()) / 1000)); e.textContent = `Atualização em ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}. Você volta sozinho.`; }; pinta(); S.contaT = setInterval(pinta, 500); }
+function voltou() { S.reinicia = 0; contagem(0); veu(0); rede.on = false; clearTimeout(rede.t); clearTimeout(rede.aviso); clearTimeout(rede.resp); guardaVolta(null); if (rede.modal) { rede.modal = 0; closeModal(); } }
 document.addEventListener('visibilitychange', () => {
   if (!S.online || !S.myId || !IS_MOBILE || !S.net || !S.net.ws || S.recarregando) return;
   if (document.hidden) { S.keys = {}; S.path = null; S.net.send({ t: 'fundo' }); guardaVolta(passeAgora()); return; } // guarda o passe: o aparelho pode descartar a página enquanto está fora
@@ -207,16 +209,20 @@ function drawSwing(e, t, cx, cy) {
 // ------------------------------------------------------------------ mensagens do servidor
 function onMsg(m) {
   switch (m.t) {
+    case 'atualiza': contagem(m.s); break;
+    case 'reinicia': S.reinicia = 1; contagem(0); break;
     case 'passe': {
       if (m.k) S.passe = m.k; const caiu = S.boot && m.b && S.boot !== m.b, cacava = S.cacava; S.boot = m.b || S.boot; S.cacava = 0;
       // o servidor voltou com outra versão: recarrega uma vez para pegar o jogo novo, já entrando no herói
-      let velha = 0; try { velha = m.v && m.v !== RV.VERSION && sessionStorage.getItem('rv_versao') !== m.v; if (velha) sessionStorage.setItem('rv_versao', m.v); } catch (e) {}
-      if (velha) { S.recarregando = 1; guardaVolta({ k: S.passe, b: caiu ? 'antes' : S.boot, ah: cacava ? 1 : 0 }); location.reload(); break; }
+      let velha = 0; try { const eu = window.RV_TAG && m.h ? window.RV_TAG : RV.VERSION, la = window.RV_TAG && m.h ? m.h : m.v; velha = la && la !== eu && sessionStorage.getItem('rv_versao') !== la; if (velha) sessionStorage.setItem('rv_versao', la); } catch (e) {}
+      if (velha) { // baixa a página nova com o jogo ainda na tela; assim a recarga é quase instantânea
+        S.recarregando = 1; const vai = () => { if (vai.f) return; vai.f = 1; guardaVolta({ k: S.passe, b: caiu ? 'antes' : S.boot, ah: cacava ? 1 : 0 }); location.reload(); }; showModal('Atualizando o jogo…', '<p>Baixando a versão nova. Seu herói continua no jogo.</p>', []);
+        fetch('/jogar', { cache: 'no-cache' }).then((q) => q.text()).then(vai, vai); setTimeout(vai, 20000); break; }
       if (caiu && cacava) setTimeout(() => { if (S.st && !S.st.ah) S.net.send({ t: 'autohunt', v: true }); }, 1500); // o servidor reiniciou no meio da caça
       break; }
     case 'aqui': clearTimeout(rede.resp); break;
     case 'fora': clearTimeout(rede.resp); if (S.passe) { S.net.send({ t: 'volta', k: S.passe }); rede.resp = setTimeout(reconecta, 4000); } else semVolta('A conexão com o servidor caiu.'); break;
-    case 'voltaErr': guardaVolta(null); if (S.myId) semVolta('Sua sessão terminou. Entre de novo na conta: seu herói está salvo.'); else if (S.semPasse) S.semPasse(); break;
+    case 'voltaErr': guardaVolta(null); veu(0); if (S.myId) semVolta('Sua sessão terminou. Entre de novo na conta: seu herói está salvo.'); else if (S.semPasse) S.semPasse(); break;
     case 'outro': semVolta('Este herói foi aberto em outro aparelho ou janela.'); break;
     case 'resumo': setTimeout(() => mostraResumo(m.r), 700); break;
     case 'loginErr': if (S.myId) { semVolta(m.msg); break; } if ($('loginErr')) $('loginErr').textContent = m.msg; if (S.onLoginErr) S.onLoginErr(m); break;
@@ -2589,7 +2595,7 @@ function loginScreen() {
   // voltando de "Sair" no jogo: reabre a lista de personagens sem pedir a senha de novo (ficha de 30 min nesta aba)
   S.semPasse = () => { const sess = ss.get('sess'); if (sess && sess.acc && sess.token) connect().then(() => S.net.send({ t: 'login', acc: sess.acc, token: sess.token })).catch(() => { S.net = null; }); };
   // a página foi recarregada (por nós ou pelo aparelho) com o herói ainda no jogo: volta direto para ele
-  const v = ss.get('volta'); if (online && v && v.k) { S.passe = v.k; S.boot = v.b; S.cacava = v.ah; connect().then(() => S.net.send({ t: 'volta', k: v.k })).catch(() => { S.net = null; }); } else S.semPasse();
+  const v = ss.get('volta'); if (online && v && v.k) { veu(1); setTimeout(() => veu(0), 12000); S.passe = v.k; S.boot = v.b; S.cacava = v.ah; connect().then(() => S.net.send({ t: 'volta', k: v.k })).catch(() => { S.net = null; }); } else S.semPasse();
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);

@@ -74,6 +74,9 @@ input,select{font:11px Verdana,Tahoma,sans-serif;background:#111;color:#e0e0e0;b
 .shopRow{display:flex;align-items:center;gap:6px;padding:2px;cursor:pointer;border:1px solid transparent}.shopRow:hover{border-color:#777}.shopRow.sel{border-color:#e0c040;background:#4a4430}
 .shopRow canvas{width:28px;height:28px;image-rendering:pixelated}.shopRow .nm{flex:1}.shopRow .pr{color:#e0c040}
 /* login */
+#voltando{position:fixed;inset:0;z-index:99;background:#14100c;color:#e8dcc0;display:flex;align-items:center;justify-content:center;font-size:16px}#voltando[hidden]{display:none}
+#atualiza{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:60;background:#241c14ee;border:1px solid #b08a40;color:#f0e2c0;padding:6px 12px;font-size:13px;border-radius:4px;pointer-events:none;text-align:center;max-width:86vw}
+body.mobile #atualiza{left:auto;right:8px;transform:none;max-width:190px;font-size:12px;padding:5px 9px}
 #login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
 #loginBg{position:fixed;inset:0;image-rendering:pixelated;width:100%;height:100%;object-fit:cover;filter:brightness(.42) saturate(.85) blur(1px);z-index:-1}
 #logo{font:bold 54px Georgia,serif;color:#e8c070;letter-spacing:6px;text-shadow:3px 3px 0 #3a1a08,0 0 24px #ff7a20;text-align:center}

@@ -3,6 +3,14 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.7
+"Voltando ao seu herói…": "Returning to your hero…",
+"Atualizando o jogo…": "Updating the game…",
+"Seu herói está guardado. O jogo volta sozinho em alguns segundos.": "Your hero is safe. The game comes back on its own in a few seconds.",
+"Baixando a versão nova. Seu herói continua no jogo.": "Downloading the new version. Your hero is still in the game.",
+"Atualização em {}. Você volta sozinho.": "Update in {}. You'll come back automatically.",
+"O jogo vai atualizar em {} minuto(s). Você volta sozinho para o mesmo lugar.": "The game will update in {} minute(s). You'll come back to the same place automatically.",
+"O jogo vai atualizar em {} segundos.": "The game will update in {} seconds.",
 // 2.6
 "Rio": "River",
 "Muralha do Velho Reino": "Wall of the Old Kingdom",

@@ -113,6 +113,12 @@ function start(opts = {}) {
   const voltasProntas = store.loadMeta ? store.loadMeta('voltas').then((o) => { const t = Date.now(); for (const [k, v] of Object.entries(o || {})) if (v && v.acc && v.name && v.exp > t && !voltas.has(k)) voltas.set(k, { acc: String(v.acc), name: String(v.name), exp: Math.min(+v.exp, t + VOLTA_MS) }); }).catch(() => {}) : Promise.resolve();
   const salvaVoltas = (ja) => { if ((!voltasMexeu && !ja) || !store.writeMeta) return Promise.resolve(); voltasMexeu = false; const t = Date.now(), o = {}; for (const [k, v] of voltas) if (v.exp > t) o[k] = { acc: v.acc, name: v.name, exp: v.exp === Infinity ? t + VOLTA_MS : v.exp }; else voltas.delete(k); return store.writeMeta('voltas', o).catch((e) => { voltasMexeu = true; log('erro ao salvar os passes', e.message); }); };
   const voltasTimer = setInterval(() => salvaVoltas(), 15000); voltasTimer.unref();
+  // 2.7: quem estava no mundo quando o servidor desceu volta como estava (até 15 min parado). Os logins esperam isto terminar.
+  const revividos = !store.loadMeta ? Promise.resolve() : store.loadMeta('vivos').then(async (o) => {
+    if (!o || !Array.isArray(o.l) || !o.l.length) return; await store.writeMeta('vivos', { em: 0, l: [] }); const parado = Date.now() - o.em; if (!(parado >= 0 && parado < 15 * 60e3)) return; let n = 0;
+    for (const v of o.l.slice(0, 500)) try { const s = await store.load(v.name); if (s && !admin.isBanned(s.name, s.acc) && world.reviveVivo(s, v, parado)) n++; } catch (e) { log('não voltou ao mundo:', v.name, e.message); }
+    log('de volta ao mundo depois de reiniciar:', n);
+  }).catch((e) => log('erro ao trazer os heróis de volta', e.message));
   const newToken = (acc) => { const t = crypto.randomBytes(18).toString('hex'); tokens.set(t, { acc, exp: Date.now() + TOKEN_MS }); if (tokens.size > 5000) { const now = Date.now(); for (const [k, v] of tokens) if (v.exp < now) tokens.delete(k); } return t; };
 
   // rede de segurança: uma promessa rejeitada e esquecida não pode derrubar o servidor inteiro (Node 22 encerra o processo)
@@ -142,11 +148,13 @@ function start(opts = {}) {
   // ------------------------------------------------------------ páginas
   const cache = {};
   const readCached = (k, fn) => { if (!cache[k] || process.env.DEV) cache[k] = fn(); return cache[k]; };
+  const gameTag = () => readCached('gameTag', () => { gamePage(); return cache.gameH; });
   function gamePage() {
     return readCached('game', () => {
       const dist = path.join(ROOT, 'dist', 'index.html');
       if ((!fs.existsSync(dist) || process.env.DEV) && fs.existsSync(path.join(ROOT, 'build.js'))) require(path.join(ROOT, 'build.js'));
-      return fs.readFileSync(dist, 'utf8').replace('<script>', '<script>window.RV_ONLINE=true;</script><script>');
+      const html = fs.readFileSync(dist, 'utf8'); cache.gameH = crypto.createHash('sha1').update(html).digest('hex').slice(0, 12); // o jogo aberto só recarrega se a página mudou
+      return html.replace('<script>', `<script>window.RV_ONLINE=true;window.RV_TAG='${cache.gameH}';</script><script>`);
     });
   }
   // o site aponta para /core.js?v=<impressão do conteúdo>: a cada atualização o navegador e o Cloudflare buscam o arquivo novo
@@ -181,7 +189,7 @@ function start(opts = {}) {
   const readBody = (req, max = 4096) => new Promise((resolve, reject) => { let n = 0; const chunks = []; req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject); });
   // mundos: config "worlds": [{ "name": "Brasa", "url": "https://runavar.com" }, ...] e "worldName" (nome deste mundo)
   const worlds = () => { const own = RV.CONFIG.worldName || process.env.RUNAVAR_WORLD || 'Principal'; const list = (Array.isArray(RV.CONFIG.worlds) ? RV.CONFIG.worlds : []).filter((w) => w && w.name && /^https?:\/\//.test(w.url || '')).map((w) => ({ name: String(w.name).slice(0, 30), url: String(w.url).replace(/\/$/, '') })); return { atual: own, mundos: list }; };
-  const status = () => ({ ok: true, name: RV.GAME_NAME, world: worlds().atual, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, storage: store.kind, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
+  const status = () => ({ ok: true, suave: 1, name: RV.GAME_NAME, world: worlds().atual, version: RV.VERSION, online: [...world.players.values()].filter((p) => p.send).length, players: [...world.players.values()].filter((p) => p.send).map((p) => ({ name: p.name, level: p.level, voc: p.voc })), maps: RV.MAPS.length, uptime: Math.round(process.uptime()), registrations: RV.CONFIG.registrations !== false, storage: store.kind, downloadsUrl: RV.CONFIG.downloadsUrl || '', repoUrl: RV.CONFIG.repoUrl || '' });
 
   // ------------------------------------------------------------ downloads dos instaladores
   // /download/<plataforma>: entrega o arquivo da pasta local de downloads, se existir;
@@ -344,6 +352,7 @@ function start(opts = {}) {
       this.send({ t: 'email', ok: !r?.error, msg: r?.error || r?.msg, ...conta.emailStatus(a) });
     }
     async login(m) {
+      await revividos;
       if (m.t === 'play') return this.play(m);
       if (m.t === 'newchar') return this.newChar(m);
       if (m.t === 'volta') {
@@ -409,7 +418,7 @@ function start(opts = {}) {
       if (this.account) {
         this.send({ t: 'acct', acc: this.account.acc, token: newToken(this.account.acc), ...conta.emailStatus(this.account), vapid: push.publicKey() });
         let novo; if (voltas.get(this.passe)?.name !== name) { novo = crypto.randomBytes(24).toString('hex'); this.passe = resumoPasse(novo); voltas.set(this.passe, { acc: this.account.acc, name, exp: Infinity }); if (voltas.size > 5000) { const t = Date.now(); for (const [k, v] of voltas) if (v.exp < t) voltas.delete(k); } }
-        voltas.get(this.passe).exp = Infinity; voltasMexeu = true; this.send({ t: 'passe', ...(novo ? { k: novo } : {}), b: BOOT, v: RV.VERSION });
+        voltas.get(this.passe).exp = Infinity; voltasMexeu = true; this.send({ t: 'passe', ...(novo ? { k: novo } : {}), b: BOOT, v: RV.VERSION, h: gameTag() });
       }
     }
     onClose() { if (this.closed) return; this.closed = true; conns.delete(this); { const v = voltas.get(this.passe); if (v && ![...conns].some((c) => c.passe === this.passe)) { v.exp = Date.now() + VOLTA_MS; voltasMexeu = true; } } if (this.player) { log('saiu', this.player.name); if (this.player.bg == null || this.player.send) world.removePlayer(this.player); this.player = null; } }
@@ -424,7 +433,14 @@ function start(opts = {}) {
   if (store.loadMeta) store.loadMeta('mundo').then((m) => { if (m) world.meta = Object.assign(m, world.meta && world.meta.market && world.meta.market.length ? world.meta : {}); world.admLoad(); }).catch((e) => log('erro ao ler o mundo', e.message));
   const metaTimer = setInterval(saveMeta, 20000); metaTimer.unref();
   const saveAll = () => { for (const p of world.players.values()) store.save(world.serialize(p)); saveMeta(); return store.flush(); };
-  const close = async () => { clearInterval(metaTimer); clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); clearInterval(voltasTimer); await salvaVoltas(true); await saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
+  // atualização suave (2.7): avisa quem está jogando, espera a contagem e só então desce. Sem ninguém na tela, desce na hora.
+  let descendo = null;
+  const atualiza = (seg = RV.CONFIG.avisoAtualizarSeg ?? 120) => (descendo = descendo || (async () => {
+    const olhando = () => [...world.players.values()].some((p) => p.send), avisa = (s) => { world.broadcast({ t: 'atualiza', s }); world.broadcast({ t: 'msg', ch: 'world', sys: 1, text: s >= 60 ? `O jogo vai atualizar em ${Math.round(s / 60)} minuto(s). Você volta sozinho para o mesmo lugar.` : `O jogo vai atualizar em ${s} segundos.` }); };
+    log('atualização: aviso de', seg, 's'); for (let s = seg, dito = Infinity; s > 0 && olhando(); s--) { const marca = [seg, 60, 30, 10].find((x) => x === s); if (marca && marca < dito) { dito = marca; avisa(marca); } await new Promise((f) => setTimeout(f, 1000)); }
+    world.broadcast({ t: 'reinicia' }); await new Promise((f) => setTimeout(f, 300)); await close();
+  })());
+  const close = async () => { const vivos = world.guardaVivos(); clearInterval(metaTimer); clearInterval(tick); clearInterval(autosave); clearInterval(keepalive); for (const c of conns) c.close(); clearInterval(voltasTimer); await salvaVoltas(true); if (store.writeMeta) await store.writeMeta('vivos', vivos).catch((e) => log('erro ao guardar quem está no mundo', e.message)); await saveAll(); await store.close(); await new Promise((resolve) => server.close(() => resolve())); };
 
   const ready = new Promise((resolve) => server.listen(PORT, HOST, () => {
     const port = server.address().port; const lan = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
@@ -433,7 +449,7 @@ function start(opts = {}) {
     if (lan.length) log('Na rede local: ' + lan.map((a) => `http://${a}:${port}`).join('  '));
     resolve({ port, lan });
   }));
-  return { server, world, ready, close, saveAll, store, dataDir: DATA, admin };
+  return { server, world, ready, close, atualiza, revividos, saveAll, store, dataDir: DATA, admin };
 }
 
 module.exports = { start };
@@ -441,5 +457,6 @@ module.exports = { start };
 if (require.main === module) {
   const s = start();
   const shutdown = () => { console.log('salvando todos...'); s.close().then(() => process.exit(0)); setTimeout(() => process.exit(0), 20000).unref(); };
+  process.on('SIGUSR2', () => s.atualiza().then(() => process.exit(0), () => process.exit(1))); // deploy/atualizar.sh
   process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
 }
