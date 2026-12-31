@@ -24,10 +24,13 @@ W.resumoFundo = function (p, motivo) {
   const b = p.bg, agora = conta(p), ganhos = [], gastos = [];
   for (const c of new Set([...Object.keys(agora), ...Object.keys(b.itens)])) { const d = (agora[c] || 0) - (b.itens[c] || 0); if (!d) continue; const [k, r] = c.split('|'); (d > 0 ? ganhos : gastos).push({ k, r: +r, n: Math.abs(d) }); }
   const valor = (i) => i.r * 1e6 + ((RV.ITEMS[i.k] || {}).sell || 0) * i.n; ganhos.sort((x, y) => valor(y) - valor(x)); gastos.sort((x, y) => y.n - x.n);
-  return { tipo: b.tipo, ms: Math.max(0, (this.now || Date.now()) - b.desde), xp: p.exp - b.xp, lv: b.lv, lv2: p.level, ouro: p.gold - b.ouro, kills: (p.kills | 0) - b.kills, mortes: (p.deaths | 0) - b.mortes, ganhos: ganhos.slice(0, 12), mais: Math.max(0, ganhos.length - 12), gastos: gastos.slice(0, 6), motivo: motivo || b.motivo || '' };
+  return { tipo: b.tipo, ms: Math.max(0, (this.now || Date.now()) - b.desde), xp: p.exp - b.xp, lv: b.lv, lv2: p.level, ouro: p.gold - b.ouro, kills: (p.kills | 0) - b.kills, mortes: (p.deaths | 0) - b.mortes, ganhos: ganhos.slice(0, 12), mais: Math.max(0, ganhos.length - 12), gastos: gastos.slice(0, 6), bau: b.bau || 0, motivo: motivo || b.motivo || '' };
 };
 const vale = (r) => r && (r.mortes > 0 || (r.tipo === 'caca' && r.ms >= 60e3) || (r.tipo === 'caca' && r.motivo && r.motivo !== 'ativo'));
-W.saiDoFundo = function (p, motivo) { p.bg.motivo = motivo; this.removePlayer(p, true); };
+W.saiDoFundo = function (p, motivo) {
+  p.bg.motivo = motivo; const b = p.bg; this.removePlayer(p, true);
+  if (this.onNotify && (motivo === 'morte' || (b.tipo === 'caca' && ['tempo', 'vida', 'mochila', 'parou'].includes(motivo)))) this.onNotify('heroi', { acc: p.acc, name: p.name, motivo });
+};
 
 const removePlayer = W.removePlayer; W.removePlayer = function (p, force) { if (!force && this.emFundo(p)) return; return removePlayer.call(this, p, force); };
 const serialize = W.serialize; W.serialize = function (p) { const o = serialize.call(this, p); const r = p.bg ? this.resumoFundo(p) : null; if (vale(r)) o.resumo = r; return o; };
@@ -41,11 +44,18 @@ const reattach = W.reattach; W.reattach = function (p, send) {
   if ((p.overflow || []).length) this.sendTo(p, { t: 'bpFull', items: p.overflow.map((o) => ({ k: o.k, n: o.n, r: o.r | 0 })) });
   return p;
 };
+// 2.5: em segundo plano o que não couber vai para o baú; só para quando o baú também encheu
+const overflow = W.overflow; W.overflow = function (p, items) {
+  if (!p.bg || p.send) return overflow.call(this, p, items); const cap = RV.depotCap();
+  for (const o of items) if (RV.backpackStack(p.depot, o.k, o.r) || p.depot.length < cap) { RV.mergeBackpackItem(p.depot, o); p.bg.bau = (p.bg.bau || 0) + o.n; } else { p.overflow = (p.overflow || []).concat(o).slice(-60); p.bg.cheio = 1; } p.dirty.inv = 1;
+};
+// chefes só contam com alguém no comando: o herói em segundo plano não os fere, e eles o ignoram (engine.js, monsterThink)
+const damage = W.damage; W.damage = function (src, t, ...r) { if (src && src.bg && !src.send && t && t.kind === 'mon' && RV.MONSTERS[t.key].boss) return 0; return damage.call(this, src, t, ...r); };
 W.fundoTick = function (p) {
   const b = p.bg, now = this.now; if (now < (b.prox || 0) || p.pzLock > now) return; b.prox = now + 500; // preso em combate com outro jogador: o corpo fica
   if (b.motivo) return this.saiDoFundo(p, b.motivo); if ((p.deaths | 0) > b.mortes) return this.saiDoFundo(p, 'morte'); if (now >= b.ate) return this.saiDoFundo(p, 'tempo');
   if (b.tipo !== 'caca') { if (p.hp < p.maxHp * 0.5) this.saiDoFundo(p, 'vida'); return; }
-  if ((p.overflow || []).length) return this.saiDoFundo(p, 'mochila'); if (!p.autoHunt) return this.saiDoFundo(p, 'parou');
+  if (b.cheio) return this.saiDoFundo(p, 'mochila'); if (!p.autoHunt) return this.saiDoFundo(p, 'parou');
   if (p.hp < p.maxHp * 0.3 && !CURA.some((k) => this.count(p, k) > 0 && p.level >= (RV.ITEMS[k].lvl || 0))) return this.saiDoFundo(p, 'vida');
 };
 const playerTick = W.playerTick; W.playerTick = function (p) { playerTick.call(this, p); if (p.bg && !p.send && this.players.has(p.id)) this.fundoTick(p); };

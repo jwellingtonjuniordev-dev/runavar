@@ -26,7 +26,7 @@ test('proteções: vida baixa sem poção, mochila cheia e morte encerram; com p
   const fim = (f, opts) => { const c = cena(opts); c.p.bp = []; f(c.p, 0); c.w.removePlayer(c.p); f(c.p, 1); c.w.run(1500); return c.dentro() ? 'segue' : c.salvos.at(-1).resumo.motivo; };
   assert.equal(fim((p, d) => { if (d) p.hp = Math.floor(p.maxHp * 0.2); }), 'vida');
   assert.equal(fim((p, d) => { if (!d) p.bp.push({ k: 'pocao_vida', n: 50 }); else p.hp = Math.floor(p.maxHp * 0.2); }), 'segue');
-  assert.equal(fim((p, d) => { if (d) p.overflow = [{ k: 'faca', n: 1 }]; }), 'mochila');
+  assert.equal(fim((p, d) => { if (d) p.bg.cheio = 1; }), 'mochila');
   const c = cena(); c.w.removePlayer(c.p); c.w.playerDeath(c.p, null); c.w.run(1500); assert.ok(!c.dentro()); assert.equal(c.salvos.at(-1).resumo.motivo, 'morte'); assert.equal(c.salvos.at(-1).resumo.mortes, 1);
 });
 test('quem está preso em combate com outro jogador não escapa: o corpo fica até o bloqueio acabar', () => {

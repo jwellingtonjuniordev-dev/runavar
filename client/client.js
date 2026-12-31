@@ -25,9 +25,10 @@ class WSNet {
 }
 // 2.4: volta sozinho quando a conexão cai ou quando o telefone reabre o jogo. O servidor deu um "passe" para este herói.
 const guardaVolta = (v) => { try { if (v) sessionStorage.setItem('rv_volta', JSON.stringify(v)); else sessionStorage.removeItem('rv_volta'); } catch (e) {} };
-const recarrega = () => { guardaVolta(S.passe && { k: S.passe }); location.reload(); };
+const passeAgora = () => S.passe && { k: S.passe, b: S.boot, ah: S.st && S.st.ah ? 1 : 0 };
+const recarrega = () => { S.recarregando = 1; guardaVolta(passeAgora()); location.reload(); };
 const rede = { on: false, n: 0, presa: 0, t: 0, aviso: 0 };
-function reconecta() { if (!S.online || rede.on) return; rede.on = true; rede.n = rede.presa = 0; clearTimeout(rede.aviso); rede.aviso = setTimeout(() => { if (rede.on && !document.hidden) { rede.modal = 1; showModal('Reconectando…', '<p>A conexão com o servidor caiu. Tentando voltar sozinho.</p>', [['Recarregar', recarrega]]); } }, 1200); tentaVoltar(); }
+function reconecta() { if (!S.online || rede.on) return; S.cacava = S.st && S.st.ah; rede.on = true; rede.n = rede.presa = 0; clearTimeout(rede.aviso); rede.aviso = setTimeout(() => { if (rede.on && !document.hidden) { rede.modal = 1; showModal('Reconectando…', '<p>A conexão com o servidor caiu. Tentando voltar sozinho.</p>', [['Recarregar', recarrega]]); } }, 1200); tentaVoltar(); }
 function tentaVoltar() {
   clearTimeout(rede.t); if (!rede.on) return; if (document.hidden && IS_MOBILE) { rede.espera = 1; return; } rede.espera = 0;
   if (!S.passe) return semVolta('A conexão com o servidor caiu.');
@@ -38,17 +39,17 @@ function tentaVoltar() {
 function semVolta(txt) { rede.on = false; rede.modal = 0; clearTimeout(rede.t); clearTimeout(rede.aviso); if (S.net) S.net.solta(); showModal('Conexão perdida', `<p>${esc(txt)}</p>`, [['Recarregar', () => { guardaVolta(null); location.reload(); }]]); }
 function voltou() { rede.on = false; clearTimeout(rede.t); clearTimeout(rede.aviso); clearTimeout(rede.resp); guardaVolta(null); if (rede.modal) { rede.modal = 0; closeModal(); } }
 document.addEventListener('visibilitychange', () => {
-  if (!S.online || !S.myId || !IS_MOBILE || !S.net || !S.net.ws) return;
-  if (document.hidden) { S.keys = {}; S.path = null; S.net.send({ t: 'fundo' }); guardaVolta(S.passe && { k: S.passe }); return; } // guarda o passe: o aparelho pode descartar a página enquanto está fora
+  if (!S.online || !S.myId || !IS_MOBILE || !S.net || !S.net.ws || S.recarregando) return;
+  if (document.hidden) { S.keys = {}; S.path = null; S.net.send({ t: 'fundo' }); guardaVolta(passeAgora()); return; } // guarda o passe: o aparelho pode descartar a página enquanto está fora
   if (S.net.fim && !rede.on) return; if (rede.on) return tentaVoltar(); if (S.net.ws.readyState !== 1) return reconecta();
   S.net.send({ t: 'frente' }); clearTimeout(rede.resp); rede.resp = setTimeout(reconecta, 3000);
 });
-const MOTIVO = { ativo: 'Seu herói ainda está caçando.', tempo: 'Ele parou porque o limite de tempo acabou.', vida: 'Ele parou com a vida baixa e sem poções de vida.', mochila: 'Ele parou porque a mochila encheu. Para ele não parar, escolha mandar sempre as sobras para o baú.', morte: 'Ele morreu e voltou para o templo.', parou: 'A caça automática se desligou.', outro: 'Ele parou porque outro herói da sua conta entrou no jogo.', cheio: 'Ele cedeu a vaga porque o servidor encheu.', servidor: 'Ele parou porque o servidor foi reiniciado.' };
+const MOTIVO = { ativo: 'Seu herói ainda está caçando.', tempo: 'Ele parou porque o limite de tempo acabou.', vida: 'Ele parou com a vida baixa e sem poções de vida.', mochila: 'Ele parou porque a mochila e o baú encheram.', morte: 'Ele morreu e voltou para o templo.', parou: 'A caça automática se desligou.', outro: 'Ele parou porque outro herói da sua conta entrou no jogo.', cheio: 'Ele cedeu a vaga porque o servidor encheu.', servidor: 'Ele parou porque o servidor foi reiniciado.' };
 function mostraResumo(r, n = 0) {
   if ($('modalBg').classList.contains('on') && n < 600) return setTimeout(() => mostraResumo(r, n + 1), 500);
   const min = Math.floor(r.ms / 60000), num = (v) => (v > 0 ? '+' : '') + Number(v).toLocaleString(RV.LANG === 'en' ? 'en' : 'pt-BR'), it = (l) => l.map((i) => `${i.n}x ${esc(RV.itemName(i))}`).join(', ');
   const L = [['Tempo', min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`], ['Experiência', num(r.xp)], ['Criaturas derrotadas', r.kills], ['Ouro', num(r.ouro)]]; if (r.lv2 > r.lv) L.splice(2, 0, ['Nível', `${r.lv} → ${r.lv2}`]); if (r.mortes) L.push(['Mortes', r.mortes]);
-  showModal('Enquanto você esteve fora', `<p>${MOTIVO[r.motivo] || ''}</p>` + L.map(([a, v]) => `<div class="sk"><span>${a}</span><b>${v}</b></div>`).join('') + (r.ganhos.length ? `<p><b>Ganhou</b><br><span>${it(r.ganhos)}</span>${r.mais ? ` <span>e mais ${r.mais} tipos de item</span>` : ''}</p>` : '') + (r.gastos.length ? `<p><b>Gastou</b><br><span>${it(r.gastos)}</span></p>` : ''), [['Ok', closeModal]]);
+  showModal('Enquanto você esteve fora', `<p>${MOTIVO[r.motivo] || ''}</p>` + L.map(([a, v]) => `<div class="sk"><span>${a}</span><b>${v}</b></div>`).join('') + (r.ganhos.length ? `<p><b>Ganhou</b><br><span>${it(r.ganhos)}</span>${r.mais ? ` <span>e mais ${r.mais} tipos de item</span>` : ''}</p>` : '') + (r.bau ? `<p class="dim">O que não coube na mochila foi para o baú: ${r.bau} itens.</p>` : '') + (r.gastos.length ? `<p><b>Gastou</b><br><span>${it(r.gastos)}</span></p>` : ''), [['Ok', closeModal], ...(r.tipo === 'caca' && pushOk() && !store.get('pushOn', 0) ? [['Avisar no telefone quando ele parar', () => { closeModal(); togglePush(); }]] : [])]);
 }
 class LocalNet {
   constructor() { RV.CONFIG.testCommands = true; this.world = new RV.World({ onSave: (s) => store.set('save_' + s.name.toLowerCase(), s) }); this.timer = setInterval(() => { this.world.tick(Date.now()); this.bots(); }, RV.CONFIG.tickMs); this.addBots(); }
@@ -206,7 +207,13 @@ function drawSwing(e, t, cx, cy) {
 // ------------------------------------------------------------------ mensagens do servidor
 function onMsg(m) {
   switch (m.t) {
-    case 'passe': S.passe = m.k; break;
+    case 'passe': {
+      if (m.k) S.passe = m.k; const caiu = S.boot && m.b && S.boot !== m.b, cacava = S.cacava; S.boot = m.b || S.boot; S.cacava = 0;
+      // o servidor voltou com outra versão: recarrega uma vez para pegar o jogo novo, já entrando no herói
+      let velha = 0; try { velha = m.v && m.v !== RV.VERSION && sessionStorage.getItem('rv_versao') !== m.v; if (velha) sessionStorage.setItem('rv_versao', m.v); } catch (e) {}
+      if (velha) { S.recarregando = 1; guardaVolta({ k: S.passe, b: caiu ? 'antes' : S.boot, ah: cacava ? 1 : 0 }); location.reload(); break; }
+      if (caiu && cacava) setTimeout(() => { if (S.st && !S.st.ah) S.net.send({ t: 'autohunt', v: true }); }, 1500); // o servidor reiniciou no meio da caça
+      break; }
     case 'aqui': clearTimeout(rede.resp); break;
     case 'fora': clearTimeout(rede.resp); if (S.passe) { S.net.send({ t: 'volta', k: S.passe }); rede.resp = setTimeout(reconecta, 4000); } else semVolta('A conexão com o servidor caiu.'); break;
     case 'voltaErr': guardaVolta(null); if (S.myId) semVolta('Sua sessão terminou. Entre de novo na conta: seu herói está salvo.'); else if (S.semPasse) S.semPasse(); break;
@@ -2575,7 +2582,7 @@ function loginScreen() {
   // voltando de "Sair" no jogo: reabre a lista de personagens sem pedir a senha de novo (ficha de 30 min nesta aba)
   S.semPasse = () => { const sess = ss.get('sess'); if (sess && sess.acc && sess.token) connect().then(() => S.net.send({ t: 'login', acc: sess.acc, token: sess.token })).catch(() => { S.net = null; }); };
   // a página foi recarregada (por nós ou pelo aparelho) com o herói ainda no jogo: volta direto para ele
-  const v = ss.get('volta'); if (online && v && v.k) { S.passe = v.k; connect().then(() => S.net.send({ t: 'volta', k: v.k })).catch(() => { S.net = null; }); } else S.semPasse();
+  const v = ss.get('volta'); if (online && v && v.k) { S.passe = v.k; S.boot = v.b; S.cacava = v.ah; connect().then(() => S.net.send({ t: 'volta', k: v.k })).catch(() => { S.net = null; }); } else S.semPasse();
 }
 const stone = (() => { try { const b = new SP.Buf(64, 64); RV.rng(7); for (let i = 0; i < b.d.length; i++) { const v = 52 + Math.floor(Math.random() * 14); b.d[i] = (255 << 24) | (v << 16) | (v << 8) | v; } return b.canvas().toDataURL(); } catch (e) { return ''; } })();
 document.documentElement.style.setProperty('--stone', `url(${stone})`);
