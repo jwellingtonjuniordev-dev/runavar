@@ -199,6 +199,7 @@ function onMsg(m) {
     case 'ev': S.ev = m; S.evAt = Date.now(); if (S.wins.events) { const b = document.querySelector('.win[data-id="events"] .body'); if (b) { const y = b.scrollTop; renderEvents(b); b.scrollTop = y; } else renderSide(); } break;
     case 'casa': mostraCasa(m.c); break;
     case 'casas': listaCasas(m.l); break;
+    case 'semFlechas': showCenter('Suas flechas acabaram', m.x); break;
     case 'lojaMsg': S.lojaMsg = S.lojaMsg && S.lojaMsg.x && m.ok === 2 ? { ok: 2, x: S.lojaMsg.x + ' ' + m.x } : m; if (S.shop && S._shopRedraw) S._shopRedraw(); else if (!m.ok) { status(m.x); showCenter('Compra não feita', m.x); } break;
     case 'trajes': { const aberto = $('trLista'), y = aberto ? aberto.scrollTop : 0; S.trajes = m; S.trMt = ''; if (m.abre) S.trAba = m.abre === 2 ? 'mt' : 'tr'; mostraTraje(); if (aberto && !m.abre && $('trLista')) $('trLista').scrollTop = y; break; }
     case 'moveis': aplicaMoveis(m); break;

@@ -430,6 +430,35 @@ class World {
     if (p.manaSpent >= need) { p.manaSpent = 0; p.ml++; this.msg(p, 'log', `Você avançou para o Nível Mágico ${p.ml}.`); }
     p.dirty.stats = 1;
   }
+  // 2.3: munição. A pilha em uso acabou: puxa da mochila (e das bolsas) até 100, primeiro do mesmo tipo, depois a mais forte.
+  podeUsar(p, it) { return !(it.lvl && p.level < it.lvl) && !(it.voc && !it.voc.includes(p.voc)); }
+  temFlecha(p) { const am = p.eq.ammo, it = am && RV.ITEMS[am.k]; return !!(it && it.slot === 'ammo' && am.n > 0); }
+  melhorGuardado(p, serve, antes) { // item guardado de maior ataque; `antes` tem preferência
+    let best = null, ba = -1;
+    for (const l of [p.bp, ...(p.bolsas || []).map((b) => b.itens)]) for (const s of l) {
+      const it = RV.own(RV.ITEMS, s.k); if (!it || !serve(it) || !this.podeUsar(p, it)) continue;
+      const a = antes && s.k === antes.k ? 1e9 : RV.itemStat(s, 'atk') || 0; if (a > ba) { ba = a; best = { l, s }; }
+    }
+    return best;
+  }
+  recarrega(p, antes) {
+    const serve = (it) => it.slot === 'ammo'; let b = this.melhorGuardado(p, serve, antes); if (!b) return false;
+    const { k, r } = b.s, novo = p.eq.ammo = { ...b.s, n: 0 };
+    while (b && b.s.k === k && (b.s.r | 0) === (r | 0) && novo.n < 100) { const q = Math.min(100 - novo.n, b.s.n); novo.n += q; b.s.n -= q; if (!b.s.n) b.l.splice(b.l.indexOf(b.s), 1); b = this.melhorGuardado(p, serve, novo); }
+    p.dirty.inv = 1; this.msg(p, 'log', `Recarregou: ${novo.n}x ${RV.itemName(novo)}.`); return true;
+  }
+  // acabaram todas: troca o arco pela lança mais forte guardada e avisa
+  semFlechas(p) {
+    const b = this.melhorGuardado(p, (it) => it.slot === 'rhand' && it.wk === 'dist' && !it.ammo);
+    if (b) {
+      const arco = p.eq.rhand, l = p.eq.rhand = { ...b.s, n: 1 }; if (!--b.s.n) b.l.splice(b.l.indexOf(b.s), 1);
+      if (arco) RV.mergeBackpackItem(p.bp, arco); this.recalc(p); p.dirty.inv = 1; p.dirty.stats = 1;
+      this.avisaFlechas(p, `Você trocou para ${RV.itemName(l)}.`); return;
+    }
+    if (this.now < (p.semFlechaAt || 0)) return; p.semFlechaAt = this.now + 10000;
+    this.avisaFlechas(p, 'Você não tem uma lança para usar no lugar.');
+  }
+  avisaFlechas(p, x) { this.msg(p, 'log', 'Suas flechas acabaram. ' + x); this.sendTo(p, { t: 'semFlechas', x }); }
   playerAttack(p, t) {
     const w = p.eq.rhand && RV.ITEMS[p.eq.rhand.k]; const wk = w ? w.wk : 'melee'; const d = cheb(p, t);
     const modeAtk = [1.2, 1, 0.6][p.mode];
@@ -440,9 +469,10 @@ class World {
     }
     if (wk === 'dist') {
       if (d > (w.range || 6) || !this.los(p.map, p, t)) return false;
-      let atk = RV.itemStat(p.eq.rhand, 'atk'), el = 'phys', pr = 'arrow';
-      if (w.ammo) { const am = p.eq.ammo; if (!am || !RV.ITEMS[am.k] || RV.ITEMS[am.k].slot !== 'ammo') { this.msg(p, 'log', 'Você está sem flechas.'); return false; } const ai = RV.ITEMS[am.k]; atk += ai.atk; if (ai.el) { el = ai.el; pr = 'firearrow'; } am.n--; if (am.n <= 0) delete p.eq.ammo; p.dirty.inv = 1; }
+      let atk = RV.itemStat(p.eq.rhand, 'atk'), el = 'phys', pr = 'arrow', acabou = 0;
+      if (w.ammo) { if (!this.temFlecha(p) && !this.recarrega(p)) { this.semFlechas(p); return false; } const am = p.eq.ammo, ai = RV.ITEMS[am.k]; atk += ai.atk; if (ai.el) { el = ai.el; pr = 'firearrow'; } am.n--; if (am.n <= 0) { delete p.eq.ammo; if (!this.recarrega(p, am)) acabou = 1; } p.dirty.inv = 1; }
       else pr = 'spear';
+      if (acabou) this.semFlechas(p); // a última flecha já saiu: o dano deste tiro usa o ataque calculado acima
       const sk = p.skills.dist.lv; const max = Math.floor((0.09 * atk * sk + p.level / 5) * modeAtk * (1 + p.attrs.des * 0.03));
       this.skillTry(p, 'dist'); this.proj(p.map, p, t, pr);
       if (Math.random() * 100 > Math.min(97, 70 + sk / 2 + p.attrs.des * 0.5)) { this.fx(t.map, t.x, t.y, 'puff'); return true; }

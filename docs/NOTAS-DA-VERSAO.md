@@ -13,6 +13,12 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.3 — flechas que se recarregam**
+
+- **Recarga automática:** quando as flechas em uso acabam, o Batedor puxa mais da mochila e das bolsas, até 100 por vez. Primeiro do mesmo tipo; depois, a mais forte que o nível dele permite.
+- **Troca para a lança:** quando não resta nenhuma flecha, o arco vai para a mochila e entra a lança mais forte que houver nela (raridade e aprimoramento contam). Um aviso no meio da tela diz que as flechas acabaram.
+- Sem lança guardada, o aviso diz isso e não se repete a cada golpe.
+
 **Novidades da 2.2 — luta pela borda, vista do andar de baixo e compra por lote**
 
 - **Combate por cima da borda:** dá para atacar, lançar magias e runas em quem está na região ao lado, e ser atacado de lá. A experiência e o saque contam normalmente.

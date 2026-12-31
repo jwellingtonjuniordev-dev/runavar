@@ -3,6 +3,13 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 2.3
+"Recarregou: {}x {}.": "Reloaded: {}x {}.",
+"Suas flechas acabaram": "You're out of arrows",
+"Suas flechas acabaram. Você trocou para {}.": "You're out of arrows. You switched to {}.",
+"Suas flechas acabaram. Você não tem uma lança para usar no lugar.": "You're out of arrows. You have no spear to use instead.",
+"Você trocou para {}.": "You switched to {}.",
+"Você não tem uma lança para usar no lugar.": "You have no spear to use instead.",
 // 2.2
 "Não dá para lutar por cima da borda de uma cidade.": "You can't fight across a town border.",
 "Faltam moedas: custa {} cada.": "Not enough coins: it costs {} each.",
