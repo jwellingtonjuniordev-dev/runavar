@@ -13,6 +13,13 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
+**Novidades da 2.7 — atualização sem fechar o jogo**
+
+- **Aviso antes de atualizar:** contagem de 2 minutos na tela. Se ninguém estiver com o jogo aberto, a atualização acontece na hora.
+- **Todos voltam como estavam:** no mesmo lugar e, se estavam caçando, caçando. Vale para quem está com o jogo aberto e para quem está em segundo plano. As 2 horas não correm enquanto o servidor está fora.
+- **Recarga só quando precisa:** a página nova é baixada com o jogo na tela, e uma tela "Voltando ao seu herói" cobre a entrada.
+- Reiniciar o servidor não livra ninguém do bloqueio de combate entre jogadores.
+
 **Novidades da 2.6 — cenário mais variado**
 
 - **Rios com pontes** em quase todas as regiões abertas; nos Ermos de Cinza, rios de lava.

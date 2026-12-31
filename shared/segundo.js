@@ -51,6 +51,13 @@ const overflow = W.overflow; W.overflow = function (p, items) {
 };
 // chefes só contam com alguém no comando: o herói em segundo plano não os fere, e eles o ignoram (engine.js, monsterThink)
 const damage = W.damage; W.damage = function (src, t, ...r) { if (src && src.bg && !src.send && t && t.kind === 'mon' && RV.MONSTERS[t.key].boss) return 0; return damage.call(this, src, t, ...r); };
+// 2.7: o servidor vai reiniciar. Quem está no mundo é guardado como está (caçando ou parado) e volta igual quando ele subir
+W.guardaVivos = function () { const l = []; for (const p of this.players.values()) { if (!p.bg) this.emFundo(p); if (p.bg && !p.bg.motivo) l.push({ name: p.name, bg: p.bg, pz: Math.max(0, (p.pzLock || 0) - this.now), alvo: 0 }); } return { em: Date.now(), l }; };
+W.reviveVivo = function (save, v, parado) {
+  if (this.findOnline(save.name)) return null; const p = this.addPlayer({ ...save, resumo: null }, null), b = v.bg; if (v.pz > 0) p.pzLock = this.now + v.pz; const caca = b.tipo === 'caca'; if (caca) { this.setHunt(p, true); p.fundoTip = p.huntTip = 1; }
+  if (!this.emFundo(p)) return p; if (caca && p.bg.tipo !== 'caca') return p; // a região mudou e ali não se caça mais: espera os 2 minutos
+  Object.assign(p.bg, { xp: b.xp, lv: b.lv, ouro: b.ouro, kills: b.kills, mortes: b.mortes, itens: b.itens, bau: b.bau || 0, desde: b.desde, ate: b.ate + parado }); if (!caca) p.bg.ate = this.now + RV.CONFIG.esperaMs; return p;
+};
 W.fundoTick = function (p) {
   const b = p.bg, now = this.now; if (now < (b.prox || 0) || p.pzLock > now) return; b.prox = now + 500; // preso em combate com outro jogador: o corpo fica
   if (b.motivo) return this.saiDoFundo(p, b.motivo); if ((p.deaths | 0) > b.mortes) return this.saiDoFundo(p, 'morte'); if (now >= b.ate) return this.saiDoFundo(p, 'tempo');

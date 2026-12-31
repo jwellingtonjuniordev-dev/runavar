@@ -1,0 +1,22 @@
+// 2.7: atualização suave — aviso, descida organizada e todos de volta como estavam
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), os = require('os'), path = require('path');
+const { RV, world, player, clearMonsters, openSpot } = require('./helpers.js'); const { start } = require('../server/server.js');
+test('reiniciar guarda quem caça (na tela ou não) e quem está parado; a contagem de 2 h não anda enquanto o servidor está fora', () => {
+  const w = world(), salvos = {}; w.onSave = (s) => (salvos[s.name] = s); const mi = RV.MAP_INDEX.bosque_sussurrante, [x, y] = openSpot(w, 'bosque_sussurrante'); clearMonsters(w, mi);
+  const a = player(w, 'Tela', { level: 40 }), b = player(w, 'Fundo', { level: 40 }), c = player(w, 'Parada', { level: 40 }); a.acc = 'a'; b.acc = 'b'; c.acc = 'c'; w.changeMap(a, mi, x, y); w.changeMap(b, mi, x + 1, y); for (const p of [a, b]) w.handle(p, { t: 'autohunt', v: true }); w.run(100); c.pzLock = w.now + 60e3;
+  w.removePlayer(b); w.run(90e3); const xp0 = b.bg.xp; b.exp += 777; c.pzLock = w.now + 60e3; const v = JSON.parse(JSON.stringify(w.guardaVivos())); assert.deepEqual(v.l.map((q) => [q.name, q.bg.tipo]).sort(), [['Fundo', 'caca'], ['Parada', 'espera'], ['Tela', 'caca']]);
+  const w2 = world(); w2.now = Date.now(); for (const q of v.l) { const p = [a, b, c].find((z) => z.name === q.name); w2.reviveVivo(JSON.parse(JSON.stringify(w.serialize(p))), q, 30e3); }
+  const b2 = w2.findOnline('Fundo'), c2 = w2.findOnline('Parada'); assert.equal(w2.players.size, 3); assert.ok(b2.autoHunt && b2.bg.tipo === 'caca'); assert.deepEqual([b2.map, b2.x, b2.y], [b.map, b.x, b.y]); assert.equal(b2.bg.ate, b.bg.ate + 30e3); assert.equal(w2.resumoFundo(b2).xp, b2.exp - xp0); assert.ok(c2.pzLock > w2.now + 50e3, 'reiniciar não livra do combate');
+});
+test('servidor: avisa, desce, sobe e o herói continua caçando; o passe entra nele; velho demais não volta', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rv270-')), cfg = { backups: false, registerPerHour: 50, connectionsPerMinute: 500, avisoAtualizarSeg: 2, testCommands: true }; let srv, url; const liga = async () => { srv = start({ port: 0, host: '127.0.0.1', dataDir: dir, quiet: true, config: cfg }); url = `127.0.0.1:${(await srv.ready).port}`; await srv.revividos; };
+  const cli = () => new Promise((ok, no) => { const ws = new WebSocket(`ws://${url}/ws`), c = { ws, m: [], send: (o) => ws.send(JSON.stringify(o)), espera: async (f) => { for (let i = 0; i < 200; i++) { const x = c.m.find(f); if (x) return x; await new Promise((q) => setTimeout(q, 20)); } throw new Error('esperou demais ' + f); } }; ws.onmessage = (e) => c.m.push(JSON.parse(e.data)); ws.onopen = () => ok(c); ws.onerror = no; });
+  try {
+    await liga(); assert.equal((await (await fetch(`http://${url}/status`)).json()).suave, 1); let c = await cli(); c.send({ t: 'login', name: 'Suave', pass: 'segredo1', create: { voc: 'guardiao', outfit: {} } }); const { k, h } = await c.espera((m) => m.t === 'passe'); assert.match(h, /^[0-9a-f]{12}$/);
+    for (const text of ['/nivel 40', '/ir bosque_sussurrante']) c.send({ t: 'say', ch: 'local', text }); await new Promise((f) => setTimeout(f, 300)); c.send({ t: 'autohunt', v: true }); await new Promise((f) => setTimeout(f, 300)); const p = srv.world.findOnline('Suave'); assert.ok(p.autoHunt);
+    const t0 = Date.now(); assert.equal(srv.atualiza(), srv.atualiza(), 'pedir duas vezes não reinicia a contagem'); assert.equal((await c.espera((m) => m.t === 'atualiza')).s, 2); await c.espera((m) => m.t === 'reinicia'); await srv.atualiza(); assert.ok(Date.now() - t0 >= 1900);
+    await liga(); const q = srv.world.findOnline('Suave'); assert.ok(q && q.bg && q.autoHunt); c = await cli(); c.send({ t: 'volta', k }); assert.ok((await c.espera((m) => m.t === 'welcome')).volta); assert.equal(srv.world.findOnline('Suave'), q); assert.equal(q.autoHunt, true); assert.equal((await c.espera((m) => m.t === 'passe')).h, h, 'mesma página: não recarrega');
+    c.ws.close(); await new Promise((f) => setTimeout(f, 100)); const t1 = Date.now(); srv.world.fechaFundo(q.acc); await srv.atualiza(); assert.ok(Date.now() - t1 < 1500, 'sem ninguém na tela, desce na hora');
+    const f = path.join(dir, 'meta', 'vivos.json'); fs.writeFileSync(f, JSON.stringify({ em: Date.now() - 20 * 60e3, l: [{ name: 'Suave', bg: { tipo: 'caca' } }] })); await liga(); assert.equal(srv.world.players.size, 0);
+  } finally { await srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
