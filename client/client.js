@@ -190,6 +190,7 @@ function drawSwing(e, t, cx, cy) {
   const dx = Math.sign((e.swTx ?? e.x) - e.x), dy = Math.sign((e.swTy ?? e.y) - e.y); const lunge = Math.sin(t * Math.PI) * 4;
   const w = e.wpn; const it = w && RV.ITEMS[w]; const wk = it ? it.wk : 'melee'; const ice = it && (it.el === 'ice' || it.spr.k === 'rod');
   const ang0 = Math.atan2(dy || (dx ? 0 : 1), dx || (dy ? 0 : 1)); const px = cx + 16 + dx * (6 + lunge), py = cy + 14 + dy * (6 + lunge); const icon = it && !(SP.directionalHeroes && e.kind === 0) ? SP.item(w) : null;
+  if (SP.obliquo) return; // 3.0: o próprio desenho mostra o golpe
   nctx.save(); nctx.translate(px, py);
   if (wk === 'melee') { const a = ang0 - 1.4 + t * 2.8; nctx.rotate(a + Math.PI / 4); if (icon) nctx.drawImage(icon, -8, -32, 30, 30); nctx.restore(); nctx.save(); nctx.globalAlpha = 0.75 * (1 - t * 0.6); nctx.strokeStyle = '#ffffff'; nctx.lineWidth = 3; nctx.beginPath(); nctx.arc(px, py, 20, ang0 - 1.4 + Math.max(0, t - 0.45) * 2.8, ang0 - 1.4 + t * 2.8); nctx.stroke(); }
   else if (wk === 'dist') {
@@ -806,7 +807,7 @@ function hdGroundExtras(ctx, m, x, y, g, p, px, py, tms) {
     if (a !== g2 && b !== g2 && (a < 0 || GP(a) <= GP(g2)) && (b < 0 || GP(b) <= GP(g2))) SP.draw(ctx, SP.corner(g2, cn, false, x + dx, y + dy), px, py);
     else if (a === g2 && b === g2) SP.draw(ctx, SP.corner(g2, cn, true, x + dx, y + dy), px, py); }
   shoreDetail(ctx, m, x, y, RV.GROUNDS[g], px, py, tms);
-  const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob]; if (!od.w && (od.b || od.k === 'rock') && !NOSHADOW.has(od.k)) { const sw = od.big ? 34 : 22; ctx.drawImage(SP.shadow(sw), px + 16 - sw / 2 + (od.big ? 3 : 1), py + 24); } }
+  const ob = m.o(x, y); if (ob && !SP.obliquo) { const od = RV.OBJECTS[ob]; if (!od.w && (od.b || od.k === 'rock') && !NOSHADOW.has(od.k)) { const sw = od.big ? 34 : 22; ctx.drawImage(SP.shadow(sw), px + 16 - sw / 2 + (od.big ? 3 : 1), py + 24); } }
   const wn = m.inb(x, y - 1) && m.o(x, y - 1), ww = m.inb(x - 1, y) && m.o(x - 1, y);
   if (wn && RV.OBJECTS[wn].w) SP.draw(ctx, SP.wallShade('n'), px, py); if (ww && RV.OBJECTS[ww].w) SP.draw(ctx, SP.wallShade('w'), px, py);
   const wnw = m.inb(x - 1, y - 1) && m.o(x - 1, y - 1); if (wnw && RV.OBJECTS[wnw].w && !(wn && RV.OBJECTS[wn].w) && !(ww && RV.OBJECTS[ww].w)) SP.draw(ctx, SP.wallShade('nw'), px, py); // canto
@@ -885,7 +886,7 @@ function desenhaTelhados(m, y, ox, oy, now, ultima) {
     if (Math.min(b.y0 + b.h - 1, ultima) !== y || b.y0 > ultima || b.x0 * T - ox > nat.width / SP.Q + T || (b.x0 + b.w) * T - ox < -T) continue;
     const dentro = S.me.x >= b.x0 && S.me.x < b.x0 + b.w && S.me.y >= b.y0 && S.me.y < b.y0 + b.h, porta = Math.max(Math.abs(S.me.x - b.door[0]), Math.abs(S.me.y - b.door[1])) <= 1, alvo = !S.noAlto && (dentro || porta) ? 0 : 1;
     const onde = S.local ? 'mundo' : S.mapIdx; if (b._m !== onde) { b._m = onde; b._a = alvo; } b._a += Math.max(-1, Math.min(1, alvo - b._a)) * Math.min(1, (now - (b._t || now)) / 160); b._t = now; if (b._a < 0.02) continue; if (b._a > 0.98) b._a = 1;
-    const t = telhadoImg(b, m), px = b.x0 * T - ox - 4, py = topoTelhado(b) * T - oy - 4; nctx.save(); nctx.globalAlpha = b._a; nctx.drawImage(t.img, px, py); const s = nctx.createLinearGradient(0, py + t.H, 0, py + t.H + 9); s.addColorStop(0, '#0007'); s.addColorStop(1, '#0000'); nctx.fillStyle = s; nctx.fillRect(px + 4, py + t.H, t.W - 8, 9);
+    const t = telhadoImg(b, m), dt = SP.telhadoDesvio || -4, px = b.x0 * T - ox + dt, py = topoTelhado(b) * T - oy + dt; nctx.save(); nctx.globalAlpha = b._a; nctx.drawImage(t.img, px, py); const s = nctx.createLinearGradient(0, py + t.H, 0, py + t.H + 9); s.addColorStop(0, '#0007'); s.addColorStop(1, '#0000'); nctx.fillStyle = s; nctx.fillRect(px + 4, py + t.H, t.W - 8, 9);
     if (t.chamine && !S.lowFx) for (let i = 0; i < 4; i++) { const f = ((now / 3400 + i / 4 + b.x0 * 0.13) % 1 + 1) % 1, r = 2 + f * 6; nctx.globalAlpha = b._a * 0.34 * (1 - f); nctx.fillStyle = '#d8d4d0'; nctx.beginPath(); nctx.arc(px + t.chamine[0] + Math.sin(f * 5 + i) * 3 + f * 9, py + t.chamine[1] - f * 26, r, 0, 7); nctx.fill(); }
     nctx.restore();
   }
@@ -924,6 +925,7 @@ function desenhaCampo(el, px, py, x, y, tms) {
   nctx.restore();
 }
 function render(now) {
+  if (SP.fabricaTick) SP.fabricaTick();
   if (!S.map || !S.st) return; const q = S.mapa3d; if (!q) return desenha(now, S.map, null);
   const M = q.M, real = S.map, alto = real.sobre != null ? real : null; M.def = alto ? M.pos.has(real.sobre) ? RV.MAPS[real.sobre] : real.def : real.def;
   deslocaTela(q.x, q.y); S.map = M; S.noAlto = !!alto; S.local = (f) => { deslocaTela(-q.x, -q.y); S.map = real; try { f(q.x, q.y); } finally { deslocaTela(q.x, q.y); S.map = M; } };
@@ -982,11 +984,15 @@ function desenha(now, m, alto, desl) {
           pose = now - e.releaseAt < 195 ? 13 : 14;
         }
       }
+      if (SP.obliquo) { // 3.0: passo de 8 quadros (4 por casa), respiração e golpe também nas criaturas
+        if (pose === frame) pose = walking ? 20 + (e.frame === 2 ? 4 : 0) + Math.min(3, Math.floor(prog * 4)) : S.lowFx ? 0 : Math.floor(now / 420 + e.id) % 4 === 2 ? 2 : 0;
+        if (e.kind === 1 && swT < 320 && pose !== 11 && pose !== 12) { pose = swT < 80 ? 5 : swT < 200 ? 6 : 7; const dx = (e.swTx ?? e.x) - e.x, dy = (e.swTy ?? e.y) - e.y; if (dx || dy) facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0; }
+      }
       const px = Math.round(rx * T - ox), py = Math.round(ry * T - oy);
       const look = e.kind === 0 ? e.look + '|' + e.eq + (e.mt ? '@' + e.mt : '') : e.look;
       const sprite = SP.worldCreature(look, facing, pose, false, e.chargeElement);
       const shadow = sprite.shadow;
-      if (SP.HD) nctx.drawImage(SP.shadow(shadow), px + 16 - shadow / 2, py + 21);
+      if (SP.HD && shadow) nctx.drawImage(SP.shadow(shadow), px + 16 - shadow / 2, py + 21);
       if (e.id === S.target) { nctx.strokeStyle = healTarget(e.id) ? '#74edad' : '#ff2020'; nctx.lineWidth = 1; nctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1); }
       if (e.chargeUntil > now) { const k = Math.max(0, Math.min(1, (now - e.chargeStart) / Math.max(1, e.chargeUntil - e.chargeStart))); nctx.save(); nctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(now / 70)); nctx.fillStyle = '#ff3010'; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 26, 12 + k * 8, 5 + k * 3, 0, 0, 7); nctx.fill(); nctx.restore(); }
       if (casting) { const k = castT / COMBAT_MOTION.magic.end; nctx.save(); nctx.globalAlpha = 1 - k; nctx.strokeStyle = CAST_COLORS[e.castEl] || '#ffe070'; nctx.lineWidth = 2; nctx.beginPath(); nctx.ellipse(Math.round(rx * T - ox) + 16, Math.round(ry * T - oy) + 24, 6 + k * 18, 3 + k * 8, 0, 0, 7); nctx.stroke(); nctx.restore(); }
@@ -1011,15 +1017,15 @@ function desenha(now, m, alto, desl) {
       if (aura) { nctx.save(); nctx.globalAlpha = 0.62 + 0.3 * Math.sin(now / 340 + e.id); nctx.drawImage(aura, drawX, drawY - lift, sprite.w, sprite.h + lift); nctx.restore(); }
       nctx.drawImage(sprite.img, drawX, drawY - lift, sprite.w, sprite.h + lift);
       if (hurtT < HURT_MS) { nctx.save(); nctx.globalAlpha = 0.62 * (1 - hurtT / HURT_MS); nctx.drawImage(hurtTint(sprite.img), px + sprite.dx + Math.round(shiftX), py + sprite.dy + Math.round(shiftY), sprite.w, sprite.h); nctx.restore(); }
-      labels.push({ e, sx: px + 16, sy: py + sprite.top - 3 });
+      labels.push({ e, sx: px + 16 + (sprite.lx || 0), sy: py + sprite.top - 3 });
     } };
-  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { if (x === x0 && m.buildings) desenhaTelhados(m, y, ox, oy, now, y1 + 1); const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { const outO = m.fora ? foraO(m.fora(x, y).d) : outOm, od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && od0.w && SP.parede(nctx, outO, px, py, x, y, (a, b) => !m.inb(x + a, y + b) || !!RV.OBJECTS[m.o(x + a, y + b)]?.w)) continue; if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) { if (x === x0 && m.buildings) desenhaTelhados(m, y, ox, oy, now, y1 + 1); const px = x * T - ox, py = y * T - oy, k = x + ',' + y; if (!m.inb(x, y)) { const outO = m.fora ? foraO(m.fora(x, y).d) : outOm, od0 = RV.OBJECTS[RV.O[outO]]; if (SP.HD && od0.w && SP.parede(nctx, outO, px, py, x, y, (a, b) => !m.inb(x + a, y + b) || !!RV.OBJECTS[m.o(x + a, y + b)]?.w)) continue; if (SP.obliquo && !od0.w && SP.peca[outO]) { if ((SP.hash2(x, y) & 3) !== 0) SP.peca[outO](nctx, px, py, x, y, tms); continue; } if (SP.HD && !od0.w && SP.hash2) { const h = SP.hash2(x, y); if ((h & 3) !== 0) { /* borda do mapa no modo Detalhado: árvores e pedras em posições soltas, não em fileira */ const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx + ((h >> 4) & 7) - 3, py + dy + ((h >> 8) & 7) - 4); } } else if (od0.w || (x + y * 3) % 2 === 0 || od0.big) { const [dx, dy] = SP.objOffset(outO); SP.draw(nctx, SP.obj(outO, x, y, tms), px + dx, py + dy); } continue; }
     if (campos.size && campos.has(k)) desenhaCampo(campos.get(k), px, py, x, y, tms);
     const it = gi.get(k); if (it) { const [key, , loot] = it; SP.draw(nctx, key.startsWith('i:') ? SP.item(key.slice(2)) : SP.corpse(key), px, py); if (loot && !key.startsWith('i:')) { nctx.save(); nctx.globalAlpha = 0.55 + 0.35 * Math.sin(tms / 160 + x); nctx.drawImage(SP.fx('holy', (Math.floor(tms / 140) + x + y) % SP.fxFrames), px + 8, py + 6, 16, 16); nctx.restore(); } }
     const ob = m.o(x, y); if (ob) { const od = RV.OBJECTS[ob];
       if (ironMine && RV.isMineable(m, od)) SP.veioMinerio(nctx, px, py, x, y);
       else if (od.k === 'corrimao') corrimaoArt(m, x, y, px, py);
-      else if (SP.peca && SP.peca[od.k]) SP.peca[od.k](nctx, px, py, x, y, tms, (a, b) => m.inb(x + a, y + b) && RV.OBJECTS[m.o(x + a, y + b)]?.k === od.k);
+      else if (SP.peca && SP.peca[od.k]) { const ve = SP.obliquo && od.nat && od.big && S.me && S.me.x <= x && S.me.y <= y && x - S.me.x <= 1 && y - S.me.y <= 1; if (ve) { nctx.save(); nctx.globalAlpha = 0.5; } SP.peca[od.k](nctx, px, py, x, y, tms, (a, b) => m.inb(x + a, y + b) && RV.OBJECTS[m.o(x + a, y + b)]?.k === od.k, m); if (ve) nctx.restore(); }
       else if (SP.HD && SP.boatHD && od.k === 'boat') drawBoat(m, x, y, px, py, tms);
       else if (od.w && SP.HD && SP.parede(nctx, od.k, px, py, x, y, (a, b) => !m.inb(x + a, y + b) || !!RV.OBJECTS[m.o(x + a, y + b)]?.w, FACADES.has(od.k) && (m.def.kind === 'town' || (m.buildings || []).some((q) => x >= q.x0 && x < q.x0 + q.w && y >= q.y0 && y < q.y0 + q.h)))) { /* parede desenhada com altura */ }
       else {
@@ -1027,7 +1033,7 @@ function desenha(now, m, alto, desl) {
         m.inb(x, y + 1) && !RV.OBJECTS[m.o(x, y + 1)]?.w), px + dx, py + dy); if (see) nctx.restore();
       if (od.w && SP.HD && SP.rochaBorda) SP.rochaBorda(nctx, od.k, px + dx, py + dy, (a, b) => { const v = m.inb(x + a, y + b) ? RV.OBJECTS[m.o(x + a, y + b)] : od; return !!(v && v.w); }, x, y);
       }
-      if (od.k === 'torch' || od.k === 'brazier') nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + 8, py + (od.k === 'torch' ? 2 : 4));
+      if (od.k === 'torch' || od.k === 'brazier') { const [fa, fb] = SP.chamaPos ? SP.chamaPos(od.k) : [8, od.k === 'torch' ? 2 : 4]; nctx.drawImage(SP.flame(Math.floor(tms / 120 + x * 3) % 6), px + fa, py + fb); }
       if (od.k === 'portal' || od.k === 'sealed_portal') { nctx.save(); nctx.globalAlpha = 0.5 + 0.3 * Math.sin(tms / 200); nctx.drawImage(SP.fx('teleport', Math.floor(tms / 120) % SP.fxFrames), px, py); nctx.restore(); } }
     const cs = byTile.get(k); if (cs) pinta(cs); }
   { let f = null, real = S.map; const acha = () => { real = S.map; f = RV.buracoPerto && RV.buracoPerto(S.map, S.me.x, S.me.y, (i) => (RV.MAPS[i] ? gmap(i) : null)); }; if (S.local) S.local(acha); else acha(); espiaBaixo(f, real, desl || { x: 0, y: 0 }, pinta, labels, ox, oy, tms, now, meEnt); }
@@ -1056,7 +1062,7 @@ function desenha(now, m, alto, desl) {
     const x = f.x * T - ox, y = f.y * T - oy;
     nctx.save();
     // 2.1: cada casa atingida tem a sua animação cheia, como nos clássicos
-    const novo = SP.desenhaEfeito(nctx, f.t, elapsed, x, y); if (!novo) nctx.drawImage(SP.fx(f.t, Math.min(SP.fxFrames - 1, frame)), x, y);
+    const novo = SP.desenhaEfeito(nctx, f.t, elapsed, x, y, f.x, f.y); if (!novo) nctx.drawImage(SP.fx(f.t, Math.min(SP.fxFrames - 1, frame)), x, y);
     if (!novo && (f.role === 'recovery' || f.role === 'impact') && elapsed < 210) {
       const k = elapsed / 210;
       nctx.globalAlpha = (1 - k) * 0.9;
@@ -1197,7 +1203,7 @@ function espiaBaixo(f, real, d, pinta, labels, ox, oy, tms, now, eu) {
 }
 const suaviza = (t) => t * t * (3 - 2 * t);
 const noAlto = (alto, b, d) => { const x = b.x0 - d.x, y = b.cy - d.y; return alto.inb(x, y) && RV.GROUNDS[alto.g(x, y)].k === 'telha'; };
-function telhadoDe(b, m, ox, oy) { const t = telhadoImg(b, m); nctx.drawImage(t.img, b.x0 * T - ox - 4, topoTelhado(b) * T - oy - 4); }
+function telhadoDe(b, m, ox, oy) { const t = telhadoImg(b, m); const dt = SP.telhadoDesvio || -4; nctx.drawImage(t.img, b.x0 * T - ox + dt, topoTelhado(b) * T - oy + dt); }
 function pranchaArt(m, a, b, px, py) { const cima = [[0, -1], [0, 1]].some(([i, j]) => m.inb(a + i, b + j) && ['prancha', 'telha'].includes(RV.GROUNDS[m.g(a + i, b + j)].k)) && !(RV.GROUNDS[m.g(a - 1, b)].k === 'prancha' || RV.GROUNDS[m.g(a + 1, b)].k === 'prancha'); SP.pranchaPonte(nctx, px, py, cima, a, b); }
 // guarda da ponte: fica sobre a água, encostada no tabuleiro
 function corrimaoArt(m, x, y, px, py) {
