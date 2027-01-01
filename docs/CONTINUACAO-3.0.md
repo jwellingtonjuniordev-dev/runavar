@@ -22,3 +22,9 @@ Toda a arte do mundo passou a ser vista de cima, com a altura subindo na diagona
 - Ver no iPhone do dono.
 - Continuam com o desenho anterior: água, lava, rua de pedra, piso de madeira, telhados, escadas, buracos, portais, barcos, teias, tapete, grades, ícones de itens e a fauna das cidades.
 - Testes em `tests/v300.test.js`.
+
+## Refinamento pedido pelo dono ("muito redondo e liso")
+- `pinta` (client/obliquo.js): a luz é quebrada em planos (normal arredondada com ruído), poucos tons por cor (1.9 passos por tom), textura por material (`TEX`), silhueta irregular (`RUGA`), dobras escurecem (oclusão) e uma parte faz sombra na outra.
+- Contorno: usa a cor do vizinho escurecida, mais leve no lado da luz (antes era preto fixo).
+- Para deixar mais liso: diminuir `jf`, os pesos de `TEX` e `RUGA`. Para mais pixelado: aumentar.
+- Pisos e paredes: grão por pixel (`grao` em `piso`, e no fim do laço de `SP.parede`).
