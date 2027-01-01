@@ -2417,13 +2417,15 @@ view.addEventListener('mousedown', (ev) => { if (ev.button !== 0) return; ev.pre
   if (ev.ctrlKey) return useAt(x, y);
   if (Math.max(Math.abs(x - S.me.x), Math.abs(y - S.me.y)) <= 1) { const v = entAt(x, y); if (v || S.ground.some((g) => g[0] === x && g[1] === y)) { S.arr = { x, y, id: v ? v.id : 0, cx: ev.clientX, cy: ev.clientY }; return; } }
   clicaMapa(x, y); });
+const ehAgua = (x, y) => S.map.inb(x, y) && ['water', 'deepwater'].includes(RV.GROUNDS[S.map.g(x, y)]?.k), temVara = () => [...(S.inv?.bp || []), ...(S.inv?.bolsas || []).flatMap((b) => b[2] || [])].some((i) => i && i.k === 'vara_pesca');
 function clicaMapa(x, y) {
   const e = entAt(x, y); if (e) { if (e.kind === 2) walkTo(e.x, e.y, 1, () => S.net.send({ t: 'say', ch: 'local', text: 'oi' })); else attack(e.id); return; }
   if (S.ground.some((g) => g[0] === x && g[1] === y)) return useAt(x, y);
   const m = S.map; const ob = m.inb(x, y) && m.o(x, y); if (ob && (RV.isMineable(m, RV.OBJECTS[ob]) || (RV.OBJECTS[ob].use && !RV.OBJECTS[ob].exit) || (m.casas && RV.OBJECTS[ob].k === 'door' && ((m._donos || {})[(m.casas.find((c) => c.door[0] === x && c.door[1] === y) || {}).id] !== S.name)))) return useAt(x, y);
+  if (!ob && ehAgua(x, y) && (temVara() || Math.max(Math.abs(x - S.me.x), Math.abs(y - S.me.y)) <= 1)) return useAt(x, y); // 3.0.1: pescar com um toque; sem a vara, o servidor explica o que falta
   walkTo(x, y); }
 view.addEventListener('contextmenu', (ev) => { ev.preventDefault(); const [x, y] = tileAt(ev); const e = entAt(x, y); if (e) return entMenu(ev, e); const has = S.ground.some((g) => g[0] === x && g[1] === y); const ob = S.map.inb(x, y) && S.map.o(x, y);
-  const o = [['Olhar', () => S.net.send({ t: 'look', x, y })]]; if (has) o.unshift(['Abrir', () => useAt(x, y)]); else if (RV.isMineable(S.map, RV.OBJECTS[ob])) o.unshift([RV.LANG === 'en' ? 'Mine' : 'Minerar', () => useAt(x, y)]); else if (ob && (RV.OBJECTS[ob].use || RV.OBJECTS[ob].exit)) o.unshift(['Usar', () => useAt(x, y)]); o.push(['Andar até aqui', () => walkTo(x, y)]);
+  const o = [['Olhar', () => S.net.send({ t: 'look', x, y })]]; if (has) o.unshift(['Abrir', () => useAt(x, y)]); else if (RV.isMineable(S.map, RV.OBJECTS[ob])) o.unshift([RV.LANG === 'en' ? 'Mine' : 'Minerar', () => useAt(x, y)]); else if (ob && (RV.OBJECTS[ob].use || RV.OBJECTS[ob].exit)) o.unshift(['Usar', () => useAt(x, y)]); if (!ob && ehAgua(x, y)) o.unshift(['Pescar', () => useAt(x, y)]); o.push(['Andar até aqui', () => walkTo(x, y)]);
   if (has || (ob && RV.OBJECTS[ob].use)) { useAt(x, y); return; } ctxMenu(ev, o); });
 view.addEventListener('dragover', (ev) => ev.preventDefault());
 view.addEventListener('drop', (ev) => { ev.preventDefault(); const v = ev.dataTransfer.getData('text'); if (v.startsWith('bp:')) { const [x, y] = tileAt(ev); S.net.send({ t: 'joga', i: +v.slice(3), x, y }); } });

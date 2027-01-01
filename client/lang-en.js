@@ -3,6 +3,8 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
+// 3.0.1
+"Pescar": "Fish",
 // 2.9
 "escada para o andar de cima": "stairs to the floor above",
 "escada para o andar de baixo": "stairs to the floor below",
