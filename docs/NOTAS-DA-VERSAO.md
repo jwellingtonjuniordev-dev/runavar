@@ -13,7 +13,7 @@
 
 Os instaladores não são assinados. Windows: "Mais informações → Executar assim mesmo". macOS: botão direito → Abrir (se disser "danificado": `xattr -cr /Applications/Runavar.app`).
 
-**Novidades da 2.10 — pescar com um toque**
+**Novidades da 3.0.1 — pescar com um toque**
 
 - **Pesca no celular:** com a Vara de Pesca na mochila, toque na água: o herói anda até a margem e pesca. Antes, o toque só mandava andar e no celular não dava para pescar. No computador, basta clicar; o botão direito mostra "Pescar".
 

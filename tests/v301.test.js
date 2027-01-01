@@ -1,4 +1,4 @@
-// 2.10: pescar com um toque na água
+// 3.0.1: pescar com um toque na água
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
 const { RV, world, player, put } = require('./helpers.js');
 const c = fs.readFileSync(path.join(__dirname, '..', 'client/client.js'), 'utf8');

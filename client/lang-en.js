@@ -3,7 +3,7 @@
 (function () {
 const RV = (globalThis.RV = globalThis.RV || {});
 RV.EN = {
-// 2.10
+// 3.0.1
 "Pescar": "Fish",
 // 2.9
 "escada para o andar de cima": "stairs to the floor above",

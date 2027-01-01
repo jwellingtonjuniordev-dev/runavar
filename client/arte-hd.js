@@ -383,6 +383,7 @@ function maskedFrom(gi, variant, test) {
     if (m > 0) d[Y * N + X] = m > 1.2 ? src[Y * N + X] : m > 0.6 ? mul(src[Y * N + X], 0.82) : pack(0, 0, 0, 60); }
   return toCanvas(d, N, N, q);
 }
+SP.edgeMask = edgeMask; SP.groundVariant = groundVariant; // usados também por obliquo-jogo.js
 SP.border = (gi, side, tx = 0, ty = 0) => {
   const v = groundVariant(tx, ty), key = [gi, side, v, SP.Q].join(':');
   if (bCache[key]) return bCache[key];
